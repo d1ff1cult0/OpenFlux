@@ -13,6 +13,8 @@ Content of the first release, 0.1.0.
 
 ### Added
 
+- `openflux solve --format json` carries the same reproducibility record as
+  the request API, also for failed solves.
 - Generator reactive-limit enforcement with PV-to-PQ switching, off by
   default: `AcOptions::enforce_q_limits`, request option `enforce_q_limits`
   (also in the reproducibility record), `openflux solve --enforce-q-limits`
@@ -55,6 +57,16 @@ Content of the first release, 0.1.0.
 
 ### Changed
 
+- `openflux.network` JSON is written exactly: engineering values are the
+  shortest decimals that read back to the same per-unit values, so
+  `openflux convert` is idempotent and a network has the same
+  reproducibility hash whether it was loaded from a MATPOWER file or from
+  its converted JSON. Before, 3.5 MW was written as 3.5000000000000004 MW.
+  Solver results are unchanged (validation 100.0 %, 61/61, before and
+  after).
+- CI builds the CLI and the case library before the web tests, which had
+  failed on every run since the Learn section was added because they read
+  the generated `web/public/cases/`.
 - Weather is fetched as one fixed window per location (92 days back, 7
   ahead) and cached under one key per location, refreshed hourly; before,
   each requested range and hour made its own cache entry, which was never

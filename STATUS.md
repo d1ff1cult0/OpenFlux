@@ -9,7 +9,8 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
 
 - **Engine.** AC Newton–Raphson (polar, sparse LU via faer, symbolic analysis
   reused) and DC power flow; MATPOWER import; `openflux.network` JSON;
-  result documents; reproducibility record in the JSON API; optional
+  result documents; reproducibility record in the JSON API and CLI JSON
+  output; optional
   generator reactive-limit enforcement (PV-to-PQ switching, MATPOWER
   `ENFORCE_Q_LIMS = 1`); CLI
   (`solve`, `check`, `convert`), HTTP server, WebAssembly build.
@@ -22,7 +23,7 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   the baseline.
   Largest AC errors: Pg 1.6e-9 MW (case2383wp_k), Qf 1.1e-9 MVAr
   (case588_sdet), Va 4.0e-11 deg, Vm 1.2e-13 pu.
-- **Rust checks** (2026-12-09): `cargo test --workspace` 46 passed, 0 failed
+- **Rust checks** (2026-12-09): `cargo test --workspace` 50 passed, 0 failed
   (1 ignored); `cargo clippy --workspace --all-targets -- -D warnings` clean;
   `cargo fmt --all --check` clean.
 - **Benchmarks** (baseline `benchmarks/baseline-macos-aarch64.json`, macOS
@@ -55,7 +56,6 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
 
 - Branch protection and GitHub private vulnerability reporting are not
   confirmed as enabled. Backlog: `branch-protection`.
-- CLI JSON output lacks the reproducibility record. Backlog: `cli-reproducibility`.
 - Benchmark timings are sensitive to machine load: a `--quick` run on a
   heavily loaded machine (load average about 21) on 2026-12-09 showed 2–3.4×
   slower medians than the baseline. Compare only on an idle machine.
@@ -69,6 +69,21 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   PQ-to-PV back-switching; no distributed slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+### 2026-12-09: reproducibility record in CLI output (`cli-reproducibility`)
+
+- `openflux solve --format json` adds `reproducibility` (also on failure),
+  built by the now public `openflux_io::api::reproducibility`.
+- The new CLI-vs-API test found that the network hash differed between a
+  MATPOWER case and its converted JSON: MW and degree values did not survive
+  the per-unit round trip (3.5 MW became 3.5000000000000004 MW).
+  `json::to_doc` now writes the shortest decimal that reads back exactly;
+  `convert` is idempotent and all 26 corpus cases round-trip bit for bit
+  (new test `json_roundtrip.rs`). Conversion of case2383wp_k still takes
+  about 10 ms.
+- Verification: `cargo fmt --all --check` clean; clippy clean; `cargo test
+  --workspace` 50 passed (4 new), 0 failed, 1 ignored; `openflux-validate
+  --baseline` 100.0 % (61/61), no regressions.
 
 ### 2026-12-09: CI web job fixed; `regenerate-of-references` recorded as done
 

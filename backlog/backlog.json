@@ -336,13 +336,13 @@
       "title": "Add the reproducibility record to CLI JSON output",
       "area": "engine",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "openflux solve --format json emits the same reproducibility object as the JSON API",
         "test asserting identical network_hash for CLI and API on the same network"
       ],
-      "notes": "Currently only openflux_io::api (server, WASM) adds it."
+      "notes": "Currently only openflux_io::api (server, WASM) adds it. Done 2026-12-09: openflux_io::api::reproducibility is public and used by the CLI (success and failure); tests/reproducibility.rs compares CLI and API records (equal incl. network_hash) for three option sets. The test exposed that MW/degree conversion was not round-trip exact, fixed in json.rs (exact_inverse)."
     },
     {
       "id": "continuation-power-flow",
