@@ -139,7 +139,7 @@ Converged documents:
 - `validation[]`: warnings `{severity, code, message}` with stable codes
 
 **Reproducibility record.** Results produced through the request API (server,
-WebAssembly) carry:
+WebAssembly) and by `openflux solve --format json` carry:
 
 ```json
 "reproducibility": {
@@ -156,8 +156,15 @@ WebAssembly) carry:
 serialisation of the parsed network; it identifies inputs and is not a
 security measure. `options` are the *effective* values after defaults and
 caps. Two results with identical records must be identical. `bad_request`
-documents have no record. The CLI's `solve --format json` does not yet add the
-record (backlog `cli-reproducibility`).
+documents have no record. The CLI's flags are the request options of the
+same name, so the CLI and the API write the same record for the same network
+and options (`request_format` included), failed solves included.
+
+The canonical serialisation is exact: engineering values are written as the
+shortest decimal that reads back to the same internal per-unit value (so a
+load of 3.5 MW stays 3.5, not 3.5000000000000004), which makes
+`openflux convert` idempotent and the hash the same whether a network was
+loaded from a MATPOWER file or from its converted JSON.
 
 The web worker adds `wall_ms` (browser wall time) to each result of a
 `solveMany` batch; it is not produced by the engine.

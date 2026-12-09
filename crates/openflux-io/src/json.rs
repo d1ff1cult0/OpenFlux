@@ -215,11 +215,38 @@ fn finite_or_none(v: f64) -> Option<f64> {
     v.is_finite().then_some(v)
 }
 
+/// The engineering-unit value to write for an internal value, so that reading
+/// the document back gives exactly the same internal value.
+///
+/// `approx` is the direct conversion (e.g. `pu * base`), and `read` the
+/// conversion applied when the document is read (e.g. `mw / base`). The
+/// direct conversion does not always survive the way back (`0.035 * 100` is
+/// `3.5000000000000004`, which reads back as a different number), so the
+/// shortest decimal near `approx` that reads back exactly is chosen. This
+/// makes `convert` idempotent and the canonical form, and with it the
+/// reproducibility record's network hash, independent of how often a
+/// network was converted. Falls back to `approx` if no such decimal exists.
+fn exact_inverse(internal: f64, approx: f64, read: impl Fn(f64) -> f64) -> f64 {
+    if !approx.is_finite() {
+        return approx;
+    }
+    for digits in 1..=17 {
+        let candidate = format!("{:.*e}", digits - 1, approx)
+            .parse::<f64>()
+            .unwrap_or(approx);
+        if read(candidate).to_bits() == internal.to_bits() {
+            return candidate;
+        }
+    }
+    approx
+}
+
 /// Converts a network into its document form.
 pub fn to_doc(net: &Network) -> NetworkDoc {
     let base = net.base_mva();
     let ext = |b: openflux_core::BusId| net.bus(b).external_id;
-    let mw = |pu: f64| pu * base;
+    let mw = |pu: f64| exact_inverse(pu, pu * base, |mw| mw / base);
+    let deg = |rad: f64| exact_inverse(rad, rad_to_deg(rad), deg_to_rad);
     NetworkDoc {
         format: FORMAT.into(),
         version: VERSION,
@@ -239,7 +266,7 @@ pub fn to_doc(net: &Network) -> NetworkDoc {
                 },
                 base_kv: b.base_kv,
                 vm_pu: b.vm_init_pu,
-                va_deg: rad_to_deg(b.va_init_rad),
+                va_deg: deg(b.va_init_rad),
                 vm_min_pu: b.vm_min_pu,
                 vm_max_pu: b.vm_max_pu,
             })
@@ -258,7 +285,7 @@ pub fn to_doc(net: &Network) -> NetworkDoc {
                 x_pu: br.x_pu,
                 b_pu: br.b_pu,
                 tap_ratio: br.tap_ratio,
-                phase_shift_deg: rad_to_deg(br.phase_shift_rad),
+                phase_shift_deg: deg(br.phase_shift_rad),
                 rate_a_mva: br.rate_a_mva,
                 in_service: br.in_service,
             })

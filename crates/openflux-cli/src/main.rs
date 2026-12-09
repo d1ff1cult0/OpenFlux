@@ -9,7 +9,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use openflux_core::{Network, validate};
-use openflux_io::{json, load_network, results};
+use openflux_io::{api, json, load_network, results};
 use openflux_solver::{
     AcOptions, Initialization, PowerFlowError, PowerFlowSolution, solve_ac, solve_dc,
 };
@@ -210,7 +210,8 @@ fn main() -> ExitCode {
             let warnings: Vec<_> = validate(&net).warnings().cloned().collect();
             let (text, code) = match &result {
                 Ok(sol) => {
-                    let doc = results::solution_to_json(&net, sol, &warnings);
+                    let mut doc = results::solution_to_json(&net, sol, &warnings);
+                    doc["reproducibility"] = api::reproducibility(&net, method_name, &options);
                     let text = match format {
                         Format::Json => {
                             serde_json::to_string_pretty(&doc).expect("serializable") + "\n"
@@ -232,13 +233,10 @@ fn main() -> ExitCode {
                     eprintln!("error: {err}");
                     let text = match format {
                         Format::Json => {
-                            serde_json::to_string_pretty(&results::error_to_json(
-                                &net.name,
-                                method_name,
-                                err,
-                            ))
-                            .expect("serializable")
-                                + "\n"
+                            let mut doc = results::error_to_json(&net.name, method_name, err);
+                            doc["reproducibility"] =
+                                api::reproducibility(&net, method_name, &options);
+                            serde_json::to_string_pretty(&doc).expect("serializable") + "\n"
                         }
                         Format::Summary => String::new(),
                     };

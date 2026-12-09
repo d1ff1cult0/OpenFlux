@@ -105,7 +105,12 @@ pub fn handle_powerflow(req: &PowerFlowRequest) -> Value {
 /// Machine-readable record of everything that determines a result: engine
 /// version, method, effective solver options and a hash of the input network
 /// in canonical form. Two results with identical records must be identical.
-fn reproducibility(net: &openflux_core::Network, method: &str, options: &AcOptions) -> Value {
+///
+/// Used by the request API (server, WebAssembly) and by `openflux solve
+/// --format json`; the CLI's flags are the request options of the same name,
+/// so both write the same record for the same network and options. `method`
+/// is the result's method name (`"ac-newton-raphson"` or `"dc"`).
+pub fn reproducibility(net: &openflux_core::Network, method: &str, options: &AcOptions) -> Value {
     let canonical = crate::json::to_json_string(net);
     json!({
         "engine": "openflux",
