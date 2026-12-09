@@ -194,12 +194,19 @@ silent editing.
 
 - **Context:** Upstream APIs are rate-limited; the platform needs a historical
   store but has no user data and a single server.
-- **Decision:** Cache raw upstream responses in SQLite via Node's built-in
-  `node:sqlite`. Move to PostgreSQL/TimescaleDB for time series and Parquet for
-  published datasets only when persistent ingestion or downloadable datasets
-  are needed.
+- **Decision:** Store raw upstream responses in SQLite via Node's built-in
+  `node:sqlite`, keyed per whole calendar month. Closed months are kept
+  permanently (historical data does not change), months that ended less than
+  60 days ago expire daily so revisions of provisional data are picked up,
+  and the current month expires after 15 minutes. A background backfill
+  archives the last `OPENFLUX_BACKFILL_MONTHS` months (default 24) of openly
+  licensed prices, mix and flows; restricted data is refused before fetching
+  in public mode, so it never enters the archive. Move to
+  PostgreSQL/TimescaleDB for time series and Parquet for published datasets
+  when queryable or downloadable datasets are needed.
 - **Consequences:** No database service to operate today; Node ≥ 22.13
-  required. The cache is not a curated dataset; migration is a backlog item.
+  required. The archive holds provider responses, not a normalised dataset;
+  migration is a backlog item.
 
 ### ADR-005: Apache-2.0 licence
 

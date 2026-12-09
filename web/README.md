@@ -25,7 +25,8 @@ repository-root `.env`, never in `web/`, because standalone builds copy
 | `OPENFLUX_DATA_MODE` | `public` (default) or `private` (licensee's internal use only) |
 | `OPENFLUX_ENGINE_URL` | engine server for the `/api/engine` proxy (default `http://127.0.0.1:8650`) |
 | `OPENFLUX_CACHE_DIR` | response cache directory (default `data/cache`) |
-| `OPENFLUX_INGEST`, `OPENFLUX_INGEST_INTERVAL_MS` | scheduled cache warming (`off` to disable; default 15 min) |
+| `OPENFLUX_INGEST`, `OPENFLUX_INGEST_INTERVAL_MS` | scheduled refresh of default views (`off` to disable; default 15 min) |
+| `OPENFLUX_BACKFILL_MONTHS` | months of history archived in the background (default 24, `0` disables) |
 | `OPENFLUX_OPERATOR_NAME`, `_ADDRESS`, `_EMAIL`, `_EXTRA` | legal notice and privacy contact of the deployment |
 
 To load the root `.env` in development: `set -a; . ../.env; set +a; npm run dev`.
