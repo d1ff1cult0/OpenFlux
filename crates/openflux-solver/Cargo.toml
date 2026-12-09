@@ -1,0 +1,17 @@
+[package]
+name = "openflux-solver"
+description = "OpenFlux power-flow solvers: admittance matrix assembly, DC power flow, AC Newton-Raphson"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+openflux-core.workspace = true
+faer.workspace = true
+num-complex.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
