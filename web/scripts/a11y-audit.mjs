@@ -26,13 +26,13 @@ const require = createRequire(import.meta.url);
 const AXE_SOURCE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 
 const BASE = (process.env.A11Y_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
-const PAGES = ["/", "/markets", "/grid", "/lab", "/forecasting", "/validation", "/sources", "/about", "/privacy", "/legal"];
+const PAGES = ["/", "/explore", "/explore/overview", "/explore/markets", "/engineer", "/engineer/grid", "/engineer/lab", "/engineer/forecasting", "/trust", "/trust/validation", "/trust/sources", "/about", "/privacy", "/legal"];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const FAILING = new Set(["serious", "critical"]);
 
 /** Interactive states audited after the page itself: [label, action]. */
 const STATES = {
-  "/grid": [
+  "/engineer/grid": [
     ["IEEE 14 solved, Buses tab", async (p) => {
       await p.selectOption("#case", "pglib_case14_ieee");
       await p.waitForFunction(() => /case14_ieee[\s\S]*converged/i.test(document.querySelector(".inspector")?.innerText ?? ""));
@@ -45,7 +45,7 @@ const STATES = {
     ["Branches tab", (p) => p.click("#inspector-tab-branches")],
     ["Solver tab", (p) => p.click("#inspector-tab-run")],
   ],
-  "/lab": [
+  "/engineer/lab": [
     ["N-1 on IEEE 14 finished", async (p) => {
       await p.selectOption("#lab-case", "pglib_case14_ieee");
       await p.getByRole("button", { name: "Run experiment" }).click();
@@ -77,7 +77,7 @@ async function launch() {
 
 /** Waits until the page has settled: network idle, then no "Loading" text for a while. */
 async function settle(page) {
-  await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => {});
+  await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
   await page
     .waitForFunction(() => !/\bLoading\b/i.test(document.body.innerText), null, { timeout: 60_000 })
     .catch(() => {});

@@ -50,7 +50,7 @@ export default async function Page() {
         </p>
         <h2>Data</h2>
         <p>
-          Third-party data is shown under its own licence with attribution; see <a href="/sources">Data sources &amp; licences</a>.
+          Third-party data is shown under its own licence with attribution; see <a href="/trust/sources">Data sources &amp; licences</a>.
         </p>
       </div>
     </>

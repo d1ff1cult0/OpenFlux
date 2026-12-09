@@ -42,6 +42,17 @@ const nextConfig: NextConfig = {
   // web/AGENTS.md is maintained by hand (project style rules, e.g. no em-dashes);
   // stop `next dev` from rewriting its managed block.
   agentRules: false,
+  // Pillar routes (ARCHITECTURE.md, ADR-008); the old paths stay valid.
+  async redirects() {
+    return [
+      { source: "/markets", destination: "/explore/markets", permanent: true },
+      { source: "/grid", destination: "/engineer/grid", permanent: true },
+      { source: "/lab", destination: "/engineer/lab", permanent: true },
+      { source: "/forecasting", destination: "/engineer/forecasting", permanent: true },
+      { source: "/validation", destination: "/trust/validation", permanent: true },
+      { source: "/sources", destination: "/trust/sources", permanent: true },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

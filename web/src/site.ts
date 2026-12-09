@@ -1,0 +1,78 @@
+/**
+ * Site map: the pillars of OpenFlux and their destinations (ARCHITECTURE.md,
+ * ADR-008). Navigation, pillar hub pages and the landing page read from here,
+ * so a new tool or section is added in one place.
+ */
+
+export const REPO_URL = "https://github.com/d1ff1cult0/OpenFlux";
+
+export type PillarId = "learn" | "explore" | "engineer" | "trust";
+
+export interface Destination {
+  href: string;
+  label: string;
+  /** One sentence: what a visitor can do there. */
+  summary: string;
+  /** Shown but not yet available. */
+  planned?: boolean;
+}
+
+export interface Pillar {
+  id: PillarId;
+  label: string;
+  href: string;
+  /** What the pillar is for, in one line. */
+  tagline: string;
+  items: Destination[];
+}
+
+export const PILLARS: Pillar[] = [
+  {
+    id: "learn",
+    label: "Learn",
+    href: "/learn",
+    tagline: "Courses on energy systems, with equations you can change and run.",
+    items: [{ href: "/learn", label: "Courses", summary: "Subjects, courses and chapters with worked examples and self-tests." }],
+  },
+  {
+    id: "explore",
+    label: "Explore",
+    href: "/explore",
+    tagline: "Open European electricity data: prices, generation, flows.",
+    items: [
+      { href: "/explore/overview", label: "Energy overview", summary: "Prices across Europe, generation mix, cross-border flows and carbon intensity for one country." },
+      { href: "/explore/markets", label: "Market explorer", summary: "Day-ahead prices of several bidding zones side by side: time series, duration curves, heatmaps." },
+    ],
+  },
+  {
+    id: "engineer",
+    label: "Engineer",
+    href: "/engineer",
+    tagline: "Network models and simulations on a validated Rust engine.",
+    items: [
+      { href: "/engineer/grid", label: "Grid workbench", summary: "Open or import a network, edit it and solve AC or DC power flow in your browser." },
+      { href: "/engineer/lab", label: "Simulation lab", summary: "N-1 contingency screening and load-scaling sweeps, exported as reproducible experiments." },
+      { href: "/engineer/forecasting", label: "Forecasting lab", summary: "Baseline price and load forecasts with rolling backtests and prediction intervals." },
+    ],
+  },
+  {
+    id: "trust",
+    label: "Trust",
+    href: "/trust",
+    tagline: "How far the results can be trusted, and where the data comes from.",
+    items: [
+      { href: "/trust/validation", label: "Validation & benchmarks", summary: "The engine checked against PYPOWER on the PGLib corpus, with runtimes." },
+      { href: "/trust/sources", label: "Data sources & licences", summary: "Every data source, its licence and what is withheld on a public server." },
+    ],
+  },
+];
+
+/** The pillar a path belongs to, if any. */
+export function pillarOf(path: string): Pillar | undefined {
+  return PILLARS.find((p) => path === p.href || path.startsWith(`${p.href}/`));
+}
+
+/** Full-height application pages (no site footer, dense chrome). */
+export function isAppPage(path: string): boolean {
+  return path === "/engineer/grid";
+}

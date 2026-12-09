@@ -27,13 +27,13 @@ export default function Page() {
         </ol>
         <h2>Start here</h2>
         <ul>
-          <li><Link href="/grid">Grid workbench</Link>: open a network, change it, see voltages and line loadings respond.</li>
-          <li><Link href="/lab">Simulation lab</Link>: contingency screening and loadability sweeps, exported as reproducible experiments.</li>
-          <li><Link href="/validation">Validation &amp; benchmarks</Link>: how far the engine can be trusted, failures included.</li>
-          <li><Link href="/">Energy overview</Link> and <Link href="/markets">Market explorer</Link>: open European electricity data.</li>
+          <li><Link href="/engineer/grid">Grid workbench</Link>: open a network, change it, see voltages and line loadings respond.</li>
+          <li><Link href="/engineer/lab">Simulation lab</Link>: contingency screening and loadability sweeps, exported as reproducible experiments.</li>
+          <li><Link href="/trust/validation">Validation &amp; benchmarks</Link>: how far the engine can be trusted, failures included.</li>
+          <li><Link href="/explore/overview">Energy overview</Link> and <Link href="/explore/markets">Market explorer</Link>: open European electricity data.</li>
         </ul>
         <h2>Licence</h2>
-        <p>Software: Apache License 2.0. Data: see <Link href="/sources">Data sources &amp; licences</Link>.</p>
+        <p>Software: Apache License 2.0. Data: see <Link href="/trust/sources">Data sources &amp; licences</Link>.</p>
       </div>
     </>
   );
