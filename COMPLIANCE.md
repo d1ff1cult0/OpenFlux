@@ -1,0 +1,187 @@
+# Compliance notes
+
+This document records how OpenFlux is designed with respect to EU rules that
+are likely to be relevant to the project and to people who deploy it. It
+describes design choices and their limits. It does not claim that OpenFlux,
+or any deployment of it, complies with any law.
+
+## Not legal advice; operator responsibilities
+
+**This is not legal advice.** It was written by software developers, has not
+been reviewed by a lawyer, and may be incomplete or out of date. Laws and
+their interpretation change.
+
+OpenFlux is software. **The person or organisation that deploys and operates
+an OpenFlux instance (the "operator") is responsible for that deployment**:
+being the GDPR controller, publishing a legal notice, configuring logging and
+retention, choosing the data mode, holding licences for any restricted data
+used in private mode, complying with provider terms (e.g. Open-Meteo
+commercial use), and any sector-specific obligations. Operators should obtain
+their own legal advice.
+
+## Data protection (GDPR, ePrivacy)
+
+Design choices in the web app (`web/`):
+
+- **Data minimisation.** No user accounts, no cookies, no local storage of
+  identifiers, no analytics, no tracking pixels, no advertising.
+- **No third-party requests from the browser.** Fonts (IBM Plex via
+  `@fontsource`), map geometry and the WebAssembly engine are served by the
+  deployment itself. Energy and weather data are fetched server-side; upstream
+  providers see the server, not the visitor.
+- **Imported networks stay in the browser.** Files opened in the Grid
+  workbench are parsed and solved locally (WebAssembly in a Web Worker). They
+  are sent to a server only if WebAssembly is unavailable and the client
+  falls back to the engine server; that request is processed in memory and not
+  stored by OpenFlux.
+- **No IP logging by the application.** OpenFlux's own log lines (ingestion
+  summaries, API errors) contain no IP addresses or request identifiers. A
+  reverse proxy, container platform or hosting provider in front of a
+  deployment may log IP addresses; that is under the operator's control.
+- **Legal basis.** The privacy page states that delivering pages requires
+  processing the visitor's IP address and request details, on the basis of
+  legitimate interest (GDPR art. 6(1)(f)). Operators who keep access logs
+  should define and publish a short retention period.
+- **Cookies / ePrivacy.** Because the app stores nothing on the visitor's
+  device, there is no consent banner. Under ePrivacy Directive art. 5(3)
+  consent is required for storing or accessing information on the user's
+  device unless strictly necessary; operators who add cookies, analytics or
+  embedded third-party content must reassess this.
+- **Controller.** The operator, identified through `OPENFLUX_OPERATOR_NAME`,
+  `OPENFLUX_OPERATOR_ADDRESS`, `OPENFLUX_OPERATOR_EMAIL` (and optionally
+  `OPENFLUX_OPERATOR_EXTRA`), shown on the privacy and legal pages. The
+  OpenFlux project is not the controller of third-party deployments.
+- **Supervisory authority.** For deployments established in Belgium: the
+  Data Protection Authority (Gegevensbeschermingsautoriteit / Autorité de
+  protection des données), https://www.dataprotectionauthority.be. Elsewhere,
+  the authority of the operator's establishment.
+
+## Legal notice (e-commerce rules, Digital Services Act)
+
+Information-society services must identify their provider (e-Commerce
+Directive 2000/31/EC art. 5, implemented nationally; in Belgium in the Code of
+Economic Law). The legal notice page is filled from the `OPENFLUX_OPERATOR_*`
+variables and shows a warning when they are missing. OpenFlux hosts no
+user-generated content, which suggests that most Digital Services Act
+obligations for hosting services and platforms do not apply; operators who
+add such features must reassess.
+
+## Data licensing
+
+Software licence (Apache-2.0) and data licences are separate. The registry
+of sources, licences, redistribution status and attribution is
+`web/src/platform/registry.ts`, shown on the Data sources & licences page.
+Key points as recorded there (entries marked "verify" must be re-checked
+against the provider's current terms):
+
+- **Energy-Charts API** states a licence in every response. Day-ahead prices
+  are CC BY 4.0 (attribution "Bundesnetzagentur | SMARD.de") only for AT, BE,
+  CH, CZ, DE-LU, DK1, DK2, FR, HU, IT-North, NL, NO2, PL, SE4 and SI; other
+  zones are marked "private and internal use only". OpenFlux classifies each
+  response at runtime.
+- **ENTSO-E Transparency Platform** day-ahead prices (document type A44,
+  article 12.1.d) are not on ENTSO-E's list of data available for free re-use
+  (the data belongs to the NEMOs) and are withheld in public mode. The
+  free re-use allowlist in `licensing.ts` is empty until each document type
+  has been verified.
+- **Open-Meteo** data is CC BY 4.0; the free API tier is for non-commercial
+  use. Commercial deployments need an Open-Meteo subscription
+  (`OPEN_METEO_API_KEY`, `OPEN_METEO_BASE_URL`).
+- **PGLib-OPF** cases are CC BY 4.0.
+
+In the default public data mode the server withholds any frame whose inputs
+are not all openly licensed (CC BY 4.0, CC0, public domain). Private mode
+(`OPENFLUX_DATA_MODE=private`) is meant for a single licensee's internal use
+and must not be exposed publicly.
+
+## NIS2 (Directive (EU) 2022/2555)
+
+NIS2 applies to entities that provide services in listed sectors, including
+energy (electricity undertakings, DSOs, TSOs, producers, NEMOs, market
+participants and others), subject to size thresholds. OpenFlux, as an
+open-source software project, does not itself provide such a service and is
+not an essential or important entity. An energy-sector organisation that
+uses OpenFlux may be in scope; the risk-management and supply-chain
+obligations for its use of OpenFlux are that organisation's responsibility.
+OpenFlux supports this through `SECURITY.md`, pinned dependencies
+(`Cargo.lock`, `web/package-lock.json`) and a narrow server attack surface
+(engine proxy allowlist, body-size limits, no accounts). In Belgium the
+national authority for NIS2 is the Centre for Cybersecurity Belgium (CCB).
+
+## Cyber Resilience Act (Regulation (EU) 2024/2847)
+
+- The CRA applies to products with digital elements made available on the
+  market in the course of a commercial activity. Free and open-source software
+  that is developed or supplied outside the course of a commercial activity is
+  generally outside its scope. OpenFlux is currently developed in that way;
+  this should be reassessed if the project starts monetising (e.g. paid
+  support or hosted services tied to the software).
+- The CRA introduces "open-source software stewards" (legal persons that
+  systematically support FOSS intended for commercial activities) with
+  lighter obligations. OpenFlux has no such legal entity today.
+- Manufacturers who integrate OpenFlux into a commercial product carry the
+  CRA obligations for that product. To help them, OpenFlux provides:
+  vulnerability handling through GitHub private security advisories
+  ([SECURITY.md](SECURITY.md)); dependency inventories through `Cargo.lock`
+  and `web/package-lock.json` from which an SBOM can be generated (for
+  example with `cargo cyclonedx` or `npm sbom`); and dependency auditing with
+  `cargo audit` and `npm audit` in CI (`.github/workflows/ci.yml`).
+- Timing (as understood at the time of writing): reporting obligations for
+  actively exploited vulnerabilities apply from 11 September 2026; most other
+  obligations from 11 December 2027.
+
+## Accessibility (European Accessibility Act, WCAG 2.1 AA)
+
+The European Accessibility Act (Directive (EU) 2019/882) covers specific
+products and services (e.g. e-commerce, banking, e-books, transport ticketing);
+a research and education tool is not obviously among them, and microenterprises
+providing services are exempt. Public-sector bodies (e.g. universities in some
+member states) that deploy OpenFlux may fall under the Web Accessibility
+Directive (EU) 2016/2102. Independently of legal scope, OpenFlux targets
+**WCAG 2.1 level AA**.
+
+**Status: partial, not audited.**
+
+Done:
+- Skip link to the main content; visible keyboard focus (`:focus-visible`).
+- `aria-current` on navigation, `aria-label`s on charts (rendered as
+  `role="img"` with ECharts' ARIA description) and on icon controls.
+- `prefers-reduced-motion` respected.
+- Data tables next to most canvas charts, so values are available without the chart.
+- Text status labels (e.g. "Historical", "Model output", "Synthetic") in
+  addition to colour.
+
+Open:
+- No systematic audit (automated or manual) yet; backlog `accessibility-audit`.
+- Keyboard operation of the network diagram in the Grid workbench is not verified.
+- Colour contrast of status colours not measured.
+- No accessibility statement page yet.
+
+## AI Act (Regulation (EU) 2024/1689)
+
+OpenFlux contains no AI system as far as the maintainers can tell: the power
+flow is deterministic numerical analysis, and the forecasting lab uses
+transparent statistical baselines (seasonal naive, profile mean, ridge linear
+regression). The Commission's guidelines on the AI-system definition indicate
+that basic data processing and simple prediction methods such as these fall
+outside it; this is the maintainers' reading, not a legal opinion. If
+machine-learning models are added, this must be reassessed. Note that AI systems intended as safety components in the
+management and operation of critical infrastructure, including electricity
+supply, are classified as high-risk; OpenFlux is not intended for real-time
+grid operation. Coding agents are used in development only; they are not part
+of the product.
+
+## Energy-market regulation (REMIT)
+
+OpenFlux uses only data that has already been published by TSOs, platforms
+and data providers. It does not process inside information, does not send
+orders and does not provide trading or investment advice. Market views are
+for research and education. Users trading wholesale energy products remain
+subject to REMIT (Regulation (EU) No 1227/2011, as amended) and other market
+rules.
+
+## Disclaimer for results
+
+Results are for research and education and are not a substitute for
+engineering studies by qualified professionals (also stated on the legal
+notice page). The software is provided "as is" under the Apache License 2.0.
