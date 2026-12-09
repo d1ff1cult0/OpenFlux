@@ -55,7 +55,6 @@ export const MIX_COUNTRIES: { code: string; name: string }[] = [
   { code: "at", name: "Austria" },
   { code: "ch", name: "Switzerland" },
   { code: "pl", name: "Poland" },
-  { code: "dk", name: "Denmark" },
 ];
 
 export interface ProductionType {
