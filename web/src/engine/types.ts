@@ -1,0 +1,133 @@
+/** openflux.network v0 (see spec/formats.md). Units: MW, MVAr, pu, degrees, kV. */
+export interface BusDoc {
+  id: number;
+  name?: string;
+  kind: "pq" | "pv" | "slack" | "isolated";
+  base_kv: number;
+  vm_pu?: number;
+  va_deg?: number;
+  vm_min_pu?: number | null;
+  vm_max_pu?: number | null;
+}
+export interface BranchDoc {
+  from: number;
+  to: number;
+  kind?: "line" | "transformer";
+  r_pu: number;
+  x_pu: number;
+  b_pu?: number;
+  tap_ratio?: number;
+  phase_shift_deg?: number;
+  rate_a_mva?: number | null;
+  in_service?: boolean;
+}
+export interface GenDoc {
+  bus: number;
+  p_mw?: number;
+  q_mvar?: number;
+  vm_setpoint_pu?: number;
+  q_min_mvar?: number | null;
+  q_max_mvar?: number | null;
+  p_min_mw?: number | null;
+  p_max_mw?: number | null;
+  in_service?: boolean;
+}
+export interface LoadDoc {
+  bus: number;
+  p_mw: number;
+  q_mvar?: number;
+  in_service?: boolean;
+}
+export interface ShuntDoc {
+  bus: number;
+  g_mw?: number;
+  b_mvar?: number;
+  in_service?: boolean;
+}
+export interface NetworkDoc {
+  format: "openflux.network";
+  version: 0;
+  name?: string;
+  base_mva: number;
+  buses: BusDoc[];
+  branches: BranchDoc[];
+  generators: GenDoc[];
+  loads: LoadDoc[];
+  shunts: ShuntDoc[];
+}
+
+export interface PowerFlowRequest {
+  network: NetworkDoc;
+  method?: "ac" | "dc";
+  options?: { tolerance_pu?: number; max_iterations?: number; flat_start?: boolean };
+}
+
+export interface BusResult {
+  id: number;
+  kind: string;
+  vm_pu: number;
+  va_deg: number;
+  p_injection_mw: number;
+  q_injection_mvar: number;
+}
+export interface BranchResult {
+  index: number;
+  from: number;
+  to: number;
+  in_service: boolean;
+  p_from_mw: number;
+  q_from_mvar: number;
+  p_to_mw: number;
+  q_to_mvar: number;
+  p_loss_mw: number;
+  q_loss_mvar: number;
+  loading_percent: number | null;
+}
+export interface Reproducibility {
+  engine: string;
+  engine_version: string;
+  request_format: string;
+  method: string;
+  options: { tolerance_pu: number; max_iterations: number; initialization: string };
+  network_hash: string;
+}
+export interface PowerFlowResult {
+  format: "openflux.powerflow-result";
+  version: 0;
+  case?: string;
+  method?: string;
+  status: "converged" | "not_converged" | "diverged" | "invalid_network" | "singular_matrix" | "bad_request" | "error";
+  convergence?: { iterations: number; max_mismatch_pu: number; tolerance_pu: number; mismatch_history_pu: number[] };
+  summary?: {
+    buses: number;
+    branches: number;
+    generation_mw: number;
+    generation_mvar: number;
+    load_mw: number;
+    load_mvar: number;
+    branch_losses_mw: number;
+    branch_losses_mvar: number;
+    vm_min_pu: number;
+    vm_max_pu: number;
+    overloaded_branches: number;
+  };
+  buses?: BusResult[];
+  generators?: { index: number; bus: number; in_service: boolean; p_mw: number; q_mvar: number }[];
+  branches?: BranchResult[];
+  notices?: { code: string; message: string }[];
+  validation?: { severity: string; code: string; message: string }[];
+  error?: { message: string; [k: string]: unknown };
+  reproducibility?: Reproducibility;
+  wall_ms?: number;
+}
+
+export interface CaseInfo {
+  id: string;
+  name: string;
+  description: string | null;
+  buses: number;
+  branches: number;
+  source: string;
+  license: string;
+  tags: string[];
+}

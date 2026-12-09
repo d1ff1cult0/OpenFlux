@@ -1,0 +1,850 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { forceCenter, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from "d3-force";
+import { select } from "d3-selection";
+import { zoom as d3zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
+import { Chart } from "@/components/Chart";
+import { DataTable, fmt } from "@/components/DataTable";
+import { download, importMatpower, solve, type EngineLocation } from "@/engine/client";
+import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
+
+/* ───────────── layout ───────────── */
+
+interface Node extends SimulationNodeDatum {
+  id: number;
+}
+type Layout = Map<number, { x: number; y: number }>;
+
+/** Deterministic force-directed layout (d3-force seeds positions on a phyllotaxis spiral). */
+function computeLayout(net: NetworkDoc): Layout {
+  const nodes: Node[] = net.buses.map((b) => ({ id: b.id }));
+  const ids = new Set(nodes.map((n) => n.id));
+  const seen = new Set<string>();
+  const links = net.branches
+    .filter((b) => ids.has(b.from) && ids.has(b.to) && b.from !== b.to)
+    .filter((b) => {
+      const k = b.from < b.to ? `${b.from}-${b.to}` : `${b.to}-${b.from}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .map((b) => ({ source: b.from, target: b.to, transformer: b.kind === "transformer" }));
+  const n = nodes.length;
+  const sim = forceSimulation(nodes)
+    .force(
+      "link",
+      forceLink<Node, { source: number; target: number; transformer: boolean }>(links)
+        .id((d) => d.id)
+        .distance((l) => (l.transformer ? 10 : 22))
+        .strength(0.9),
+    )
+    .force("charge", forceManyBody().strength(n > 1000 ? -18 : -60).theta(0.9).distanceMax(400))
+    .force("x", forceX(0).strength(0.02))
+    .force("y", forceY(0).strength(0.02))
+    .force("center", forceCenter(0, 0))
+    .stop();
+  const ticks = n > 1500 ? 160 : n > 300 ? 260 : 400;
+  for (let i = 0; i < ticks; i++) sim.tick();
+  return new Map(nodes.map((d) => [d.id, { x: d.x ?? 0, y: d.y ?? 0 }]));
+}
+
+/* ───────────── colour scales ───────────── */
+
+function lerp(a: number[], b: number[], t: number) {
+  return a.map((v, i) => Math.round(v + (b[i] - v) * t));
+}
+const RED = [179, 38, 30];
+const GREY = [150, 150, 142];
+const BLUE = [13, 94, 166];
+function voltageColor(vm: number, lo = 0.94, hi = 1.06): string {
+  if (!Number.isFinite(vm)) return "#c9c9c1";
+  if (vm < 1) return `rgb(${lerp(GREY, RED, Math.min(1, (1 - vm) / (1 - lo))).join(",")})`;
+  return `rgb(${lerp(GREY, BLUE, Math.min(1, (vm - 1) / (hi - 1))).join(",")})`;
+}
+function deltaColor(d: number, span = 0.03): string {
+  if (!Number.isFinite(d)) return "#c9c9c1";
+  const t = Math.min(1, Math.abs(d) / span);
+  return `rgb(${lerp(GREY, d < 0 ? RED : BLUE, t).join(",")})`;
+}
+function loadingStyle(pct: number | null | undefined, inService: boolean): { color: string; width: number; dash?: number[] } {
+  if (!inService) return { color: "#b9b9b2", width: 1, dash: [3, 3] };
+  if (pct === null || pct === undefined) return { color: "#c4c4bc", width: 1 };
+  if (pct > 100) return { color: "#b3261e", width: 3 };
+  if (pct > 90) return { color: "#d9772b", width: 2.2 };
+  if (pct > 70) return { color: "#c9a227", width: 1.6 };
+  return { color: "#a9a9a1", width: 1.1 };
+}
+
+type ColorMode = "voltage" | "delta" | "kind";
+type Selection = { type: "bus"; id: number } | { type: "branch"; index: number } | null;
+
+/* ───────────── network canvas ───────────── */
+
+function NetworkCanvas({
+  net,
+  layout,
+  result,
+  baseline,
+  colorMode,
+  selection,
+  onSelect,
+}: {
+  net: NetworkDoc;
+  layout: Layout;
+  result: PowerFlowResult | null;
+  baseline: PowerFlowResult | null;
+  colorMode: ColorMode;
+  selection: Selection;
+  onSelect: (s: Selection) => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
+  const [hover, setHover] = useState<string | null>(null);
+  const fitted = useRef<Layout | null>(null);
+  const zoomRef = useRef<ReturnType<typeof d3zoom<HTMLCanvasElement, unknown>> | null>(null);
+
+  const busRes = useMemo(() => new Map((result?.buses ?? []).map((b) => [b.id, b])), [result]);
+  const baseRes = useMemo(() => new Map((baseline?.buses ?? []).map((b) => [b.id, b])), [baseline]);
+  const genBuses = useMemo(() => new Set(net.generators.filter((g) => g.in_service !== false).map((g) => g.bus)), [net]);
+  const loadBuses = useMemo(() => new Set(net.loads.filter((l) => l.in_service !== false && l.p_mw > 0).map((l) => l.bus)), [net]);
+
+  // zoom/pan behaviour
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const z = d3zoom<HTMLCanvasElement, unknown>()
+      .scaleExtent([0.05, 40])
+      .on("zoom", (e) => setTransform(e.transform));
+    zoomRef.current = z;
+    select(el).call(z).on("dblclick.zoom", null);
+    return () => {
+      select(el).on(".zoom", null);
+    };
+  }, []);
+
+  // fit to view when the layout changes
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el || !zoomRef.current || fitted.current === layout) return;
+    fitted.current = layout;
+    const xs = [...layout.values()].map((p) => p.x);
+    const ys = [...layout.values()].map((p) => p.y);
+    if (!xs.length) return;
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const w = el.clientWidth;
+    const h = el.clientHeight;
+    const k = Math.min(w / (x1 - x0 + 60), h / (y1 - y0 + 60), 6);
+    const t = zoomIdentity.translate(w / 2 - (k * (x0 + x1)) / 2, h / 2 - (k * (y0 + y1)) / 2).scale(k);
+    select(el).call(zoomRef.current.transform, t);
+  }, [layout]);
+
+  const draw = useCallback(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = el.clientWidth;
+    const h = el.clientHeight;
+    if (el.width !== w * dpr || el.height !== h * dpr) {
+      el.width = w * dpr;
+      el.height = h * dpr;
+    }
+    const ctx = el.getContext("2d")!;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const { x: tx, y: ty, k } = transform;
+    const P = (id: number) => {
+      const p = layout.get(id);
+      return p ? [p.x * k + tx, p.y * k + ty] : null;
+    };
+    const big = net.buses.length > 800;
+
+    // branches: draw normal first, then stressed on top
+    const order = net.branches.map((b, i) => ({ b, i, r: result?.branches?.[i] }));
+    order.sort((a, z) => (a.r?.loading_percent ?? 0) - (z.r?.loading_percent ?? 0));
+    for (const { b, i, r } of order) {
+      const a = P(b.from);
+      const c = P(b.to);
+      if (!a || !c) continue;
+      const st = loadingStyle(r?.loading_percent, b.in_service !== false);
+      const sel = selection?.type === "branch" && selection.index === i;
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(c[0], c[1]);
+      ctx.setLineDash(st.dash ?? []);
+      ctx.strokeStyle = sel ? "#1b1d1f" : st.color;
+      ctx.lineWidth = sel ? st.width + 2 : big ? Math.max(0.6, st.width * 0.7) : st.width;
+      ctx.stroke();
+      if (b.kind === "transformer" && k > 1.4 && !big) {
+        const mx = (a[0] + c[0]) / 2;
+        const my = (a[1] + c[1]) / 2;
+        ctx.setLineDash([]);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = sel ? "#1b1d1f" : st.color;
+        ctx.beginPath();
+        ctx.arc(mx - 2, my, 3, 0, 2 * Math.PI);
+        ctx.arc(mx + 2, my, 3, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+
+    // buses
+    const r0 = big ? Math.max(1.6, Math.min(5, 1.4 * Math.sqrt(k))) : Math.max(3, Math.min(9, 3.2 * Math.sqrt(k)));
+    for (const bus of net.buses) {
+      const p = P(bus.id);
+      if (!p || p[0] < -20 || p[1] < -20 || p[0] > w + 20 || p[1] > h + 20) continue;
+      const res = busRes.get(bus.id);
+      let fill = "#c9c9c1";
+      if (colorMode === "voltage" && res) fill = voltageColor(res.vm_pu, bus.vm_min_pu ?? 0.94, bus.vm_max_pu ?? 1.06);
+      if (colorMode === "delta" && res) {
+        const base = baseRes.get(bus.id);
+        fill = base ? deltaColor(res.vm_pu - base.vm_pu) : "#c9c9c1";
+      }
+      if (colorMode === "kind") fill = bus.kind === "slack" ? "#1b1d1f" : genBuses.has(bus.id) ? "#0d5ea6" : loadBuses.has(bus.id) ? "#d9853b" : "#a9a9a1";
+      const violated = res && ((bus.vm_min_pu != null && res.vm_pu < bus.vm_min_pu - 1e-9) || (bus.vm_max_pu != null && res.vm_pu > bus.vm_max_pu + 1e-9));
+      const sel = selection?.type === "bus" && selection.id === bus.id;
+      const r = bus.kind === "slack" ? r0 * 1.3 : r0;
+      ctx.beginPath();
+      if (genBuses.has(bus.id) || bus.kind === "slack") ctx.rect(p[0] - r, p[1] - r, 2 * r, 2 * r);
+      else ctx.arc(p[0], p[1], r, 0, 2 * Math.PI);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = sel ? 2.4 : violated ? 1.8 : 0.8;
+      ctx.strokeStyle = sel ? "#1b1d1f" : violated ? "#b3261e" : "#ffffff";
+      ctx.stroke();
+      if (!big && k > 2.2) {
+        ctx.fillStyle = "#4d5156";
+        ctx.font = "10px IBM Plex Mono";
+        ctx.fillText(String(bus.id), p[0] + r + 2, p[1] - r - 1);
+      }
+    }
+  }, [net, layout, result, baseRes, busRes, colorMode, selection, transform, genBuses, loadBuses]);
+
+  useEffect(() => {
+    draw();
+    const ro = new ResizeObserver(draw);
+    if (canvas.current) ro.observe(canvas.current);
+    return () => ro.disconnect();
+  }, [draw]);
+
+  const pick = useCallback(
+    (cx: number, cy: number): Selection => {
+      const { x: tx, y: ty, k } = transform;
+      const x = (cx - tx) / k;
+      const y = (cy - ty) / k;
+      let best: Selection = null;
+      let bestD = (8 / k) ** 2;
+      for (const b of net.buses) {
+        const p = layout.get(b.id);
+        if (!p) continue;
+        const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = { type: "bus", id: b.id };
+        }
+      }
+      if (best) return best;
+      bestD = (5 / k) ** 2;
+      net.branches.forEach((br, i) => {
+        const a = layout.get(br.from);
+        const c = layout.get(br.to);
+        if (!a || !c) return;
+        const dx = c.x - a.x;
+        const dy = c.y - a.y;
+        const len = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / len));
+        const d = (a.x + t * dx - x) ** 2 + (a.y + t * dy - y) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = { type: "branch", index: i };
+        }
+      });
+      return best;
+    },
+    [net, layout, transform],
+  );
+
+  const describe = (s: Selection): string | null => {
+    if (!s) return null;
+    if (s.type === "bus") {
+      const r = busRes.get(s.id);
+      return `Bus ${s.id}${r ? ` · ${r.vm_pu.toFixed(4)} pu ∠ ${r.va_deg.toFixed(2)}°` : ""}`;
+    }
+    const b = net.branches[s.index];
+    const r = result?.branches?.[s.index];
+    return `Branch ${s.index + 1} (${b.from}–${b.to})${r ? ` · ${fmt(r.p_from_mw, 1)} MW${r.loading_percent != null ? ` · ${fmt(r.loading_percent, 0)}%` : ""}` : ""}`;
+  };
+
+  return (
+    <>
+      <canvas
+        ref={canvas}
+        role="img"
+        aria-label={`Network diagram with ${net.buses.length} buses and ${net.branches.length} branches. Use the tables in the inspector for an accessible view.`}
+        style={{ cursor: hover ? "pointer" : "grab" }}
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          onSelect(pick(e.clientX - rect.left, e.clientY - rect.top));
+        }}
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          setHover(describe(pick(e.clientX - rect.left, e.clientY - rect.top)));
+        }}
+        onMouseLeave={() => setHover(null)}
+      />
+      {hover && (
+        <div className="canvas-overlay mono" style={{ top: 10, bottom: "auto", left: 12 }}>
+          {hover}
+        </div>
+      )}
+      <div className="canvas-overlay">
+        <Legend mode={colorMode} />
+        <div style={{ marginTop: 4 }}>
+          Scroll to zoom · drag to pan · click to select · <button className="ghost" style={{ padding: "0 4px", fontSize: 11 }} onClick={() => { fitted.current = null; setTransform(zoomIdentity); setTimeout(() => { fitted.current = null; }, 0); }}>fit</button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Legend({ mode }: { mode: ColorMode }) {
+  const grad =
+    mode === "voltage"
+      ? "linear-gradient(90deg, rgb(179,38,30), rgb(150,150,142), rgb(13,94,166))"
+      : "linear-gradient(90deg, rgb(179,38,30), rgb(150,150,142), rgb(13,94,166))";
+  return (
+    <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+      {mode === "kind" ? (
+        <span>
+          <Sw c="#1b1d1f" sq /> slack <Sw c="#0d5ea6" sq /> generator <Sw c="#d9853b" /> load <Sw c="#a9a9a1" /> other
+        </span>
+      ) : (
+        <span className="legend-scale">
+          <span className="mono">{mode === "voltage" ? "0.94" : "−0.03"}</span>
+          <span className="bar" style={{ background: grad }} />
+          <span className="mono">{mode === "voltage" ? "1.06 pu" : "+0.03 pu ΔV"}</span>
+        </span>
+      )}
+      <span>
+        loading <Ln c="#a9a9a1" /> &lt;70% <Ln c="#c9a227" /> 70–90 <Ln c="#d9772b" /> 90–100 <Ln c="#b3261e" w={3} /> &gt;100% <Ln c="#b9b9b2" dash /> out
+      </span>
+    </div>
+  );
+}
+const Sw = ({ c, sq }: { c: string; sq?: boolean }) => (
+  <span style={{ display: "inline-block", width: 8, height: 8, background: c, borderRadius: sq ? 0 : "50%", margin: "0 3px 0 6px", verticalAlign: "middle" }} />
+);
+const Ln = ({ c, w = 2, dash }: { c: string; w?: number; dash?: boolean }) => (
+  <span style={{ display: "inline-block", width: 14, height: 0, borderTop: `${w}px ${dash ? "dashed" : "solid"} ${c}`, margin: "0 3px 0 6px", verticalAlign: "middle" }} />
+);
+
+/* ───────────── inspector ───────────── */
+
+function NumField({ value, onCommit, step = 1, label, unit }: { value: number; onCommit: (v: number) => void; step?: number; label: string; unit?: string }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(+value.toFixed(6))), [value]);
+  return (
+    <>
+      <dt>
+        {label}
+        {unit && <span style={{ color: "var(--text-3)" }}> {unit}</span>}
+      </dt>
+      <dd>
+        <input
+          type="number"
+          step={step}
+          value={text}
+          aria-label={label}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => {
+            const v = Number(text);
+            if (Number.isFinite(v) && v !== value) onCommit(v);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          }}
+        />
+      </dd>
+    </>
+  );
+}
+
+function Prop({ k, v, cls }: { k: string; v: React.ReactNode; cls?: string }) {
+  return (
+    <>
+      <dt>{k}</dt>
+      <dd className={cls} style={cls === "bad" ? { color: "var(--bad)" } : undefined}>
+        {v}
+      </dd>
+    </>
+  );
+}
+
+function BusInspector({ net, id, result, baseline, edit }: { net: NetworkDoc; id: number; result: PowerFlowResult | null; baseline: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void }) {
+  const bus = net.buses.find((b) => b.id === id);
+  if (!bus) return null;
+  const r = result?.buses?.find((b) => b.id === id);
+  const base = baseline?.buses?.find((b) => b.id === id);
+  const loads = net.loads.map((l, i) => ({ l, i })).filter(({ l }) => l.bus === id);
+  const gens = net.generators.map((g, i) => ({ g, i })).filter(({ g }) => g.bus === id);
+  const genRes = result?.generators ?? [];
+  const lowHigh = r && ((bus.vm_min_pu != null && r.vm_pu < bus.vm_min_pu) || (bus.vm_max_pu != null && r.vm_pu > bus.vm_max_pu));
+  return (
+    <>
+      <section>
+        <h3>Bus {bus.id}{bus.name ? ` · ${bus.name}` : ""}</h3>
+        <dl className="props">
+          <Prop k="Type" v={bus.kind.toUpperCase()} />
+          <Prop k="Base voltage" v={`${fmt(bus.base_kv, 1)} kV`} />
+          <Prop k="Limits" v={`${fmt(bus.vm_min_pu ?? NaN, 3)} – ${fmt(bus.vm_max_pu ?? NaN, 3)} pu`} />
+          {r && (
+            <>
+              <Prop k="Voltage" v={`${r.vm_pu.toFixed(5)} pu`} cls={lowHigh ? "bad" : undefined} />
+              <Prop k="Angle" v={`${r.va_deg.toFixed(3)}°`} />
+              <Prop k="P injection" v={`${fmt(r.p_injection_mw, 2)} MW`} />
+              <Prop k="Q injection" v={`${fmt(r.q_injection_mvar, 2)} MVAr`} />
+              {base && <Prop k="ΔV vs baseline" v={`${(r.vm_pu - base.vm_pu >= 0 ? "+" : "") + (r.vm_pu - base.vm_pu).toFixed(5)} pu`} />}
+            </>
+          )}
+        </dl>
+      </section>
+      {loads.map(({ l, i }) => (
+        <section key={`l${i}`}>
+          <h3>Load {i + 1}</h3>
+          <dl className="props">
+            <NumField label="P" unit="MW" value={l.p_mw} onCommit={(v) => edit((n) => void (n.loads[i].p_mw = v))} />
+            <NumField label="Q" unit="MVAr" value={l.q_mvar ?? 0} onCommit={(v) => edit((n) => void (n.loads[i].q_mvar = v))} />
+            <dt>In service</dt>
+            <dd>
+              <input type="checkbox" checked={l.in_service !== false} onChange={(e) => edit((n) => void (n.loads[i].in_service = e.target.checked))} />
+            </dd>
+          </dl>
+        </section>
+      ))}
+      {gens.map(({ g, i }) => {
+        const gr = genRes.find((x) => x.index === i + 1);
+        return (
+          <section key={`g${i}`}>
+            <h3>Generator {i + 1}</h3>
+            <dl className="props">
+              <NumField label="P setpoint" unit="MW" value={g.p_mw ?? 0} onCommit={(v) => edit((n) => void (n.generators[i].p_mw = v))} />
+              <NumField label="V setpoint" unit="pu" step={0.005} value={g.vm_setpoint_pu ?? 1} onCommit={(v) => edit((n) => void (n.generators[i].vm_setpoint_pu = v))} />
+              <dt>In service</dt>
+              <dd>
+                <input type="checkbox" checked={g.in_service !== false} onChange={(e) => edit((n) => void (n.generators[i].in_service = e.target.checked))} />
+              </dd>
+              {gr && (
+                <>
+                  <Prop k="P output" v={`${fmt(gr.p_mw, 2)} MW`} />
+                  <Prop k="Q output" v={`${fmt(gr.q_mvar, 2)} MVAr`} cls={(g.q_max_mvar != null && gr.q_mvar > g.q_max_mvar + 1e-4) || (g.q_min_mvar != null && gr.q_mvar < g.q_min_mvar - 1e-4) ? "bad" : undefined} />
+                  <Prop k="Q range" v={`${fmt(g.q_min_mvar ?? NaN, 1)} … ${fmt(g.q_max_mvar ?? NaN, 1)}`} />
+                </>
+              )}
+            </dl>
+          </section>
+        );
+      })}
+      <section>
+        <button
+          onClick={() =>
+            edit((n) => {
+              n.loads.push({ bus: id, p_mw: 10, q_mvar: 0, in_service: true });
+            })
+          }
+        >
+          Add load
+        </button>{" "}
+        <button
+          onClick={() =>
+            edit((n) => {
+              n.generators.push({ bus: id, p_mw: 50, q_mvar: 0, vm_setpoint_pu: 1, q_min_mvar: -50, q_max_mvar: 50, in_service: true });
+              if (n.buses.find((b) => b.id === id)?.kind === "pq") n.buses.find((b) => b.id === id)!.kind = "pv";
+            })
+          }
+        >
+          Add generator
+        </button>
+      </section>
+    </>
+  );
+}
+
+function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index: number; result: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void }) {
+  const b = net.branches[index];
+  if (!b) return null;
+  const r = result?.branches?.[index];
+  return (
+    <section>
+      <h3>
+        Branch {index + 1} · {b.kind === "transformer" ? "transformer" : "line"} {b.from} → {b.to}
+      </h3>
+      <dl className="props">
+        <dt>In service</dt>
+        <dd>
+          <input type="checkbox" checked={b.in_service !== false} onChange={(e) => edit((n) => void (n.branches[index].in_service = e.target.checked))} />
+        </dd>
+        <NumField label="R" unit="pu" step={0.001} value={b.r_pu} onCommit={(v) => edit((n) => void (n.branches[index].r_pu = v))} />
+        <NumField label="X" unit="pu" step={0.001} value={b.x_pu} onCommit={(v) => edit((n) => void (n.branches[index].x_pu = v))} />
+        <Prop k="B" v={`${fmt(b.b_pu ?? 0, 4)} pu`} />
+        {b.kind === "transformer" && <NumField label="Tap ratio" step={0.005} value={b.tap_ratio ?? 1} onCommit={(v) => edit((n) => void (n.branches[index].tap_ratio = v))} />}
+        <NumField label="Rating A" unit="MVA" value={b.rate_a_mva ?? 0} onCommit={(v) => edit((n) => void (n.branches[index].rate_a_mva = v > 0 ? v : null))} />
+        {r && (
+          <>
+            <Prop k="P from → to" v={`${fmt(r.p_from_mw, 2)} MW`} />
+            <Prop k="Q from" v={`${fmt(r.q_from_mvar, 2)} MVAr`} />
+            <Prop k="Losses" v={`${fmt(r.p_loss_mw, 3)} MW`} />
+            <Prop k="Loading" v={r.loading_percent == null ? "no rating" : `${fmt(r.loading_percent, 1)} %`} cls={(r.loading_percent ?? 0) > 100 ? "bad" : undefined} />
+          </>
+        )}
+      </dl>
+    </section>
+  );
+}
+
+/* ───────────── main view ───────────── */
+
+const clone = (n: NetworkDoc): NetworkDoc => structuredClone(n);
+
+export function GridWorkbenchView() {
+  const [cases, setCases] = useState<CaseInfo[]>([]);
+  const [caseId, setCaseId] = useState("pglib_case118_ieee");
+  const [original, setOriginal] = useState<NetworkDoc | null>(null);
+  const [net, setNet] = useState<NetworkDoc | null>(null);
+  const [layout, setLayout] = useState<Layout>(new Map());
+  const [result, setResult] = useState<PowerFlowResult | null>(null);
+  const [baseline, setBaseline] = useState<PowerFlowResult | null>(null);
+  const [method, setMethod] = useState<"ac" | "dc">("ac");
+  const [colorMode, setColorMode] = useState<ColorMode>("voltage");
+  const [selection, setSelection] = useState<Selection>(null);
+  const [tab, setTab] = useState<"inspect" | "buses" | "branches" | "run">("inspect");
+  const [solveInfo, setSolveInfo] = useState<{ ms: number; where: EngineLocation } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [edits, setEdits] = useState(0);
+  const [loadScale, setLoadScale] = useState(1);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    fetch("/cases/index.json")
+      .then((r) => r.json())
+      .then((d) => setCases(d.cases))
+      .catch((e) => setError(`case index: ${e.message}`));
+  }, []);
+
+  const loadNetwork = useCallback((doc: NetworkDoc) => {
+    setOriginal(doc);
+    setNet(clone(doc));
+    setLayout(computeLayout(doc));
+    setSelection(null);
+    setBaseline(null);
+    setResult(null);
+    setEdits(0);
+    setLoadScale(1);
+  }, []);
+
+  useEffect(() => {
+    if (!caseId.startsWith("upload:"))
+      fetch(`/cases/${caseId}.json`)
+        .then((r) => r.json())
+        .then(loadNetwork)
+        .catch((e) => setError(`case ${caseId}: ${e.message}`));
+  }, [caseId, loadNetwork]);
+
+  /** Effective network = edited network with load scaling applied. */
+  const effective = useMemo(() => {
+    if (!net) return null;
+    if (loadScale === 1) return net;
+    const n = clone(net);
+    for (const l of n.loads) {
+      l.p_mw *= loadScale;
+      if (l.q_mvar !== undefined) l.q_mvar *= loadScale;
+    }
+    return n;
+  }, [net, loadScale]);
+
+  // Solve whenever the effective network or method changes (debounced).
+  useEffect(() => {
+    if (!effective) return;
+    let cancelled = false;
+    setBusy(true);
+    const t = setTimeout(() => {
+      solve({ network: effective, method })
+        .then(({ result, ms, where }) => {
+          if (cancelled) return;
+          setResult(result);
+          setSolveInfo({ ms, where });
+          setError(null);
+          setBaseline((b) => b ?? (result.status === "converged" ? result : null));
+        })
+        .catch((e) => !cancelled && setError(e.message))
+        .finally(() => !cancelled && setBusy(false));
+    }, 60);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [effective, method]);
+
+  const edit = useCallback((f: (n: NetworkDoc) => void) => {
+    setNet((n) => {
+      if (!n) return n;
+      const c = clone(n);
+      f(c);
+      return c;
+    });
+    setEdits((e) => e + 1);
+  }, []);
+
+  const onUpload = async (file: File) => {
+    try {
+      const text = await file.text();
+      let doc: NetworkDoc;
+      if (file.name.endsWith(".m")) doc = await importMatpower(text, file.name.replace(/\.m$/, ""));
+      else {
+        doc = JSON.parse(text);
+        if (doc.format !== "openflux.network") throw new Error("expected an openflux.network JSON document or a MATPOWER .m file");
+      }
+      setCaseId(`upload:${file.name}`);
+      loadNetwork(doc);
+    } catch (e) {
+      setError(`import ${file.name}: ${(e as Error).message}`);
+    }
+  };
+
+  const s = result?.summary;
+  const info = cases.find((c) => c.id === caseId);
+  const overloaded = (result?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > 100);
+  const vViol = (result?.buses ?? []).filter((b) => {
+    const bus = net?.buses.find((x) => x.id === b.id);
+    return bus && ((bus.vm_min_pu != null && b.vm_pu < bus.vm_min_pu - 1e-9) || (bus.vm_max_pu != null && b.vm_pu > bus.vm_max_pu + 1e-9));
+  });
+
+  const exportExperiment = () => {
+    if (!net || !result) return;
+    download(`${net.name ?? "network"}-experiment.json`, {
+      format: "openflux.experiment/v0",
+      created_at: new Date().toISOString(),
+      description: `Power flow on ${net.name ?? caseId} with ${edits} edit(s), load scale ${loadScale}`,
+      case: info ? { id: info.id, source: info.source, license: info.license } : { id: caseId },
+      request: { network: effective, method },
+      result,
+    });
+  };
+
+  const convOption = useMemo(
+    () =>
+      result?.convergence && {
+        grid: { left: 52, right: 10, top: 10, bottom: 26 },
+        tooltip: { trigger: "axis" },
+        xAxis: { type: "category", data: result.convergence.mismatch_history_pu.map((_, i) => i), name: "iteration", nameLocation: "middle", nameGap: 20 },
+        yAxis: { type: "log", name: "‖F‖∞ pu", axisLabel: { formatter: (v: number) => v.toExponential(0) } },
+        series: [
+          { type: "line", symbol: "circle", symbolSize: 5, data: result.convergence.mismatch_history_pu, color: "#0d5ea6",
+            markLine: { symbol: "none", silent: true, label: { formatter: "tolerance", fontSize: 10 }, lineStyle: { color: "#2d7a4a", type: "dashed" }, data: [{ yAxis: result.convergence.tolerance_pu }] } },
+        ],
+      },
+    [result],
+  );
+
+  return (
+    <div className="workbench-page">
+      <div className="toolbar" style={{ borderTop: 0, gap: 12 }}>
+        <div className="tool-group">
+          <label htmlFor="case">Network</label>
+          <select id="case" value={caseId} onChange={(e) => setCaseId(e.target.value)} style={{ maxWidth: 250 }}>
+            {caseId.startsWith("upload:") && <option value={caseId}>{caseId.slice(7)} (imported)</option>}
+            {cases.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.description ?? c.name} · {c.buses} buses
+              </option>
+            ))}
+          </select>
+          <button onClick={() => fileInput.current?.click()} title="Import a MATPOWER .m case or an openflux.network JSON file. Files stay in your browser.">
+            Import…
+          </button>
+          <input ref={fileInput} type="file" accept=".m,.json" hidden onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
+        </div>
+        <div className="sep" />
+        <div className="tool-group">
+          <label>Method</label>
+          <div className="segmented" role="group" aria-label="Power-flow method">
+            <button aria-pressed={method === "ac"} onClick={() => setMethod("ac")}>AC</button>
+            <button aria-pressed={method === "dc"} onClick={() => setMethod("dc")}>DC</button>
+          </div>
+        </div>
+        <div className="tool-group">
+          <label>Colour</label>
+          <div className="segmented" role="group" aria-label="Bus colouring">
+            <button aria-pressed={colorMode === "voltage"} onClick={() => setColorMode("voltage")}>Voltage</button>
+            <button aria-pressed={colorMode === "delta"} onClick={() => setColorMode("delta")} title="Voltage change against the baseline">ΔV</button>
+            <button aria-pressed={colorMode === "kind"} onClick={() => setColorMode("kind")}>Type</button>
+          </div>
+        </div>
+        <div className="tool-group">
+          <label htmlFor="scale">Load</label>
+          <input id="scale" type="range" min={0.5} max={1.6} step={0.01} value={loadScale} onChange={(e) => setLoadScale(Number(e.target.value))} style={{ width: 90 }} />
+          <span className="mono" style={{ width: 44 }}>{(loadScale * 100).toFixed(0)}%</span>
+        </div>
+        <div className="tool-group" style={{ marginLeft: "auto" }}>
+          <button onClick={() => result?.status === "converged" && setBaseline(result)} disabled={result?.status !== "converged"} title="Use the current result as the comparison baseline">
+            Set baseline
+          </button>
+          <button onClick={() => original && loadNetwork(original)} disabled={!edits && loadScale === 1}>
+            Reset
+          </button>
+          <button onClick={exportExperiment} disabled={!result} title="Download network, solver settings, engine version and results as one reproducible JSON file">
+            Export
+          </button>
+        </div>
+      </div>
+      <div className="workbench">
+        <div className="canvas-area">
+          {busy && <div className="loading-bar" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 }} />}
+          {net && layout.size > 0 ? (
+            <NetworkCanvas net={net} layout={layout} result={result} baseline={baseline} colorMode={colorMode} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
+          ) : (
+            <div className="placeholder" style={{ height: "100%" }}>Loading network…</div>
+          )}
+        </div>
+        <aside className="inspector" aria-label="Inspector">
+          <section style={{ paddingBottom: 8 }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+              <strong style={{ fontSize: 14 }}>{net?.name ?? "—"}</strong>
+              {result && (
+                <span className="status" style={{ color: result.status === "converged" ? "var(--ok)" : "var(--bad)", marginLeft: "auto" }}>
+                  {result.status.replace("_", " ")}
+                </span>
+              )}
+            </div>
+            {info && <div style={{ color: "var(--text-3)", fontSize: 11, marginTop: 2 }}>{info.source} · {info.license}</div>}
+            {info?.tags.includes("pglib") && (
+              <div style={{ color: "var(--text-3)", fontSize: 11, marginTop: 2 }}>
+                PGLib cases are optimal-power-flow benchmarks; the stored dispatch is not an OPF solution, so overloads at base case are expected.
+              </div>
+            )}
+            {solveInfo && result?.convergence && (
+              <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }} className="mono">
+                {result.convergence.iterations} it · ‖F‖ {result.convergence.max_mismatch_pu.toExponential(1)} · {solveInfo.ms.toFixed(1)} ms in {solveInfo.where === "browser" ? "browser (WASM)" : "server"}
+              </div>
+            )}
+            {error && <div className="notice bad" style={{ marginTop: 6 }}>{error}</div>}
+            {result && result.status !== "converged" && result.error && <div className="notice bad" style={{ marginTop: 6 }}>{String(result.error.message)}</div>}
+            {s && (
+              <div className="readings" style={{ gap: "2px 18px" }}>
+                <div className="reading"><span className="k">Load</span><span className="v">{fmt(s.load_mw, 0)}<small>MW</small></span></div>
+                <div className="reading"><span className="k">Losses</span><span className="v">{fmt(s.branch_losses_mw, 1)}<small>MW</small></span></div>
+                <div className="reading"><span className="k">V min</span><span className="v" style={{ color: vViol.length ? "var(--bad)" : undefined }}>{fmt(s.vm_min_pu, 3)}</span></div>
+                <div className="reading"><span className="k">Overloads</span><span className="v" style={{ color: overloaded.length ? "var(--bad)" : undefined }}>{overloaded.length}</span></div>
+              </div>
+            )}
+            {(edits > 0 || loadScale !== 1) && <div style={{ fontSize: 11, color: "var(--warn)", marginTop: 4 }}>Modified: {edits} edit(s){loadScale !== 1 ? `, loads × ${loadScale.toFixed(2)}` : ""}</div>}
+          </section>
+          <div className="segmented" role="tablist" style={{ margin: "8px 14px", alignSelf: "flex-start" }}>
+            {(["inspect", "buses", "branches", "run"] as const).map((t) => (
+              <button key={t} role="tab" aria-selected={tab === t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+                {t === "inspect" ? "Selection" : t === "buses" ? "Buses" : t === "branches" ? "Branches" : "Solver"}
+              </button>
+            ))}
+          </div>
+          {tab === "inspect" && net && (
+            <>
+              {!selection && (
+                <section>
+                  <p style={{ color: "var(--text-2)", margin: 0 }}>
+                    Click a bus or branch to inspect and edit it. Every change is re-solved immediately by the Rust engine running in your browser.
+                    Try switching a heavily loaded branch out of service, or raising the load slider until the Newton iteration fails.
+                  </p>
+                  {overloaded.length > 0 && (
+                    <>
+                      <h3 style={{ marginTop: 12 }}>Overloaded branches</h3>
+                      {overloaded.slice(0, 12).map((b) => (
+                        <button key={b.index} className="ghost" style={{ display: "block" }} onClick={() => setSelection({ type: "branch", index: b.index - 1 })}>
+                          {b.from}–{b.to}: <span style={{ color: "var(--bad)" }}>{fmt(b.loading_percent, 0)}%</span>
+                        </button>
+                      ))}
+                    </>
+                  )}
+                  {vViol.length > 0 && (
+                    <>
+                      <h3 style={{ marginTop: 12 }}>Voltage violations</h3>
+                      {vViol.slice(0, 12).map((b) => (
+                        <button key={b.id} className="ghost" style={{ display: "block" }} onClick={() => setSelection({ type: "bus", id: b.id })}>
+                          bus {b.id}: <span style={{ color: "var(--bad)" }}>{b.vm_pu.toFixed(4)} pu</span>
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </section>
+              )}
+              {selection?.type === "bus" && <BusInspector net={net} id={selection.id} result={result} baseline={baseline} edit={edit} />}
+              {selection?.type === "branch" && <BranchInspector net={net} index={selection.index} result={result} edit={edit} />}
+            </>
+          )}
+          {tab === "buses" && result?.buses && (
+            <section>
+              <DataTable<BusResult>
+                rows={result.buses}
+                rowKey={(r) => String(r.id)}
+                filterPlaceholder="Filter buses"
+                maxHeight={9999}
+                selectedKey={selection?.type === "bus" ? String(selection.id) : null}
+                onRowClick={(r) => setSelection({ type: "bus", id: r.id })}
+                columns={[
+                  { key: "id", label: "Bus", value: (r) => r.id, align: "r" },
+                  { key: "kind", label: "Type", value: (r) => r.kind },
+                  { key: "vm", label: "V pu", value: (r) => r.vm_pu, align: "r", format: (v) => (v as number).toFixed(4), className: (r) => (vViol.includes(r) ? "bad" : undefined) },
+                  { key: "va", label: "θ °", value: (r) => r.va_deg, align: "r", format: (v) => (v as number).toFixed(2) },
+                  { key: "p", label: "P MW", value: (r) => r.p_injection_mw, align: "r", format: (v) => fmt(v as number, 1) },
+                ]}
+              />
+            </section>
+          )}
+          {tab === "branches" && result?.branches && (
+            <section>
+              <DataTable<BranchResult>
+                rows={result.branches}
+                rowKey={(r) => String(r.index)}
+                filterPlaceholder="Filter branches"
+                initialSort={{ key: "load", dir: "desc" }}
+                maxHeight={9999}
+                selectedKey={selection?.type === "branch" ? String(selection.index + 1) : null}
+                onRowClick={(r) => setSelection({ type: "branch", index: r.index - 1 })}
+                columns={[
+                  { key: "idx", label: "#", value: (r) => r.index, align: "r" },
+                  { key: "ft", label: "From–to", value: (r) => `${r.from}–${r.to}` },
+                  { key: "p", label: "P MW", value: (r) => r.p_from_mw, align: "r", format: (v) => fmt(v as number, 1) },
+                  { key: "load", label: "Load %", value: (r) => r.loading_percent, align: "r", format: (v) => fmt(v as number | null, 0), className: (r) => ((r.loading_percent ?? 0) > 100 ? "bad" : (r.loading_percent ?? 0) > 90 ? "warn" : undefined) },
+                ]}
+              />
+            </section>
+          )}
+          {tab === "run" && (
+            <section>
+              <h3>Convergence</h3>
+              {convOption ? <Chart option={convOption} height={180} ariaLabel="Newton–Raphson mismatch per iteration" /> : <p style={{ color: "var(--text-3)" }}>DC power flow is a single linear solve.</p>}
+              <h3 style={{ marginTop: 12 }}>Reproducibility record</h3>
+              <pre className="mono" style={{ fontSize: 11, whiteSpace: "pre-wrap", margin: 0, color: "var(--text-2)" }}>{JSON.stringify(result?.reproducibility ?? {}, null, 1)}</pre>
+              {(result?.notices?.length ?? 0) > 0 && (
+                <>
+                  <h3 style={{ marginTop: 12 }}>Notices ({result!.notices!.length})</h3>
+                  <ul style={{ paddingLeft: 16, margin: 0, fontSize: 12, color: "var(--text-2)" }}>
+                    {result!.notices!.slice(0, 30).map((n, i) => <li key={i}>{n.message}</li>)}
+                  </ul>
+                </>
+              )}
+              {(result?.validation?.length ?? 0) > 0 && (
+                <>
+                  <h3 style={{ marginTop: 12 }}>Model warnings</h3>
+                  <ul style={{ paddingLeft: 16, margin: 0, fontSize: 12, color: "var(--text-2)" }}>
+                    {result!.validation!.slice(0, 30).map((n, i) => <li key={i}>{n.message}</li>)}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
