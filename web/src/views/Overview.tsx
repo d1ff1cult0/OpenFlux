@@ -1,0 +1,592 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Chart, echarts } from "@/components/Chart";
+import { Figure, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
+import { DataTable, fmt } from "@/components/DataTable";
+import { PageHead } from "@/components/Shell";
+import { RangeControl, lastDays, type DayRange } from "@/components/RangeControl";
+import { useApi } from "@/components/useApi";
+import { TZ_NOTE, pairs, timeTooltip } from "@/components/series";
+import { LUXEMBOURG_ISO, MIX_COUNTRIES, OPEN_PRICE_ZONES, PRODUCTION_TYPES, PUBLIC_POWER_SPECIAL, productionType } from "@/platform/catalog";
+import { carbonIntensity, finite, mixTotals, summarize } from "@/platform/analytics";
+import { resample } from "@/platform/quality";
+import { isWithheld, type Frame, type FrameOrWithheld, type Provenance, type Withheld } from "@/platform/types";
+
+interface LatestZone {
+  code: string;
+  name: string;
+  current?: number | null;
+  day?: { day: string; mean: number; min: number; max: number } | null;
+  provenance?: Provenance[];
+  withheld?: Withheld;
+  error?: string;
+}
+
+/* Lambert azimuthal equal-area projection centred on Europe (10°E, 52°N). */
+const L0 = (10 * Math.PI) / 180;
+const P0 = (52 * Math.PI) / 180;
+const laea = {
+  project([lon, lat]: number[]) {
+    const l = (lon * Math.PI) / 180 - L0;
+    const p = (lat * Math.PI) / 180;
+    const k = Math.sqrt(2 / (1 + Math.sin(P0) * Math.sin(p) + Math.cos(P0) * Math.cos(p) * Math.cos(l)));
+    return [k * Math.cos(p) * Math.sin(l) * 1000, -k * (Math.cos(P0) * Math.sin(p) - Math.sin(P0) * Math.cos(p) * Math.cos(l)) * 1000];
+  },
+  unproject([x0, y0]: number[]) {
+    const x = x0 / 1000;
+    const y = -y0 / 1000;
+    const rho = Math.hypot(x, y);
+    if (rho === 0) return [10, 52];
+    const c = 2 * Math.asin(Math.min(1, rho / 2));
+    const p = Math.asin(Math.cos(c) * Math.sin(P0) + (y * Math.sin(c) * Math.cos(P0)) / rho);
+    const l = L0 + Math.atan2(x * Math.sin(c), rho * Math.cos(P0) * Math.cos(c) - y * Math.sin(P0) * Math.sin(c));
+    return [(l * 180) / Math.PI, (p * 180) / Math.PI];
+  },
+};
+
+/** Hourly means of every series (for readability of multi-day charts). */
+function toHourly(f: Frame): Frame {
+  const series = f.series.map((s) => ({ ...s, values: resample(f.timestamps, s.values, f.resolutionMinutes, 60).values }));
+  return { ...f, timestamps: resample(f.timestamps, f.series[0]?.values ?? [], f.resolutionMinutes, 60).timestamps, resolutionMinutes: 60, series };
+}
+
+const PRICE_COLORS = ["#2f6f9f", "#e9eef2", "#f3e3c3", "#e6b071", "#cf7a45", "#a8442d", "#6e2418"];
+
+function useEuropeMap(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (echarts.getMap("europe")) {
+      setReady(true);
+      return;
+    }
+    fetch("/geo/europe.json")
+      .then((r) => r.json())
+      .then((geo) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        echarts.registerMap("europe", geo as any);
+        setReady(true);
+      });
+  }, []);
+  return ready;
+}
+
+function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: string) => void }) {
+  const ready = useEuropeMap();
+  const latest = useApi<{ generatedAt: string; zones: LatestZone[] }>("/api/data/latest-prices");
+  const [metric, setMetric] = useState<"day" | "current">("day");
+
+  const zones = useMemo(() => latest.data?.zones ?? [], [latest.data]);
+  const value = (z: LatestZone) => (metric === "day" ? (z.day?.mean ?? null) : (z.current ?? null));
+  const option = useMemo(() => {
+    const data: { name: string; value: number | null; zone: LatestZone }[] = [];
+    for (const z of zones) {
+      const meta = OPEN_PRICE_ZONES.find((m) => m.code === z.code);
+      if (!meta?.isoNumeric) continue;
+      data.push({ name: meta.isoNumeric, value: value(z), zone: z });
+      if (z.code === "DE-LU") data.push({ name: LUXEMBOURG_ISO, value: value(z), zone: z });
+    }
+    const vals = data.map((d) => d.value).filter((v): v is number => v !== null);
+    const max = vals.length ? Math.ceil(Math.max(...vals) / 50) * 50 : 300;
+    const min = Math.min(0, ...vals);
+    return {
+      tooltip: {
+        trigger: "item",
+        formatter: (p: { data?: { zone: LatestZone; value: number | null }; name: string }) => {
+          if (!p.data) return `<span style="color:#7c8086">No openly licensed price data</span>`;
+          const z = p.data.zone;
+          const note = OPEN_PRICE_ZONES.find((m) => m.code === z.code)?.mapNote;
+          return `<b>${z.name}</b> <span style="color:#7c8086">${z.code}</span><br/>
+            ${metric === "day" ? `Daily mean ${z.day?.day ?? ""}` : "Current interval"}:
+            <span style="font-family:IBM Plex Mono">${fmt(p.data.value, 2)} EUR/MWh</span>
+            ${z.day ? `<br/><span style="color:#7c8086">range ${fmt(z.day.min, 1)} … ${fmt(z.day.max, 1)}</span>` : ""}
+            ${note ? `<br/><i style="color:#7c8086">${note}</i>` : ""}`;
+        },
+      },
+      visualMap: {
+        type: "continuous",
+        min,
+        max,
+        orient: "horizontal",
+        left: 12,
+        bottom: 8,
+        itemWidth: 10,
+        itemHeight: 140,
+        text: [`${max}`, `${min} EUR/MWh`],
+        textStyle: { fontSize: 10, color: "#4d5156", fontFamily: "IBM Plex Mono" },
+        inRange: { color: min < 0 ? PRICE_COLORS : PRICE_COLORS.slice(1) },
+        calculable: false,
+      },
+      series: [
+        {
+          type: "map",
+          map: "europe",
+          nameProperty: "iso",
+          projection: laea,
+          roam: true,
+          scaleLimit: { min: 1, max: 8 },
+          center: [12, 53.5],
+          zoom: 2.15,
+          selectedMode: false,
+          itemStyle: { areaColor: "#ecece7", borderColor: "#ffffff", borderWidth: 0.8 },
+          emphasis: { label: { show: false }, itemStyle: { areaColor: undefined, borderColor: "#1b1d1f", borderWidth: 1.2 } },
+          label: { show: false },
+          data: data.map((d) => ({
+            ...d,
+            itemStyle: d.zone.code === selected ? { borderColor: "#1b1d1f", borderWidth: 1.6 } : undefined,
+          })),
+        },
+      ],
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zones, metric, selected]);
+
+  const onEvent = useMemo(
+    () => ({
+      click: (p: unknown) => {
+        const d = (p as { data?: { zone: LatestZone } }).data;
+        if (d) onSelect(d.zone.code);
+      },
+    }),
+    [onSelect],
+  );
+
+  const ranked = zones.filter((z) => value(z) !== null).sort((a, b) => (value(b) ?? 0) - (value(a) ?? 0));
+  const provenance = zones.flatMap((z) => z.provenance ?? []);
+
+  return (
+    <Figure
+      title="Day-ahead prices across Europe"
+      sub={metric === "day" ? "daily mean of the latest delivery day" : "current market time unit"}
+      loading={latest.loading || !ready}
+      actions={
+        <div className="segmented" role="group" aria-label="Map metric">
+          <button aria-pressed={metric === "day"} onClick={() => setMetric("day")}>
+            Daily mean
+          </button>
+          <button aria-pressed={metric === "current"} onClick={() => setMetric("current")}>
+            Now
+          </button>
+        </div>
+      }
+      foot={
+        <>
+          <SourceLine provenance={provenance.slice(0, 1)} />
+          <span>Grey: no openly licensed day-ahead price. Drag to pan, scroll to zoom, click a zone to inspect it.</span>
+        </>
+      }
+    >
+      {latest.error && <div className="notice bad">Price data unavailable: {latest.error}</div>}
+      <div className="grid" style={{ gridTemplateColumns: "minmax(0,1fr) 230px", gap: 12 }}>
+        {ready ? (
+          <Chart option={option} height={430} ariaLabel="Choropleth map of day-ahead electricity prices by bidding zone" onEvent={onEvent} />
+        ) : (
+          <Placeholder>Loading map…</Placeholder>
+        )}
+        <div className="table-wrap" style={{ maxHeight: 430 }}>
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Zone</th>
+                <th className="r">EUR/MWh</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ranked.map((z) => (
+                <tr key={z.code} aria-selected={z.code === selected} onClick={() => onSelect(z.code)} style={{ cursor: "pointer" }}>
+                  <td title={z.name}>{z.code}</td>
+                  <td className={`r ${(value(z) ?? 0) < 0 ? "bad" : ""}`}>{fmt(value(z), 1)}</td>
+                </tr>
+              ))}
+              {zones
+                .filter((z) => z.error || z.withheld)
+                .map((z) => (
+                  <tr key={z.code}>
+                    <td>{z.code}</td>
+                    <td className="r warn" title={z.error ?? z.withheld?.reason}>
+                      {z.withheld ? "withheld" : "unavailable"}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </Figure>
+  );
+}
+
+function ZonePrice({ zone }: { zone: string }) {
+  const range = lastDays(3, true);
+  const res = useApi<{ frames: Record<string, FrameOrWithheld>; errors: Record<string, string> }>(
+    `/api/data/prices?zones=${zone}&start=${range.start}&end=${range.end}`,
+  );
+  const f = res.data?.frames[zone];
+  const frame = f && !isWithheld(f) ? f : null;
+  const stats = frame ? summarize(frame.series[0].values) : null;
+  const now = Date.now();
+  const option = useMemo(
+    () =>
+      frame && {
+        grid: { left: 48, right: 12, top: 30, bottom: 28 },
+        tooltip: { trigger: "axis", formatter: timeTooltip("EUR/MWh", 2) },
+        xAxis: { type: "time" },
+        yAxis: { type: "value", name: "EUR/MWh", nameLocation: "end", nameGap: 6, nameTextStyle: { align: "left" } },
+        series: [
+          {
+            name: `Day-ahead ${zone}`,
+            type: "line",
+            step: "start",
+            data: pairs(frame, zone),
+            lineStyle: { width: 1.3, color: "#0d5ea6" },
+            markLine: {
+              symbol: "none",
+              silent: true,
+              label: { formatter: "now", color: "#7c8086", fontSize: 10 },
+              lineStyle: { color: "#7c8086", type: "dashed" },
+              data: [{ xAxis: now }, { yAxis: 0, label: { show: false }, lineStyle: { color: "#c9c9c1", type: "solid" } }],
+            },
+          },
+        ],
+      },
+    [frame, zone, now],
+  );
+  const name = OPEN_PRICE_ZONES.find((z) => z.code === zone)?.name ?? zone;
+  return (
+    <Figure
+      title={`${name}: day-ahead price`}
+      sub="yesterday to tomorrow"
+      loading={res.loading}
+      foot={frame ? <><SourceLine provenance={frame.provenance} /><QualityLine frame={frame} /><span>{TZ_NOTE}</span></> : undefined}
+    >
+      {f && isWithheld(f) && <WithheldNotice w={f} />}
+      {res.data?.errors[zone] && <div className="notice bad">{res.data.errors[zone]}</div>}
+      {res.error && <div className="notice bad">{res.error}</div>}
+      {stats && (
+        <div className="readings">
+          <div className="reading"><span className="k">Mean</span><span className="v">{fmt(stats.mean, 1)}<small>EUR/MWh</small></span></div>
+          <div className="reading"><span className="k">Min</span><span className="v">{fmt(stats.min, 1)}</span></div>
+          <div className="reading"><span className="k">Max</span><span className="v">{fmt(stats.max, 1)}</span></div>
+          <div className="reading"><span className="k">Resolution</span><span className="v">{frame?.resolutionMinutes}<small>min</small></span></div>
+        </div>
+      )}
+      {option ? <Chart option={option} height={240} ariaLabel={`Day-ahead price in ${name}`} /> : !res.loading && <Placeholder>No data</Placeholder>}
+    </Figure>
+  );
+}
+
+function MixFigures({ country, range }: { country: string; range: DayRange }) {
+  const mix = useApi<{ frame: FrameOrWithheld }>(`/api/data/mix?country=${country}&start=${range.start}&end=${range.end}`);
+  const flows = useApi<{ frame: FrameOrWithheld }>(`/api/data/flows?country=${country}&start=${range.start}&end=${range.end}`);
+  const mf = mix.data?.frame;
+  const ff = flows.data?.frame;
+  const frame = mf && !isWithheld(mf) ? mf : null;
+  const flowFrame = ff && !isWithheld(ff) ? ff : null;
+  const countryName = MIX_COUNTRIES.find((c) => c.code === country)?.name ?? country;
+
+  const gen = useMemo(() => {
+    if (!frame) return [];
+    const order = PRODUCTION_TYPES.map((p) => p.key);
+    return frame.series
+      .filter((s) => !PUBLIC_POWER_SPECIAL.has(s.key) && finite(s.values).some((v) => v > 0.5))
+      .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  }, [frame]);
+
+  const totals = useMemo(() => (frame ? mixTotals(frame) : []), [frame]);
+  const ci = useMemo(() => (frame ? carbonIntensity(frame) : null), [frame]);
+  const load = frame?.series.find((s) => s.key === "Load");
+  const renShare = totals.reduce((a, t) => a + (t.renewable ? t.share : 0), 0);
+  const ciStats = ci ? summarize(ci.values) : null;
+  const coverage = ci ? summarize(ci.coverage) : null;
+
+  const mixOption = useMemo(
+    () =>
+      frame && {
+        grid: { left: 56, right: 14, top: 36, bottom: 56 },
+        legend: { top: 0, left: 0, type: "scroll" },
+        tooltip: { trigger: "axis", formatter: timeTooltip("MW", 0) },
+        xAxis: { type: "time" },
+        yAxis: { type: "value", name: "MW", nameGap: 6, nameLocation: "end", nameTextStyle: { align: "left" } },
+        dataZoom: [{ type: "inside" }, { type: "slider", height: 16, bottom: 6 }],
+        series: [
+          ...gen.map((s) => ({
+            name: productionType(s.key)?.label ?? s.key,
+            type: "line",
+            stack: "gen",
+            areaStyle: { opacity: 0.92 },
+            lineStyle: { width: 0 },
+            color: productionType(s.key)?.color ?? "#999",
+            data: pairs(frame, s.key).map(([t, v]) => [t, v === null ? null : Math.max(0, v)]),
+          })),
+          ...(load
+            ? [{ name: "Load", type: "line", color: "#1b1d1f", lineStyle: { width: 1.3, type: "solid" }, data: pairs(frame, "Load"), z: 10 }]
+            : []),
+        ],
+      },
+    [frame, gen, load],
+  );
+
+  const ciOption = useMemo(
+    () =>
+      frame &&
+      ci && {
+        grid: { left: 52, right: 14, top: 30, bottom: 28 },
+        tooltip: { trigger: "axis", formatter: timeTooltip("gCO₂eq/kWh", 0) },
+        xAxis: { type: "time" },
+        yAxis: { type: "value", name: "gCO₂eq/kWh", nameGap: 6, nameLocation: "end", nameTextStyle: { align: "left" } },
+        series: [
+          {
+            name: "Estimated intensity of generation",
+            type: "line",
+            color: "#5b5f66",
+            areaStyle: { color: "rgba(91,95,102,0.08)" },
+            data: frame.timestamps.map((t, i) => [t, ci.values[i]]),
+          },
+        ],
+      },
+    [frame, ci],
+  );
+
+  const flowOption = useMemo(() => {
+    if (!flowFrame) return null;
+    const hourly = flowFrame.resolutionMinutes < 60 ? toHourly(flowFrame) : flowFrame;
+    const palette = ["#0d5ea6", "#d9853b", "#2d7a4a", "#7a5195", "#b3261e", "#3b8ea5"];
+    const borders = flowFrame.series.filter((s) => s.key !== "sum");
+    return {
+      grid: { left: 52, right: 14, top: 34, bottom: 28 },
+      legend: { top: 0, left: 0 },
+      tooltip: { trigger: "axis", formatter: timeTooltip("MW", 0) },
+      xAxis: { type: "time" },
+      yAxis: { type: "value", name: "MW (+ import)", nameGap: 6, nameLocation: "end", nameTextStyle: { align: "left" } },
+      series: [
+        ...borders.map((s, i) => ({ name: s.label, type: "line", color: palette[i % palette.length], data: pairs(hourly, s.key) })),
+        {
+          name: "Net",
+          type: "line",
+          color: "#1b1d1f",
+          lineStyle: { width: 1.6 },
+          data: pairs(hourly, "sum"),
+          markLine: { symbol: "none", silent: true, label: { show: false }, lineStyle: { color: "#9a9a92" }, data: [{ yAxis: 0 }] },
+        },
+      ],
+    };
+  }, [flowFrame]);
+
+  const sankeyOption = useMemo(() => {
+    if (!frame || !flowFrame) return null;
+    const h = frame.resolutionMinutes / 60;
+    const hf = flowFrame.resolutionMinutes / 60;
+    const gwh = (x: number) => x / 1000;
+    const links: { source: string; target: string; value: number }[] = [];
+    for (const t of totals) links.push({ source: t.label, target: countryName, value: gwh(t.energyMWh) });
+    let exports = 0;
+    for (const s of flowFrame.series.filter((x) => x.key !== "sum")) {
+      const imp = finite(s.values).reduce((a, v) => a + Math.max(0, v) * hf, 0);
+      const exp = finite(s.values).reduce((a, v) => a + Math.max(0, -v) * hf, 0);
+      if (imp > 0) links.push({ source: `Import ${s.label}`, target: countryName, value: gwh(imp) });
+      if (exp > 0) {
+        links.push({ source: countryName, target: `Export ${s.label}`, value: gwh(exp) });
+        exports += exp;
+      }
+    }
+    // Group flows below 3 % of total generation so the diagram stays readable.
+    const genTotal = gwh(totals.reduce((a, t) => a + t.energyMWh, 0));
+    const small = (v: number) => v < 0.03 * genTotal;
+    const grouped: typeof links = [];
+    for (const l of links) {
+      if (!small(l.value)) grouped.push(l);
+      else {
+        const name = l.target === countryName ? (l.source.startsWith("Import") ? "Other imports" : "Smaller sources") : "Other exports";
+        const g = grouped.find((x) => (x.target === countryName ? x.source : x.target) === name);
+        if (g) g.value += l.value;
+        else grouped.push(l.target === countryName ? { source: name, target: countryName, value: l.value } : { source: countryName, target: name, value: l.value });
+      }
+    }
+    links.length = 0;
+    links.push(...grouped);
+    const loadE = load ? finite(load.values).reduce((a, v) => a + v * h, 0) : 0;
+    links.push({ source: countryName, target: "Load", value: gwh(loadE) });
+    const inflow = links.filter((l) => l.target === countryName).reduce((a, l) => a + l.value, 0);
+    const outflow = gwh(loadE + exports);
+    const diff = inflow - outflow;
+    if (Math.abs(diff) > 0.001 * inflow) {
+      if (diff > 0) links.push({ source: countryName, target: "Statistical difference", value: diff });
+      else links.push({ source: "Statistical difference ", target: countryName, value: -diff });
+    }
+    const names = new Set(links.flatMap((l) => [l.source, l.target]));
+    const colorOf = (n: string) =>
+      totals.find((t) => t.label === n)?.color ?? (n.startsWith("Import") || n.startsWith("Export") ? "#9aa7b4" : n.startsWith("Statistical") ? "#d6d6cf" : "#4d5156");
+    return {
+      tooltip: {
+        trigger: "item",
+        formatter: (p: { data: { source?: string; target?: string; value?: number }; name: string; value: number }) =>
+          p.data.source ? `${p.data.source} → ${p.data.target}: <b>${fmt(p.data.value ?? 0, 1)} GWh</b>` : `${p.name}: <b>${fmt(p.value, 1)} GWh</b>`,
+      },
+      series: [
+        {
+          type: "sankey",
+          left: 8,
+          right: 120,
+          top: 8,
+          bottom: 8,
+          nodeWidth: 10,
+          nodeGap: 7,
+          draggable: false,
+          layoutIterations: 32,
+          label: { fontSize: 11, color: "#1b1d1f" },
+          lineStyle: { color: "gradient", opacity: 0.35, curveness: 0.5 },
+          data: [...names].map((n) => ({ name: n, itemStyle: { color: colorOf(n), borderWidth: 0 } })),
+          links,
+        },
+      ],
+    };
+  }, [frame, flowFrame, totals, load, countryName]);
+
+  return (
+    <>
+      <Figure
+        title={`${countryName}: electricity generation by source`}
+        sub="public net generation, stacked; black line: load"
+        loading={mix.loading}
+        foot={frame ? <><SourceLine provenance={frame.provenance} /><QualityLine frame={frame} /><span>{TZ_NOTE}</span></> : undefined}
+      >
+        {mf && isWithheld(mf) && <WithheldNotice w={mf} />}
+        {mix.error && <div className="notice bad">Generation data unavailable: {mix.error}</div>}
+        {frame && (
+          <div className="readings">
+            <div className="reading"><span className="k">Generation</span><span className="v">{fmt(totals.reduce((a, t) => a + t.energyMWh, 0) / 1000, 1)}<small>GWh</small></span></div>
+            <div className="reading"><span className="k">Load</span><span className="v">{fmt(load ? finite(load.values).reduce((a, v) => a + (v * frame.resolutionMinutes) / 60, 0) / 1000 : NaN, 1)}<small>GWh</small></span></div>
+            <div className="reading"><span className="k">Peak load</span><span className="v">{fmt(load ? summarize(load.values).max : NaN, 0)}<small>MW</small></span></div>
+            <div className="reading"><span className="k">Renewable share of generation</span><span className="v">{fmt(100 * renShare, 1)}<small>%</small></span></div>
+            {totals.slice(0).sort((a, b) => b.share - a.share).slice(0, 3).map((t) => (
+              <div className="reading" key={t.key}><span className="k">{t.label}</span><span className="v">{fmt(100 * t.share, 1)}<small>%</small></span></div>
+            ))}
+          </div>
+        )}
+        {mixOption ? <Chart option={mixOption} height={340} ariaLabel={`Stacked generation by source in ${countryName}`} /> : !mix.loading && <Placeholder>No data</Placeholder>}
+      </Figure>
+
+      <div className="grid cols-2">
+        <Figure
+          title="Energy balance"
+          sub="GWh over the selected period"
+          loading={mix.loading || flows.loading}
+          foot={
+            frame && flowFrame ? (
+              <>
+                <SourceLine provenance={[...frame.provenance, ...flowFrame.provenance]} />
+                <span>Derived by OpenFlux. The statistical difference covers losses, self-consumption and unmeasured flows.</span>
+              </>
+            ) : undefined
+          }
+        >
+          {sankeyOption ? <Chart option={sankeyOption} height={340} ariaLabel="Sankey diagram of the electricity balance" /> : <Placeholder>{mix.loading || flows.loading ? "Loading…" : "Needs generation and flow data"}</Placeholder>}
+        </Figure>
+        <Figure
+          title="Cross-border physical flows"
+          sub="hourly means; positive: import"
+          loading={flows.loading}
+          foot={flowFrame ? <><SourceLine provenance={flowFrame.provenance} /><QualityLine frame={flowFrame} /></> : undefined}
+        >
+          {ff && isWithheld(ff) && <WithheldNotice w={ff} />}
+          {flows.error && <div className="notice bad">Flow data unavailable: {flows.error}</div>}
+          {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" /> : !flows.loading && <Placeholder>No data</Placeholder>}
+        </Figure>
+      </div>
+
+      <div className="grid cols-2">
+        <Figure
+          title="Carbon intensity of generation (estimate)"
+          sub="life-cycle gCO₂eq/kWh"
+          loading={mix.loading}
+          foot={
+            frame ? (
+              <>
+                <span className="status" style={{ color: "var(--st-derived)" }}>Derived</span>
+                <span>
+                  Estimated by OpenFlux from the generation mix with IPCC AR5 (WG III, Annex III) life-cycle medians. Excludes imports.
+                  Types without an AR5 median (oil, waste, other, storage) are excluded; coverage {fmt(100 * (coverage?.mean ?? NaN), 0)}% of generation.
+                </span>
+              </>
+            ) : undefined
+          }
+        >
+          {ciStats && (
+            <div className="readings">
+              <div className="reading"><span className="k">Mean</span><span className="v">{fmt(ciStats.mean, 0)}<small>g/kWh</small></span></div>
+              <div className="reading"><span className="k">Min</span><span className="v">{fmt(ciStats.min, 0)}</span></div>
+              <div className="reading"><span className="k">Max</span><span className="v">{fmt(ciStats.max, 0)}</span></div>
+            </div>
+          )}
+          {ciOption ? <Chart option={ciOption} height={240} ariaLabel="Estimated carbon intensity over time" /> : <Placeholder>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
+        </Figure>
+        <Figure title="Generation shares" sub="share of total generation in the period" loading={mix.loading} foot={frame ? <SourceLine provenance={frame.provenance} /> : undefined}>
+          <DataTable
+            rows={totals}
+            rowKey={(r) => r.key}
+            initialSort={{ key: "energy", dir: "desc" }}
+            maxHeight={290}
+            columns={[
+              {
+                key: "type",
+                label: "Source",
+                value: (r) => r.label,
+                format: (v, r) => (
+                  <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                    <span style={{ width: 9, height: 9, background: r.color, display: "inline-block" }} />
+                    {v}
+                  </span>
+                ),
+              },
+              { key: "energy", label: "GWh", align: "r", value: (r) => r.energyMWh / 1000, format: (v) => fmt(v as number, 1) },
+              { key: "share", label: "Share %", align: "r", value: (r) => 100 * r.share, format: (v) => fmt(v as number, 1) },
+              { key: "ren", label: "Renewable", value: (r) => (r.renewable ? "yes" : "no") },
+            ]}
+          />
+        </Figure>
+      </div>
+    </>
+  );
+}
+
+export function OverviewView() {
+  const [zone, setZone] = useState("BE");
+  const [country, setCountry] = useState("be");
+  const [range, setRange] = useState<DayRange>(lastDays(7));
+  const selectZone = (code: string) => {
+    setZone(code);
+    const c = OPEN_PRICE_ZONES.find((z) => z.code === code)?.country;
+    if (c && MIX_COUNTRIES.some((m) => m.code === c)) setCountry(c);
+  };
+  return (
+    <>
+      <PageHead
+        title="Energy overview"
+        lead="European day-ahead prices, generation mix, cross-border flows and carbon intensity, from openly licensed sources. Every figure states its source, licence and data status."
+      />
+      <div className="toolbar">
+        <div className="tool-group">
+          <label htmlFor="country">Country</label>
+          <select id="country" value={country} onChange={(e) => setCountry(e.target.value)}>
+            {MIX_COUNTRIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="sep" />
+        <RangeControl value={range} onChange={setRange} maxDays={90} presets={[{ label: "7 d", days: 7 }, { label: "30 d", days: 30 }, { label: "90 d", days: 90 }]} />
+      </div>
+      <div className="content">
+        <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1.35fr) minmax(0,1fr)" }}>
+          <PriceMap selected={zone} onSelect={selectZone} />
+          <ZonePrice zone={zone} />
+        </div>
+        <MixFigures country={country} range={range} />
+      </div>
+    </>
+  );
+}
+
+export type { Frame };
