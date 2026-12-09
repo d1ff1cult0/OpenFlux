@@ -36,7 +36,7 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-const AXIS = { color: "#7c8086", fontFamily: "IBM Plex Sans", fontSize: 11 };
+const AXIS = { color: "#63676d", fontFamily: "IBM Plex Sans", fontSize: 11 };
 
 /** Scientific-instrument chart theme: hairline axes, light grid, mono tooltips. */
 echarts.registerTheme("openflux", {
@@ -72,13 +72,13 @@ echarts.registerTheme("openflux", {
     padding: [6, 9],
     textStyle: { color: "#1b1d1f", fontSize: 12, fontFamily: "IBM Plex Sans" },
     extraCssText: "box-shadow:0 2px 8px rgba(0,0,0,0.08);border-radius:2px;",
-    axisPointer: { lineStyle: { color: "#7c8086", type: "dashed" }, crossStyle: { color: "#7c8086" } },
+    axisPointer: { lineStyle: { color: "#63676d", type: "dashed" }, crossStyle: { color: "#63676d" } },
   },
   dataZoom: {
     borderColor: "#e0e0da",
     fillerColor: "rgba(13,94,166,0.08)",
     handleStyle: { color: "#fff", borderColor: "#9a9a92" },
-    textStyle: { color: "#7c8086", fontSize: 10 },
+    textStyle: { color: "#63676d", fontSize: 10 },
     dataBackground: { lineStyle: { color: "#c9c9c1" }, areaStyle: { color: "#efefea" } },
   },
   line: { symbol: "none", lineStyle: { width: 1.4 } },

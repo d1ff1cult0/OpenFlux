@@ -29,7 +29,7 @@ export function timeTooltip(unit: string, digits = 1) {
   return (params: unknown) => {
     const ps = params as { value: [number, number | null]; marker: string; seriesName: string }[];
     if (!ps.length) return "";
-    const head = `<div style="color:#7c8086;margin-bottom:3px">${fmtTime(ps[0].value[0])}</div>`;
+    const head = `<div style="color:#63676d;margin-bottom:3px">${fmtTime(ps[0].value[0])}</div>`;
     const rows = ps
       .filter((p) => p.value[1] !== null && p.value[1] !== undefined)
       .map(

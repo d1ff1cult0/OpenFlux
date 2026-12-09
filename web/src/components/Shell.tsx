@@ -67,10 +67,11 @@ export function Shell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <aside className="sidebar">
-        <Link href="/" className="brand" aria-label="OpenFlux home">
+        <Link href="/" className="brand">
           <Mark />
-          <span className="brand-name">OpenFlux</span>
+          <span className="brand-name">OpenFlux</span>{" "}
           <span className="brand-version">v0.1</span>
+          <span className="sr-only">, home</span>
         </Link>
         <nav className="nav" aria-label="Main">
           {NAV.map((g) => (

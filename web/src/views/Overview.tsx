@@ -90,14 +90,14 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
       tooltip: {
         trigger: "item",
         formatter: (p: { data?: { zone: LatestZone; value: number | null }; name: string }) => {
-          if (!p.data) return `<span style="color:#7c8086">No openly licensed price data</span>`;
+          if (!p.data) return `<span style="color:#63676d">No openly licensed price data</span>`;
           const z = p.data.zone;
           const note = OPEN_PRICE_ZONES.find((m) => m.code === z.code)?.mapNote;
-          return `<b>${z.name}</b> <span style="color:#7c8086">${z.code}</span><br/>
+          return `<b>${z.name}</b> <span style="color:#63676d">${z.code}</span><br/>
             ${metric === "day" ? `Daily mean ${z.day?.day ?? ""}` : "Current interval"}:
             <span style="font-family:IBM Plex Mono">${fmt(p.data.value, 2)} EUR/MWh</span>
-            ${z.day ? `<br/><span style="color:#7c8086">range ${fmt(z.day.min, 1)} … ${fmt(z.day.max, 1)}</span>` : ""}
-            ${note ? `<br/><i style="color:#7c8086">${note}</i>` : ""}`;
+            ${z.day ? `<br/><span style="color:#63676d">range ${fmt(z.day.min, 1)} … ${fmt(z.day.max, 1)}</span>` : ""}
+            ${note ? `<br/><i style="color:#63676d">${note}</i>` : ""}`;
         },
       },
       visualMap: {
@@ -207,8 +207,13 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
             </thead>
             <tbody>
               {ranked.map((z) => (
-                <tr key={z.code} aria-selected={z.code === selected} onClick={() => onSelect(z.code)} style={{ cursor: "pointer" }}>
-                  <td title={z.name}>{z.code}</td>
+                <tr key={z.code} data-selected={z.code === selected || undefined} onClick={() => onSelect(z.code)} style={{ cursor: "pointer" }}>
+                  <td title={z.name}>
+                    {/* The row's click handler receives the bubbled click (mouse, Enter or Space). */}
+                    <button type="button" className="row-select" aria-label={`${z.code} (${z.name})`} aria-current={z.code === selected || undefined}>
+                      {z.code}
+                    </button>
+                  </td>
                   <td className={`r ${(value(z) ?? 0) < 0 ? "bad" : ""}`}>{fmt(value(z), 1)}</td>
                 </tr>
               ))}
@@ -256,8 +261,8 @@ function ZonePrice({ zone }: { zone: string }) {
             markLine: {
               symbol: "none",
               silent: true,
-              label: { formatter: "now", color: "#7c8086", fontSize: 10 },
-              lineStyle: { color: "#7c8086", type: "dashed" },
+              label: { formatter: "now", color: "#63676d", fontSize: 10 },
+              lineStyle: { color: "#63676d", type: "dashed" },
               data: [{ xAxis: now }, { yAxis: 0, label: { show: false }, lineStyle: { color: "#c9c9c1", type: "solid" } }],
             },
           },

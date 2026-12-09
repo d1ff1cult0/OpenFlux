@@ -238,7 +238,7 @@ function fanOption(d: BacktestResponse, model: string) {
         const i = ps[0].dataIndex;
         const row = (k: string, v: string) => `<div style="display:flex;gap:14px;justify-content:space-between"><span>${k}</span><span style="font-family:IBM Plex Mono">${v}</span></div>`;
         return (
-          `<div style="color:#7c8086;margin-bottom:3px">${fmtTime(t[i])} · ${((t[i] - fc.days[0].issueTime) / HOUR) % 24 + 1} h ahead</div>` +
+          `<div style="color:#63676d;margin-bottom:3px">${fmtTime(t[i])} · ${((t[i] - fc.days[0].issueTime) / HOUR) % 24 + 1} h ahead</div>` +
           row("Actual", n(actual[i])) +
           row(`${label} point`, n(point[i])) +
           row("25–75 %", `${fmt(q25[i], 1)} … ${fmt(q75[i], 1)}`) +
