@@ -1,0 +1,62 @@
+{
+ "schema": "openflux.reference/v0",
+ "case_id": "pglib_case3_lmbd",
+ "case_path": "cases/pglib/pglib_opf_case3_lmbd.m",
+ "case_sha256": "168f73f389aa8abd7707fae04d26ee2046ef3622e8ea2f6661a89d815e9c637d",
+ "base_mva": 100.0,
+ "oracle": {
+  "name": "PYPOWER",
+  "version": "5.1.21",
+  "numpy": "2.4.6",
+  "python": "3.12.11",
+  "options": {
+   "pf_tol_pu": 1e-10,
+   "pf_max_it": 30,
+   "enforce_q_lims": false,
+   "algorithm": "newton-raphson (polar, full Jacobian)"
+  }
+ },
+ "conventions": {
+  "bus_order": "case file row order",
+  "branch_order": "case file row order; out-of-service branches report zero flow",
+  "pg_mw/qg_mvar": "sum over in-service generators at the bus"
+ },
+ "ac": {
+  "converged": false,
+  "oracle_runtime_s": 0.024656166904605925
+ },
+ "dc": {
+  "converged": true,
+  "oracle_runtime_s": 0.0007661250419914722,
+  "bus": {
+   "id": [
+    1,
+    2,
+    3
+   ],
+   "va_deg": [
+    0.0,
+    263.6009704505843,
+    100.81911757624685
+   ],
+   "pg_mw": [
+    -685.0000000000002,
+    1000.0,
+    0.0
+   ]
+  },
+  "branch": {
+   "pf_mw": [
+    -283.81057268722464,
+    -378.8105726872247,
+    -511.18942731277525
+   ]
+  }
+ },
+ "cross_check": {
+  "oracle": "pandapower",
+  "version": "3.5.6",
+  "converged": false,
+  "error": "LoadflowNotConverged: Power Flow nr did not converge after 30 iterations!"
+ }
+}

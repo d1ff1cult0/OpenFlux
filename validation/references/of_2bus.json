@@ -1,0 +1,94 @@
+{
+ "schema": "openflux.reference/v0",
+ "case_id": "of_2bus",
+ "case_path": "cases/openflux/of_2bus.m",
+ "case_sha256": "cdea274b411f5f8616fcfe7e734877fbaeb7a238d1f068b05258e636ddd84f10",
+ "base_mva": 100.0,
+ "oracle": {
+  "name": "PYPOWER",
+  "version": "5.1.21",
+  "numpy": "2.4.6",
+  "python": "3.12.11",
+  "options": {
+   "pf_tol_pu": 1e-10,
+   "pf_max_it": 30,
+   "enforce_q_lims": false,
+   "algorithm": "newton-raphson (polar, full Jacobian)"
+  }
+ },
+ "conventions": {
+  "bus_order": "case file row order",
+  "branch_order": "case file row order; out-of-service branches report zero flow",
+  "pg_mw/qg_mvar": "sum over in-service generators at the bus"
+ },
+ "ac": {
+  "converged": true,
+  "oracle_runtime_s": 0.01050137507263571,
+  "bus": {
+   "id": [
+    1,
+    2
+   ],
+   "va_deg": [
+    0.0,
+    -2.827395328284433
+   ],
+   "pg_mw": [
+    50.306260351123115,
+    0.0
+   ],
+   "vm_pu": [
+    1.0,
+    0.9730913474354075
+   ],
+   "qg_mvar": [
+    23.06260351123104,
+    0.0
+   ]
+  },
+  "branch": {
+   "pf_mw": [
+    50.306260351123115
+   ],
+   "qf_mvar": [
+    23.06260351123104
+   ],
+   "pt_mw": [
+    -49.999999999999986
+   ],
+   "qt_mvar": [
+    -19.999999999999808
+   ]
+  }
+ },
+ "dc": {
+  "converged": true,
+  "oracle_runtime_s": 0.001218375051394105,
+  "bus": {
+   "id": [
+    1,
+    2
+   ],
+   "va_deg": [
+    0.0,
+    -2.8647889756541165
+   ],
+   "pg_mw": [
+    50.0,
+    0.0
+   ]
+  },
+  "branch": {
+   "pf_mw": [
+    50.0
+   ]
+  }
+ },
+ "cross_check": {
+  "oracle": "pandapower",
+  "version": "3.5.6",
+  "converged": true,
+  "max_abs_vm_diff_pu": 3.276268145668837e-13,
+  "max_abs_va_diff_deg": 2.3359092438113294e-12
+ }
+}

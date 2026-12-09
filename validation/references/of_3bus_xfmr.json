@@ -1,0 +1,112 @@
+{
+ "schema": "openflux.reference/v0",
+ "case_id": "of_3bus_xfmr",
+ "case_path": "cases/openflux/of_3bus_xfmr.m",
+ "case_sha256": "5de857efced9777e37b482c355c4212003da0980bb043f1dd05e2827f15c99b7",
+ "base_mva": 100.0,
+ "oracle": {
+  "name": "PYPOWER",
+  "version": "5.1.21",
+  "numpy": "2.4.6",
+  "python": "3.12.11",
+  "options": {
+   "pf_tol_pu": 1e-10,
+   "pf_max_it": 30,
+   "enforce_q_lims": false,
+   "algorithm": "newton-raphson (polar, full Jacobian)"
+  }
+ },
+ "conventions": {
+  "bus_order": "case file row order",
+  "branch_order": "case file row order; out-of-service branches report zero flow",
+  "pg_mw/qg_mvar": "sum over in-service generators at the bus"
+ },
+ "ac": {
+  "converged": true,
+  "oracle_runtime_s": 0.004400000092573464,
+  "bus": {
+   "id": [
+    1,
+    2,
+    3
+   ],
+   "va_deg": [
+    0.0,
+    0.45904189913473903,
+    -1.83251518448616
+   ],
+   "pg_mw": [
+    82.88572295895555,
+    60.0,
+    0.0
+   ],
+   "vm_pu": [
+    1.02,
+    1.0099999999999998,
+    1.0069782087954366
+   ],
+   "qg_mvar": [
+    57.67473032544825,
+    -19.2698589893902,
+    0.0
+   ]
+  },
+  "branch": {
+   "pf_mw": [
+    -7.263958827754381,
+    90.14968178670999,
+    32.65297768811963
+   ],
+   "qf_mvar": [
+    16.355225416263867,
+    41.319504909184,
+    -6.9823240257484915
+   ],
+   "pt_mw": [
+    7.347022311961723,
+    -89.69577801631675,
+    -32.33223220969986
+   ],
+   "qt_mvar": [
+    -22.28753496364171,
+    -34.057044582892146,
+    4.19709571344998
+   ]
+  }
+ },
+ "dc": {
+  "converged": true,
+  "oracle_runtime_s": 0.0007538750069215894,
+  "bus": {
+   "id": [
+    1,
+    2,
+    3
+   ],
+   "va_deg": [
+    0.0,
+    0.2477011633028443,
+    -2.0070939267194188
+   ],
+   "pg_mw": [
+    81.99999999999999,
+    60.0,
+    0.0
+   ]
+  },
+  "branch": {
+   "pf_mw": [
+    -7.205334767757976,
+    89.20533476775796,
+    32.794665232242025
+   ]
+  }
+ },
+ "cross_check": {
+  "oracle": "pandapower",
+  "version": "3.5.6",
+  "converged": true,
+  "max_abs_vm_diff_pu": 3.2529534621517087e-13,
+  "max_abs_va_diff_deg": 2.81036305338489e-12
+ }
+}

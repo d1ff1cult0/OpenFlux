@@ -1,0 +1,340 @@
+{
+  "schema": "openflux.corpus/v0",
+  "description": "Validation corpus. Each case is solved by OpenFlux and compared with a stored reference solution produced by the oracle in validation/oracle/. See validation/README.md.",
+  "solver_options": {
+    "tolerance_pu": 1e-10,
+    "max_iterations": 30,
+    "initialization": "case-data",
+    "rationale": "Same settings as the oracle (validation/oracle/generate_references.py), so both solutions are limited by conditioning, not by where Newton's method stopped."
+  },
+  "tolerances": {
+    "ac": {
+      "vm_pu": 1e-06,
+      "va_deg": 1e-05,
+      "p_mw": 0.0001,
+      "q_mvar": 0.0001
+    },
+    "dc": {
+      "va_deg": 1e-08,
+      "p_mw": 1e-06
+    },
+    "rationale": "Both solvers stop at a mismatch below 1e-10 pu. The state error is bounded by cond(J) times the residual; for the corpus cases this is well below 1e-8, so the AC tolerances leave two orders of magnitude of margin while still detecting any modelling difference (a wrong tap convention or shunt sign moves voltages by >1e-3 pu). DC is a single linear solve, so its tolerances are close to round-off. See validation/README.md."
+  },
+  "cases": [
+    {
+      "id": "of_2bus",
+      "path": "cases/openflux/of_2bus.m",
+      "format": "matpower",
+      "source": "OpenFlux-authored",
+      "license": "MIT OR Apache-2.0",
+      "tier": "core",
+      "tags": [
+        "handmade",
+        "analytical"
+      ],
+      "reference": "references/of_2bus.json"
+    },
+    {
+      "id": "of_3bus_xfmr",
+      "path": "cases/openflux/of_3bus_xfmr.m",
+      "format": "matpower",
+      "source": "OpenFlux-authored",
+      "license": "MIT OR Apache-2.0",
+      "tier": "core",
+      "tags": [
+        "handmade",
+        "edge-cases"
+      ],
+      "reference": "references/of_3bus_xfmr.json"
+    },
+    {
+      "id": "of_5bus_edge",
+      "path": "cases/openflux/of_5bus_edge.m",
+      "format": "matpower",
+      "source": "OpenFlux-authored",
+      "license": "MIT OR Apache-2.0",
+      "tier": "core",
+      "tags": [
+        "handmade",
+        "edge-cases"
+      ],
+      "reference": "references/of_5bus_edge.json"
+    },
+    {
+      "id": "pglib_case3_lmbd",
+      "path": "cases/pglib/pglib_opf_case3_lmbd.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case3_lmbd.json"
+    },
+    {
+      "id": "pglib_case5_pjm",
+      "path": "cases/pglib/pglib_opf_case5_pjm.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case5_pjm.json"
+    },
+    {
+      "id": "pglib_case14_ieee",
+      "path": "cases/pglib/pglib_opf_case14_ieee.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case14_ieee.json"
+    },
+    {
+      "id": "pglib_case24_ieee_rts",
+      "path": "cases/pglib/pglib_opf_case24_ieee_rts.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case24_ieee_rts.json"
+    },
+    {
+      "id": "pglib_case30_as",
+      "path": "cases/pglib/pglib_opf_case30_as.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case30_as.json"
+    },
+    {
+      "id": "pglib_case30_ieee",
+      "path": "cases/pglib/pglib_opf_case30_ieee.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case30_ieee.json"
+    },
+    {
+      "id": "pglib_case39_epri",
+      "path": "cases/pglib/pglib_opf_case39_epri.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case39_epri.json"
+    },
+    {
+      "id": "pglib_case57_ieee",
+      "path": "cases/pglib/pglib_opf_case57_ieee.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case57_ieee.json"
+    },
+    {
+      "id": "pglib_case60_c",
+      "path": "cases/pglib/pglib_opf_case60_c.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case60_c.json"
+    },
+    {
+      "id": "pglib_case73_ieee_rts",
+      "path": "cases/pglib/pglib_opf_case73_ieee_rts.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case73_ieee_rts.json"
+    },
+    {
+      "id": "pglib_case89_pegase",
+      "path": "cases/pglib/pglib_opf_case89_pegase.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case89_pegase.json"
+    },
+    {
+      "id": "pglib_case118_ieee",
+      "path": "cases/pglib/pglib_opf_case118_ieee.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case118_ieee.json"
+    },
+    {
+      "id": "pglib_case162_ieee_dtc",
+      "path": "cases/pglib/pglib_opf_case162_ieee_dtc.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case162_ieee_dtc.json"
+    },
+    {
+      "id": "pglib_case179_goc",
+      "path": "cases/pglib/pglib_opf_case179_goc.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case179_goc.json"
+    },
+    {
+      "id": "pglib_case197_snem",
+      "path": "cases/pglib/pglib_opf_case197_snem.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case197_snem.json"
+    },
+    {
+      "id": "pglib_case200_activ",
+      "path": "cases/pglib/pglib_opf_case200_activ.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case200_activ.json"
+    },
+    {
+      "id": "pglib_case240_pserc",
+      "path": "cases/pglib/pglib_opf_case240_pserc.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case240_pserc.json"
+    },
+    {
+      "id": "pglib_case300_ieee",
+      "path": "cases/pglib/pglib_opf_case300_ieee.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case300_ieee.json"
+    },
+    {
+      "id": "pglib_case500_goc",
+      "path": "cases/pglib/pglib_opf_case500_goc.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case500_goc.json"
+    },
+    {
+      "id": "pglib_case588_sdet",
+      "path": "cases/pglib/pglib_opf_case588_sdet.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case588_sdet.json"
+    },
+    {
+      "id": "pglib_case793_goc",
+      "path": "cases/pglib/pglib_opf_case793_goc.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case793_goc.json"
+    },
+    {
+      "id": "pglib_case1354_pegase",
+      "path": "cases/pglib/pglib_opf_case1354_pegase.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case1354_pegase.json"
+    },
+    {
+      "id": "pglib_case2383wp_k",
+      "path": "cases/pglib/pglib_opf_case2383wp_k.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "core",
+      "tags": [
+        "pglib"
+      ],
+      "reference": "references/pglib_case2383wp_k.json"
+    }
+  ]
+}
