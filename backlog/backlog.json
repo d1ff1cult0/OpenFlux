@@ -275,7 +275,7 @@
       "title": "Accessibility audit against WCAG 2.1 AA",
       "area": "web",
       "priority": 1,
-      "status": "todo",
+      "status": "in-progress",
       "depends_on": [],
       "acceptance": [
         "automated check (e.g. axe) on every page with no serious violations",
@@ -616,6 +616,102 @@
         "ingestion interval has a sane minimum"
       ],
       "notes": "Code uses `process.env.X ?? default`, so an empty value (e.g. from a copied .env) overrides the default; an empty interval gives a 0 ms ingestion loop. .env.example comments these variables out as a workaround."
+    },
+    {
+      "id": "ia-shell",
+      "title": "New information architecture and application shell (Learn, Explore, Engineer, Trust)",
+      "area": "web",
+      "priority": 1,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "pillar routes with permanent redirects from the old paths",
+        "top bar with pillar navigation; mobile drawer",
+        "new colour and type tokens (ADR-010) applied to every page",
+        "no horizontal page scrolling at 375, 390, 768, 1024 and 1440 px"
+      ],
+      "notes": "ADR-008, ADR-010."
+    },
+    {
+      "id": "landing-page",
+      "title": "Landing page introducing the platform",
+      "area": "web",
+      "priority": 1,
+      "status": "todo",
+      "depends_on": [
+        "ia-shell"
+      ],
+      "acceptance": [
+        "explains what OpenFlux is, for whom, and how Learn, Explore and Engineer connect",
+        "live engine demonstration in the hero (real WASM solve, no canned results)",
+        "GitHub, licence, validation and documentation visible",
+        "entry points per user intent"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "learn-platform",
+      "title": "Learn: content model, reader and first open course",
+      "area": "web",
+      "priority": 1,
+      "status": "todo",
+      "depends_on": [
+        "ia-shell"
+      ],
+      "acceptance": [
+        "openflux.course/v0 model with Markdown sources in content/learn (ADR-009)",
+        "reader with chapter navigation, KaTeX maths, worked examples, self-tests, mobile drawer",
+        "at least one complete open course with interactive components computed from real equations or the engine",
+        "unit tests for the content pipeline"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "learn-private-import",
+      "title": "Import private LaTeX courses (cursus) without publishing them",
+      "area": "web",
+      "priority": 1,
+      "status": "todo",
+      "depends_on": [
+        "learn-platform"
+      ],
+      "acceptance": [
+        "LaTeX to openflux.course/v0 via pandoc, TikZ figures to SVG, no content dropped silently (report of unconverted parts)",
+        "served only when OPENFLUX_LEARN_PRIVATE_DIR is set; noindex; original disclaimers kept",
+        "Power System Calculations imported as the first course"
+      ],
+      "notes": "Rights: derived from KU Leuven slides and recordings; never commit or deploy publicly without the author's decision."
+    },
+    {
+      "id": "learn-engineer-links",
+      "title": "Links between lessons and engineering tools",
+      "area": "web",
+      "priority": 1,
+      "status": "todo",
+      "depends_on": [
+        "learn-platform"
+      ],
+      "acceptance": [
+        "lessons open preconfigured Grid workbench cases",
+        "workbench and lab link back to the lessons that explain them"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "mobile-pass",
+      "title": "Responsive design pass on every page",
+      "area": "web",
+      "priority": 1,
+      "status": "todo",
+      "depends_on": [
+        "ia-shell"
+      ],
+      "acceptance": [
+        "mobile layouts for Engineer tools (bottom-sheet inspector)",
+        "touch targets at least 24 px",
+        "screenshots reviewed at 375, 390, 768, 1024 and 1440 px"
+      ],
+      "notes": ""
     }
   ]
 }

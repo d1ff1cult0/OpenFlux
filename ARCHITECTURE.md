@@ -238,3 +238,60 @@ silent editing.
 - **Consequences:** No server compute per interaction; user networks stay on
   the user's machine. The WASM bundle must be built before running the web
   app; browser memory limits large cases.
+
+### ADR-008: Three pillars (Learn, Explore, Engineer) and pillar-based routes
+
+- **Context:** OpenFlux grows from a data and simulation tool into a platform
+  that also teaches the theory behind it. The home page opened on the energy
+  overview, and a flat sidebar did not show how the parts relate.
+- **Decision:** The site is organised in three pillars plus a trust section:
+  `/learn` (courses), `/explore` (energy overview, market explorer),
+  `/engineer` (grid workbench, simulation lab, forecasting lab) and `/trust`
+  (validation and benchmarks, data sources and licences). `/` is a landing
+  page that introduces the platform. Old routes (`/markets`, `/grid`, `/lab`,
+  `/forecasting`, `/validation`, `/sources`) redirect permanently. Lessons
+  link to preconfigured tools (`/engineer/grid?case=...`) and tools link back
+  to the lessons that explain them.
+- **Consequences:** URLs state where a page belongs; new tools and courses
+  slot into an existing pillar without changing the navigation model.
+
+### ADR-009: Learning content as data, open and private sources kept apart
+
+- **Context:** Learn needs structured chapters, formulas, figures, worked
+  examples, self-tests and interactive demonstrations, reusable across
+  courses and not tied to React pages. The author's existing study texts
+  (cursus.jplessers.com, LaTeX) are derived from KU Leuven lecture slides
+  and recordings and include crops of slides; they are personal study notes,
+  not openly licensed.
+- **Decision:** One content model (`openflux.course/v0`): a course has
+  metadata (subject, licence, attribution, visibility) and chapters; a
+  chapter is a tree of typed blocks (text with inline maths, display maths,
+  callouts, worked examples, figures, tables, self-test questions,
+  interactive components referenced by name with JSON parameters, links to
+  tools). Open content is written in Markdown with directives in
+  `content/learn/` and published under CC BY 4.0. Private courses are
+  converted from LaTeX by `web/scripts/import-latex-course.mjs` (pandoc,
+  TikZ compiled to SVG) into a directory outside the repository, named by
+  `OPENFLUX_LEARN_PRIVATE_DIR`. They are served only when that variable is
+  set, carry a "personal study notes" notice and the original disclaimers,
+  and are marked `noindex`. Interactive components live in a registry and
+  compute from the real equations or the real engine; none returns canned
+  results.
+- **Consequences:** The public repository and the public deployment never
+  contain the KU Leuven-derived material. Making a private course public is a
+  deliberate decision about rights, not a configuration accident.
+
+### ADR-010: Visual identity
+
+- **Context:** The first interface (beige ground, uppercase labels, identical
+  square panels) looked generic and worked poorly on phones.
+- **Decision:** Cool neutral surfaces (paper #FFFFFF, ground #F2F4F6, rule
+  #D9DFE5, ink #16202A), one accent (verdigris #0B6E69, the patina of copper
+  conductors) and a signal yellow (#E8B100) used only as a fill behind ink.
+  Archivo (variable width) for interface and headings, Source Serif 4 for
+  reading text in Learn, IBM Plex Mono only for code and records. Sentence
+  case labels. Each pillar has its own template: a reading column for Learn,
+  data-first full-width figures for Explore, a dense application layout with
+  a dark toolbar and side or bottom panels for Engineer.
+- **Consequences:** Colour tokens live in `globals.css` and every status
+  colour is checked for 4.5:1 contrast (`npm run audit:a11y`).
