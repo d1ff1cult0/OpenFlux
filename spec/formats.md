@@ -1,0 +1,255 @@
+# Data formats
+
+All exchange between the engine, the web platform, the validation harness and
+users happens through the JSON documents below. Internal structures (sparse
+matrices, internal indices, solver state) are never part of a format.
+
+Two identification styles exist for historical reasons:
+
+- `"format": "openflux.network", "version": 0` (separate fields) — network
+  and power-flow result documents;
+- `"format": "openflux.experiment/v0"` or `"schema": "openflux.corpus/v0"`
+  (version in the string) — all other documents.
+
+Consumers must check both the name and the version.
+
+## Versioning policy
+
+- **Software** follows semantic versioning (`0.x` while the API is unstable).
+- **Format versions** increase on any breaking change: removing or renaming a
+  field, changing a unit, a default or the meaning of a value. Adding an
+  optional field with a default that preserves existing behaviour is not
+  breaking. Readers reject unknown fields where marked "strict" below, so new
+  input fields in strict documents are breaking for older readers.
+- **Numerical behaviour** changes (a different converged state for the same
+  input, different defaults, new failure modes) are recorded in
+  `CHANGELOG.md` with before/after validation numbers, even when no format
+  changes.
+
+## `openflux.network` v0
+
+Defined in `crates/openflux-io/src/json.rs`; TypeScript mirror in
+`web/src/engine/types.ts`. Strict: unknown fields are rejected. Buses are
+referenced by their external number. Engineering units in field names;
+impedances in per unit on the system base. Unbounded limits are `null`.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `format` | string | required | `"openflux.network"` |
+| `version` | integer | required | `0` |
+| `name` | string | `""` | Case name |
+| `base_mva` | number | required | System power base (MVA) |
+| `buses` | array | required | See below |
+| `branches`, `generators`, `loads`, `shunts` | array | `[]` | See below |
+
+**Bus**: `id` (integer, unique external number), `name` (optional), `kind`
+(`"pq"`, `"pv"`, `"slack"`, `"isolated"`), `base_kv` (kV, line-to-line; 0
+accepted), `vm_pu` (initial magnitude, default 1), `va_deg` (initial angle,
+degrees, default 0; the fixed reference at slack buses), `vm_min_pu` /
+`vm_max_pu` (operating limits, defaults 0.9 / 1.1; reported, not enforced).
+
+**Branch**: `from`, `to` (bus numbers), `kind` (`"line"` or `"transformer"`;
+default transformer if `tap_ratio ≠ 1` or `phase_shift_deg ≠ 0`), `r_pu`,
+`x_pu` (series impedance, required), `b_pu` (total charging susceptance,
+default 0), `tap_ratio` (off-nominal ratio on the from side, default 1),
+`phase_shift_deg` (default 0), `rate_a_mva` (rating; `null`/absent =
+unlimited), `in_service` (default true).
+
+**Generator**: `bus`, `p_mw` (required in Rust; optional in the TS type),
+`q_mvar` (used only at PQ buses, default 0), `vm_setpoint_pu` (default 1),
+`q_min_mvar`, `q_max_mvar`, `p_min_mw`, `p_max_mw` (`null` = unbounded),
+`in_service` (default true).
+
+**Load** (constant power): `bus`, `p_mw` (required), `q_mvar` (default 0),
+`in_service` (default true).
+
+**Shunt**: `bus`, `g_mw` (MW consumed at 1 pu, default 0), `b_mvar` (MVAr
+injected at 1 pu, positive = capacitive, default 0), `in_service` (default true).
+
+`openflux convert` writes this format from a MATPOWER case; MATPOWER bus
+demand becomes one load per bus, and bus `GS`/`BS` one shunt per bus.
+
+## `openflux.powerflow-request` v0
+
+Defined in `crates/openflux-io/src/api.rs`. Accepted by `POST /v0/powerflow`
+(`openflux-server`), the WebAssembly function `solvePowerflow` and the web
+worker. Strict.
+
+```json
+{ "network": { "format": "openflux.network", "version": 0, "...": "..." },
+  "method": "ac",
+  "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": false } }
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `network` | required | An `openflux.network` v0 document |
+| `method` | `"ac"` | `"ac"` (Newton–Raphson) or `"dc"` |
+| `options.tolerance_pu` | `1e-8` | Must be positive and finite |
+| `options.max_iterations` | `10` | Capped at 100 |
+| `options.flat_start` | `false` | Flat start instead of case data |
+
+The request has no format field; its identifier
+`openflux.powerflow-request/v0` appears in the result's reproducibility record.
+
+## `openflux.powerflow-result` v0
+
+Defined in `crates/openflux-io/src/results.rs` (+ `api.rs` for
+`reproducibility`). Units: MW, MVAr, MVA, per-unit magnitudes, degrees (not
+wrapped). Elements are listed in network order; `index` fields are 1-based.
+
+Every document has `format` (`"openflux.powerflow-result"`), `version` (0),
+`status`, and except for `bad_request` also `case` and `method`
+(`"ac-newton-raphson"` or `"dc"`).
+
+| `status` | Meaning | Extra fields |
+|---|---|---|
+| `converged` | Solution satisfies the tolerance | see below |
+| `not_converged` | Iteration limit reached | `error.details`: `iterations`, `max_mismatch_pu`, `worst_bus`, `tolerance_pu`, `mismatch_history_pu` |
+| `diverged` | Non-finite mismatch or non-positive magnitude | `error.details`: `iteration`, `mismatch_history_pu` |
+| `singular_matrix` | Sparse LU failed | `error` |
+| `invalid_network` | Validation errors | `error.details.issues[]` |
+| `bad_request` | Malformed request (API only) | `error.message` |
+| `error` | Any other solver error | `error` |
+
+Only `converged` documents carry values, so a failure cannot be mistaken for
+a solution. Failed documents carry `error: {message, details}`.
+
+Converged documents:
+
+- `base_mva`
+- `convergence`: `iterations`, `max_mismatch_pu`, `tolerance_pu` (`null`
+  for DC), `mismatch_history_pu[]`
+- `summary`: `buses`, `branches`, `generation_mw`, `generation_mvar`,
+  `load_mw`, `load_mvar`, `branch_losses_mw`, `branch_losses_mvar`,
+  `vm_min_pu`, `vm_max_pu` (energized buses), `overloaded_branches`
+  (loading > 100 %)
+- `buses[]`: `id`, `kind` (effective kind used by the solver), `vm_pu`,
+  `va_deg`, `p_injection_mw`, `q_injection_mvar` (net generation minus load)
+- `generators[]`: `index`, `bus`, `in_service`, `p_mw`, `q_mvar`
+- `branches[]`: `index`, `from`, `to`, `in_service`, `p_from_mw`,
+  `q_from_mvar`, `p_to_mw`, `q_to_mvar` (power *into* the branch at each end),
+  `p_loss_mw`, `q_loss_mvar`, `loading_percent` (max of both ends ÷
+  `rate_a_mva`; omitted if unrated or out of service)
+- `notices[]`: `{code, message}`, e.g. `reactive_limit_violation`
+- `validation[]`: warnings `{severity, code, message}` with stable codes
+
+**Reproducibility record.** Results produced through the request API (server,
+WebAssembly) carry:
+
+```json
+"reproducibility": {
+  "engine": "openflux", "engine_version": "0.1.0",
+  "request_format": "openflux.powerflow-request/v0",
+  "method": "ac-newton-raphson",
+  "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "initialization": "case_data" },
+  "network_hash": "fnv1a64:<16 hex digits>"
+}
+```
+
+`network_hash` is FNV-1a (64 bit) over the canonical `openflux.network`
+serialisation of the parsed network; it identifies inputs and is not a
+security measure. `options` are the *effective* values after defaults and
+caps. Two results with identical records must be identical. `bad_request`
+documents have no record. The CLI's `solve --format json` does not yet add the
+record (backlog `cli-reproducibility`).
+
+The web worker adds `wall_ms` (browser wall time) to each result of a
+`solveMany` batch; it is not produced by the engine.
+
+## `openflux.experiment/v0`
+
+Produced by the web app as a download; not consumed by the engine. Two variants
+exist (`web/src/views/GridWorkbench.tsx`, `web/src/views/SimulationLab.tsx`).
+
+Grid workbench (single power flow):
+
+| Field | Meaning |
+|---|---|
+| `format` | `"openflux.experiment/v0"` |
+| `created_at` | ISO time |
+| `description` | Case, number of edits, load scale |
+| `case` | `{id, source, license}` for corpus cases, `{id}` for imports |
+| `request` | The exact `openflux.powerflow-request` (`network` after edits, `method`) |
+| `result` | The `openflux.powerflow-result`, including `reproducibility` |
+
+Simulation lab (batch study):
+
+| Field | Meaning |
+|---|---|
+| `format` | `"openflux.experiment/v0"` |
+| `experiment` | `"n-1-branch-contingency-screening"` or `"load-scaling-sweep"` |
+| `created_at` | ISO time the run started |
+| `engine` | `{name: "openflux", version, runtime: "wasm32 (browser)"}` |
+| `case` | `{id, name, source, license}` |
+| `network_hash` | From the base-case result's reproducibility record |
+| `parameters` | `method`, `solver_options` (effective), plus `outages` (N-1) or `step` and `scaling` (sweep) |
+| `results` | Rows: N-1 — `branch`, `from`, `to`, `status`, `iterations`, `maxLoading`, `worstBranch`, `overloads`, `vmMin`, `vViolations`, `severity`; sweep — `scale`, `status`, `loadMw`, `vmMin`, `vmMinBus`, `losses`, `overloads`, `iterations` |
+| `runtime_ms` | Wall time of the run |
+| `reproduce` | Free-text instructions |
+
+The sweep scales all load P and Q and generator P set points by the same
+factor in steps of `step` up to 3× or the first non-converged step.
+
+## `openflux.corpus/v0`
+
+`validation/corpus.json`, read by `openflux-validate`.
+
+- `schema`, `description`
+- `solver_options`: `tolerance_pu`, `max_iterations`, `initialization`, `rationale`
+- `tolerances`: `ac` {`vm_pu`, `va_deg`, `p_mw`, `q_mvar`}, `dc` {`va_deg`,
+  `p_mw`} (absolute), `rationale`
+- `cases[]`: `id` (stable), `path` and `reference` (relative to
+  `validation/`), `format` (`"matpower"`), `source` (with version/commit),
+  `license` (SPDX), `tier` (`"core"`), `tags[]`
+
+## `openflux.reference/v0`
+
+`validation/references/<id>.json`, written only by
+`validation/oracle/generate_references.py`.
+
+- `schema`, `case_id`, `case_path`, `case_sha256` (SHA-256 of the case file;
+  a mismatch makes the reference stale), `base_mva`
+- `oracle`: `name` (`PYPOWER`), `version`, `numpy`, `python`, `options`
+  (`pf_tol_pu`, `pf_max_it`, `enforce_q_lims`, `algorithm`)
+- `conventions`: bus and branch order, generator aggregation
+- `ac`, `dc`: `converged`, `oracle_runtime_s`, and if converged `bus` {`id[]`,
+  `va_deg[]`, `pg_mw[]`, AC also `vm_pu[]`, `qg_mvar[]`} and `branch`
+  {`pf_mw[]`, AC also `qf_mvar[]`, `pt_mw[]`, `qt_mvar[]`}; generator values
+  are bus totals over in-service generators
+- `cross_check`: informational pandapower result (`oracle`, `version`,
+  `converged`, `max_abs_vm_diff_pu`, `max_abs_va_diff_deg` or `error`)
+
+## `openflux.validation-report/v0` and `openflux.validation-baseline/v0`
+
+Report (`validation/reports/latest.json`, published as
+`web/public/reports/validation.json` with an added `published_at`):
+`format`, `score` (100 × passed / scored), `passed`, `scored`,
+`formulations` {`ac`, `dc`: `checks`, `scored`, `passed`, `failed`,
+`both_nonconvergent`, `reference_nonconvergent`, `convergence_rate`,
+`max_errors` {quantity: [value, location]}, `mean_solve_seconds`},
+`tolerances`, `cases[]` {`id`, `buses`, `branches`, `load_seconds`,
+`license`, `cross_check`}, `checks[]` {`case`, `formulation`, `status`,
+`detail`?, `errors[]` {`quantity`, `max_abs_error`, `tolerance`,
+`location`}, `iterations`?, `solve_seconds`, `peak_heap_bytes`}, `worst`
+(five largest error/tolerance ratios), `slowest` (five slowest checks).
+
+Check `status` values: `pass`, `mismatch`, `solver_failed`,
+`harness_error` (scored) and `both_nonconvergent`,
+`reference_nonconvergent` (not scored).
+
+Baseline (`validation/baseline.json`): `format`, `score`, `checks`
+{`"<case>/<ac|dc>"`: status}.
+
+## `openflux.bench-report/v0`
+
+Written by `openflux-bench` (`benchmarks/results/latest.json`; baselines in
+`benchmarks/`; published as `web/public/reports/benchmarks.json`).
+`format`, `machine` {`os`, `arch`, `threads`}, `profile` (`release` or
+`debug`), `cases[]` {`case`, `kind` (`corpus` or `synthetic`), `buses`,
+`branches`, `ac_iterations`, `jacobian_dim`, `jacobian_nnz`, `phases[]`
+{`phase`, `reps`, `median_s`, `min_s`, `peak_heap_bytes`}}.
+
+## `openflux.backlog/v0`
+
+See [backlog/README.md](../backlog/README.md).

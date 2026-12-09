@@ -1,0 +1,233 @@
+# Architecture
+
+OpenFlux is two products that share one contract. The **engine** is a Rust
+workspace that models and solves power networks. The **platform** is a Next.js
+application that presents energy data and runs the engine in the browser. They
+communicate only through versioned JSON documents (see
+[spec/formats.md](spec/formats.md)).
+
+## Layers
+
+```
+            web/ (Next.js 16, TypeScript)
+  views ── components ── engine client ──► Web Worker ──► openflux-wasm
+    │                         │ (fallback)
+    │                         └──► /api/engine ──► openflux-server
+    └── /api/data, /api/sources ── platform/ (connectors, licensing, cache, ingest)
+                                         │
+                                         └──► Energy-Charts, ENTSO-E, Open-Meteo
+
+            Rust workspace (crates/)
+  openflux-cli   openflux-server   openflux-wasm   openflux-validate   openflux-bench
+        └──────────────┴────────────────┴─────────────────┴──────────────────┘
+                                   openflux-io
+                                        │
+                                 openflux-solver
+                                        │
+                                  openflux-core
+```
+
+## Crate boundaries
+
+Dependencies point downwards only. No crate depends on a crate above it.
+
+| Crate | Responsibility | Depends on |
+|---|---|---|
+| `openflux-core` | Network model (buses, branches, generators, loads, shunts), per-unit conventions, typed ids, island detection, MATPOWER bus-type rules, validation with stable issue codes, structural fingerprint. No numerics, no formats, no I/O. | `thiserror` |
+| `openflux-solver` | Ybus assembly, AC Newton–Raphson, DC power flow, sparse LU wrapper (faer), generator dispatch post-processing, solver errors. No file formats. | core, `faer`, `num-complex` |
+| `openflux-io` | MATPOWER reader, `openflux.network` JSON, `openflux.powerflow-result` documents, the transport-independent request API (`api.rs`). | core, solver, `serde` |
+| `openflux-cli` | `openflux` binary: `solve`, `check`, `convert`. | core, solver, io |
+| `openflux-server` | `openflux-server` binary: synchronous HTTP API (`tiny_http`), fixed worker pool. | io, validate |
+| `openflux-wasm` | Thin `wasm-bindgen` binding of `openflux_io::api` for the browser. | io |
+| `openflux-validate` | Validation harness and `openflux-validate` binary; counting allocator. | core, solver, io |
+| `openflux-bench` | Phase benchmarks and `openflux-bench` binary; deterministic synthetic grids. | core, solver, io, validate |
+
+The solver core uses no threads, clocks or file system, which is what makes it
+portable to `wasm32-unknown-unknown`.
+
+## Stable formats: the engine–UI contract
+
+The UI never sees internal sparse structures, internal indices or solver state.
+It sends and receives documents:
+
+| Format | Producer → consumer | Defined in |
+|---|---|---|
+| `openflux.network` v0 | MATPOWER import, CLI `convert`, `web/scripts/build-cases.mjs` → engine, UI | `crates/openflux-io/src/json.rs` |
+| `openflux.powerflow-request` v0 | UI, HTTP clients → engine | `crates/openflux-io/src/api.rs` |
+| `openflux.powerflow-result` v0 | engine → UI, CLI users | `crates/openflux-io/src/results.rs` |
+| `openflux.experiment/v0` | Grid workbench, Simulation lab → users (download) | `web/src/views/GridWorkbench.tsx`, `SimulationLab.tsx` |
+| `openflux.corpus/v0` | maintainers → validation harness | `validation/corpus.json`, `crates/openflux-validate/src/lib.rs` |
+| `openflux.reference/v0` | oracle → validation harness | `validation/oracle/generate_references.py` |
+| `openflux.validation-report/v0`, `openflux.validation-baseline/v0` | harness → website, CI | `crates/openflux-validate/src/report.rs` |
+| `openflux.bench-report/v0` | benchmarks → website, CI | `crates/openflux-bench/src/main.rs` |
+
+Field-level definitions and the versioning policy are in
+[spec/formats.md](spec/formats.md).
+
+## Solver pipeline
+
+```
+Network ──validate──► BusPartition ──► Ybus ──► Jacobian pattern ──► symbolic LU     (prepare)
+                                                                         │
+set points ──► S_spec ──► Newton loop: mismatch → Jacobian values → numeric LU → update   (solve)
+                                                                         │
+                                         converged state ──► pfsoln-style dispatch, flows, notices
+```
+
+- **Prepare** (`AcPowerFlow::new`, `DcPowerFlow::new`) does everything that
+  depends only on structure: validation, effective bus kinds (MATPOWER
+  `bustypes` rules, applied per island), Ybus, the Jacobian sparsity pattern
+  and the symbolic LU analysis (for DC, the full numeric factorization of the
+  reduced B matrix).
+- **Solve** (`AcPowerFlow::solve`) uses the current set points and an optional
+  warm start. It first compares `Network::structural_fingerprint()` with the
+  one recorded at prepare time and returns `StaleStructure` if they differ.
+- A solver returns either a converged solution or an error
+  (`NotConverged`, `Diverged`, `Linear`, `InvalidNetwork`, ...). It never
+  returns a partially converged state as a solution.
+
+Details: [spec/power-flow.md](spec/power-flow.md) and
+[spec/incremental.md](spec/incremental.md).
+
+## Web data pipeline
+
+```
+connector (platform/sources/*.ts)
+  → Frame { timestamps (UTC ms), series with units, provenance[], quality }
+  → licence enforcement (platform/licensing.ts: enforce())
+  → route handler (app/api/data/*)
+  → view (Figure + SourceLine: licence, status, retrieval time)
+```
+
+- Every `Frame` carries `Provenance` per input: source, dataset, endpoint
+  (without secrets), retrieval time, data status (`live`, `delayed`,
+  `historical`, `forecast`, `derived`, `model`, `simulated`, `synthetic`) and
+  the licence as stated by the source.
+- `quality.ts` aligns raw points to a regular grid and reports missing points,
+  gaps, duplicates and implausible values.
+- `licensing.ts` classifies licence text as `open` (CC BY 4.0, CC0, public
+  domain) or `restricted` (everything else, including missing statements).
+  Derived data is restricted if any input is restricted. In public data mode
+  (`OPENFLUX_DATA_MODE` unset or `public`) restricted frames are replaced by a
+  `Withheld` notice before they leave the server.
+- `registry.ts` records licence, redistribution and attribution facts per
+  (provider, dataset); `/api/sources` reports the data mode, ENTSO-E status,
+  cache statistics and ingestion status.
+
+### Forecasting
+
+`platform/forecast.ts` is a pure, dependency-free module (runs on the server,
+in the browser and under vitest) with baseline models (seasonal naive 24 h and
+168 h, profile mean, ridge regression on lags ≥ 24 h, calendar and optional
+weather features), rolling-origin backtests that mask every target value at or
+after the issue time, empirical residual-quantile intervals and metrics. Its
+outputs are frames with status `model` that carry the licences of all inputs.
+The route `app/api/forecast/backtest` and the Forecasting lab view use it.
+
+### Cache and scheduled ingestion
+
+- `cache.ts` stores raw upstream responses in SQLite (`node:sqlite`) at
+  `$OPENFLUX_CACHE_DIR/responses.sqlite` (default `web/data/cache/`). Keys never
+  contain secrets. Connectors request calendar-month chunks; a chunk that
+  ended more than three days ago is kept indefinitely (the historical store),
+  more recent chunks expire after 15 minutes (`time.ts: chunkTtl`). The HTTP client
+  limits concurrency per host, spaces requests, retries 429/5xx with
+  exponential backoff (honouring `Retry-After`) and enforces a timeout.
+- `ingest.ts`, started from `instrumentation.ts` in the Node.js runtime, warms
+  the cache with the default datasets (latest prices for open zones, last week
+  of mix and flows) every `OPENFLUX_INGEST_INTERVAL_MS` (default 15 minutes).
+  `OPENFLUX_INGEST=off` disables it. Only openly licensed sources are
+  ingested; enforcement still happens per request.
+
+## Engine in the browser
+
+- `web/src/engine/client.ts` starts `web/public/engine/worker.js` as a module
+  Web Worker. The worker loads `openflux_wasm.js` / `openflux_wasm_bg.wasm`
+  (built by `docker/wasm.Dockerfile`) and answers `solve`, `solveMany`
+  (batches for contingency screening), `importMatpower` and `version`.
+- Solving happens off the main thread. Imported networks never leave the
+  browser.
+- If the worker cannot load (no WebAssembly), `solve` falls back to
+  `POST /api/engine/v0/powerflow`, which proxies to `openflux-server`
+  (`OPENFLUX_ENGINE_URL`). The proxy forwards only an allowlist of endpoints
+  (health, case list, case, power flow, benchmark baseline) with an 8 MiB
+  body limit; running the validation corpus is not proxied.
+
+## Decision records
+
+New architectural decisions are added here as ADR-NNN with the same structure.
+A decision is changed by a new ADR that supersedes the old one, never by
+silent editing.
+
+### ADR-001: Rust for the engine core
+
+- **Context:** The engine must be fast on networks with thousands of buses,
+  numerically predictable, embeddable in a server, a CLI, Python and the browser.
+- **Decision:** Write the engine in Rust (edition 2024, MSRV 1.85) as a
+  workspace of small crates.
+- **Consequences:** Memory safety without a garbage collector; one code path
+  for native and WebAssembly. Contributors need Rust; Python access requires
+  bindings (roadmap item PyO3).
+
+### ADR-002: faer sparse LU, without rayon, for WebAssembly portability
+
+- **Context:** Newton–Raphson needs a sparse LU with reusable symbolic
+  analysis; the same code must compile to `wasm32-unknown-unknown`.
+- **Decision:** Use `faer` 0.24 with `default-features = false` and only
+  `std` + `sparse-linalg`. No rayon, no threads in the solver.
+- **Consequences:** Pure-Rust build for every target; symbolic/numeric split
+  supports incremental solving. Single-threaded factorization; fill-in on large
+  meshed grids is the main scaling limit (see benchmarks). Ordering
+  improvements are a roadmap item.
+
+### ADR-003: Next.js and ECharts for the platform
+
+- **Context:** The platform needs server-side data connectors (secrets,
+  licence enforcement) and rich client-side views in one deployable unit.
+- **Decision:** Next.js 16 (App Router, route handlers, standalone output) with
+  React 19 and Apache ECharts for charts; d3 modules for the network diagram.
+- **Consequences:** One TypeScript code base for UI and API. Next.js 16 differs
+  from older versions; agents must read `web/node_modules/next/dist/docs/`
+  (see `web/AGENTS.md`). Canvas charts need table alternatives for accessibility.
+
+### ADR-004: SQLite response cache now; PostgreSQL/TimescaleDB + Parquet later
+
+- **Context:** Upstream APIs are rate-limited; the platform needs a historical
+  store but has no user data and a single server.
+- **Decision:** Cache raw upstream responses in SQLite via Node's built-in
+  `node:sqlite`. Move to PostgreSQL/TimescaleDB for time series and Parquet for
+  published datasets only when persistent ingestion or downloadable datasets
+  are needed.
+- **Consequences:** No database service to operate today; Node ≥ 22.13
+  required. The cache is not a curated dataset; migration is a backlog item.
+
+### ADR-005: Apache-2.0 licence
+
+- **Context:** The project wants adoption by research groups and companies and
+  contributions from both, with a clear patent grant.
+- **Decision:** License all code under Apache-2.0 (previously MIT OR
+  Apache-2.0). Data keeps its own licence.
+- **Consequences:** Explicit patent licence and NOTICE mechanism. Third-party
+  data and vendored cases are listed in `NOTICE` and the source registry.
+
+### ADR-006: Public/private data mode
+
+- **Context:** Some sources (e.g. Energy-Charts prices for most zones, ENTSO-E
+  day-ahead prices) are not licensed for public redistribution, but are useful
+  to a single licensee.
+- **Decision:** A server-side switch `OPENFLUX_DATA_MODE=public|private`
+  (default `public`). In public mode restricted frames are withheld in the API
+  layer, never in the UI.
+- **Consequences:** A public deployment cannot leak restricted data through
+  the API. Private mode is the operator's responsibility and must not be
+  exposed publicly.
+
+### ADR-007: Engine in the browser via WebAssembly
+
+- **Context:** The flagship workflow (open a network, change it, see the
+  consequences) needs low latency, and imported networks may be confidential.
+- **Decision:** Compile the JSON API to WebAssembly and run it in a Web
+  Worker; keep `openflux-server` as a fallback and for non-browser clients.
+- **Consequences:** No server compute per interaction; user networks stay on
+  the user's machine. The WASM bundle must be built before running the web
+  app; browser memory limits large cases.
