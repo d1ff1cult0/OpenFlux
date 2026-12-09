@@ -1,38 +1,78 @@
 import { MIX_COUNTRIES, OPEN_PRICE_ZONES } from "./catalog";
 import { crossBorderFlows, dayAheadPrice, publicPower } from "./sources/energyCharts";
-import { DAY, startOfDayUtc } from "./time";
+import { DAY, calendarMonths, monthLabel, startOfDayUtc, type Range } from "./time";
+import type { Frame } from "./types";
 
 /**
- * Scheduled ingestion. Upstream APIs are rate-limited, so instead of letting
- * the first visitor wait for a cold fetch, a background loop refreshes the
- * datasets shown by default (latest prices for every open zone, last week of
- * mix and flows per country) into the response cache. Only openly licensed
- * sources are ingested; licence enforcement still happens per request.
+ * Scheduled ingestion, in two parts. Only openly licensed sources are
+ * ingested; licence enforcement still happens per request.
+ *
+ * 1. Refresh (every 15 minutes): the datasets shown by default (latest prices
+ *    for every open zone, last week of mix and flows per country), so visitors
+ *    never wait for rate-limited upstream APIs.
+ * 2. Archive backfill (at start-up, then daily): every whole month of the last
+ *    OPENFLUX_BACKFILL_MONTHS months (default 24, 0 disables) for prices, mix
+ *    and flows. Closed months are stored permanently (see time.ts archiveTtl);
+ *    months that ended less than 60 days ago expire daily, so the daily run
+ *    also picks up revisions of provisional data. Months already in the
+ *    archive are skipped without any network request.
  */
 // Empty or invalid values fall back to the default; never loop faster than once a minute.
 const INTERVAL_MS = Math.max(60_000, Number(process.env.OPENFLUX_INGEST_INTERVAL_MS) || 15 * 60_000);
+const BACKFILL_MONTHS = Math.max(0, Math.min(120, Number(process.env.OPENFLUX_BACKFILL_MONTHS ?? "24") || 0));
+const BACKFILL_EVERY_MS = DAY;
+/** Extra pause after each month actually downloaded during backfill (politeness). */
+const BACKFILL_PAUSE_MS = 1_500;
 
+type Job = [string, () => Promise<Frame>];
+
+export interface BackfillStatus {
+  months: number;
+  running: boolean;
+  total: number;
+  done: number;
+  downloaded: number;
+  failed: { dataset: string; error: string }[];
+  lastStartedAt: string | null;
+  lastFinishedAt: string | null;
+}
 export interface IngestStatus {
   lastRunStartedAt: string | null;
   lastRunFinishedAt: string | null;
   ok: number;
   failed: { dataset: string; error: string }[];
+  backfill: BackfillStatus;
 }
 // Shared through globalThis: instrumentation and route handlers may be bundled as separate module instances.
 const g = globalThis as unknown as { __openfluxIngest?: IngestStatus; __openfluxIngestStarted?: boolean };
-export const ingestStatus: IngestStatus = (g.__openfluxIngest ??= { lastRunStartedAt: null, lastRunFinishedAt: null, ok: 0, failed: [] });
+export const ingestStatus: IngestStatus = (g.__openfluxIngest ??= {
+  lastRunStartedAt: null,
+  lastRunFinishedAt: null,
+  ok: 0,
+  failed: [],
+  backfill: { months: BACKFILL_MONTHS, running: false, total: 0, done: 0, downloaded: 0, failed: [], lastStartedAt: null, lastFinishedAt: null },
+});
 
-async function runOnce(): Promise<void> {
-  const now = Date.now();
-  const today = startOfDayUtc(now);
-  const recent = { start: today - 2 * DAY, end: today + 2 * DAY };
-  const week = { start: today - 6 * DAY, end: today + DAY };
-  const jobs: [string, () => Promise<unknown>][] = [
-    ...OPEN_PRICE_ZONES.map((z) => [`price ${z.code}`, () => dayAheadPrice(z.code, recent)] as [string, () => Promise<unknown>]),
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function datasetJobs(range: Range, label: string): Job[] {
+  return [
+    ...OPEN_PRICE_ZONES.map((z) => [`price ${z.code} ${label}`, () => dayAheadPrice(z.code, range)] as Job),
     ...MIX_COUNTRIES.flatMap((c) => [
-      [`mix ${c.code}`, () => publicPower(c.code, week)] as [string, () => Promise<unknown>],
-      [`flows ${c.code}`, () => crossBorderFlows(c.code, week)] as [string, () => Promise<unknown>],
+      [`mix ${c.code} ${label}`, () => publicPower(c.code, range)] as Job,
+      [`flows ${c.code} ${label}`, () => crossBorderFlows(c.code, range)] as Job,
     ]),
+  ];
+}
+
+async function refresh(): Promise<void> {
+  const today = startOfDayUtc(Date.now());
+  const jobs: Job[] = [
+    ...OPEN_PRICE_ZONES.map((z) => [`price ${z.code}`, () => dayAheadPrice(z.code, { start: today - 2 * DAY, end: today + 2 * DAY })] as Job),
+    ...MIX_COUNTRIES.flatMap((c) => {
+      const week = { start: today - 6 * DAY, end: today + DAY };
+      return [[`mix ${c.code}`, () => publicPower(c.code, week)] as Job, [`flows ${c.code}`, () => crossBorderFlows(c.code, week)] as Job];
+    }),
   ];
   ingestStatus.lastRunStartedAt = new Date().toISOString();
   ingestStatus.ok = 0;
@@ -50,15 +90,57 @@ async function runOnce(): Promise<void> {
   console.log(`[ingest] ${ingestStatus.ok}/${jobs.length} datasets refreshed${ingestStatus.failed.length ? `, ${ingestStatus.failed.length} failed` : ""}`);
 }
 
+/** Whole months of the backfill window, newest first, excluding the current month. */
+export function backfillMonths(months: number, now = Date.now()): Range[] {
+  const d = new Date(now);
+  const currentMonthStart = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+  const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - months, 1);
+  return calendarMonths({ start, end: currentMonthStart }).reverse();
+}
+
+async function backfill(): Promise<void> {
+  const b = ingestStatus.backfill;
+  if (BACKFILL_MONTHS === 0 || b.running) return;
+  const jobs = backfillMonths(BACKFILL_MONTHS).flatMap((m) => datasetJobs(m, monthLabel(m.start)));
+  Object.assign(b, { running: true, total: jobs.length, done: 0, downloaded: 0, failed: [], lastStartedAt: new Date().toISOString() });
+  for (const [name, job] of jobs) {
+    const t0 = Date.now();
+    try {
+      const frame = await job();
+      // A fresh download has a retrieval time after the job started; archived months return instantly.
+      const downloaded = frame.provenance.some((p) => Date.parse(p.retrievedAt) >= t0 - 1_000);
+      if (downloaded) {
+        b.downloaded++;
+        await sleep(BACKFILL_PAUSE_MS);
+      }
+    } catch (e) {
+      b.failed.push({ dataset: name, error: (e as Error).message });
+    }
+    b.done++;
+  }
+  b.running = false;
+  b.lastFinishedAt = new Date().toISOString();
+  console.log(`[archive] ${b.done - b.failed.length}/${b.total} months present, ${b.downloaded} downloaded${b.failed.length ? `, ${b.failed.length} failed` : ""}`);
+}
+
 export function startIngestion(): void {
   if (g.__openfluxIngestStarted) return;
   g.__openfluxIngestStarted = true;
-  const loop = async () => {
+  const refreshLoop = async () => {
     try {
-      await runOnce();
+      await refresh();
     } finally {
-      setTimeout(loop, INTERVAL_MS).unref?.();
+      setTimeout(refreshLoop, INTERVAL_MS).unref?.();
     }
   };
-  setTimeout(loop, 2_000).unref?.();
+  const backfillLoop = async () => {
+    try {
+      await backfill();
+    } finally {
+      setTimeout(backfillLoop, BACKFILL_EVERY_MS).unref?.();
+    }
+  };
+  setTimeout(refreshLoop, 2_000).unref?.();
+  // Start the backfill after the first refresh has had time to warm the default views.
+  setTimeout(backfillLoop, 60_000).unref?.();
 }

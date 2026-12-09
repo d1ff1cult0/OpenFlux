@@ -12,8 +12,14 @@ const INT: Record<string, string> = { integrated: "integrated", "integrated-with
 interface SourcesStatus {
   dataMode: "public" | "private";
   entsoe: { configured: boolean; freeReuseAllowlist: Record<string, string> };
-  cache: { entries: number; bytes: number };
-  ingestion: { lastRunStartedAt: string | null; lastRunFinishedAt: string | null; ok: number; failed: { dataset: string; error: string }[] };
+  cache: { entries: number; bytes: number; permanent: number };
+  ingestion: {
+    lastRunStartedAt: string | null;
+    lastRunFinishedAt: string | null;
+    ok: number;
+    failed: { dataset: string; error: string }[];
+    backfill: { months: number; running: boolean; total: number; done: number; downloaded: number; failed: unknown[]; lastFinishedAt: string | null };
+  };
 }
 
 export function SourcesView() {
@@ -32,7 +38,9 @@ export function SourcesView() {
             {s.dataMode === "public"
               ? "Only openly licensed data is served; restricted datasets are withheld on the server and never reach your browser."
               : "Restricted datasets are served for the operator's internal use only. Do not expose this deployment publicly."}{" "}
-            ENTSO-E connector: {s.entsoe.configured ? "configured" : "not configured"}. Cache: {s.cache.entries} responses. Scheduled ingestion:{" "}
+            ENTSO-E connector: {s.entsoe.configured ? "configured" : "not configured"}. Local archive: {s.cache.entries} stored responses ({(s.cache.bytes / 1048576).toFixed(1)} MB), {s.cache.permanent} of them closed periods kept permanently.
+            {s.ingestion.backfill.months > 0 &&
+              ` Archive backfill (last ${s.ingestion.backfill.months} months): ${s.ingestion.backfill.running ? `running, ${s.ingestion.backfill.done}/${s.ingestion.backfill.total} months checked, ${s.ingestion.backfill.downloaded} downloaded` : s.ingestion.backfill.lastFinishedAt ? `complete, ${s.ingestion.backfill.total - s.ingestion.backfill.failed.length}/${s.ingestion.backfill.total} months stored` : "scheduled"}.`} Scheduled ingestion:{" "}
             {s.ingestion.lastRunFinishedAt ? `last completed ${s.ingestion.lastRunFinishedAt.slice(0, 16).replace("T", " ")} UTC, ${s.ingestion.ok} datasets refreshed${s.ingestion.failed.length ? `, ${s.ingestion.failed.length} failed` : ""}` : s.ingestion.lastRunStartedAt ? "running" : "not run yet"}.
           </div>
         )}
@@ -58,7 +66,7 @@ export function SourcesView() {
             <li>Every data frame carries provenance: source, licence, retrieval time and data status (live, recent, historical, forecast, derived, model, simulated or synthetic).</li>
             <li>Licences propagate: anything derived from restricted data (statistics, forecasts, exports) inherits the restriction.</li>
             <li>In public mode the server withholds restricted frames before they are serialised; the browser receives only a notice.</li>
-            <li>The cache stores upstream responses to respect rate limits. It is not published and is not a dataset.</li>
+            <li>Openly licensed data is archived locally per calendar month: closed months are kept permanently, months that ended in the last 60 days are re-checked daily for revisions, and the current month is refreshed every 15 minutes. Restricted data is never downloaded in public mode, so it never enters the archive.</li>
             <li>CSV exports include the attribution line required by CC BY 4.0.</li>
           </ul>
           <h2>Data status labels</h2>

@@ -170,10 +170,9 @@ export async function cachedFetch(
   return p;
 }
 
-export function cacheStats(): { entries: number; bytes: number } {
-  const r = database().prepare("SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(body)), 0) AS b FROM responses").get() as {
-    n: number;
-    b: number;
-  };
-  return { entries: r.n, bytes: r.b };
+export function cacheStats(): { entries: number; bytes: number; permanent: number } {
+  const r = database()
+    .prepare("SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(body)), 0) AS b, COALESCE(SUM(expires_at IS NULL), 0) AS p FROM responses")
+    .get() as { n: number; b: number; p: number };
+  return { entries: r.n, bytes: r.b, permanent: r.p };
 }
