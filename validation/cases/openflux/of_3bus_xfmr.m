@@ -1,4 +1,4 @@
-% OpenFlux-authored test case (MIT OR Apache-2.0, part of the OpenFlux project).
+% OpenFlux-authored test case (Apache-2.0, part of the OpenFlux project).
 %
 % Three-bus meshed system exercising: a PV bus, line charging, a bus shunt
 % with both conductance and susceptance, an off-nominal tap-changing

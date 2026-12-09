@@ -2,7 +2,7 @@
  "schema": "openflux.reference/v0",
  "case_id": "of_5bus_edge",
  "case_path": "cases/openflux/of_5bus_edge.m",
- "case_sha256": "7f50976103e4b72bf8b62045f2d7f98caba259f614a1fe6f8ee3a5bb1a7e1195",
+ "case_sha256": "b4e889022500d19d9d7253bbda695c57e5c74d8f920678a0b1adabb79bfe2e01",
  "base_mva": 100.0,
  "oracle": {
   "name": "PYPOWER",
@@ -23,7 +23,7 @@
  },
  "ac": {
   "converged": true,
-  "oracle_runtime_s": 0.005023333011195064,
+  "oracle_runtime_s": 0.00460275006480515,
   "bus": {
    "id": [
     10,
@@ -106,7 +106,7 @@
  },
  "dc": {
   "converged": true,
-  "oracle_runtime_s": 0.0019152079476043582,
+  "oracle_runtime_s": 0.0007715830579400063,
   "bus": {
    "id": [
     10,

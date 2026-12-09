@@ -1,4 +1,4 @@
-% OpenFlux-authored test case (MIT OR Apache-2.0, part of the OpenFlux project).
+% OpenFlux-authored test case (Apache-2.0, part of the OpenFlux project).
 %
 % Two-bus system with an analytical solution: slack bus 1 feeds a constant-
 % power load at bus 2 through a series impedance r + jx (no line charging).

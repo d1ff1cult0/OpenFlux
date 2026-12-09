@@ -1,4 +1,4 @@
-% OpenFlux-authored test case (MIT OR Apache-2.0, part of the OpenFlux project).
+% OpenFlux-authored test case (Apache-2.0, part of the OpenFlux project).
 %
 % Five-bus system exercising data-handling edge cases against the oracle:
 %  - non-consecutive external bus numbers (10, 20, ...), branch rows with

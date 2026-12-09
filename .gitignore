@@ -13,3 +13,4 @@ node_modules/
 # Generated web assets (built from the Rust workspace; see web/README.md)
 /web/public/engine/openflux_wasm*
 /web/public/cases/
+__pycache__/
