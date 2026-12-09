@@ -526,6 +526,7 @@ export function GridWorkbenchView({ initialCase, fromLesson, lesson }: { initial
   const [result, setResult] = useState<PowerFlowResult | null>(null);
   const [baseline, setBaseline] = useState<PowerFlowResult | null>(null);
   const [method, setMethod] = useState<"ac" | "dc">("ac");
+  const [qLimits, setQLimits] = useState(false);
   const [colorMode, setColorMode] = useState<ColorMode>("voltage");
   const [selection, setSelection] = useState<Selection>(null);
   const [tab, setTab] = useState<InspectorTab>("inspect");
@@ -590,7 +591,7 @@ export function GridWorkbenchView({ initialCase, fromLesson, lesson }: { initial
     if (!effective) return;
     let cancelled = false;
     const t = setTimeout(() => {
-      solve({ network: effective, method })
+      solve({ network: effective, method, options: { enforce_q_limits: method === "ac" && qLimits } })
         .then(({ result, ms, where }) => {
           if (cancelled) return;
           setResult(result);
@@ -605,7 +606,7 @@ export function GridWorkbenchView({ initialCase, fromLesson, lesson }: { initial
       cancelled = true;
       clearTimeout(t);
     };
-  }, [effective, method]);
+  }, [effective, method, qLimits]);
 
   const edit = useCallback((f: (n: NetworkDoc) => void) => {
     setNet((n) => {
@@ -700,6 +701,9 @@ export function GridWorkbenchView({ initialCase, fromLesson, lesson }: { initial
             <button aria-pressed={method === "ac"} onClick={() => setMethod("ac")}>AC</button>
             <button aria-pressed={method === "dc"} onClick={() => setMethod("dc")}>DC</button>
           </div>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }} title="Enforce generator reactive limits: a generator that reaches a limit is held there and its bus switches from PV to PQ (MATPOWER ENFORCE_Q_LIMS). AC only.">
+            <input type="checkbox" checked={qLimits} disabled={method !== "ac"} onChange={(e) => setQLimits(e.target.checked)} /> Q limits
+          </label>
         </div>
         <div className="tool-group">
           <label>Colour</label>

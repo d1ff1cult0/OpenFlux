@@ -59,7 +59,7 @@ export interface NetworkDoc {
 export interface PowerFlowRequest {
   network: NetworkDoc;
   method?: "ac" | "dc";
-  options?: { tolerance_pu?: number; max_iterations?: number; flat_start?: boolean };
+  options?: { tolerance_pu?: number; max_iterations?: number; flat_start?: boolean; enforce_q_limits?: boolean };
 }
 
 export interface BusResult {
@@ -88,7 +88,7 @@ export interface Reproducibility {
   engine_version: string;
   request_format: string;
   method: string;
-  options: { tolerance_pu: number; max_iterations: number; initialization: string };
+  options: { tolerance_pu: number; max_iterations: number; initialization: string; enforce_q_limits: boolean };
   network_hash: string;
 }
 export interface PowerFlowResult {
@@ -96,7 +96,7 @@ export interface PowerFlowResult {
   version: 0;
   case?: string;
   method?: string;
-  status: "converged" | "not_converged" | "diverged" | "invalid_network" | "singular_matrix" | "bad_request" | "error";
+  status: "converged" | "not_converged" | "diverged" | "invalid_network" | "singular_matrix" | "reactive_limits_infeasible" | "bad_request" | "error";
   convergence?: { iterations: number; max_mismatch_pu: number; tolerance_pu: number; mismatch_history_pu: number[] };
   summary?: {
     buses: number;

@@ -10,7 +10,7 @@ import { useApi } from "@/components/useApi";
 interface CheckError { quantity: string; max_abs_error: number; tolerance: number; location: string }
 interface Check {
   case: string;
-  formulation: "ac" | "dc";
+  formulation: string;
   status: string;
   detail?: string;
   errors: CheckError[];
@@ -42,6 +42,22 @@ const STATUS: Record<string, { label: string; color: string; note: string }> = {
   harness_error: { label: "harness error", color: "var(--bad)", note: "the check could not be run" },
 };
 
+/** Formulations in display order; "ac-qlim" is AC with generator reactive limits enforced. */
+const FORMULATIONS = ["ac", "dc", "ac-qlim"] as const;
+const FORM_LABEL: Record<string, string> = { ac: "AC", dc: "DC", "ac-qlim": "AC, Q limits" };
+
+function FormSwitch({ forms, form, setForm }: { forms: string[]; form: string; setForm: (f: string) => void }) {
+  return (
+    <div className="segmented" role="group" aria-label="Formulation">
+      {forms.map((f) => (
+        <button key={f} aria-pressed={form === f} onClick={() => setForm(f)}>
+          {FORM_LABEL[f] ?? f}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function worst(c: Check): CheckError | null {
   return c.errors.reduce<CheckError | null>((w, e) => (!w || e.max_abs_error / e.tolerance > w.max_abs_error / w.tolerance ? e : w), null);
 }
@@ -49,8 +65,9 @@ function worst(c: Check): CheckError | null {
 export function ValidationView() {
   const rep = useApi<Report>("/reports/validation.json");
   const bench = useApi<Bench>("/reports/benchmarks.json");
-  const [form, setForm] = useState<"ac" | "dc">("ac");
+  const [form, setForm] = useState<string>("ac");
   const r = rep.data;
+  const forms = useMemo(() => FORMULATIONS.filter((f) => r?.formulations[f]), [r]);
   const caseInfo = useMemo(() => new Map((r?.cases ?? []).map((c) => [c.id, c])), [r]);
   const rows = useMemo(() => (r?.checks ?? []).filter((c) => c.formulation === form), [r, form]);
 
@@ -131,9 +148,9 @@ export function ValidationView() {
               <div className="readings">
                 <div className="reading"><span className="k">Score</span><span className="v">{fmt(r.score, 1)}<small>%</small></span></div>
                 <div className="reading"><span className="k">Checks passed</span><span className="v">{r.passed}<small>of {r.scored} scored</small></span></div>
-                {(["ac", "dc"] as const).map((f) => (
+                {forms.map((f) => (
                   <div className="reading" key={f}>
-                    <span className="k">{f.toUpperCase()}</span>
+                    <span className="k">{FORM_LABEL[f]}</span>
                     <span className="v">
                       {r.formulations[f].passed}/{r.formulations[f].scored}
                       <small>{r.formulations[f].both_nonconvergent ? `+ ${r.formulations[f].both_nonconvergent} unscored` : ""}</small>
@@ -176,25 +193,16 @@ export function ValidationView() {
                 </tbody>
               </table>
             </Figure>
-            <Figure title="Error relative to tolerance" sub="every checked quantity of every case; below the line passes" actions={
-              <div className="segmented" role="group" aria-label="Formulation">
-                <button aria-pressed={form === "ac"} onClick={() => setForm("ac")}>AC</button>
-                <button aria-pressed={form === "dc"} onClick={() => setForm("dc")}>DC</button>
-              </div>
-            }>
+            <Figure title="Error relative to tolerance" sub="every checked quantity of every case; below the line passes" actions={<FormSwitch forms={forms} form={form} setForm={setForm} />}>
               {errOption ? <Chart option={errOption} height={300} ariaLabel="Scatter of validation errors relative to tolerance by network size" /> : <Placeholder>Loading…</Placeholder>}
             </Figure>
           </div>
         )}
         {r && (
-          <Figure title={`Per-case results (${form.toUpperCase()})`} sub="click a column to sort" actions={
-            <div className="segmented" role="group" aria-label="Formulation">
-              <button aria-pressed={form === "ac"} onClick={() => setForm("ac")}>AC</button>
-              <button aria-pressed={form === "dc"} onClick={() => setForm("dc")}>DC</button>
-            </div>
-          } foot={
+          <Figure title={`Per-case results (${FORM_LABEL[form] ?? form})`} sub="click a column to sort" actions={<FormSwitch forms={forms} form={form} setForm={setForm} />} foot={
             <span>
               &ldquo;Both diverge&rdquo; means the reference implementation fails as well; these PGLib cases are OPF benchmarks whose stored dispatch has no power-flow solution from the given starting point. They are reported but not scored. Cross-check columns compare pandapower with the reference.
+              &ldquo;AC, Q limits&rdquo; enforces generator reactive limits by switching buses from PV to PQ, as MATPOWER does with <code className="mono">ENFORCE_Q_LIMS</code>; its reference runs MATPOWER&apos;s loop around PYPOWER&apos;s solver, with the same AC tolerances.
             </span>
           }>
             <DataTable<Check>
@@ -212,7 +220,7 @@ export function ValidationView() {
                 { key: "it", label: "Iter.", align: "r", value: (c) => c.iterations ?? null },
                 { key: "t", label: "Solve ms", align: "r", value: (c) => (c.solve_seconds ?? 0) * 1000, format: (v) => fmt(v as number, 2) },
                 { key: "mem", label: "Peak heap kB", align: "r", value: (c) => (c.peak_heap_bytes ?? 0) / 1024, format: (v) => fmt(v as number, 0) },
-                { key: "pp", label: "pandapower ΔV pu", align: "r", value: (c) => caseInfo.get(c.case)?.cross_check?.max_abs_vm_diff_pu ?? null, format: (v) => (v === null ? "–" : (v as number).toExponential(1)) },
+                { key: "pp", label: "pandapower ΔV pu", align: "r", value: (c) => (c.formulation === "ac-qlim" ? null : (caseInfo.get(c.case)?.cross_check?.max_abs_vm_diff_pu ?? null)), format: (v) => (v === null ? "–" : (v as number).toExponential(1)) },
                 { key: "detail", label: "Detail", value: (c) => c.detail ?? "", format: (v) => <span style={{ whiteSpace: "normal", color: "var(--text-3)" }}>{String(v).slice(0, 140)}</span> },
               ]}
             />
