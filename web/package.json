@@ -12,7 +12,8 @@
     "build:geo": "node scripts/build-geo.mjs",
     "sync:reports": "node scripts/sync-reports.mjs",
     "build:wasm": "cd .. && docker build -f docker/wasm.Dockerfile --output type=local,dest=web/public/engine .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "audit:a11y": "node scripts/a11y-audit.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",
@@ -38,8 +39,10 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/topojson-client": "^3.1.5",
+    "axe-core": "4.14.1",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "playwright": "1.65.2",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },

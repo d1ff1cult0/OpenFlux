@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+/**
+ * Automated accessibility audit: runs axe-core (WCAG 2.0/2.1 A and AA rules)
+ * on every page of a running OpenFlux web server and prints the violations.
+ *
+ *   npm run build && npm start &        # or npm run dev
+ *   npm run audit:a11y                  # A11Y_BASE_URL defaults to http://localhost:3000
+ *
+ * Besides each page as loaded, it audits interactive states of the Grid
+ * workbench (every inspector tab, a selected bus) and the Simulation lab
+ * (finished N-1 and load-scaling runs on IEEE 14).
+ *
+ * Exit status 1 if any page has a violation of impact "serious" or
+ * "critical"; minor and moderate violations are reported but do not fail.
+ * `--json <file>` also writes the full axe results.
+ *
+ * Browser: Playwright's bundled Chromium if installed
+ * (`npx playwright install chromium`), otherwise the local Google Chrome.
+ */
+
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import { chromium } from "playwright";
+
+const require = createRequire(import.meta.url);
+const AXE_SOURCE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+
+const BASE = (process.env.A11Y_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
+const PAGES = ["/", "/markets", "/grid", "/lab", "/forecasting", "/validation", "/sources", "/about", "/privacy", "/legal"];
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const FAILING = new Set(["serious", "critical"]);
+
+/** Interactive states audited after the page itself: [label, action]. */
+const STATES = {
+  "/grid": [
+    ["IEEE 14 solved, Buses tab", async (p) => {
+      await p.selectOption("#case", "pglib_case14_ieee");
+      await p.waitForFunction(() => /case14_ieee[\s\S]*converged/i.test(document.querySelector(".inspector")?.innerText ?? ""));
+      await p.click("#inspector-tab-buses");
+    }],
+    ["bus 9 selected, Selection tab", async (p) => {
+      await p.click('button[aria-label="Select bus 9"]');
+      await p.click("#inspector-tab-inspect");
+    }],
+    ["Branches tab", (p) => p.click("#inspector-tab-branches")],
+    ["Solver tab", (p) => p.click("#inspector-tab-run")],
+  ],
+  "/lab": [
+    ["N-1 on IEEE 14 finished", async (p) => {
+      await p.selectOption("#lab-case", "pglib_case14_ieee");
+      await p.getByRole("button", { name: "Run experiment" }).click();
+      await p.waitForFunction(() => /Experiment finished/.test(document.querySelector("[role=status]")?.textContent ?? ""));
+    }],
+    ["load scaling on IEEE 14 finished", async (p) => {
+      await p.getByRole("button", { name: "Load scaling" }).click();
+      await p.getByRole("button", { name: "Run experiment" }).click();
+      await p.waitForFunction(() => /Experiment finished/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 120_000 });
+    }],
+  ],
+};
+
+const jsonOut = (() => {
+  const i = process.argv.indexOf("--json");
+  return i > 0 ? process.argv[i + 1] : null;
+})();
+
+const results = [];
+let failing = 0;
+
+async function launch() {
+  try {
+    return await chromium.launch();
+  } catch {
+    return await chromium.launch({ channel: "chrome" });
+  }
+}
+
+/** Waits until the page has settled: network idle, then no "Loading" text for a while. */
+async function settle(page) {
+  await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => {});
+  await page
+    .waitForFunction(() => !/\bLoading\b/i.test(document.body.innerText), null, { timeout: 60_000 })
+    .catch(() => {});
+  await page.waitForTimeout(500);
+}
+
+async function audit(page, label) {
+  const r = await page.evaluate(
+    (tags) => window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] }),
+    TAGS,
+  );
+  results.push({ page: label, violations: r.violations, incomplete: r.incomplete.length });
+  const bad = r.violations.filter((v) => FAILING.has(v.impact));
+  failing += bad.length;
+  console.log(`${label}: ${r.violations.length} violation(s), ${bad.length} serious/critical`);
+  for (const v of r.violations) {
+    console.log(`  [${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} node(s))`);
+    for (const n of v.nodes.slice(0, 5)) console.log(`      ${n.target.join(" ")}  ${n.failureSummary?.split("\n")[1]?.trim() ?? ""}`);
+  }
+}
+
+const browser = await launch();
+try {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+  for (const path of PAGES) {
+    const page = await context.newPage();
+    const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    if (!res || !res.ok()) throw new Error(`${path}: HTTP ${res?.status() ?? "no response"}`);
+    await settle(page);
+    await page.addScriptTag({ content: AXE_SOURCE });
+    await audit(page, path);
+    for (const [label, action] of STATES[path] ?? []) {
+      await action(page);
+      await page.waitForTimeout(300);
+      await audit(page, `${path} (${label})`);
+    }
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}
+
+if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ base: BASE, axe: "axe-core", tags: TAGS, results }, null, 2));
+console.log(failing === 0 ? "No serious or critical violations." : `${failing} serious/critical violation type(s).`);
+process.exit(failing === 0 ? 0 : 1);
