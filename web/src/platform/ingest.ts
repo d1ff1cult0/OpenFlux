@@ -9,7 +9,8 @@ import { DAY, startOfDayUtc } from "./time";
  * mix and flows per country) into the response cache. Only openly licensed
  * sources are ingested; licence enforcement still happens per request.
  */
-const INTERVAL_MS = Number(process.env.OPENFLUX_INGEST_INTERVAL_MS ?? 15 * 60_000);
+// Empty or invalid values fall back to the default; never loop faster than once a minute.
+const INTERVAL_MS = Math.max(60_000, Number(process.env.OPENFLUX_INGEST_INTERVAL_MS) || 15 * 60_000);
 
 export interface IngestStatus {
   lastRunStartedAt: string | null;

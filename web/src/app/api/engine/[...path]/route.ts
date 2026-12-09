@@ -3,7 +3,7 @@
  * engine endpoints are forwarded; everything else is rejected.
  */
 
-const ENGINE = process.env.OPENFLUX_ENGINE_URL ?? "http://127.0.0.1:8650";
+const ENGINE = process.env.OPENFLUX_ENGINE_URL || "http://127.0.0.1:8650";
 // Public deployments: power flow is the only compute endpoint exposed, and
 // its request size is bounded. Running the validation corpus is deliberately
 // not proxied (expensive; run it with the CLI or directly on the engine).

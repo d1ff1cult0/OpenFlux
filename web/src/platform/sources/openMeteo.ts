@@ -41,7 +41,7 @@ export async function hourlyWeather(loc: Location, range: Range): Promise<Frame>
     forecast_days: "2",
     timezone: "UTC",
   });
-  const base = process.env.OPEN_METEO_BASE_URL ?? "https://api.open-meteo.com/v1/forecast";
+  const base = process.env.OPEN_METEO_BASE_URL || "https://api.open-meteo.com/v1/forecast";
   const key = process.env.OPEN_METEO_API_KEY;
   const url = `${base}?${q}${key ? `&apikey=${encodeURIComponent(key)}` : ""}`;
   // Recent weather changes as analyses update; cache for an hour, keyed by day.

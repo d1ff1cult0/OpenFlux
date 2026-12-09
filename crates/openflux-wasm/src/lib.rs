@@ -10,7 +10,7 @@
 //!
 //! ```text
 //! cargo build -p openflux-wasm --release --target wasm32-unknown-unknown
-//! wasm-bindgen --target web --out-dir web/public/wasm \
+//! wasm-bindgen --target web --out-dir web/public/engine \
 //!     target/wasm32-unknown-unknown/release/openflux_wasm.wasm
 //! ```
 //!
