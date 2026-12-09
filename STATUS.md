@@ -43,8 +43,8 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   Public API `/api/v1` (open data, case library, power flow; docs at
   `/engineer/api`). Every chart has a data table as text alternative.
   Checks on 2026-12-09: `npm run typecheck` clean; `npm test` 125 passed
-  (12 files); `npm run lint` 0 errors, 2 warnings (in the generated
-  `web/public/engine/openflux_wasm.js`); `npm run build` succeeded;
+  (12 files); `npm run lint` 0 errors, 0 warnings (generated wasm glue
+  excluded); `npm run build` succeeded;
   `npm run audit:a11y` 0 violations on 33 pages and states.
 - **Deployment and CI.** `compose.yaml` with `docker/web.Dockerfile` and
   `docker/server.Dockerfile`; `.github/workflows/ci.yml` runs Rust checks,
@@ -55,7 +55,6 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
 
 - Branch protection and GitHub private vulnerability reporting are not
   confirmed as enabled. Backlog: `branch-protection`.
-- Two lint warnings in generated WebAssembly glue. Backlog: `web-lint-clean`.
 - The OpenFlux-authored cases still carry "MIT OR Apache-2.0" in their header
   comment; changing it invalidates their references (SHA-256), so it must be
   done together with oracle regeneration. Backlog: `regenerate-of-references`.
@@ -78,6 +77,12 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   PQ-to-PV back-switching; no distributed slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+### 2026-12-09: lint clean (`web-lint-clean`)
+
+- `web/eslint.config.mjs` ignores the generated
+  `public/engine/openflux_wasm*.js`. `npm run lint`: 0 errors, 0 warnings
+  (before: 0 errors, 2 warnings, both in that file).
 
 ### 2026-12-09: reactive-limit enforcement (`q-limit-enforcement`)
 

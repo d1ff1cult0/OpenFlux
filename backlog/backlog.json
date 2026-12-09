@@ -247,13 +247,13 @@
       "title": "Make npm run lint pass",
       "area": "web",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "npm run lint reports 0 errors and 0 warnings",
         "generated web/public/engine/openflux_wasm*.js excluded from linting (eslint globalIgnores)"
       ],
-      "notes": "On 2026-12-09 (11:25): 0 errors, 2 warnings, both in the generated wasm-bindgen glue web/public/engine/openflux_wasm.js."
+      "notes": "On 2026-12-09 (11:25): 0 errors, 2 warnings, both in the generated wasm-bindgen glue web/public/engine/openflux_wasm.js. Done 2026-12-09: public/engine/openflux_wasm*.js in globalIgnores; npm run lint 0 errors, 0 warnings."
     },
     {
       "id": "vitest-platform",
