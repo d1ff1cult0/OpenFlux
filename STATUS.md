@@ -30,8 +30,8 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   experiment export), Forecasting lab (baseline models, rolling backtest), Validation &
   benchmarks page, Data sources & licences page, privacy/legal/about pages,
   SQLite response cache, scheduled ingestion, public/private data mode.
-  Checks on 2026-12-09: `npm run typecheck` clean; `npm test` 25 passed
-  (2 files: licensing, forecast); `npm run lint` 0 errors, 2 warnings (in the
+  Checks on 2026-12-09: `npm run typecheck` clean; `npm test` 74 passed
+  (6 files: licensing, forecast, quality, time, cache, entsoe); `npm run lint` 0 errors, 2 warnings (in the
   generated `web/public/engine/openflux_wasm.js`).
 - **Deployment and CI.** `compose.yaml` with `docker/web.Dockerfile` and
   `docker/server.Dockerfile`; `.github/workflows/ci.yml` runs Rust checks,
@@ -59,6 +59,23 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+### 2026-12-09: platform unit tests (`vitest-platform`), `branch-protection` blocked
+
+- Added `quality.test.ts` (grid alignment, gaps, duplicates, plausible
+  ranges, resampling), `sources/entsoe.test.ts` (XML parser, A03 forward fill
+  within a period), `cache.test.ts` (no network: stubbed `fetch`, temporary
+  SQLite store; key identity, TTL, permanent entries, stale fallback,
+  in-flight sharing, ENTSO-E token never in a stored key) and edge cases in
+  `time.test.ts`.
+- Fixed `calendarMonths` returning a month for an empty range; removed the
+  unused `monthChunks` and `chunkTtl` helpers.
+- `branch-protection` marked blocked: main is not protected and private
+  vulnerability reporting is off (checked read-only via the GitHub API);
+  enabling them needs the maintainer.
+- Verification: `npm test` 74 passed (6 files); `npm run typecheck` clean;
+  `npm run lint` 0 errors, 2 warnings (generated wasm glue); `npm run build`
+  succeeded.
 
 ### 2026-12-09: forecasting lab closed (`forecasting-lab`)
 

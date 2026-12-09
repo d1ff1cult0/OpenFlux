@@ -216,7 +216,7 @@
       "title": "Branch protection on main requiring CI and code-owner review",
       "area": "infra",
       "priority": 1,
-      "status": "todo",
+      "status": "blocked",
       "depends_on": [
         "ci-pipeline"
       ],
@@ -225,7 +225,7 @@
         "code-owner review required for paths in .github/CODEOWNERS",
         "GitHub private vulnerability reporting enabled (SECURITY.md relies on it)"
       ],
-      "notes": "GitHub repository settings; needs the maintainer."
+      "notes": "GitHub repository settings; needs the maintainer. Checked 2026-12-09 via the API (read only): main is not protected and private vulnerability reporting is disabled."
     },
     {
       "id": "scheduled-audit",
@@ -260,15 +260,15 @@
       "title": "Unit tests (vitest) for web/src/platform modules",
       "area": "web",
       "priority": 1,
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "quality.ts gap/duplicate/implausible-value detection covered",
         "entsoe XML parser (A03 curve forward fill) covered",
-        "time.ts month chunking and chunkTtl covered",
+        "time.ts month handling (calendarMonths, archiveTtl) covered",
         "cache.ts key handling covered without network access"
       ],
-      "notes": "npm test (vitest run) exists; licensing.test.ts and forecast.test.ts cover licensing and forecasting (25 tests on 2026-12-09)."
+      "notes": "Done 2026-12-09: quality.test.ts, time.test.ts, sources/entsoe.test.ts, cache.test.ts (fetch stubbed, temporary SQLite store). monthChunks/chunkTtl were replaced by calendarMonths/archiveTtl in the per-month archive change, so the criterion now names those. 74 tests in 6 files."
     },
     {
       "id": "accessibility-audit",
