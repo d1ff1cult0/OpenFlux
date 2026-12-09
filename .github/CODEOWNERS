@@ -1,0 +1,7 @@
+# Changes to these paths require review by a maintainer.
+# Move these entries to a GitHub organisation team once one exists (see GOVERNANCE.md).
+/validation/references/ @d1ff1cult0
+/validation/corpus.json @d1ff1cult0
+/validation/oracle/ @d1ff1cult0
+/LICENSE @d1ff1cult0
+/NOTICE @d1ff1cult0
