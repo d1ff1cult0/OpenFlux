@@ -1,0 +1,621 @@
+{
+  "format": "openflux.backlog/v0",
+  "updated": "2026-12-09",
+  "items": [
+    {
+      "id": "core-model",
+      "title": "Typed network model, per-unit conventions, topology and validation",
+      "area": "engine",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "openflux-core has no numerics or I/O",
+        "validation issues have stable codes",
+        "MATPOWER bustypes rules applied per island and reported"
+      ],
+      "notes": "crates/openflux-core"
+    },
+    {
+      "id": "ac-newton-raphson",
+      "title": "AC power flow by Newton-Raphson in polar form with prepare/solve split",
+      "area": "engine",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [
+        "core-model"
+      ],
+      "acceptance": [
+        "converges on all corpus cases where PYPOWER converges",
+        "warm start and StaleStructure detection"
+      ],
+      "notes": "crates/openflux-solver/src/ac.rs; spec/power-flow.md, spec/incremental.md"
+    },
+    {
+      "id": "dc-power-flow",
+      "title": "DC power flow with phase shifts and shunt conductance",
+      "area": "engine",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [
+        "core-model"
+      ],
+      "acceptance": [
+        "26/26 DC checks pass against PYPOWER"
+      ],
+      "notes": "crates/openflux-solver/src/dc.rs"
+    },
+    {
+      "id": "io-formats",
+      "title": "MATPOWER import, openflux.network JSON, powerflow-request/result documents with reproducibility record",
+      "area": "engine",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [
+        "core-model"
+      ],
+      "acceptance": [
+        "round trip of every model field",
+        "results from the JSON API carry a reproducibility record"
+      ],
+      "notes": "crates/openflux-io; spec/formats.md"
+    },
+    {
+      "id": "cli-server-wasm",
+      "title": "CLI (openflux), HTTP server (openflux-server) and WebAssembly binding",
+      "area": "engine",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [
+        "io-formats",
+        "ac-newton-raphson",
+        "dc-power-flow"
+      ],
+      "acceptance": [
+        "solve/check/convert subcommands with documented exit codes",
+        "server endpoints /health, /v0/cases, /v0/powerflow, /v0/validation/run, /v0/benchmarks/baseline",
+        "WASM build via docker/wasm.Dockerfile"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "validation-harness",
+      "title": "Validation harness, 26-case corpus, PYPOWER oracle and baseline",
+      "area": "validation",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [
+        "ac-newton-raphson",
+        "dc-power-flow"
+      ],
+      "acceptance": [
+        "score 100% (45/45 scored) on 2026-12-09",
+        "exit codes 4 (failure) and 5 (regression)"
+      ],
+      "notes": "validation/README.md"
+    },
+    {
+      "id": "benchmarks",
+      "title": "Phase benchmarks with synthetic scaling grids and committed baseline",
+      "area": "performance",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [
+        "ac-newton-raphson"
+      ],
+      "acceptance": [
+        "benchmarks/baseline-macos-aarch64.json committed",
+        "exit code 6 on regression"
+      ],
+      "notes": "benchmarks/README.md"
+    },
+    {
+      "id": "web-data-platform",
+      "title": "Web data platform: connectors, frames with provenance and quality, licence enforcement, SQLite cache, API",
+      "area": "platform",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "restricted frames withheld in public mode",
+        "per-response licence classification for Energy-Charts"
+      ],
+      "notes": "web/src/platform"
+    },
+    {
+      "id": "web-views",
+      "title": "App shell, Energy overview, Market explorer, Grid workbench, Validation & benchmarks page",
+      "area": "web",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [
+        "web-data-platform",
+        "cli-server-wasm"
+      ],
+      "acceptance": [
+        "engine runs in a Web Worker with server fallback",
+        "validation page shows the published report"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "simulation-lab",
+      "title": "Simulation lab: N-1 contingency screening and load-scaling sweep with experiment export",
+      "area": "web",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [
+        "web-views"
+      ],
+      "acceptance": [
+        "exports openflux.experiment/v0 JSON with network hash and solver options"
+      ],
+      "notes": "web/src/views/SimulationLab.tsx"
+    },
+    {
+      "id": "sources-legal-ingest",
+      "title": "Data sources & licences page, source registry, privacy/legal/about pages, operator configuration, scheduled ingestion",
+      "area": "platform",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [
+        "web-data-platform"
+      ],
+      "acceptance": [
+        "registry lists every source with licence and redistribution status",
+        "operator identity from OPENFLUX_OPERATOR_* env vars",
+        "ingestion disabled with OPENFLUX_INGEST=off"
+      ],
+      "notes": "web/src/platform/registry.ts, operator.ts, ingest.ts"
+    },
+    {
+      "id": "docs-set",
+      "title": "Documentation set: README, ARCHITECTURE, ROADMAP, CONTRIBUTING, AGENTS, specs, compliance, governance",
+      "area": "docs",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "every documented command exists",
+        "numbers quoted only from generated files"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "forecasting-lab",
+      "title": "Forecasting lab: baseline forecasts and backtesting",
+      "area": "web",
+      "priority": 1,
+      "status": "in-progress",
+      "depends_on": [
+        "web-data-platform"
+      ],
+      "acceptance": [
+        "baselines (e.g. persistence, seasonal naive) with backtest metrics",
+        "forecast frames have status 'model' and carry input licences",
+        "withheld in public mode when any input is restricted"
+      ],
+      "notes": "Being built in parallel. platform/forecast.ts (baselines, backtest, residual quantiles), app/api/forecast/backtest, app/forecasting, views/Forecasting.tsx. Mark done when merged with tests passing."
+    },
+    {
+      "id": "ci-pipeline",
+      "title": "CI pipeline hardening",
+      "area": "infra",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "CI runs fmt, clippy -D warnings, cargo test, openflux-validate --baseline, openflux-bench --quick (smoke, no regression gate), WASM build, web lint/typecheck/test/build",
+        "cargo audit and npm audit run on every PR and push to main",
+        "PRs touching protected validation files fail without the reference-update label"
+      ],
+      "notes": ".github/workflows/ci.yml. Follow-up: branch-protection, scheduled audit."
+    },
+    {
+      "id": "branch-protection",
+      "title": "Branch protection on main requiring CI and code-owner review",
+      "area": "infra",
+      "priority": 1,
+      "status": "todo",
+      "depends_on": [
+        "ci-pipeline"
+      ],
+      "acceptance": [
+        "main requires the CI jobs rust, wasm, web, audit and protected-references to pass",
+        "code-owner review required for paths in .github/CODEOWNERS",
+        "GitHub private vulnerability reporting enabled (SECURITY.md relies on it)"
+      ],
+      "notes": "GitHub repository settings; needs the maintainer."
+    },
+    {
+      "id": "scheduled-audit",
+      "title": "Scheduled weekly dependency audit",
+      "area": "infra",
+      "priority": 3,
+      "status": "todo",
+      "depends_on": [
+        "ci-pipeline"
+      ],
+      "acceptance": [
+        "cargo audit and npm audit run weekly via a schedule trigger",
+        "failures open or update an issue"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "web-lint-clean",
+      "title": "Make npm run lint pass",
+      "area": "web",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "npm run lint reports 0 errors and 0 warnings",
+        "generated web/public/engine/openflux_wasm*.js excluded from linting (eslint globalIgnores)"
+      ],
+      "notes": "On 2026-12-09 (11:25): 0 errors, 2 warnings, both in the generated wasm-bindgen glue web/public/engine/openflux_wasm.js."
+    },
+    {
+      "id": "vitest-platform",
+      "title": "Unit tests (vitest) for web/src/platform modules",
+      "area": "web",
+      "priority": 1,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "quality.ts gap/duplicate/implausible-value detection covered",
+        "entsoe XML parser (A03 curve forward fill) covered",
+        "time.ts month chunking and chunkTtl covered",
+        "cache.ts key handling covered without network access"
+      ],
+      "notes": "npm test (vitest run) exists; licensing.test.ts and forecast.test.ts cover licensing and forecasting (25 tests on 2026-12-09)."
+    },
+    {
+      "id": "accessibility-audit",
+      "title": "Accessibility audit against WCAG 2.1 AA",
+      "area": "web",
+      "priority": 1,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "automated check (e.g. axe) on every page with no serious violations",
+        "manual keyboard-only walkthrough of Grid workbench and Simulation lab",
+        "every chart has a table alternative",
+        "colour contrast verified for status colours",
+        "findings and status recorded in COMPLIANCE.md"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "q-limit-enforcement",
+      "title": "Reactive-limit enforcement with PV-to-PQ switching",
+      "area": "engine",
+      "priority": 1,
+      "status": "todo",
+      "depends_on": [
+        "ci-pipeline"
+      ],
+      "acceptance": [
+        "AcOptions/request/CLI option, default off",
+        "oracle produces references with PYPOWER ENFORCE_Q_LIMS=1 (new reference set, generated not hand-edited)",
+        "all scored cases agree within existing AC tolerances",
+        "CHANGELOG entry with before/after validation numbers",
+        "spec/power-flow.md updated"
+      ],
+      "notes": "ROADMAP M2"
+    },
+    {
+      "id": "pandapower-disagreement",
+      "title": "Explain pandapower vs PYPOWER disagreement on six corpus cases",
+      "area": "validation",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "root cause documented in validation/README.md for case24_ieee_rts, case73_ieee_rts, case197_snem, case588_sdet, case793_goc, case2383wp_k",
+        "cross-check either agrees or the difference is attributed to a documented conversion/modelling difference"
+      ],
+      "notes": "Max |dVm| up to 0.21 pu (case2383wp_k). OpenFlux agrees with PYPOWER on all of them."
+    },
+    {
+      "id": "regenerate-of-references",
+      "title": "Update licence header of OpenFlux-authored cases and regenerate their references",
+      "area": "validation",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "validation/cases/openflux/*.m header says Apache-2.0",
+        "references regenerated with the pinned oracle (--only of_2bus of_3bus_xfmr of_5bus_edge)",
+        "openflux-validate passes with no regressions"
+      ],
+      "notes": "Headers still say 'MIT OR Apache-2.0'. Editing a case changes its SHA-256 and makes the reference stale, so the edit and the regeneration must land together. Needs maintainer sign-off (protected paths)."
+    },
+    {
+      "id": "cli-reproducibility",
+      "title": "Add the reproducibility record to CLI JSON output",
+      "area": "engine",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "openflux solve --format json emits the same reproducibility object as the JSON API",
+        "test asserting identical network_hash for CLI and API on the same network"
+      ],
+      "notes": "Currently only openflux_io::api (server, WASM) adds it."
+    },
+    {
+      "id": "continuation-power-flow",
+      "title": "Continuation power flow (predictor-corrector, arc length)",
+      "area": "engine",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [
+        "ci-pipeline"
+      ],
+      "acceptance": [
+        "maximum loading parameter within 1e-4 of a MATPOWER/PYPOWER-compatible reference on IEEE 14, 30 and 118",
+        "PV curve exported in a documented format",
+        "Simulation lab can use it"
+      ],
+      "notes": "ROADMAP M3"
+    },
+    {
+      "id": "pyo3-bindings",
+      "title": "Python bindings (PyO3)",
+      "area": "engine",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [
+        "ci-pipeline"
+      ],
+      "acceptance": [
+        "load/solve/check/convert from Python",
+        "results as JSON documents and NumPy arrays",
+        "corpus runs from Python with identical results",
+        "wheels for Linux, macOS, Windows built in CI"
+      ],
+      "notes": "ROADMAP M4"
+    },
+    {
+      "id": "pandapower-interop",
+      "title": "pandapower import/export",
+      "area": "engine",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [
+        "pyo3-bindings",
+        "pandapower-disagreement"
+      ],
+      "acceptance": [
+        "unsupported elements reported, never silently dropped",
+        "round-trip tests on the corpus",
+        "power-flow agreement within AC tolerances on converted cases"
+      ],
+      "notes": "ROADMAP M5"
+    },
+    {
+      "id": "difficult-corpus",
+      "title": "Known-difficult case collection (tier 'difficult')",
+      "area": "validation",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "each case has a documented reason and redistributable licence",
+        "references generated by the oracle",
+        "reported separately; core score unchanged"
+      ],
+      "notes": "ROADMAP M6"
+    },
+    {
+      "id": "ordering-improvements",
+      "title": "Fill-reducing ordering improvements for the Jacobian LU",
+      "area": "performance",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [
+        "ci-pipeline"
+      ],
+      "acceptance": [
+        "synthetic_grid_200x150 ac_end_to_end <= 0.5 s and peak heap <= 150 MB on the baseline machine",
+        "no corpus phase slower than 1.1x baseline",
+        "validation unchanged",
+        "baseline updated in the same PR with explanation"
+      ],
+      "notes": "ROADMAP M7. Baseline 2026-12-09: 0.829 s, 281 MB peak heap."
+    },
+    {
+      "id": "entsoe-allowlist",
+      "title": "Verify ENTSO-E free re-use list per document type",
+      "area": "data",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "each document type used is checked against the current ENTSO-E list; list version recorded in ENTSOE_FREE_REUSE",
+        "registry.ts updated; 'verify' flag removed only for verified entries",
+        "day-ahead prices (A44) remain restricted unless the list says otherwise"
+      ],
+      "notes": "Requires a human to read the current list; do not guess."
+    },
+    {
+      "id": "elia-licence-check",
+      "title": "Verify licences of Elia Open Data datasets",
+      "area": "data",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "licence per dataset recorded in registry.ts with source URL and date checked"
+      ],
+      "notes": "Human verification required."
+    },
+    {
+      "id": "elia-connector",
+      "title": "Elia connector",
+      "area": "data",
+      "priority": 3,
+      "status": "todo",
+      "depends_on": [
+        "elia-licence-check"
+      ],
+      "acceptance": [
+        "frames with provenance and quality",
+        "withheld in public mode unless verified open",
+        "unit tests for parsing"
+      ],
+      "notes": "ROADMAP M10"
+    },
+    {
+      "id": "e2e-tests",
+      "title": "End-to-end browser tests",
+      "area": "web",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [
+        "ci-pipeline"
+      ],
+      "acceptance": [
+        "Grid workbench: load case, solve in WASM worker, edit, re-solve",
+        "Simulation lab: N-1 on a small case and experiment export",
+        "public mode: restricted dataset shows a withheld notice",
+        "runs in CI"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "operator-deployment-guide",
+      "title": "Operator deployment guide",
+      "area": "docs",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "docker compose deployment behind a reverse proxy with TLS",
+        "required operator env vars and legal notice",
+        "log retention and IP logging guidance",
+        "cache volume and backup",
+        "data mode and Open-Meteo commercial-use note"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "public-demo",
+      "title": "Public demo deployment and reproducible demos",
+      "area": "outreach",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [
+        "ci-pipeline",
+        "operator-deployment-guide"
+      ],
+      "acceptance": [
+        "public instance in public data mode",
+        "two demos with downloadable openflux.experiment/v0 files"
+      ],
+      "notes": "ROADMAP Phase 2"
+    },
+    {
+      "id": "websocket-live",
+      "title": "Live simulation over WebSocket with prepared solver per session",
+      "area": "engine",
+      "priority": 3,
+      "status": "todo",
+      "depends_on": [
+        "ci-pipeline"
+      ],
+      "acceptance": [
+        "set-point changes re-solved with warm start",
+        "server-side latency < 20 ms for PEGASE 1354"
+      ],
+      "notes": "ROADMAP M8"
+    },
+    {
+      "id": "persistent-storage",
+      "title": "Persistent storage: PostgreSQL/TimescaleDB and Parquet (ADR-004 phase 2)",
+      "area": "platform",
+      "priority": 3,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "new ADR in ARCHITECTURE.md",
+        "ingested time series in TimescaleDB with provenance",
+        "Parquet export of openly licensed data only, with licence metadata"
+      ],
+      "notes": "ROADMAP M9"
+    },
+    {
+      "id": "i18n",
+      "title": "Dutch and French translations",
+      "area": "web",
+      "priority": 3,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "UI strings externalised",
+        "NL and FR complete for navigation, legal and privacy pages",
+        "language selection without cookies"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "forecasting-extensions",
+      "title": "Forecasting lab extensions: issued weather forecasts as covariates, calibration per horizon",
+      "area": "web",
+      "priority": 3,
+      "status": "todo",
+      "depends_on": [
+        "forecasting-lab"
+      ],
+      "acceptance": [
+        "weather covariates from forecasts issued before the forecast origin (no perfect foresight), labelled accordingly",
+        "interval coverage and pinball loss reported per horizon",
+        "licence propagation for every input"
+      ],
+      "notes": "ROADMAP M11"
+    },
+    {
+      "id": "fusion-placeholder",
+      "title": "Fusion workbench: architecture placeholder only",
+      "area": "engine",
+      "priority": 3,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "module boundary described in ARCHITECTURE.md",
+        "no UI until a real validated model exists"
+      ],
+      "notes": "ROADMAP M12"
+    },
+    {
+      "id": "doc-drift-fixes",
+      "title": "Fix stale references in code comments",
+      "area": "docs",
+      "priority": 3,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "openflux-wasm lib.rs build example uses web/public/engine and --no-typescript",
+        "next.config.ts comment names docker/web.Dockerfile",
+        "validation/oracle/__pycache__ removed from git and ignored"
+      ],
+      "notes": "Found while writing the docs on 2026-12-09."
+    },
+    {
+      "id": "env-empty-values",
+      "title": "Treat empty environment variables as unset",
+      "area": "platform",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "OPENFLUX_INGEST_INTERVAL_MS, OPENFLUX_CACHE_DIR, OPENFLUX_ENGINE_URL, OPEN_METEO_BASE_URL fall back to their defaults when set to an empty string",
+        "openflux-server treats empty OPENFLUX_BIND/OPENFLUX_ROOT as unset",
+        "unit tests for the web side",
+        "ingestion interval has a sane minimum"
+      ],
+      "notes": "Code uses `process.env.X ?? default`, so an empty value (e.g. from a copied .env) overrides the default; an empty interval gives a 0 ms ingestion loop. .env.example comments these variables out as a workaround."
+    }
+  ]
+}

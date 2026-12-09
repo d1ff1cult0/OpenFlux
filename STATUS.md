@@ -1,0 +1,76 @@
+# Status
+
+Current state of OpenFlux. Updated by whoever (human or agent) finishes a
+backlog item; see the protocol in [AGENTS.md](AGENTS.md).
+
+Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
+
+## What works
+
+- **Engine.** AC Newton–Raphson (polar, sparse LU via faer, symbolic analysis
+  reused) and DC power flow; MATPOWER import; `openflux.network` JSON;
+  result documents; reproducibility record in the JSON API; CLI
+  (`solve`, `check`, `convert`), HTTP server, WebAssembly build.
+- **Validation** (2026-12-09, `openflux-validate --baseline validation/baseline.json`):
+  score 100.0 % (45/45 scored checks). AC: 26 checks, 19 scored, 19 passed,
+  7 unscored because neither PYPOWER nor OpenFlux converges
+  (case3_lmbd, case39_epri, case162_ieee_dtc, case179_goc, case240_pserc,
+  case300_ieee, case500_goc). DC: 26/26. No regressions against the baseline.
+  Largest AC errors: Pg 1.6e-9 MW (case2383wp_k), Qf 1.1e-9 MVAr
+  (case588_sdet), Va 4.0e-11 deg, Vm 1.2e-13 pu.
+- **Rust checks** (2026-12-09): `cargo test --workspace` 41 passed, 0 failed
+  (1 ignored); `cargo clippy --workspace --all-targets -- -D warnings` clean;
+  `cargo fmt --all --check` clean.
+- **Benchmarks** (baseline `benchmarks/baseline-macos-aarch64.json`, macOS
+  aarch64, 8 threads, release): PEGASE 1354 AC end to end 9.4 ms, warm
+  re-solve after a load change 2.8 ms; Polish 2383wp AC end to end 18.6 ms;
+  synthetic 30 000-bus grid 0.83 s end to end, 281 MB peak heap.
+- **Web platform.** Energy overview, Market explorer, Grid workbench (engine
+  in a Web Worker, server fallback), Simulation lab (N-1, load-scaling sweep,
+  experiment export), Forecasting lab (in development), Validation &
+  benchmarks page, Data sources & licences page, privacy/legal/about pages,
+  SQLite response cache, scheduled ingestion, public/private data mode.
+  Checks on 2026-12-09: `npm run typecheck` clean; `npm test` 25 passed
+  (2 files: licensing, forecast); `npm run lint` 0 errors, 2 warnings (in the
+  generated `web/public/engine/openflux_wasm.js`).
+- **Deployment and CI.** `compose.yaml` with `docker/web.Dockerfile` and
+  `docker/server.Dockerfile`; `.github/workflows/ci.yml` runs Rust checks,
+  validation, a benchmark smoke run, the WebAssembly build, web checks,
+  dependency audits and the protected-references guard.
+
+## Open issues
+
+- Branch protection and GitHub private vulnerability reporting are not
+  confirmed as enabled. Backlog: `branch-protection`.
+- Two lint warnings in generated WebAssembly glue. Backlog: `web-lint-clean`.
+- The OpenFlux-authored cases still carry "MIT OR Apache-2.0" in their header
+  comment; changing it invalidates their references (SHA-256), so it must be
+  done together with oracle regeneration. Backlog: `regenerate-of-references`.
+- `web/public/reports/validation.json` was published before the corpus licence
+  change and may still show "MIT OR Apache-2.0" for the `of_*` cases; re-run
+  `openflux-validate` and `npm run sync:reports` to refresh it.
+- CLI JSON output lacks the reproducibility record. Backlog: `cli-reproducibility`.
+- pandapower disagrees with PYPOWER on six cases (up to 0.21 pu in Vm).
+  Backlog: `pandapower-disagreement`.
+- Benchmark timings are sensitive to machine load: a `--quick` run on a
+  heavily loaded machine (load average about 21) on 2026-12-09 showed 2–3.4×
+  slower medians than the baseline. Compare only on an idle machine.
+- Known engine limitations: Q limits reported, not enforced; no distributed
+  slack; no tap/phase-shifter control; no HVDC.
+
+## Log
+
+### 2026-12-09 — documentation set (`docs-set`)
+
+- Added README, ARCHITECTURE (with ADR-001..007), ROADMAP, CONTRIBUTING,
+  AGENTS, CLAUDE, STATUS, backlog, spec/{power-flow,formats,incremental},
+  validation/README, benchmarks/README, COMPLIANCE, SECURITY, GOVERNANCE,
+  CODE_OF_CONDUCT, CHANGELOG, GitHub issue/PR templates, CODEOWNERS,
+  `.env.example`. Marked `ci-pipeline` done (workflow exists) and added
+  `branch-protection` and `scheduled-audit`.
+- Verification: `cargo fmt --check` clean; clippy clean; `cargo test` 41
+  passed; `openflux-validate --baseline validation/baseline.json` 100.0 %
+  (45/45), no regressions; `openflux solve ... pglib_opf_case14_ieee.m`
+  converged in 4 iterations; `openflux-server` answered `/health` and
+  `/v0/cases`; `npm run typecheck` clean; `npm test` 25 passed; `npm run lint`
+  0 errors, 2 warnings.
