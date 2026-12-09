@@ -79,19 +79,26 @@ export function frameIsOpen(frame: Frame): boolean {
 }
 
 /** Applies the data-mode policy to a frame before it is returned by the API. */
-export function enforce(frame: Frame, dataset: string, mode: DataMode = dataMode()): FrameOrWithheld {
-  if (mode === "private" || frameIsOpen(frame)) return frame;
-  const restricted = frame.provenance.find((p) => p.license.class !== "open");
-  const withheld: Withheld = {
+export function withheldNotice(dataset: string, license?: License): Withheld {
+  return {
     withheld: true,
     dataset,
     reason:
       "This dataset is not licensed for public redistribution. It is withheld because the server runs in public data mode.",
-    license: restricted?.license ?? {
-      text: "No licence statement",
-      class: "restricted",
-      attribution: "",
-    },
+    license: license ?? { text: "No licence statement", class: "restricted", attribution: "" },
   };
-  return withheld;
+}
+
+export function enforce(frame: Frame, dataset: string, mode: DataMode = dataMode()): FrameOrWithheld {
+  if (mode === "private" || frameIsOpen(frame)) return frame;
+  return withheldNotice(dataset, frame.provenance.find((p) => p.license.class !== "open")?.license);
+}
+
+/**
+ * Pre-flight check for datasets whose licence is known before fetching: in
+ * public mode restricted data is never downloaded, so it never enters the
+ * local archive of a public server. Returns a notice, or null to proceed.
+ */
+export function refuseBeforeFetch(dataset: string, license: License, mode: DataMode = dataMode()): Withheld | null {
+  return mode === "public" && license.class !== "open" ? withheldNotice(dataset, license) : null;
 }
