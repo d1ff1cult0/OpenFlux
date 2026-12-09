@@ -23,11 +23,11 @@
  },
  "ac": {
   "converged": false,
-  "oracle_runtime_s": 0.07129045901820064
+  "oracle_runtime_s": 0.07110404199920595
  },
  "dc": {
   "converged": true,
-  "oracle_runtime_s": 0.0017032920150086284,
+  "oracle_runtime_s": 0.0017042499966919422,
   "bus": {
    "id": [
     1,
@@ -2277,7 +2277,15 @@
  "cross_check": {
   "oracle": "pandapower",
   "version": "3.5.6",
+  "enforce_q_lims": false,
+  "conversion": "from_ppc of an equivalent case (pandapower_case in generate_references.py)",
+  "conversion_adjustments": {
+   "generators_reordered": 223,
+   "slack_buses_retyped": 1,
+   "transformer_charging_moved": 0,
+   "taps_on_low_voltage_from_bus": 50
+  },
   "converged": false,
-  "error": "UserWarning: No reference bus is available. Either add an ext_grid or a gen with slack=True"
+  "error": "LoadflowNotConverged: Power Flow nr did not converge after 30 iterations!"
  }
 }

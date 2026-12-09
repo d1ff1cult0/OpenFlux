@@ -23,11 +23,11 @@
  },
  "ac": {
   "converged": false,
-  "oracle_runtime_s": 0.04366387496702373
+  "oracle_runtime_s": 0.045053499983623624
  },
  "dc": {
   "converged": true,
-  "oracle_runtime_s": 0.0010549169965088367,
+  "oracle_runtime_s": 0.0011159999994561076,
   "bus": {
    "id": [
     1,
@@ -814,6 +814,14 @@
  "cross_check": {
   "oracle": "pandapower",
   "version": "3.5.6",
+  "enforce_q_lims": false,
+  "conversion": "from_ppc of an equivalent case (pandapower_case in generate_references.py)",
+  "conversion_adjustments": {
+   "generators_reordered": 0,
+   "slack_buses_retyped": 0,
+   "transformer_charging_moved": 4,
+   "taps_on_low_voltage_from_bus": 18
+  },
   "converged": false,
   "error": "LoadflowNotConverged: Power Flow nr did not converge after 30 iterations!"
  }

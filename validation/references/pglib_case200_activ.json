@@ -23,7 +23,7 @@
  },
  "ac": {
   "converged": true,
-  "oracle_runtime_s": 0.006692208000458777,
+  "oracle_runtime_s": 0.008162708021700382,
   "bus": {
    "id": [
     1,
@@ -2029,7 +2029,7 @@
  },
  "dc": {
   "converged": true,
-  "oracle_runtime_s": 0.0010187500156462193,
+  "oracle_runtime_s": 0.0012130839750170708,
   "bus": {
    "id": [
     1,
@@ -2891,6 +2891,14 @@
  "cross_check": {
   "oracle": "pandapower",
   "version": "3.5.6",
+  "enforce_q_lims": false,
+  "conversion": "from_ppc of an equivalent case (pandapower_case in generate_references.py)",
+  "conversion_adjustments": {
+   "generators_reordered": 32,
+   "slack_buses_retyped": 0,
+   "transformer_charging_moved": 0,
+   "taps_on_low_voltage_from_bus": 0
+  },
   "converged": true,
   "max_abs_vm_diff_pu": 1.4866996522755471e-12,
   "max_abs_va_diff_deg": 4.32613944667537e-11

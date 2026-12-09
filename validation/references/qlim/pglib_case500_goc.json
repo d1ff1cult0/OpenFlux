@@ -25,7 +25,7 @@
  },
  "ac": {
   "converged": false,
-  "oracle_runtime_s": 0.09274400002323091,
+  "oracle_runtime_s": 0.08456483401823789,
   "passes": 1,
   "reason": "Newton pass 1 did not converge"
  },
@@ -33,7 +33,15 @@
   "oracle": "pandapower",
   "version": "3.5.6",
   "enforce_q_lims": true,
+  "conversion": "from_ppc of an equivalent case (pandapower_case in generate_references.py)",
+  "conversion_adjustments": {
+   "generators_reordered": 223,
+   "slack_buses_retyped": 1,
+   "generator_limits_merged": 58,
+   "transformer_charging_moved": 0,
+   "taps_on_low_voltage_from_bus": 50
+  },
   "converged": false,
-  "error": "UserWarning: No reference bus is available. Either add an ext_grid or a gen with slack=True"
+  "error": "LoadflowNotConverged: Power Flow nr did not converge after 30 iterations!"
  }
 }

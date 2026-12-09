@@ -39,8 +39,9 @@ least one scored check fails; 5 regression against the baseline.
   MATPOWER parser, so a parser bug in either shows up as a discrepancy instead
   of being reproduced in the reference.
 - **Cross-check: pandapower 3.5.6** (`from_ppc`, π transformer model,
-  `enforce_q_lims=False`). Informational only: the conversion to pandapower's
-  element model can itself introduce differences, so it never decides a pass.
+  `enforce_q_lims=False`), on an equivalent case that `from_ppc` converts
+  without changing the model (`pandapower_case`; see "pandapower
+  cross-check" below). Informational only: it never decides a pass.
 
 - **Reactive limits (`ac-qlim`).** References with generator reactive limits
   enforced (MATPOWER `ENFORCE_Q_LIMS = 1`). PYPOWER 5.1.21's own
@@ -52,9 +53,9 @@ least one scored check fails; 5 regression against the baseline.
   `pfsoln`. Each pass restarts Newton from the case-data voltages, as
   MATPOWER does; OpenFlux warm-starts from the previous pass, so agreement
   also shows that the result does not depend on the starting point. The
-  cross-check is pandapower with `enforce_q_lims=True`; pandapower never
-  moves the slack and assigns reactive power to generators at one bus
-  differently, so it differs wherever MATPOWER switches the slack bus.
+  cross-check is pandapower with `enforce_q_lims=True` on the same
+  equivalent case; pandapower never moves the slack, so it differs exactly
+  where MATPOWER switches the slack bus.
 
 All versions are pinned in `oracle/requirements.txt` (with numpy 2.4.6, scipy
 1.18.1, pandas 2.3.3). References were generated with Python 3.12.11; the
@@ -146,8 +147,8 @@ and passed, 10 `both_nonconvergent`: the seven above, plus case73_ieee_rts
 and case2383wp_k (a later Newton pass fails in both) and case30_as (both
 report that every remaining PV and slack generator violates a limit). 10 of
 the 16 scored cases hold at least one generator (up to 135 in
-case1354_pegase); the slack moves in case14_ieee, case30_ieee and
-case89_pegase.
+case1354_pegase); the slack moves in case14_ieee, case30_ieee,
+case89_pegase and case588_sdet.
 
 Largest AC errors: Pg 1.6e-9 MW, Qg/Qf/Qt about 1.1e-9 MVAr, Pf/Pt 4.4e-10 MW,
 Va 4.0e-11 degrees, Vm 1.2e-13 pu. Largest `ac-qlim` errors (all in
@@ -155,13 +156,41 @@ case57_ieee): Qg 2.8e-8 MVAr, Qf/Qt 1.5e-8 MVAr, Pg 1.4e-8 MW, Pf/Pt 1.0e-8
 MW, Va 7.9e-9 degrees, Vm 1.3e-10 pu. Largest DC errors: Pg 8.2e-10 MW,
 Pf 8.1e-10 MW, Va 5.7e-11 degrees.
 
-**pandapower cross-check.** pandapower agrees with PYPOWER to better than
-1e-9 pu on most cases, but differs on case24_ieee_rts (0.038 pu),
-case73_ieee_rts (0.035 pu), case197_snem (0.13 pu), case588_sdet (0.17 pu),
-case793_goc (0.038 pu) and case2383wp_k (0.21 pu) in maximum |ΔVm|. It does
-not converge on the same AC cases as PYPOWER, and reports "no reference bus"
-for case500_goc. The cause is under investigation (backlog
-`pandapower-disagreement`); OpenFlux matches PYPOWER on all of these cases.
+**pandapower cross-check.** With `from_ppc` applied to the case file as it
+is, pandapower differed from PYPOWER on six cases in maximum |ΔVm|:
+case24_ieee_rts (0.038 pu), case73_ieee_rts (0.035 pu), case197_snem
+(0.13 pu), case588_sdet (0.17 pu), case793_goc (0.038 pu) and case2383wp_k
+(0.21 pu), and reported "no reference bus" for case500_goc. Comparing the
+admittance matrices and bus types that pandapower builds with PYPOWER's
+showed that every difference comes from the conversion, not from either
+solver. `from_ppc` (pandapower 3.5.6) departs from the MATPOWER model in
+five ways:
+
+| # | `from_ppc` behaviour | MATPOWER | Cases affected |
+|---|---|---|---|
+| 1 | Tap on the high-voltage side | Tap on the from bus | 24, 73, 197, 588, 793, 2383wp (transformers whose from bus is the low-voltage side) |
+| 2 | First generator at a PV or slack bus controls the voltage even if out of service; the in-service ones become fixed-output static generators and the bus PQ | A bus is PV if any generator there is in service | 588, 793 |
+| 3 | Transformer `BR_B` becomes a magnetising admittance `sqrt(b² + g²)`, always inductive | `b/2` capacitive at both ends (from end divided by tap²) | 197, 2383wp |
+| 4 | Slack bus without an in-service generator: no reference bus | First PV bus becomes the slack | 500 (does not converge in either) |
+| 5 | Further generators at a PV bus keep their own reactive limits | Bus total shared in proportion to the ranges (matters only with reactive limits enforced) | of_5bus_edge and case5_pjm with `enforce_q_lims` (with limits not enforced it changes only the split among generators) |
+
+Each was confirmed by removing it alone: 1 alone brings case24 and case73
+to 6e-11 pu; 1 and 2 bring case588 and case793 to 1e-13 pu; 1 and 3
+bring case197 and case2383wp_k to 4e-13 pu. The oracle now gives pandapower
+an equivalent case (`pandapower_case`: in-service generators first, the
+MATPOWER slack rule applied, transformer `BR_B` moved to bus shunts, limits
+of generators at one bus merged into the first) and converts it with the from
+bus as high-voltage side (`_from_bus_is_hv`). Every rewrite leaves the
+MATPOWER model unchanged, and PYPOWER's results did not change when the
+references were regenerated (only `cross_check` and runtimes differ). The
+counts of each rewrite are recorded in `cross_check.conversion_adjustments`.
+
+Result: pandapower agrees with PYPOWER to at most 1.1e-9 pu in |Vm| on all
+19 converged AC cases, and does not converge where PYPOWER does not. With
+reactive limits enforced it agrees to at most 1.3e-10 pu except on the four
+cases where MATPOWER moves the slack (case14_ieee 2.1e-3 pu, case30_ieee
+5.6e-3 pu, case89_pegase 1.5e-2 pu, case588_sdet 1.5e-4 pu), because
+pandapower keeps the slack.
 
 ## Adding a case
 

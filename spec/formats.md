@@ -223,8 +223,8 @@ factor in steps of `step` up to 3× or the first non-converged step.
   {`pf_mw[]`, AC also `qf_mvar[]`, `pt_mw[]`, `qt_mvar[]`}; generator values
   are bus totals over in-service generators
 - `cross_check`: informational pandapower result (`oracle`, `version`,
-  `enforce_q_lims`, `converged`, `max_abs_vm_diff_pu`, `max_abs_va_diff_deg`
-  or `error`)
+  `enforce_q_lims`, `conversion`, `conversion_adjustments` {rewrite: count},
+  `converged`, `max_abs_vm_diff_pu`, `max_abs_va_diff_deg` or `error`)
 
 ## `openflux.reference-qlim/v0`
 

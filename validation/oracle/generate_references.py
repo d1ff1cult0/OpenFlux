@@ -7,9 +7,11 @@ between the case file and the reference solution.
 
 Cross-check: pandapower (BSD-3-Clause). The MATPOWER case is converted with
 ``from_ppc`` and solved independently. The largest voltage discrepancy between
-the two oracles is recorded in the reference file. It is informational: the
-conversion to pandapower's element model can itself introduce differences, so
-it is never used to decide whether OpenFlux passes.
+the two oracles is recorded in the reference file. It is informational and is
+never used to decide whether OpenFlux passes. ``from_ppc`` departs from the
+MATPOWER model in five places, so ``pandapower_case`` first rewrites the case
+into an equivalent one that it converts faithfully (see that function and
+validation/README.md, "pandapower cross-check").
 
 Case files are parsed with matpowercaseframes, an implementation that is
 independent of the OpenFlux MATPOWER parser, so a parser bug in either is
@@ -62,6 +64,9 @@ QLIM_SCHEMA = "openflux.reference-qlim/v0"
 BUS_I, BUS_TYPE, VM, VA = 0, 1, 7, 8
 GEN_BUS, PG, QG, GEN_STATUS = 0, 1, 2, 7
 PF_COL, QF_COL, PT_COL, QT_COL = 13, 14, 15, 16
+BS_COL, BASE_KV_COL = 5, 9
+BR_B_COL, TAP_COL, SHIFT_COL, BR_STATUS_COL = 4, 8, 9, 10
+QMAX_COL, QMIN_COL = 3, 4
 
 
 def sha256(path: Path) -> str:
@@ -266,18 +271,129 @@ def run_pypower_qlim(ppc: dict) -> dict:
     return out
 
 
+def pandapower_case(ppc: dict) -> tuple[dict, dict]:
+    """An equivalent MATPOWER case that ``from_ppc`` converts without changing the model.
+
+    ``from_ppc`` (pandapower 3.5.6) departs from MATPOWER in five ways; each
+    rewrite below leaves the MATPOWER power-flow model unchanged:
+
+    1. Generator order: the first generator at a PV or slack bus becomes the
+       voltage-controlling element even if it is out of service, which turns
+       the in-service ones into fixed-output static generators and the bus
+       into PQ. In-service generators are moved first (stable order).
+    2. Slack bus without an in-service generator: MATPOWER's ``bustypes``
+       makes the first PV bus the slack; pandapower has no reference bus. The
+       same retyping is applied to the case.
+    3. Transformer charging: a non-zero ``BR_B`` on a transformer becomes a
+       magnetising admittance of magnitude ``sqrt(b^2 + g^2)``, always
+       inductive, so a capacitive ``b`` changes sign. It is moved to bus
+       shunts instead: ``b / (2 tap^2)`` at the from bus and ``b / 2`` at the
+       to bus, exactly MATPOWER's branch model.
+    4. Tap side: the tap is put on the high-voltage side, while MATPOWER puts
+       it on the from bus. ``cross_check_pandapower`` therefore converts with
+       the from bus as high-voltage side (see ``_from_bus_is_hv``).
+    5. Several generators at one PV or slack bus: all but the first become
+       static generators with their scheduled reactive output and their own
+       limits, so with reactive limits enforced the first one alone must stay
+       within its own range. In MATPOWER the bus total is shared in
+       proportion to the ranges, so with finite limits all of them reach
+       their limits together, when the total leaves the summed range. The
+       first generator therefore gets the summed limits and the others zero
+       reactive output and limits. Their scheduled reactive output is not
+       used by MATPOWER at a PV or slack bus.
+
+    Returns the case and the number of rewrites of each kind.
+    """
+    ppc = {k: (v.copy() if isinstance(v, np.ndarray) else v) for k, v in ppc.items()}
+    bus, gen, branch = ppc["bus"], ppc["gen"], ppc["branch"]
+    counts = {}
+
+    order = np.lexsort((np.arange(len(gen)), gen[:, GEN_STATUS] <= 0))
+    counts["generators_reordered"] = int(np.sum(order != np.arange(len(gen))))
+    gen = gen[order]
+    ppc["gen"] = gen
+
+    row = {int(b): i for i, b in enumerate(bus[:, BUS_I])}
+    live = {row[int(b)] for b in gen[gen[:, GEN_STATUS] > 0, GEN_BUS]}
+    dead_ref = [i for i in range(len(bus)) if bus[i, BUS_TYPE] == 3 and i not in live]
+    counts["slack_buses_retyped"] = 0
+    if dead_ref and not any(bus[i, BUS_TYPE] == 3 and i in live for i in range(len(bus))):
+        pv = [i for i in range(len(bus)) if bus[i, BUS_TYPE] == 2 and i in live]
+        if pv:
+            for i in dead_ref:
+                bus[i, BUS_TYPE] = 1
+            bus[pv[0], BUS_TYPE] = 3
+            counts["slack_buses_retyped"] = len(dead_ref)
+
+    counts["generator_limits_merged"] = 0
+    first_at = {}
+    for k in range(len(gen)):
+        if gen[k, GEN_STATUS] <= 0 or bus[row[int(gen[k, GEN_BUS])], BUS_TYPE] not in (2, 3):
+            continue
+        i = row[int(gen[k, GEN_BUS])]
+        if i not in first_at:
+            first_at[i] = k
+            continue
+        j = first_at[i]
+        gen[j, QMAX_COL] += gen[k, QMAX_COL]
+        gen[j, QMIN_COL] += gen[k, QMIN_COL]
+        gen[k, [QG, QMAX_COL, QMIN_COL]] = 0.0
+        counts["generator_limits_merged"] += 1
+
+    tap = branch[:, TAP_COL]
+    is_trafo = ((tap != 0) & (tap != 1)) | (branch[:, SHIFT_COL] != 0)
+    moved = np.flatnonzero(is_trafo & (branch[:, BR_B_COL] != 0))
+    for k in moved:
+        t = tap[k] if tap[k] != 0 else 1.0
+        b = branch[k, BR_B_COL]
+        if branch[k, BR_STATUS_COL] > 0:
+            bus[row[int(branch[k, 0])], BS_COL] += b / 2 / t**2 * ppc["baseMVA"]
+            bus[row[int(branch[k, 1])], BS_COL] += b / 2 * ppc["baseMVA"]
+        branch[k, BR_B_COL] = 0.0
+    counts["transformer_charging_moved"] = int(len(moved))
+    kv = bus[:, BASE_KV_COL]
+    f_kv = np.array([kv[row[int(b)]] for b in branch[:, 0]])
+    t_kv = np.array([kv[row[int(b)]] for b in branch[:, 1]])
+    counts["taps_on_low_voltage_from_bus"] = int(np.sum(is_trafo & (t_kv > f_kv)))
+    return ppc, counts
+
+
+@contextlib.contextmanager
+def _from_bus_is_hv():
+    """Make ``from_ppc`` treat every transformer's from bus as its high-voltage
+    side, so the tap lands where MATPOWER puts it (rewrite 4 of
+    ``pandapower_case``). Only the hv/lv assignment changes; the per-unit
+    impedances are unchanged because the rated voltages are the bus voltages.
+    """
+    import sys as _sys
+    module = _sys.modules["pandapower.converter.pypower.from_ppc"]
+    original = module._branch_to_which
+
+    def patched(ppc, **kwargs):
+        is_line, is_trafo, is_impedance, to_vn_is_leq = original(ppc, **kwargs)
+        return is_line, is_trafo, is_impedance, np.ones_like(to_vn_is_leq, dtype=bool)
+
+    module._branch_to_which = patched
+    try:
+        yield
+    finally:
+        module._branch_to_which = original
+
+
 def cross_check_pandapower(ppc: dict, primary: dict, enforce_q_lims: bool = False) -> dict:
     """Solve with pandapower and report the largest voltage difference."""
     import pandapower as pp
     from pandapower.converter.pypower.from_ppc import from_ppc
 
+    case, adjustments = pandapower_case(ppc)
     result = {"oracle": "pandapower", "version": metadata.version("pandapower"),
-              "enforce_q_lims": enforce_q_lims}
+              "enforce_q_lims": enforce_q_lims,
+              "conversion": "from_ppc of an equivalent case (pandapower_case in generate_references.py)",
+              "conversion_adjustments": adjustments}
     try:
-        with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+        with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()), _from_bus_is_hv():
             warnings.simplefilter("ignore")
-            net = from_ppc({k: (v.copy() if isinstance(v, np.ndarray) else v) for k, v in ppc.items()},
-                           f_hz=60, validate_conversion=False)
+            net = from_ppc(case, f_hz=60, validate_conversion=False)
             pp.runpp(net, algorithm="nr", tolerance_mva=1e-9, max_iteration=PF_MAX_IT,
                      calculate_voltage_angles=True, trafo_model="pi", enforce_q_lims=enforce_q_lims,
                      numba=False)

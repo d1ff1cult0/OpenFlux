@@ -25,7 +25,7 @@
  },
  "ac": {
   "converged": false,
-  "oracle_runtime_s": 0.11326891696080565,
+  "oracle_runtime_s": 0.04369020799640566,
   "passes": 3,
   "reason": "Newton pass 3 did not converge"
  },
@@ -33,6 +33,14 @@
   "oracle": "pandapower",
   "version": "3.5.6",
   "enforce_q_lims": true,
+  "conversion": "from_ppc of an equivalent case (pandapower_case in generate_references.py)",
+  "conversion_adjustments": {
+   "generators_reordered": 0,
+   "slack_buses_retyped": 0,
+   "generator_limits_merged": 66,
+   "transformer_charging_moved": 0,
+   "taps_on_low_voltage_from_bus": 15
+  },
   "converged": true
  }
 }
