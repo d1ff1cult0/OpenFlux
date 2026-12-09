@@ -25,20 +25,6 @@ export function startOfDayUtc(ms: number): number {
   return Math.floor(ms / DAY) * DAY;
 }
 
-/** Splits a range into calendar-month chunks (UTC) for cacheable requests. */
-export function monthChunks(r: Range): Range[] {
-  const out: Range[] = [];
-  let s = r.start;
-  while (s < r.end) {
-    const d = new Date(s);
-    const next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
-    out.push({ start: s, end: Math.min(next, r.end) });
-    s = next;
-  }
-  return out;
-}
-
-/** Cache TTL for a chunk: immutable once it ended more than 3 days ago. */
 /**
  * The full calendar months (UTC) that overlap a range. Upstream data is
  * fetched and stored per whole month, so a month is downloaded once and every
@@ -47,6 +33,7 @@ export function monthChunks(r: Range): Range[] {
  */
 export function calendarMonths(r: Range): Range[] {
   const out: Range[] = [];
+  if (!(r.start < r.end)) return out; // an empty range overlaps no month
   const d = new Date(r.start);
   let s = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
   while (s < r.end) {
@@ -75,11 +62,6 @@ export function archiveTtl(month: Range, now = Date.now()): number | null {
   if (month.end > now - 3 * DAY) return 15 * MINUTE;
   if (month.end > now - 60 * DAY) return DAY;
   return null;
-}
-
-/** Backwards-compatible alias: expiry for a chunk ending at `chunk.end`. */
-export function chunkTtl(chunk: Range, now = Date.now()): number | null {
-  return archiveTtl(chunk, now);
 }
 
 /** Parses a range from query parameters with defaults and a size limit. */
