@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { Interactive } from "./interactive";
 import { renderMath } from "./math";
-import type { Block, CalloutKind, Inline } from "./model";
+import { type Block, type CalloutKind, type Inline, spoken } from "./model";
 import { Quiz } from "./Quiz";
 
 /**
@@ -74,6 +74,20 @@ export function Inlines({ c }: { c: Inline[] }): ReactNode {
             <Inlines c={x.c} />
           </sup>
         );
+      case "note":
+        return (
+          <span key={i} className="inline-note">
+            <Inlines c={x.c} />
+          </span>
+        );
+      case "fnref":
+        return (
+          <sup key={i} className="fnref" id={`fnref-${x.n}`}>
+            <a href={`#fn-${x.n}`} aria-label={`Footnote ${x.n}`}>
+              {x.n}
+            </a>
+          </sup>
+        );
       case "break":
         return <br key={i} />;
     }
@@ -94,6 +108,7 @@ function BlockView({ b, ctx }: { b: Block; ctx: RenderCtx }): ReactNode {
       const H = `h${b.level}` as "h2" | "h3" | "h4";
       return (
         <H id={b.id}>
+          {b.number && <span className="heading-number">{b.number}</span>}
           <Inlines c={b.c} />
           <a className="anchor" href={`#${b.id}`} aria-label="Link to this section">
             #
@@ -108,7 +123,7 @@ function BlockView({ b, ctx }: { b: Block; ctx: RenderCtx }): ReactNode {
         </p>
       );
     case "math":
-      return <div className="math-display" dangerouslySetInnerHTML={{ __html: renderMath(b.tex, true) }} />;
+      return <div className="math-display" id={b.id} dangerouslySetInnerHTML={{ __html: renderMath(b.tex, true) }} />;
     case "list": {
       const L = b.ordered ? "ol" : "ul";
       return (
@@ -169,7 +184,7 @@ function BlockView({ b, ctx }: { b: Block; ctx: RenderCtx }): ReactNode {
         <Quiz
           pastExam={b.pastExam}
           question={<Blocks blocks={b.question} ctx={ctx} />}
-          choices={b.choices?.map((c) => ({ node: <Inlines c={c.c} />, correct: c.correct }))}
+          choices={b.choices?.map((c) => ({ node: <Inlines c={c.c} />, label: spoken(c.c), correct: c.correct }))}
           answer={b.answer ? <Blocks blocks={b.answer} ctx={ctx} /> : undefined}
         />
       );
@@ -177,22 +192,30 @@ function BlockView({ b, ctx }: { b: Block; ctx: RenderCtx }): ReactNode {
       return (
         <figure className="lesson-figure" id={b.id}>
           {/* Figures are SVG or bitmap files of the course; sizes vary, so a plain img keeps their intrinsic size. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={figureSrc(b.src, ctx)} alt={b.alt} loading="lazy" style={b.width ? { width: `${Math.round(b.width * 100)}%` } : undefined} />
-          {b.caption && (
+          <div className="lesson-figure-panels">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={figureSrc(b.src, ctx)} alt={b.alt} loading="lazy" style={b.width ? { width: `${Math.round(b.width * 100)}%` } : undefined} />
+            {b.extra?.map((x, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={i} src={figureSrc(x.src, ctx)} alt="" loading="lazy" style={x.width ? { width: `${Math.round(x.width * 100)}%` } : undefined} />
+            ))}
+          </div>
+          {(b.caption || b.number) && (
             <figcaption>
-              <Inlines c={b.caption} />
+              {b.number && <strong>Figure {b.number}. </strong>}
+              {b.caption && <Inlines c={b.caption} />}
             </figcaption>
           )}
         </figure>
       );
     case "table":
       return (
-        <div className="lesson-table">
+        <div className="lesson-table" id={b.id}>
           <table>
-            {b.caption && (
+            {(b.caption || b.number) && (
               <caption>
-                <Inlines c={b.caption} />
+                {b.number && <>Table {b.number}. </>}
+                {b.caption && <Inlines c={b.caption} />}
               </caption>
             )}
             <thead>
@@ -237,6 +260,21 @@ function BlockView({ b, ctx }: { b: Block; ctx: RenderCtx }): ReactNode {
         <blockquote>
           <Blocks blocks={b.c} ctx={ctx} />
         </blockquote>
+      );
+    case "footnotes":
+      return (
+        <section className="footnotes" aria-label="Footnotes">
+          <ol>
+            {b.items.map((it) => (
+              <li key={it.n} id={`fn-${it.n}`} value={it.n}>
+                <Blocks blocks={it.c} ctx={ctx} />
+                <a href={`#fnref-${it.n}`} className="fn-back" aria-label={`Back to the text of footnote ${it.n}`}>
+                  ↩
+                </a>
+              </li>
+            ))}
+          </ol>
+        </section>
       );
     case "unconverted":
       return (

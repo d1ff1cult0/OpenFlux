@@ -188,6 +188,26 @@ export function ReaderNav({ children, sectionIds }: { children: ReactNode; secti
     return () => window.removeEventListener("scroll", onScroll);
   }, [sectionIds]);
 
+  // Equations wider than the column scroll sideways; make exactly those reachable by keyboard.
+  useEffect(() => {
+    const mark = () => {
+      for (const el of document.querySelectorAll<HTMLElement>(".lesson-body .math-display")) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+          el.tabIndex = 0;
+          el.setAttribute("role", "group");
+          el.setAttribute("aria-label", "Wide equation; scroll sideways to read it");
+        } else if (el.getAttribute("role") === "group") {
+          el.removeAttribute("tabindex");
+          el.removeAttribute("role");
+          el.removeAttribute("aria-label");
+        }
+      }
+    };
+    mark();
+    window.addEventListener("resize", mark);
+    return () => window.removeEventListener("resize", mark);
+  }, []);
+
   useEffect(() => {
     for (const root of document.querySelectorAll(".reader-toc")) {
       for (const a of root.querySelectorAll<HTMLAnchorElement>("a[data-section]")) {

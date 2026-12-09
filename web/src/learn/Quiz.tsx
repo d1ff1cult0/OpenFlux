@@ -10,7 +10,8 @@ export function Quiz({
   pastExam,
 }: {
   question: ReactNode;
-  choices?: { node: ReactNode; correct: boolean }[];
+  /** `label` is the choice as plain words, the radio's accessible name (maths is not reliably named otherwise). */
+  choices?: { node: ReactNode; label: string; correct: boolean }[];
   answer?: ReactNode;
   pastExam?: boolean;
 }) {
@@ -31,7 +32,7 @@ export function Quiz({
             const state = answered ? (c.correct ? "correct" : i === picked ? "wrong" : "") : "";
             return (
               <label key={i} className={`quiz-choice ${state}`}>
-                <input type="radio" name={name} checked={picked === i} onChange={() => setPicked(i)} />
+                <input type="radio" name={name} aria-label={c.label} checked={picked === i} onChange={() => setPicked(i)} />
                 <span>{c.node}</span>
                 {answered && c.correct && <span className="quiz-mark">correct answer</span>}
                 {answered && i === picked && !c.correct && <span className="quiz-mark">not this one</span>}

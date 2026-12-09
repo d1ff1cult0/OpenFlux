@@ -87,7 +87,7 @@ export function loadChapter(course: Located, chapterId: string): Chapter | null 
   const meta = course.meta.chapters.find((c) => c.id === chapterId);
   if (!meta) return null;
   const blocks = chapterBlocks(course.dir, chapterId);
-  const sections = blocks.flatMap((b) => (b.t === "heading" && b.level <= 3 ? [{ id: b.id, title: plain(b.c), level: b.level }] : []));
+  const sections = blocks.flatMap((b) => (b.t === "heading" && b.level <= 3 ? [{ id: b.id, title: plain(b.c), level: b.level, number: b.number, c: b.c }] : []));
   return { ...meta, blocks, sections, minutes: Math.max(1, Math.round(words(blocks) / 200)) };
 }
 

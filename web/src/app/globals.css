@@ -1119,6 +1119,27 @@ table.data td.ok {
 }
 
 @media (pointer: coarse) {
+  .site-footer h2 a,
+  .crumbs a,
+  .pillar-copy > a {
+    display: inline-block;
+    padding: 6px 0;
+  }
+  table.data .row-select,
+  table.data .th-sort {
+    min-height: 32px;
+    min-width: 32px;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 24px;
+    height: 24px;
+  }
+  button {
+    min-width: 32px;
+  }
+}
+@media (pointer: coarse) {
   button,
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {

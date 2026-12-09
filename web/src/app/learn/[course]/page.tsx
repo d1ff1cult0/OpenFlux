@@ -46,7 +46,7 @@ export default async function CoursePage({ params }: Params) {
             {m.chapters.map((c) => (
               <li key={c.id}>
                 <span className="chapter-num" aria-hidden="true">
-                  {c.number}
+                  {c.number ?? ""}
                 </span>
                 <div>
                   <h3>

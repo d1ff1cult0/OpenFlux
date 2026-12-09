@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ContentError, markdownToBlocks } from "./markdown";
-import { plain, slug, words } from "./model";
+import { plain, slug, spoken, words } from "./model";
 
 describe("markdownToBlocks", () => {
   it("converts headings with unique ids and skips the chapter title", () => {
@@ -111,5 +111,10 @@ describe("model helpers", () => {
     const b = markdownToBlocks("## Title\n\nOne *two* three.\n");
     expect(plain(b[1].t === "para" ? b[1].c : [])).toBe("One two three.");
     expect(words(b)).toBe(4);
+  });
+  it("reads maths as words for accessible names", () => {
+    expect(spoken([{ t: "math", tex: "160\\ \\Omega" }])).toBe("160 ohm");
+    expect(spoken([{ t: "math", tex: "\\frac{2}{3}" }, { t: "text", v: " pu" }])).toBe("2/3 pu");
+    expect(spoken([{ t: "math", tex: "Z_\\text{base}" }])).toBe("Zbase");
   });
 });

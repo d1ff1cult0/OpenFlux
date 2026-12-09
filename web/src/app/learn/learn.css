@@ -524,6 +524,76 @@
   border-bottom: 1px solid var(--rule);
 }
 
+.heading-number {
+  color: var(--ink-3);
+  margin-right: 0.5em;
+  font-variant-numeric: tabular-nums;
+}
+.inline-note {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.fnref {
+  font-family: var(--font-sans);
+  font-size: 0.7em;
+  line-height: 0;
+  margin-left: 1px;
+}
+.fnref a {
+  text-decoration: none;
+  padding: 0 2px;
+}
+.footnotes {
+  margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.footnotes li {
+  scroll-margin-top: calc(var(--topbar-h) + 16px);
+}
+.footnotes li > p {
+  display: inline;
+  margin: 0;
+}
+.fn-back {
+  margin-left: 6px;
+  text-decoration: none;
+}
+.lesson-figure-panels {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 12px;
+}
+.lesson-figure-panels img {
+  margin: 0;
+  min-width: 0;
+}
+.lesson-body .math-display {
+  scroll-margin-top: calc(var(--topbar-h) + 16px);
+}
+/* An equation number sits in a margin reserved on both sides, so a wide equation never runs into it. */
+.math-display .katex-display > .katex > .katex-html:has(> .katex-tag) {
+  display: block;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  padding: 0 3.4em;
+}
+.toc-sec-num {
+  color: var(--ink-3);
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.toc-sections .katex {
+  font-size: 1em;
+}
+
 /* callouts: the edge colour says what kind of note it is */
 .callout {
   font-size: 17px;
@@ -1070,6 +1140,10 @@
 }
 
 @media (pointer: coarse) {
+  /* section links appear on hover only, which touch screens do not have */
+  .lesson-body .anchor {
+    display: none;
+  }
   .toc-sections a {
     padding-top: 9px;
     padding-bottom: 9px;

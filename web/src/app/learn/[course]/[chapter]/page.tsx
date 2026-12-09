@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BookmarkButton, MarkReadButton, ReaderNav, ReadMark, VisitTracker } from "@/learn/reader";
-import { Blocks } from "@/learn/render";
+import { Blocks, Inlines } from "@/learn/render";
 import { REPO_URL } from "@/site";
 import { findCourse, loadChapter } from "@/learn/store";
 
@@ -45,7 +45,7 @@ export default async function ChapterPage({ params }: Params) {
         {m.chapters.map((c) => (
           <li key={c.id}>
             <Link href={`/learn/${m.id}/${c.id}`} aria-current={c.id === chapter.id ? "page" : undefined}>
-              <span className="toc-num">{c.number}</span>
+              <span className="toc-num">{c.number ?? ""}</span>
               <span>{c.title}</span>
               <ReadMark course={m.id} chapter={c.id} />
             </Link>
@@ -56,7 +56,8 @@ export default async function ChapterPage({ params }: Params) {
                   .map((s) => (
                     <li key={s.id}>
                       <a href={`#${s.id}`} data-section={s.id}>
-                        {s.title}
+                        {s.number && <span className="toc-sec-num">{s.number}</span>}
+                        <Inlines c={s.c} />
                       </a>
                     </li>
                   ))}
@@ -75,7 +76,8 @@ export default async function ChapterPage({ params }: Params) {
       <article className="lesson" aria-labelledby="lesson-title">
         <header className="lesson-head">
           <p className="lesson-kicker">
-            <Link href={`/learn/${m.id}`}>{m.title}</Link>, chapter {chapter.number} of {m.chapters.length}
+            <Link href={`/learn/${m.id}`}>{m.title}</Link>
+            {chapter.number !== null && `, chapter ${chapter.number}`}
           </p>
           <h1 id="lesson-title">{chapter.title}</h1>
           <div className="lesson-meta">
