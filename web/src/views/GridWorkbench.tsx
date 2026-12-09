@@ -809,6 +809,10 @@ export function GridWorkbenchView({ initialCase, fromLesson, lesson }: { initial
                     Click a bus or branch in the diagram, or choose one in the Buses or Branches tab, to inspect and edit it. Every change is re-solved immediately by the Rust engine running in your browser.
                     Try switching a heavily loaded branch out of service, or raising the load slider until the Newton iteration fails.
                   </p>
+                  <p style={{ color: "var(--text-2)", margin: "8px 0 0" }}>
+                    The model and the equations behind the results are explained in the course{" "}
+                    <Link href="/learn/power-flow-fundamentals">Power flow fundamentals</Link>.
+                  </p>
                   {overloaded.length > 0 && (
                     <>
                       <h3 style={{ marginTop: 12 }}>Overloaded branches</h3>
@@ -879,6 +883,17 @@ export function GridWorkbenchView({ initialCase, fromLesson, lesson }: { initial
             <section>
               <h3>Convergence</h3>
               {convOption ? <Chart option={convOption} height={180} ariaLabel="Newton–Raphson mismatch per iteration" /> : <p style={{ color: "var(--text-3)" }}>DC power flow is a single linear solve.</p>}
+              <p style={{ fontSize: 13, color: "var(--text-2)" }}>
+                {convOption ? (
+                  <>
+                    Why the mismatch falls this fast: <Link href="/learn/power-flow-fundamentals/power-flow#newton-raphson">Newton-Raphson</Link> in the power-flow lesson.
+                  </>
+                ) : (
+                  <>
+                    What is left out: <Link href="/learn/power-flow-fundamentals/power-flow#the-dc-approximation">the DC approximation</Link> in the power-flow lesson.
+                  </>
+                )}
+              </p>
               <h3 style={{ marginTop: 12 }}>Reproducibility record</h3>
               <pre className="mono" style={{ fontSize: 11, whiteSpace: "pre-wrap", margin: 0, color: "var(--text-2)" }}>{JSON.stringify(result?.reproducibility ?? {}, null, 1)}</pre>
               {(result?.notices?.length ?? 0) > 0 && (

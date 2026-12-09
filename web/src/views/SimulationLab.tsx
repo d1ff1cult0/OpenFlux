@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
@@ -272,7 +273,12 @@ export function SimulationLabView() {
     <>
       <PageHead
         title="Simulation lab"
-        lead="Batch experiments on a network, computed in your browser by the OpenFlux engine and exported as a self-describing, reproducible JSON record."
+        lead={
+          <>
+            Batch experiments on a network, computed in your browser by the OpenFlux engine and exported as a self-describing, reproducible JSON record. Each case is one AC
+            power flow; the equations are explained in the lesson <Link href="/learn/power-flow-fundamentals/power-flow">Power flow</Link>.
+          </>
+        }
       />
       <div className="toolbar">
         <div className="tool-group">
