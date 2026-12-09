@@ -309,13 +309,13 @@
       "title": "Explain pandapower vs PYPOWER disagreement on six corpus cases",
       "area": "validation",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "root cause documented in validation/README.md for case24_ieee_rts, case73_ieee_rts, case197_snem, case588_sdet, case793_goc, case2383wp_k",
         "cross-check either agrees or the difference is attributed to a documented conversion/modelling difference"
       ],
-      "notes": "Max |dVm| up to 0.21 pu (case2383wp_k). OpenFlux agrees with PYPOWER on all of them."
+      "notes": "Max |dVm| up to 0.21 pu (case2383wp_k). OpenFlux agrees with PYPOWER on all of them. Done 2026-12-09: five from_ppc conversion differences identified (tap side, generator order, transformer BR_B sign, slack without generator, per-generator Q limits) and documented in validation/README.md; oracle cross-check converts an equivalent case; pandapower agrees to <= 1.1e-9 pu on all 19 converged AC cases. References regenerated; ac/dc data unchanged."
     },
     {
       "id": "regenerate-of-references",

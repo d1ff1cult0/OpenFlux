@@ -58,12 +58,7 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
 - The OpenFlux-authored cases still carry "MIT OR Apache-2.0" in their header
   comment; changing it invalidates their references (SHA-256), so it must be
   done together with oracle regeneration. Backlog: `regenerate-of-references`.
-- `web/public/reports/validation.json` was published before the corpus licence
-  change and may still show "MIT OR Apache-2.0" for the `of_*` cases; re-run
-  `openflux-validate` and `npm run sync:reports` to refresh it.
 - CLI JSON output lacks the reproducibility record. Backlog: `cli-reproducibility`.
-- pandapower disagrees with PYPOWER on six cases (up to 0.21 pu in Vm).
-  Backlog: `pandapower-disagreement`.
 - Benchmark timings are sensitive to machine load: a `--quick` run on a
   heavily loaded machine (load average about 21) on 2026-12-09 showed 2–3.4×
   slower medians than the baseline. Compare only on an idle machine.
@@ -77,6 +72,26 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   PQ-to-PV back-switching; no distributed slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+### 2026-12-09: pandapower disagreement explained (`pandapower-disagreement`)
+
+- Cause: pandapower's `from_ppc` conversion, not either solver. Found by
+  comparing pandapower's internal Ybus, bus types and injections with
+  PYPOWER's. Five differences from the MATPOWER model: tap on the
+  high-voltage side instead of the from bus; the first generator at a bus
+  controls voltage even when out of service; transformer `BR_B` turned into
+  inductive magnetising admittance; no slack when the slack bus has no
+  in-service generator; per-generator instead of per-bus reactive limits.
+  Table with the affected cases in validation/README.md.
+- Oracle: `pandapower_case` rewrites the case into an equivalent one and
+  `_from_bus_is_hv` keeps taps on the from bus. All references regenerated;
+  ac/dc data identical in all 52 files (checked by script, only
+  `cross_check` and runtimes changed).
+- Result: max |dVm| pandapower vs PYPOWER on converged AC cases now
+  1.1e-9 pu (before up to 0.21 pu on six cases); with reactive limits
+  enforced at most 1.3e-10 pu except the four cases where MATPOWER moves the
+  slack (pandapower keeps it). `openflux-validate --baseline`: 100.0 %
+  (61/61), no regressions.
 
 ### 2026-12-09: lint clean (`web-lint-clean`)
 
