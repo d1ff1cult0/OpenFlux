@@ -41,8 +41,8 @@ npm run build
 
 ## Layout
 
-- `src/platform/` — data layer: types, connectors (`sources/`), licence policy, cache, quality, analytics, registry, ingestion
-- `src/app/api/` — route handlers (data, sources, engine proxy)
-- `src/engine/` — browser client for the WebAssembly engine (worker in `public/engine/worker.js`)
-- `src/components/`, `src/views/` — design system and pages
-- `scripts/` — generators for the case library, map geometry and published reports
+- `src/platform/`: data layer (types, connectors in `sources/`, licence policy, cache, quality, analytics, registry, ingestion)
+- `src/app/api/`: route handlers (data, sources, engine proxy)
+- `src/engine/`: browser client for the WebAssembly engine (worker in `public/engine/worker.js`)
+- `src/components/`, `src/views/`: design system and pages
+- `scripts/`: generators for the case library, map geometry and published reports

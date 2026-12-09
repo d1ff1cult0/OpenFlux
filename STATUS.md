@@ -60,7 +60,7 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
 
 ## Log
 
-### 2026-12-09 — documentation set (`docs-set`)
+### 2026-12-09: documentation set (`docs-set`)
 
 - Added README, ARCHITECTURE (with ADR-001..007), ROADMAP, CONTRIBUTING,
   AGENTS, CLAUDE, STATUS, backlog, spec/{power-flow,formats,incremental},

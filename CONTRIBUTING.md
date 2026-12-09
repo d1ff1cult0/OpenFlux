@@ -129,6 +129,12 @@ when protected validation files change without the `reference-update` label.
 - Body explains why, and for numerical changes includes the validation summary.
 - Small, logical commits. No AI attribution or `Co-Authored-By` lines for tools.
 
+## Writing style
+
+- No em-dashes (U+2014) anywhere in the repository or in commit and PR text;
+  use a colon, comma, parentheses or a hyphen. CI checks this.
+- British or American spelling is fine; be consistent within a file.
+
 ## Good first issues
 
 Look for issues labelled `good first issue`. Suitable starting points:

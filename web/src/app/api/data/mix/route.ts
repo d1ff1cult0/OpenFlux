@@ -4,7 +4,7 @@ import { enforce } from "@/platform/licensing";
 import { publicPower } from "@/platform/sources/energyCharts";
 import { rangeFromQuery } from "@/platform/time";
 
-/** GET /api/data/mix?country=be&start&end — generation by type, load, renewable share. */
+/** GET /api/data/mix?country=be&start&end: generation by type, load, renewable share. */
 export async function GET(req: Request) {
   return handle(async () => {
     const params = new URL(req.url).searchParams;

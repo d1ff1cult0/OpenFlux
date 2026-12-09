@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "About" };
 export default function Page() {
   return (
     <>
-      <PageHead title="About OpenFlux" lead="An open-source, extensible engineering platform for understanding, analysing and simulating energy systems — from European electricity markets to individual grids." />
+      <PageHead title="About OpenFlux" lead="An open-source, extensible engineering platform for understanding, analysing and simulating energy systems, from European electricity markets to individual grids." />
       <div className="content prose">
         <h2>Two products that reinforce each other</h2>
         <p>

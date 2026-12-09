@@ -1,7 +1,7 @@
 # OpenFlux
 
 An open-source, extensible engineering platform for understanding, analysing and
-simulating energy systems — from European electricity markets to individual grids.
+simulating energy systems, from European electricity markets to individual grids.
 
 OpenFlux is aimed first at power-systems researchers, PhD students and students,
 and then at engineers and developers. The flagship workflow: open a (European)
@@ -10,7 +10,7 @@ see the consequences.
 
 ## Two products
 
-**The engine** — a power-system library in Rust:
+**The engine**: a power-system library in Rust:
 
 - typed, format-independent network model (`openflux-core`), per-unit throughout;
 - AC power flow (Newton–Raphson, polar form) and DC power flow (`openflux-solver`),
@@ -21,7 +21,7 @@ see the consequences.
 - validated against PYPOWER 5.1.21 (a Python port of MATPOWER) on a 26-case
   corpus, with pandapower 3.5.6 as an informational cross-check.
 
-**The platform** — a Next.js 16 web application in [`web/`](web/):
+**The platform**: a Next.js 16 web application in [`web/`](web/):
 
 | Page | What it does |
 |---|---|

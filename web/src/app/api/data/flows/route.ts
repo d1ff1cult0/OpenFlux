@@ -4,7 +4,7 @@ import { enforce } from "@/platform/licensing";
 import { crossBorderFlows } from "@/platform/sources/energyCharts";
 import { rangeFromQuery } from "@/platform/time";
 
-/** GET /api/data/flows?country=be&start&end — cross-border physical flows (MW, + import). */
+/** GET /api/data/flows?country=be&start&end: cross-border physical flows (MW, + import). */
 export async function GET(req: Request) {
   return handle(async () => {
     const params = new URL(req.url).searchParams;

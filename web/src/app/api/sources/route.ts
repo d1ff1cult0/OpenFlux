@@ -3,7 +3,7 @@ import { ingestStatus } from "@/platform/ingest";
 import { dataMode, ENTSOE_FREE_REUSE } from "@/platform/licensing";
 import { entsoeConfigured } from "@/platform/sources/entsoe";
 
-/** GET /api/sources — data mode, connector status and licence policy. */
+/** GET /api/sources: data mode, connector status and licence policy. */
 export async function GET() {
   return Response.json(
     {

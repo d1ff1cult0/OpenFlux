@@ -1,4 +1,4 @@
-# AGENTS.md — guide for coding agents (canonical)
+# AGENTS.md: guide for coding agents (canonical)
 
 This file is the canonical guide for any coding agent (and useful for humans).
 It must be enough to continue the project without conversation history.
@@ -80,6 +80,10 @@ benchmark smoke run, the WebAssembly build, the web checks, `cargo audit`,
 
 ## Guardrails
 
+- **Never write an em-dash (U+2014) anywhere**: code, comments, docs,
+  UI text, commit messages, PR text. Use a colon, comma, parentheses or a
+  plain hyphen instead. CI fails if one appears (`git grep` check in
+  `.github/workflows/ci.yml`). En-dashes in numeric ranges are allowed.
 - **Never edit `validation/references/*`** by hand, and never change
   tolerances in `validation/corpus.json` to make a test pass. References come
   only from `validation/oracle/generate_references.py`; tolerance changes need

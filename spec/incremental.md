@@ -42,17 +42,17 @@ more reuse than the implementation does, the column "Minimum necessary" says so.
 
 | Change | Fingerprint changes? | Ybus | Symbolic LU (AC) | Numeric LU | Warm start usable? | Minimum necessary |
 |---|---|---|---|---|---|---|
-| Load P/Q, load added/removed/switched | no | reuse | reuse | every iteration (AC); reuse (DC) | yes | — |
-| Generator P, Q (at PQ buses), voltage set point | no | reuse | reuse | every iteration (AC); reuse (DC) | yes (PV magnitudes are reset to set points) | — |
-| Generator Q/P limits | no | reuse | reuse | — | yes | limits are only reported |
-| Bus initial voltage | no | reuse | reuse | — | yes | affects only the starting point without warm start |
-| Branch rating | no | reuse | reuse | — | yes | affects only `loading_percent` |
+| Load P/Q, load added/removed/switched | no | reuse | reuse | every iteration (AC); reuse (DC) | yes | - |
+| Generator P, Q (at PQ buses), voltage set point | no | reuse | reuse | every iteration (AC); reuse (DC) | yes (PV magnitudes are reset to set points) | - |
+| Generator Q/P limits | no | reuse | reuse | - | yes | limits are only reported |
+| Bus initial voltage | no | reuse | reuse | - | yes | affects only the starting point without warm start |
+| Branch rating | no | reuse | reuse | - | yes | affects only `loading_percent` |
 | Branch r, x, b, tap, shift | yes | re-prepare | re-prepare | re-prepare | yes | Ybus values and numeric LU only; pattern unchanged |
 | Shunt g, b or status | yes | re-prepare | re-prepare | re-prepare | yes | Ybus diagonal values only (DC: only $G_\text{sh}$ matters) |
 | Branch switched in/out | yes | re-prepare | re-prepare | re-prepare | yes, if the bus count is unchanged | pattern changes; islands may change |
 | Generator switched in/out or moved | yes | re-prepare | re-prepare | re-prepare | yes | bus partition may change (PV↔PQ, slack promotion) |
 | Bus kind changed | yes | re-prepare | re-prepare | re-prepare | yes | Jacobian dimension changes |
-| Bus or branch added/removed | yes | re-prepare | re-prepare | re-prepare | only if the bus count is unchanged (warm-start length must equal the number of buses) | — |
+| Bus or branch added/removed | yes | re-prepare | re-prepare | re-prepare | only if the bus count is unchanged (warm-start length must equal the number of buses) | - |
 | `base_mva` | yes | re-prepare | re-prepare | re-prepare | yes | all per-unit values change |
 
 Warm-start rules (`AcPowerFlow::solve`): the vector must have one finite
@@ -83,7 +83,7 @@ Newton iterations from a good starting point.
 | synthetic_grid_100x100 (synthetic) | 10000 | 21.4 ms | 116 ms | 140 ms | 30.2 ms | 145 ms | 4.8× |
 | synthetic_grid_200x150 (synthetic) | 30000 | 70.6 ms | 781 ms | 829 ms | 128 ms | 838 ms | 6.5× |
 
-DC: prepare (including the numeric factorization) versus a prepared solve —
+DC: prepare (including the numeric factorization) versus a prepared solve:
 PEGASE 1354: 1.78 ms vs 0.216 ms; Polish 2383wp: 3.15 ms vs 0.299 ms;
 synthetic 30 000 buses: 62.5 ms vs 6.15 ms.
 

@@ -39,6 +39,9 @@ const nextConfig: NextConfig = {
   // route handlers do their own caching in the platform cache (SQLite).
   cacheComponents: false,
   poweredByHeader: false,
+  // web/AGENTS.md is maintained by hand (project style rules, e.g. no em-dashes);
+  // stop `next dev` from rewriting its managed block.
+  agentRules: false,
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

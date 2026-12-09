@@ -711,7 +711,7 @@ export function GridWorkbenchView() {
         <aside className="inspector" aria-label="Inspector">
           <section style={{ paddingBottom: 8 }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-              <strong style={{ fontSize: 14 }}>{net?.name ?? "—"}</strong>
+              <strong style={{ fontSize: 14 }}>{net?.name ?? "–"}</strong>
               {result && (
                 <span className="status" style={{ color: result.status === "converged" ? "var(--ok)" : "var(--bad)", marginLeft: "auto" }}>
                   {result.status.replace("_", " ")}

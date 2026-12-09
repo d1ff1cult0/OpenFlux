@@ -43,7 +43,7 @@ function licenseOf(text: string | null): License {
         ? smard
           ? "Bundesnetzagentur | SMARD.de, via Energy-Charts.info (CC BY 4.0)"
           : "Energy-Charts.info (CC BY 4.0)"
-        : "Energy-Charts.info — restricted to private and internal use",
+        : "Energy-Charts.info (restricted to private and internal use)",
     url: cls === "open" ? "https://creativecommons.org/licenses/by/4.0/" : "https://energy-charts.info/publishing-notes.html",
   };
 }

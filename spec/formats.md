@@ -6,10 +6,10 @@ matrices, internal indices, solver state) are never part of a format.
 
 Two identification styles exist for historical reasons:
 
-- `"format": "openflux.network", "version": 0` (separate fields) — network
+- `"format": "openflux.network", "version": 0` (separate fields): network
   and power-flow result documents;
 - `"format": "openflux.experiment/v0"` or `"schema": "openflux.corpus/v0"`
-  (version in the string) — all other documents.
+  (version in the string): all other documents.
 
 Consumers must check both the name and the version.
 
@@ -184,7 +184,7 @@ Simulation lab (batch study):
 | `case` | `{id, name, source, license}` |
 | `network_hash` | From the base-case result's reproducibility record |
 | `parameters` | `method`, `solver_options` (effective), plus `outages` (N-1) or `step` and `scaling` (sweep) |
-| `results` | Rows: N-1 — `branch`, `from`, `to`, `status`, `iterations`, `maxLoading`, `worstBranch`, `overloads`, `vmMin`, `vViolations`, `severity`; sweep — `scale`, `status`, `loadMw`, `vmMin`, `vmMinBus`, `losses`, `overloads`, `iterations` |
+| `results` | Rows for N-1: `branch`, `from`, `to`, `status`, `iterations`, `maxLoading`, `worstBranch`, `overloads`, `vmMin`, `vViolations`, `severity`; rows for the sweep: `scale`, `status`, `loadMw`, `vmMin`, `vmMinBus`, `losses`, `overloads`, `iterations` |
 | `runtime_ms` | Wall time of the run |
 | `reproduce` | Free-text instructions |
 

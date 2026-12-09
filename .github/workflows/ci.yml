@@ -79,6 +79,18 @@ jobs:
       - run: npm audit --audit-level=high --omit=dev
         working-directory: web
 
+  style:
+    name: Style rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No em-dashes (U+2014) anywhere in tracked files
+        run: |
+          if git grep -n $'\u2014' -- . ; then
+            echo "Em-dashes are not allowed in this repository (see AGENTS.md); use a colon, comma, parentheses or a hyphen."
+            exit 1
+          fi
+
   protected-references:
     name: Protected reference data
     if: github.event_name == 'pull_request'

@@ -213,7 +213,7 @@ pub fn markdown(r: &Report) -> String {
         s += "\n## Details of non-passing checks\n\n";
         for c in problems {
             s += &format!(
-                "- `{}` {}: {} — {}\n",
+                "- `{}` {}: {} ({})\n",
                 c.case,
                 c.formulation,
                 status_str(c.status),

@@ -206,7 +206,7 @@ not computed.
    Steady-state operations, planning, and analysis tools for power systems
    research and education," *IEEE Transactions on Power Systems*, vol. 26,
    no. 1, pp. 12–19, 2011.
-3. L. Thurner et al., "pandapower — An open-source Python tool for convenient
+3. L. Thurner et al., "pandapower: An open-source Python tool for convenient
    modeling, analysis, and optimization of electric power systems," *IEEE
    Transactions on Power Systems*, vol. 33, no. 6, pp. 6510–6521, 2018.
 4. S. Babaeinejadsarookolaee et al., "The Power Grid Library for
