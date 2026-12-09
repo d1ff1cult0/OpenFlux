@@ -1,0 +1,162 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+// No network access: `fetch` is stubbed in every test and the SQLite store
+// lives in a temporary directory. Each test uses its own host, because the
+// client keeps per-host spacing state between calls.
+
+type CacheModule = typeof import("./cache");
+let cache: CacheModule;
+let dir: string;
+
+beforeAll(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "openflux-cache-test-"));
+  vi.stubEnv("OPENFLUX_CACHE_DIR", dir);
+  vi.resetModules();
+  cache = await import("./cache");
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function stubFetch(...responses: (() => Response)[]) {
+  let i = 0;
+  const fn = vi.fn(async (url: string | URL | Request) => {
+    void url;
+    const make = responses[Math.min(i++, responses.length - 1)];
+    return make();
+  });
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
+
+function storedRows(): { key: string; body: string; expires_at: number | null }[] {
+  const db = new DatabaseSync(path.join(dir, "responses.sqlite"), { readOnly: true });
+  try {
+    return db.prepare("SELECT key, body, expires_at FROM responses ORDER BY key").all() as {
+      key: string;
+      body: string;
+      expires_at: number | null;
+    }[];
+  } finally {
+    db.close();
+  }
+}
+
+describe("cachedFetch", () => {
+  it("fetches once and then serves the stored body from the cache", async () => {
+    const fetch = stubFetch(() => new Response("first"));
+    const a = await cache.cachedFetch("t1:key", "https://t1.example.invalid/data", 60_000);
+    const b = await cache.cachedFetch("t1:key", "https://t1.example.invalid/data", 60_000);
+    expect(a).toMatchObject({ body: "first", fromCache: false });
+    expect(b).toMatchObject({ body: "first", fromCache: true, fetchedAt: a.fetchedAt });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores the caller's key, never the request URL with its secrets", async () => {
+    const fetch = stubFetch(() => new Response("payload"));
+    await cache.cachedFetch("t2:documentType=A44", "https://t2.example.invalid/api?securityToken=SECRET-TOKEN&documentType=A44", null);
+    expect(String(fetch.mock.calls[0][0])).toContain("SECRET-TOKEN");
+    const rows = storedRows();
+    expect(rows.find((r) => r.key === "t2:documentType=A44")?.body).toBe("payload");
+    expect(JSON.stringify(rows)).not.toContain("SECRET-TOKEN");
+  });
+
+  it("uses the key as the identity of an entry, not the URL", async () => {
+    const fetch = stubFetch(
+      () => new Response("one"),
+      () => new Response("two"),
+    );
+    const url = "https://t3.example.invalid/same";
+    expect((await cache.cachedFetch("t3:a", url, null)).body).toBe("one");
+    expect((await cache.cachedFetch("t3:b", url, null)).body).toBe("two");
+    expect((await cache.cachedFetch("t3:a", "https://t3.example.invalid/other", null)).body).toBe("one");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("refetches an entry after its TTL has passed", async () => {
+    const fetch = stubFetch(
+      () => new Response("old"),
+      () => new Response("new"),
+    );
+    const t = Date.now();
+    await cache.cachedFetch("t4:key", "https://t4.example.invalid/", 1_000);
+    vi.spyOn(Date, "now").mockReturnValue(t + 2_000);
+    const r = await cache.cachedFetch("t4:key", "https://t4.example.invalid/", 1_000);
+    expect(r).toMatchObject({ body: "new", fromCache: false });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(storedRows().find((x) => x.key === "t4:key")?.expires_at).toBe(t + 2_000 + 1_000);
+  });
+
+  it("never expires entries stored with a null TTL (historical data)", async () => {
+    const fetch = stubFetch(() => new Response("history"));
+    await cache.cachedFetch("t5:key", "https://t5.example.invalid/", null);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 365 * 86_400_000);
+    const r = await cache.cachedFetch("t5:key", "https://t5.example.invalid/", null);
+    expect(r).toMatchObject({ body: "history", fromCache: true });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(storedRows().find((x) => x.key === "t5:key")?.expires_at).toBeNull();
+  });
+
+  it("serves a stale entry with its original retrieval time when the upstream fails", async () => {
+    stubFetch(
+      () => new Response("stale"),
+      () => new Response("not found", { status: 404 }),
+    );
+    const t = Date.now();
+    const first = await cache.cachedFetch("t6:key", "https://t6.example.invalid/", 1_000);
+    vi.spyOn(Date, "now").mockReturnValue(t + 10_000);
+    const r = await cache.cachedFetch("t6:key", "https://t6.example.invalid/", 1_000);
+    expect(r).toEqual({ body: "stale", fetchedAt: first.fetchedAt, fromCache: true });
+  });
+
+  it("raises an UpstreamError when the upstream fails and nothing is cached", async () => {
+    stubFetch(() => new Response("forbidden", { status: 403 }));
+    const p = cache.cachedFetch("t7:key", "https://t7.example.invalid/", 1_000);
+    await expect(p).rejects.toBeInstanceOf(cache.UpstreamError);
+    await expect(p).rejects.toMatchObject({ status: 403 });
+    expect(storedRows().some((x) => x.key === "t7:key")).toBe(false);
+  });
+
+  it("shares one upstream request between concurrent callers of the same key", async () => {
+    const fetch = stubFetch(() => new Response("shared"));
+    const [a, b] = await Promise.all([
+      cache.cachedFetch("t8:key", "https://t8.example.invalid/", 1_000),
+      cache.cachedFetch("t8:key", "https://t8.example.invalid/", 1_000),
+    ]);
+    expect(a.body).toBe("shared");
+    expect(b.body).toBe("shared");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ENTSO-E connector cache keys", () => {
+  it("keep the security token out of the stored key", async () => {
+    vi.stubEnv("ENTSOE_SECURITY_TOKEN", "TEST-TOKEN-NOT-REAL");
+    const fetch = stubFetch(() => new Response("<Acknowledgement_MarketDocument/>"));
+    const { entsoeActualLoad } = await import("./sources/entsoe");
+    const start = Date.UTC(2025, 0, 30);
+    await entsoeActualLoad("10YBE----------2", { start, end: start + 3 * 86_400_000 });
+    expect(fetch).toHaveBeenCalledTimes(2); // two month chunks
+    expect(String(fetch.mock.calls[0][0])).toContain("securityToken=TEST-TOKEN-NOT-REAL");
+    const keys = storedRows()
+      .map((r) => r.key)
+      .filter((k) => k.startsWith("entsoe:"));
+    expect(keys).toHaveLength(2);
+    for (const k of keys) {
+      expect(k).not.toContain("TEST-TOKEN-NOT-REAL");
+      expect(k).not.toContain("securityToken");
+      expect(k).toContain("documentType=A65");
+    }
+  });
+});
