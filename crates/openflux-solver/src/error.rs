@@ -77,6 +77,12 @@ pub enum PowerFlowError {
         /// Explanation.
         reason: String,
     },
+    /// The continuation power flow could not trace the curve to its nose.
+    #[error("continuation power flow failed: {reason}")]
+    Continuation {
+        /// Explanation.
+        reason: String,
+    },
 }
 
 impl PowerFlowError {

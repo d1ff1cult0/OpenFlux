@@ -148,16 +148,18 @@ struct JacobianMap {
 #[derive(Clone, Debug)]
 pub struct AcPowerFlow {
     fingerprint: u64,
-    partition: BusPartition,
-    ybus: Ybus,
+    pub(crate) partition: BusPartition,
+    pub(crate) ybus: Ybus,
     /// Row of the `Y` entry at each storage position (CSR stores only columns).
     ybus_rows: Vec<u32>,
     /// Unknown index of `θ_i` (= index of equation `P_i`), per bus.
-    theta_idx: Vec<Option<usize>>,
+    pub(crate) theta_idx: Vec<Option<usize>>,
     /// Unknown index of `|V_i|` (= index of equation `Q_i`), per bus.
-    vm_idx: Vec<Option<usize>>,
-    dim: usize,
+    pub(crate) vm_idx: Vec<Option<usize>>,
+    pub(crate) dim: usize,
     jac: JacobianMap,
+    /// `(row, column)` of every Jacobian entry, by CSC storage position.
+    pub(crate) jac_coords: Vec<(usize, usize)>,
     lu: SparseLu,
 }
 
@@ -197,6 +199,10 @@ impl AcPowerFlow {
             }
         }
         let (pattern, pos) = CscPattern::from_coordinates(dim, &coords);
+        let mut jac_coords = vec![(0, 0); pattern.nnz()];
+        for (e, &p) in pos.iter().enumerate() {
+            jac_coords[p] = coords[e];
+        }
         let mut slots = vec![[NONE; 4]; m.nnz()];
         for (e, &(p, block)) in owners.iter().enumerate() {
             slots[p][block] = pos[e] as u32;
@@ -214,6 +220,7 @@ impl AcPowerFlow {
             theta_idx,
             vm_idx,
             dim,
+            jac_coords,
             jac: JacobianMap {
                 slots,
                 nnz: pattern.nnz(),
@@ -560,7 +567,7 @@ impl AcPowerFlow {
     }
 
     /// Fills `f` with the residual and returns `(‖f‖_∞, bus with the largest entry)`.
-    fn mismatch(
+    pub(crate) fn mismatch(
         &self,
         v: &[Complex64],
         currents: &[Complex64],
@@ -589,7 +596,7 @@ impl AcPowerFlow {
     }
 
     /// Writes the Jacobian values (CSC order) for the voltages `v`.
-    fn fill_jacobian(
+    pub(crate) fn fill_jacobian(
         &self,
         v: &[Complex64],
         vm: &[f64],
@@ -621,7 +628,7 @@ impl AcPowerFlow {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn finish(
+    pub(crate) fn finish(
         &self,
         net: &Network,
         v: &[Complex64],

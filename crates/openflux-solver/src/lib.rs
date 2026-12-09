@@ -5,6 +5,7 @@
 //! * [`ybus`]: bus admittance matrix assembly (π-model branches, shunts).
 //! * [`dc`]: linearized DC power flow ([`solve_dc`], [`DcPowerFlow`]).
 //! * [`ac`]: AC power flow by Newton–Raphson ([`solve_ac`], [`AcPowerFlow`]).
+//! * [`cpf`]: continuation power flow, maximum loading ([`solve_cpf`]).
 //! * [`sparse`]: compressed sparse storage and the sparse LU wrapper.
 //!
 //! Every solver validates its input, refuses ill-posed problems with a
@@ -17,6 +18,7 @@
 //! *solve* step for the current set points; see `spec/incremental.md`.
 
 pub mod ac;
+pub mod cpf;
 pub mod dc;
 pub mod error;
 pub mod problem;
@@ -25,6 +27,7 @@ pub mod sparse;
 pub mod ybus;
 
 pub use ac::{AcOptions, AcPowerFlow, solve_ac};
+pub use cpf::{CpfDirection, CpfOptions, CpfPoint, CpfSolution, solve_cpf};
 pub use dc::{DcPowerFlow, solve_dc};
 pub use error::PowerFlowError;
 pub use problem::Initialization;

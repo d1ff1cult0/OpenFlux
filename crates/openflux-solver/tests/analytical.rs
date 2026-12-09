@@ -405,3 +405,30 @@ fn reactive_limits_that_no_generator_can_meet_are_an_error() {
         Err(PowerFlowError::ReactiveLimitsInfeasible { .. })
     ));
 }
+
+#[test]
+fn continuation_finds_the_two_bus_nose_in_closed_form() {
+    // Lossless line x, constant power factor load P0 + j k P0 growing as
+    // (1 + λ): the nose is at P = (sqrt(k² + 1) − k) / (2x), V² = (1 − 2Qx)/2.
+    let (x, p0, k) = (0.1, 0.5, 0.4);
+    let net = two_bus(0.0, x, p0, k * p0);
+    let sol = openflux_solver::solve_cpf(
+        &net,
+        &openflux_solver::CpfOptions {
+            tolerance_pu: 1e-12,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let p_max = ((k * k + 1.0_f64).sqrt() - k) / (2.0 * x);
+    assert!(
+        (sol.lambda_max - (p_max / p0 - 1.0)).abs() < 1e-8,
+        "{} vs {}",
+        sol.lambda_max,
+        p_max / p0 - 1.0
+    );
+    let v_nose = ((1.0 - 2.0 * k * p_max * x) / 2.0).sqrt();
+    assert!((sol.nose.vm_pu[1] - v_nose).abs() < 1e-5);
+    assert!(sol.curve.windows(2).all(|w| w[1].lambda >= w[0].lambda));
+    assert_eq!(sol.curve[0].lambda, 0.0);
+}
