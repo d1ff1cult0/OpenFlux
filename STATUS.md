@@ -70,6 +70,22 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-09: continuation power flow started (`continuation-power-flow`, IN PROGRESS, not finished)
+
+- Handover for the next agent: the engine part is done and tested; the
+  reference set, harness integration, result format, API/CLI/WASM and the
+  Simulation lab are not. The exact TODO list is in the backlog item's
+  `notes`.
+- Engine: `crates/openflux-solver/src/cpf.rs` (`solve_cpf`). Closed-form
+  two-bus nose matches to 1e-8; maximum loading (loads and generator P times
+  1 + lambda) on case14_ieee, case30_ieee and case118_ieee within 1e-6 of the
+  oracle values 2.6425598747, 1.7479227679, 1.0430275280.
+- Oracle draft `validation/oracle/cpf_nose_draft.py`: bisection with PYPOWER
+  newtonpf and a trust-constr maximisation of lambda agree to 1e-9. PYPOWER
+  5.1.21's `runcpf` fails with the pinned scipy, so it is not used.
+- Verification: `cargo fmt --all --check` clean; clippy clean; `cargo test
+  --workspace` 52 passed, 0 failed. Validation unchanged (no harness change).
+
 ### 2026-12-09: reproducibility record in CLI output (`cli-reproducibility`)
 
 - `openflux solve --format json` adds `reproducibility` (also on failure),

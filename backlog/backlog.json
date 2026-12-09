@@ -349,7 +349,7 @@
       "title": "Continuation power flow (predictor-corrector, arc length)",
       "area": "engine",
       "priority": 2,
-      "status": "todo",
+      "status": "in-progress",
       "depends_on": [
         "ci-pipeline"
       ],
@@ -358,7 +358,7 @@
         "PV curve exported in a documented format",
         "Simulation lab can use it"
       ],
-      "notes": "ROADMAP M3"
+      "notes": "ROADMAP M3. IN PROGRESS (2026-12-09), handover: DONE: engine crates/openflux-solver/src/cpf.rs (solve_cpf, CpfOptions, CpfDirection LoadAndGeneration|LoadOnly, CpfSolution with base, nose, curve; pseudo-arc-length predictor-corrector, adaptive step, nose refined by regula falsi on dλ/ds); PowerFlowError::Continuation; tests: closed-form two-bus nose (analytical.rs) and lambda_max on case14/30/118 within 1e-6 of the oracle (crates/openflux-validate/tests/cpf_reference.rs, values hard-coded). Draft oracle validation/oracle/cpf_nose_draft.py (bisection + trust-constr, agree to 1e-9; PYPOWER runcpf is broken). TODO: (1) move the draft into generate_references.py as --set cpf writing validation/references/cpf/<id>.json (schema openflux.reference-cpf/v0: lambda_max, lower bound, direction, case_sha256) for converged cases up to ~300 buses; (2) harness: 'cpf' formulation comparing lambda_max (add tolerances.cpf.lambda, e.g. 1e-6, with rationale), then drop the hard-coded test, update baseline; (3) result document openflux.continuation-result/v0 (lambda_max, direction, curve points lambda + vm_pu per bus, nose powerflow-result) in openflux-io + spec/formats.md; (4) request API handle_continuation_json, server route, WASM export, worker message; CLI `openflux cpf`; (5) Simulation lab: PV curve chart with loading margin from the worker; (6) spec/power-flow.md section, CHANGELOG, validation/README.md."
     },
     {
       "id": "pyo3-bindings",

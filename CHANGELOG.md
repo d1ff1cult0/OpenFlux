@@ -13,6 +13,9 @@ Content of the first release, 0.1.0.
 
 ### Added
 
+- Continuation power flow in the engine (`openflux_solver::solve_cpf`):
+  maximum loading and PV curve along load (and generation) growth. Not yet
+  exposed in the API, CLI or web app (work in progress).
 - `openflux solve --format json` carries the same reproducibility record as
   the request API, also for failed solves.
 - Generator reactive-limit enforcement with PV-to-PQ switching, off by
