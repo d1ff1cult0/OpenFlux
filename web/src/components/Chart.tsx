@@ -36,17 +36,17 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-const AXIS = { color: "#63676d", fontFamily: "IBM Plex Sans", fontSize: 11 };
+const AXIS = { color: "#5b6772", fontFamily: "Archivo Variable, Archivo, sans-serif", fontSize: 11 };
 
 /** Scientific-instrument chart theme: hairline axes, light grid, mono tooltips. */
 echarts.registerTheme("openflux", {
-  color: ["#0d5ea6", "#d9853b", "#2d7a4a", "#7a5195", "#b3261e", "#3b8ea5", "#8a6d1f", "#5b5f66"],
+  color: ["#0b6e69", "#d9853b", "#2d5fa8", "#7a5195", "#b3261e", "#3b8ea5", "#8a6d1f", "#5b5f66"],
   backgroundColor: "transparent",
-  textStyle: { fontFamily: "IBM Plex Sans", color: "#1b1d1f" },
+  textStyle: { fontFamily: "Archivo Variable, Archivo, sans-serif", color: "#16202a" },
   grid: { left: 56, right: 18, top: 22, bottom: 34, containLabel: false },
   categoryAxis: {
-    axisLine: { lineStyle: { color: "#c9c9c1" } },
-    axisTick: { lineStyle: { color: "#c9c9c1" } },
+    axisLine: { lineStyle: { color: "#b9c2cc" } },
+    axisTick: { lineStyle: { color: "#b9c2cc" } },
     axisLabel: AXIS,
     splitLine: { show: false },
     nameTextStyle: AXIS,
@@ -55,31 +55,31 @@ echarts.registerTheme("openflux", {
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: { ...AXIS, fontFamily: "IBM Plex Mono" },
-    splitLine: { lineStyle: { color: "#ececE6" } },
+    splitLine: { lineStyle: { color: "#e6eaee" } },
     nameTextStyle: AXIS,
   },
   timeAxis: {
-    axisLine: { lineStyle: { color: "#c9c9c1" } },
-    axisTick: { lineStyle: { color: "#c9c9c1" } },
+    axisLine: { lineStyle: { color: "#b9c2cc" } },
+    axisTick: { lineStyle: { color: "#b9c2cc" } },
     axisLabel: AXIS,
     splitLine: { show: false },
   },
-  legend: { textStyle: { color: "#4d5156", fontSize: 11 }, itemWidth: 12, itemHeight: 8, icon: "rect" },
+  legend: { textStyle: { color: "#44505c", fontSize: 11 }, itemWidth: 12, itemHeight: 8, icon: "rect" },
   tooltip: {
     backgroundColor: "rgba(255,255,255,0.97)",
-    borderColor: "#c9c9c1",
+    borderColor: "#b9c2cc",
     borderWidth: 1,
     padding: [6, 9],
-    textStyle: { color: "#1b1d1f", fontSize: 12, fontFamily: "IBM Plex Sans" },
+    textStyle: { color: "#16202a", fontSize: 12, fontFamily: "Archivo Variable, Archivo, sans-serif" },
     extraCssText: "box-shadow:0 2px 8px rgba(0,0,0,0.08);border-radius:2px;",
-    axisPointer: { lineStyle: { color: "#63676d", type: "dashed" }, crossStyle: { color: "#63676d" } },
+    axisPointer: { lineStyle: { color: "#5b6772", type: "dashed" }, crossStyle: { color: "#5b6772" } },
   },
   dataZoom: {
-    borderColor: "#e0e0da",
+    borderColor: "#d9dfe5",
     fillerColor: "rgba(13,94,166,0.08)",
-    handleStyle: { color: "#fff", borderColor: "#9a9a92" },
-    textStyle: { color: "#63676d", fontSize: 10 },
-    dataBackground: { lineStyle: { color: "#c9c9c1" }, areaStyle: { color: "#efefea" } },
+    handleStyle: { color: "#fff", borderColor: "#8a95a0" },
+    textStyle: { color: "#5b6772", fontSize: 10 },
+    dataBackground: { lineStyle: { color: "#b9c2cc" }, areaStyle: { color: "#e6eaee" } },
   },
   line: { symbol: "none", lineStyle: { width: 1.4 } },
 });
