@@ -1,7 +1,7 @@
 # Builds the OpenFlux engine for the browser (wasm32-unknown-unknown) and the
 # wasm-bindgen JS glue. Used as a stage by web.Dockerfile and standalone:
 #   docker build -f docker/wasm.Dockerfile --output type=local,dest=web/public/engine .
-FROM rust:1.97-slim AS wasm-build
+FROM rust:1.97-slim-trixie AS wasm-build
 RUN rustup target add wasm32-unknown-unknown \
  && cargo install --locked wasm-bindgen-cli --version 0.2.130
 WORKDIR /src

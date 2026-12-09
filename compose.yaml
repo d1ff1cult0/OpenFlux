@@ -1,0 +1,46 @@
+# OpenFlux: web application + engine server.
+#   docker compose up --build        → http://localhost:3000
+# Secrets (optional ENTSO-E token) and operator details are read from .env in
+# this directory at runtime; they are never baked into an image.
+services:
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    image: openflux-web
+    ports:
+      - "${OPENFLUX_PORT:-3000}:3000"
+    environment:
+      OPENFLUX_ENGINE_URL: http://engine:8650
+      OPENFLUX_DATA_MODE: ${OPENFLUX_DATA_MODE:-public}
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - web-cache:/data
+    depends_on:
+      - engine
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  engine:
+    build:
+      context: .
+      dockerfile: docker/server.Dockerfile
+    image: openflux-engine
+    # Internal only: reachable from the web service, not published on the host.
+    expose:
+      - "8650"
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+volumes:
+  web-cache:
