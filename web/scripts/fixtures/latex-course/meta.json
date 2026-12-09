@@ -1,0 +1,8 @@
+{
+  "slug": "fixture-course",
+  "title": "Fixture Course",
+  "lecturers": ["A. Lecturer"],
+  "academic_year": "2026-2027",
+  "last_updated": "2026-12-09",
+  "chapters": [{ "number": 1, "title": "Test chapter", "status": "complete" }]
+}

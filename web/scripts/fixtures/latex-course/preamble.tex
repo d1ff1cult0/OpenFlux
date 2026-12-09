@@ -1,0 +1,20 @@
+% Minimal course preamble for the importer test (original text, no third-party material).
+\usepackage{amsmath}
+\usepackage[per-mode=symbol]{siunitx}
+\DeclareSIUnit\MVA{MVA}
+\DeclareSIUnit\pu{pu}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+\newtcolorbox{keyidea}[1][]{title={Key idea}, #1}
+\newtcolorbox{example}[1][]{title={Worked example}, #1}
+\usepackage{enumitem}
+\newlist{selftest}{enumerate}{1}
+\setlist[selftest]{label=Q\arabic*.}
+\newcommand{\pastexam}{[past exam]}
+\newcommand{\seesec}[1]{(see \cref{#1})}
+\newcommand{\slideref}[2]{[deck #1, slides #2]\par}
+\newcommand{\st}{\text{s.t.}}
+\usepackage{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}

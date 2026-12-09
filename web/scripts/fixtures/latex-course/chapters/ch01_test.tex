@@ -1,0 +1,40 @@
+\chapter{Test chapter}\label{ch:test}
+
+\section{Bases}\label{sec:bases}
+\slideref{1}{2-3}
+
+A line of \SI{150}{\kilo\volt} on \SI{100}{\MVA} has a base impedance of \SI{225}{\ohm}; % a comment that must disappear
+a speed of \SI{300000}{\km\per\second} and an angle of \ang{30}.
+
+\begin{equation}\label{eq:zbase}
+Z_\text{base} = \frac{V^2}{S} = \SI{225}{\ohm}
+\end{equation}
+
+\begin{align}
+a &= b \label{eq:first}\\
+c &= d \nonumber\\
+e &= f \label{eq:third}
+\end{align}
+
+See \cref{eq:zbase}, \eqref{eq:third}, \cref{sec:bases,sec:more} and \cref{fig:pic}.
+
+\begin{keyidea}[title={Why $\pi$}]
+Values near one, \st\ nothing else.
+\end{keyidea}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}
+\caption{A line drawn with TikZ.}\label{fig:pic}
+\end{figure}
+
+\section{More}\label{sec:more}
+\begin{example}[title={A worked case}]
+Compute $x = \SI{2}{\pu}$.
+\end{example}
+
+\subsection*{Self-test questions}
+\begin{selftest}
+  \item What is a base? (Answer: a reference value.) \seesec{sec:bases}
+  \item Why per unit? \pastexam{} \seesec{sec:more}
+\end{selftest}
