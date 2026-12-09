@@ -1,0 +1,25 @@
+[package]
+name = "openflux-bench"
+description = "OpenFlux performance benchmarks: phase timings on corpus and synthetic networks, baseline comparison"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "openflux-bench"
+path = "src/main.rs"
+
+[dependencies]
+openflux-core.workspace = true
+openflux-solver.workspace = true
+openflux-io.workspace = true
+openflux-validate = { path = "../openflux-validate" }
+serde.workspace = true
+serde_json.workspace = true
+num-complex.workspace = true
+clap = { version = "4.5", features = ["derive"] }
+
+[lints]
+workspace = true
