@@ -55,6 +55,10 @@ enum Command {
         /// Start from |V| = 1 pu and zero angles instead of the case data.
         #[arg(long)]
         flat_start: bool,
+        /// Enforce generator reactive limits by switching buses from PV to PQ
+        /// (MATPOWER ENFORCE_Q_LIMS = 1). AC only.
+        #[arg(long)]
+        enforce_q_limits: bool,
         /// Output format.
         #[arg(long, value_enum, default_value = "summary")]
         format: Format,
@@ -181,6 +185,7 @@ fn main() -> ExitCode {
             tol,
             max_iter,
             flat_start,
+            enforce_q_limits,
             format,
             output,
         } => {
@@ -196,6 +201,7 @@ fn main() -> ExitCode {
                 } else {
                     Initialization::CaseData
                 },
+                enforce_q_limits,
             };
             let (result, method_name) = match method {
                 Method::Ac => (solve_ac(&net, &options), "ac-newton-raphson"),

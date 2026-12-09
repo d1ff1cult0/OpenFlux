@@ -220,6 +220,9 @@ pub fn error_to_json(case: &str, method: &str, err: &PowerFlowError) -> Value {
             json!({"iteration": iteration, "mismatch_history_pu": mismatch_history}),
         ),
         PowerFlowError::Linear { .. } => ("singular_matrix", json!({})),
+        PowerFlowError::ReactiveLimitsInfeasible { .. } => {
+            ("reactive_limits_infeasible", json!({}))
+        }
         _ => ("error", json!({})),
     };
     json!({

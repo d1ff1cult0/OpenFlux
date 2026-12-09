@@ -6,7 +6,8 @@
 //! ```json
 //! { "network": { ...openflux.network document... },
 //!   "method": "ac" | "dc",
-//!   "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": false } }
+//!   "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": false,
+//!                "enforce_q_limits": false } }
 //! ```
 //!
 //! The response is always an `openflux.powerflow-result` document (see
@@ -31,6 +32,8 @@ pub struct RequestOptions {
     pub max_iterations: Option<usize>,
     /// Flat start instead of case data. Default false.
     pub flat_start: Option<bool>,
+    /// Enforce generator reactive limits (PV-to-PQ switching). Default false.
+    pub enforce_q_limits: Option<bool>,
 }
 
 /// A power-flow request.
@@ -71,6 +74,7 @@ pub fn handle_powerflow(req: &PowerFlowRequest) -> Value {
         } else {
             Initialization::CaseData
         },
+        enforce_q_limits: req.options.enforce_q_limits.unwrap_or(false),
     };
     if !(options.tolerance_pu > 0.0 && options.tolerance_pu.is_finite()) {
         return bad_request(format!(
@@ -115,6 +119,7 @@ fn reproducibility(net: &openflux_core::Network, method: &str, options: &AcOptio
                 Initialization::Flat => "flat",
                 Initialization::CaseData => "case_data",
             },
+            "enforce_q_limits": options.enforce_q_limits,
         },
         "network_hash": format!("fnv1a64:{:016x}", fnv1a64(canonical.as_bytes())),
     })
@@ -162,6 +167,30 @@ mod tests {
         assert_eq!(ra["options"]["tolerance_pu"], 1e-8);
         assert_eq!(ra["network_hash"], b["reproducibility"]["network_hash"]);
         assert_eq!(b["reproducibility"]["options"]["tolerance_pu"], 1e-10);
+        assert_eq!(ra["options"]["enforce_q_limits"], false);
+    }
+
+    #[test]
+    fn reactive_limits_are_enforced_on_request() {
+        // A PV generator at bus 2 that cannot supply the reactive load.
+        let net = r#"{"format":"openflux.network","version":0,"base_mva":100,
+          "buses":[{"id":1,"kind":"slack","base_kv":110},{"id":2,"kind":"pv","base_kv":110}],
+          "branches":[{"from":1,"to":2,"r_pu":0.01,"x_pu":0.1}],
+          "generators":[{"bus":1,"p_mw":0},{"bus":2,"p_mw":20,"vm_setpoint_pu":1.0,"q_min_mvar":-5,"q_max_mvar":5}],
+          "loads":[{"bus":2,"p_mw":50,"q_mvar":20}]}"#;
+        let off: Value =
+            serde_json::from_str(&handle_powerflow_json(&format!(r#"{{"network":{net}}}"#)))
+                .unwrap();
+        assert_eq!(off["buses"][1]["kind"], "pv");
+        let on: Value = serde_json::from_str(&handle_powerflow_json(&format!(
+            r#"{{"network":{net},"options":{{"enforce_q_limits":true}}}}"#
+        )))
+        .unwrap();
+        assert_eq!(on["status"], "converged", "{on}");
+        assert_eq!(on["buses"][1]["kind"], "pq");
+        assert!((on["generators"][1]["q_mvar"].as_f64().unwrap() - 5.0).abs() < 1e-9);
+        assert_eq!(on["reproducibility"]["options"]["enforce_q_limits"], true);
+        assert_eq!(on["notices"][0]["code"], "reactive_limit_enforced");
     }
 
     #[test]

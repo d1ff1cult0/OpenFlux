@@ -78,7 +78,8 @@ worker. Strict.
 ```json
 { "network": { "format": "openflux.network", "version": 0, "...": "..." },
   "method": "ac",
-  "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": false } }
+  "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": false,
+               "enforce_q_limits": false } }
 ```
 
 | Field | Default | Meaning |
@@ -88,6 +89,7 @@ worker. Strict.
 | `options.tolerance_pu` | `1e-8` | Must be positive and finite |
 | `options.max_iterations` | `10` | Capped at 100 |
 | `options.flat_start` | `false` | Flat start instead of case data |
+| `options.enforce_q_limits` | `false` | Enforce generator reactive limits by PV→PQ switching (AC only; `spec/power-flow.md` section 6a) |
 
 The request has no format field; its identifier
 `openflux.powerflow-request/v0` appears in the result's reproducibility record.
@@ -108,6 +110,7 @@ Every document has `format` (`"openflux.powerflow-result"`), `version` (0),
 | `not_converged` | Iteration limit reached | `error.details`: `iterations`, `max_mismatch_pu`, `worst_bus`, `tolerance_pu`, `mismatch_history_pu` |
 | `diverged` | Non-finite mismatch or non-positive magnitude | `error.details`: `iteration`, `mismatch_history_pu` |
 | `singular_matrix` | Sparse LU failed | `error` |
+| `reactive_limits_infeasible` | Reactive limits enforced and none can be met | `error` |
 | `invalid_network` | Validation errors | `error.details.issues[]` |
 | `bad_request` | Malformed request (API only) | `error.message` |
 | `error` | Any other solver error | `error` |
@@ -131,7 +134,8 @@ Converged documents:
   `q_from_mvar`, `p_to_mw`, `q_to_mvar` (power *into* the branch at each end),
   `p_loss_mw`, `q_loss_mvar`, `loading_percent` (max of both ends ÷
   `rate_a_mva`; omitted if unrated or out of service)
-- `notices[]`: `{code, message}`, e.g. `reactive_limit_violation`
+- `notices[]`: `{code, message}`: `reactive_limit_violation`, and with
+  reactive limits enforced `reactive_limit_enforced`, `slack_reassigned`
 - `validation[]`: warnings `{severity, code, message}` with stable codes
 
 **Reproducibility record.** Results produced through the request API (server,
@@ -142,7 +146,8 @@ WebAssembly) carry:
   "engine": "openflux", "engine_version": "0.1.0",
   "request_format": "openflux.powerflow-request/v0",
   "method": "ac-newton-raphson",
-  "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "initialization": "case_data" },
+  "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "initialization": "case_data",
+               "enforce_q_limits": false },
   "network_hash": "fnv1a64:<16 hex digits>"
 }
 ```
@@ -218,14 +223,28 @@ factor in steps of `step` up to 3× or the first non-converged step.
   {`pf_mw[]`, AC also `qf_mvar[]`, `pt_mw[]`, `qt_mvar[]`}; generator values
   are bus totals over in-service generators
 - `cross_check`: informational pandapower result (`oracle`, `version`,
-  `converged`, `max_abs_vm_diff_pu`, `max_abs_va_diff_deg` or `error`)
+  `enforce_q_lims`, `converged`, `max_abs_vm_diff_pu`, `max_abs_va_diff_deg`
+  or `error`)
+
+## `openflux.reference-qlim/v0`
+
+`validation/references/qlim/<id>.json`, written only by
+`generate_references.py --set qlim`: the AC solution with generator reactive
+limits enforced (MATPOWER `ENFORCE_Q_LIMS = 1`). Same fields as
+`openflux.reference/v0` except that there is no `dc`, and `ac` additionally
+has `passes` (Newton solves), and if converged `limited_generators`,
+`pv_to_pq_buses[]` and `slack_bus[]` (final slack, external numbers), or
+`reason` if not. `oracle.options.enforce_q_lims` is 1 and
+`oracle.options.q_violation_mvar` 5e-6. `cross_check` runs pandapower with
+`enforce_q_lims=True`; pandapower never moves the slack, so it differs where
+MATPOWER does.
 
 ## `openflux.validation-report/v0` and `openflux.validation-baseline/v0`
 
 Report (`validation/reports/latest.json`, published as
 `web/public/reports/validation.json` with an added `published_at`):
 `format`, `score` (100 × passed / scored), `passed`, `scored`,
-`formulations` {`ac`, `dc`: `checks`, `scored`, `passed`, `failed`,
+`formulations` {`ac`, `dc`, `ac-qlim`: `checks`, `scored`, `passed`, `failed`,
 `both_nonconvergent`, `reference_nonconvergent`, `convergence_rate`,
 `max_errors` {quantity: [value, location]}, `mean_solve_seconds`},
 `tolerances`, `cases[]` {`id`, `buses`, `branches`, `load_seconds`,
