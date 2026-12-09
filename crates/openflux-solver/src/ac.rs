@@ -40,12 +40,38 @@
 //!
 //! # Assumptions and limitations
 //!
-//! * Constant-power loads, no generator reactive-limit enforcement (limits are
-//!   checked and reported as notices), no voltage-dependent loads, no
-//!   remote voltage control: identical to MATPOWER `runpf` defaults.
+//! * Constant-power loads, no voltage-dependent loads, no remote voltage
+//!   control: identical to MATPOWER `runpf` defaults.
+//! * Generator reactive limits are checked and reported as notices. They are
+//!   enforced only with [`AcOptions::enforce_q_limits`] (see below).
 //! * Convergence is local and quadratic near the solution. Far from it (heavy
 //!   loading, poor initial point) Newton's method may fail; no step control or
 //!   continuation is applied in this release.
+//!
+//! # Reactive-limit enforcement
+//!
+//! With [`AcOptions::enforce_q_limits`] the solver follows MATPOWER `runpf`
+//! with `ENFORCE_Q_LIMS = 1` (all violations at once):
+//!
+//! 1. Solve; compute each in-service generator's reactive output as MATPOWER
+//!    `pfsoln` does (bus total shared in proportion to the reactive ranges).
+//! 2. Find generators above `Q_max + ε` or below `Q_min − ε`, with
+//!    `ε = 5·10⁻⁶ MVAr` (MATPOWER `opf.violation`). If there are none, stop.
+//! 3. If the violating generators are exactly the remaining generators at PV
+//!    and slack buses, the limits cannot be met: return
+//!    [`PowerFlowError::ReactiveLimitsInfeasible`].
+//! 4. Otherwise hold each violating generator at the violated limit, freeze
+//!    the active output of every generator at its bus at the value just
+//!    computed, and switch the bus to PQ. If a slack bus is switched, its
+//!    island promotes its first remaining PV bus to slack, as on import.
+//! 5. Re-solve from the previous solution and repeat from step 1.
+//!
+//! Every pass fixes at least one generator, so the loop ends after at most as
+//! many passes as there are generators. When the slack moved, all angles of
+//! its island are shifted so the original slack keeps its specified angle.
+//! The voltage at a switched bus then deviates from its set point, and the
+//! new slack absorbs the change in losses. Each held generator and each moved
+//! slack is reported as a notice.
 //!
 //! # Incremental use
 //!
@@ -56,14 +82,16 @@
 //! can be warm-started from a previous solution.
 
 use num_complex::Complex64;
-use openflux_core::{BusKind, Network};
+use openflux_core::{BusId, BusKind, GenId, Network};
 
 use crate::error::PowerFlowError;
 use crate::problem::{
     BusPartition, Initialization, checked_partition, initial_voltages, specified_injections,
     voltage_setpoints,
 };
-use crate::solution::{BranchFlow, Convergence, Method, PowerFlowSolution, dispatch_generators};
+use crate::solution::{
+    BranchFlow, Convergence, Method, Notice, PowerFlowSolution, dispatch_generators, share_reactive,
+};
 use crate::sparse::{CscPattern, SparseLu};
 use crate::ybus::Ybus;
 
@@ -76,6 +104,10 @@ pub struct AcOptions {
     pub max_iterations: usize,
     /// Starting point when no warm start is given.
     pub initialization: Initialization,
+    /// Enforce generator reactive limits by switching buses from PV to PQ
+    /// (MATPOWER `ENFORCE_Q_LIMS = 1`, see the module documentation). Default
+    /// `false`: limits are only checked and reported.
+    pub enforce_q_limits: bool,
 }
 
 impl Default for AcOptions {
@@ -84,8 +116,20 @@ impl Default for AcOptions {
             tolerance_pu: 1e-8,
             max_iterations: 10,
             initialization: Initialization::CaseData,
+            enforce_q_limits: false,
         }
     }
+}
+
+/// Threshold above which a reactive output counts as a limit violation when
+/// limits are enforced: 5e-6 MVAr, MATPOWER's `opf.violation` default.
+const Q_LIMIT_ENFORCE_TOL_MVAR: f64 = 5e-6;
+
+/// Which reactive limit a generator is held at.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum QLimit {
+    Lower,
+    Upper,
 }
 
 /// Unused slot marker in [`JacobianMap`].
@@ -199,7 +243,190 @@ impl AcPowerFlow {
     /// `warm_start` optionally supplies starting voltages (e.g. a previous
     /// solution). Magnitudes at PV and slack buses and angles at slack buses
     /// are always reset to their set points.
+    ///
+    /// With [`AcOptions::enforce_q_limits`], buses whose generators reach a
+    /// reactive limit are switched to PQ and the problem is solved again (see
+    /// the module documentation); the passes after the first prepare their
+    /// own structure.
     pub fn solve(
+        &self,
+        net: &Network,
+        options: &AcOptions,
+        warm_start: Option<&[Complex64]>,
+    ) -> Result<PowerFlowSolution, PowerFlowError> {
+        let first = self.solve_fixed_types(net, options, warm_start)?;
+        if options.enforce_q_limits {
+            self.enforce_q_limits(net, options, first)
+        } else {
+            Ok(first)
+        }
+    }
+
+    /// The outer loop of reactive-limit enforcement, starting from the
+    /// solution `sol` of the unmodified network.
+    fn enforce_q_limits(
+        &self,
+        net: &Network,
+        options: &AcOptions,
+        mut sol: PowerFlowSolution,
+    ) -> Result<PowerFlowSolution, PowerFlowError> {
+        let base = net.base_mva();
+        let tol = Q_LIMIT_ENFORCE_TOL_MVAR / base;
+        let mut held: Vec<Option<QLimit>> = vec![None; net.generators().len()];
+        let mut work = net.clone();
+        let mut iterations = sol.convergence.iterations;
+        let mut history = sol.convergence.mismatch_history.clone();
+        loop {
+            let kinds = sol.bus_kinds.clone();
+            let qg = generator_q_shares(&work, &kinds, &sol.q_injection_pu, &held);
+            let mut violating: Vec<(usize, QLimit)> = Vec::new();
+            for (k, g) in work.generators().iter().enumerate() {
+                if !g.in_service || held[k].is_some() || kinds[g.bus.index()] == BusKind::Isolated {
+                    continue;
+                }
+                if qg[k] > g.q_max_pu + tol {
+                    violating.push((k, QLimit::Upper));
+                } else if qg[k] < g.q_min_pu - tol {
+                    violating.push((k, QLimit::Lower));
+                }
+            }
+            if violating.is_empty() {
+                break;
+            }
+            // MATPOWER's infeasibility test: every remaining generator at a
+            // PV or slack bus violates a limit (and no other one does).
+            let remaining: Vec<usize> = work
+                .generators()
+                .iter()
+                .enumerate()
+                .filter(|(k, g)| {
+                    g.in_service
+                        && held[*k].is_none()
+                        && matches!(kinds[g.bus.index()], BusKind::Pv | BusKind::Slack)
+                })
+                .map(|(k, _)| k)
+                .collect();
+            if violating.iter().map(|v| v.0).eq(remaining.iter().copied()) {
+                return Err(PowerFlowError::ReactiveLimitsInfeasible {
+                    reason: format!(
+                        "all {} remaining voltage-controlling generator(s) exceed their reactive limits",
+                        remaining.len()
+                    ),
+                });
+            }
+
+            let mut switched = vec![false; kinds.len()];
+            for &(k, limit) in &violating {
+                held[k] = Some(limit);
+                switched[work.generators()[k].bus.index()] = true;
+            }
+            let gens: Vec<(usize, BusId)> = work
+                .generators()
+                .iter()
+                .enumerate()
+                .map(|(k, g)| (k, g.bus))
+                .collect();
+            for (k, bus) in gens {
+                if !switched[bus.index()] {
+                    continue;
+                }
+                // Freeze the outputs just computed: the limit for held
+                // generators, the current share for the others at the bus,
+                // and the active output (which differs from the schedule only
+                // at a slack bus).
+                let g = work.generator_mut(GenId::new(k));
+                g.q_pu = match held[k] {
+                    Some(QLimit::Upper) => g.q_max_pu,
+                    Some(QLimit::Lower) => g.q_min_pu,
+                    None => qg[k],
+                };
+                if g.in_service {
+                    g.p_pu = sol.gen_p_pu[k];
+                }
+            }
+            for (i, &s) in switched.iter().enumerate() {
+                let va = sol.va_rad[i];
+                work.update_bus(BusId::new(i), |b| {
+                    if s {
+                        b.kind = BusKind::Pq;
+                    }
+                    // A promoted slack keeps the angle it has now, so the
+                    // warm start below is consistent.
+                    b.va_init_rad = va;
+                });
+            }
+            let solver = AcPowerFlow::new(&work).map_err(|e| match e {
+                PowerFlowError::InvalidNetwork { errors } => {
+                    PowerFlowError::ReactiveLimitsInfeasible {
+                        reason: format!(
+                            "after switching buses to PQ the network is invalid: {}",
+                            errors.first().map(|e| e.message.as_str()).unwrap_or("")
+                        ),
+                    }
+                }
+                other => other,
+            })?;
+            let v = sol.voltages();
+            sol = solver
+                .solve_fixed_types(&work, options, Some(&v))
+                .map_err(|e| e.after_iterations(iterations))?;
+            iterations += sol.convergence.iterations;
+            history.extend_from_slice(&sol.convergence.mismatch_history);
+        }
+        sol.convergence.iterations = iterations;
+        sol.convergence.mismatch_history = history;
+
+        // Keep the original slack angles where the slack moved.
+        let islands = openflux_core::topology::islands(net);
+        for &s in &self.partition.slack {
+            if sol.bus_kinds[s] == BusKind::Slack {
+                continue;
+            }
+            let shift = net.buses()[s].va_init_rad - sol.va_rad[s];
+            if let Some(island) = islands.island_of[s] {
+                for b in &islands.islands[island] {
+                    sol.va_rad[b.index()] += shift;
+                }
+            }
+            let promoted = islands.island_of[s]
+                .and_then(|isl| {
+                    islands.islands[isl]
+                        .iter()
+                        .find(|b| sol.bus_kinds[b.index()] == BusKind::Slack)
+                })
+                .map(|b| net.bus(*b).external_id.to_string())
+                .unwrap_or_else(|| "none".into());
+            sol.notices.push(Notice {
+                code: "slack_reassigned",
+                message: format!(
+                    "slack bus {} reached a reactive limit and was switched to PQ; bus {} is the slack instead and absorbs the change in losses (angles still refer to bus {})",
+                    net.buses()[s].external_id,
+                    promoted,
+                    net.buses()[s].external_id
+                ),
+            });
+        }
+        for (k, limit) in held.iter().enumerate() {
+            let Some(limit) = limit else { continue };
+            let g = &net.generators()[k];
+            let (name, value) = match limit {
+                QLimit::Upper => ("upper", g.q_max_pu),
+                QLimit::Lower => ("lower", g.q_min_pu),
+            };
+            sol.notices.push(Notice {
+                code: "reactive_limit_enforced",
+                message: format!(
+                    "generator {} at bus {} held at its {name} reactive limit Q = {value} pu; its bus is now PQ",
+                    k + 1,
+                    net.bus(g.bus).external_id
+                ),
+            });
+        }
+        Ok(sol)
+    }
+
+    /// One Newton–Raphson solve with the bus types of this solver's structure.
+    fn solve_fixed_types(
         &self,
         net: &Network,
         options: &AcOptions,
@@ -453,6 +680,44 @@ impl AcPowerFlow {
             notices,
         }
     }
+}
+
+/// Reactive output of every in-service generator that is not held at a limit,
+/// as MATPOWER `pfsoln` assigns it: the bus total (computed injection plus
+/// local load, minus held generators) shared in proportion to the reactive
+/// ranges. Used only to detect limit violations; zero elsewhere.
+fn generator_q_shares(
+    net: &Network,
+    kinds: &[BusKind],
+    q_injection: &[f64],
+    held: &[Option<QLimit>],
+) -> Vec<f64> {
+    let n = kinds.len();
+    let mut total = q_injection.to_vec();
+    for l in net.loads() {
+        if l.in_service {
+            total[l.bus.index()] += l.q_pu;
+        }
+    }
+    let mut free_at: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (k, g) in net.generators().iter().enumerate() {
+        let i = g.bus.index();
+        if !g.in_service || kinds[i] == BusKind::Isolated {
+            continue;
+        }
+        if held[k].is_some() {
+            total[i] -= g.q_pu;
+        } else {
+            free_at[i].push(k);
+        }
+    }
+    let mut q = vec![0.0; net.generators().len()];
+    for i in 0..n {
+        if !free_at[i].is_empty() {
+            share_reactive(net, &free_at[i], total[i], &mut q);
+        }
+    }
+    q
 }
 
 /// Convenience: validate, prepare and solve an AC power flow in one call.

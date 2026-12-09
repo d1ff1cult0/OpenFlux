@@ -140,6 +140,7 @@ as the oracle. The comparison is written so that NaN counts as not converged.
 | $\|F\|_\infty$ not finite, or a PQ magnitude becomes $\le 0$ | `Diverged` | `diverged` |
 | LU fails (structurally or numerically singular) | `Linear` | `singular_matrix` |
 | Validation errors | `InvalidNetwork` | `invalid_network` |
+| Reactive limits enforced and none can be met (section 6a) | `ReactiveLimitsInfeasible` | `reactive_limits_infeasible` |
 
 No step-size control or continuation is applied.
 
@@ -155,10 +156,48 @@ Following MATPOWER `pfsoln`:
   share it in proportion to their reactive ranges when all limits are finite
   and the total range is positive, otherwise equally.
 - Generators outside their reactive limits by more than $10^{-6}$ pu produce a
-  `reactive_limit_violation` notice. **Limits are not enforced.**
+  `reactive_limit_violation` notice. By default **limits are not enforced**;
+  see section 6a.
 
 The per-generator split is a convention; bus totals are what the network
 equations determine, and they are what the validation compares.
+
+## 6a. Reactive-limit enforcement (PV→PQ switching)
+
+Off by default; enabled with `AcOptions::enforce_q_limits`, the request option
+`enforce_q_limits` or `openflux solve --enforce-q-limits`. The algorithm is
+MATPOWER `runpf` with `ENFORCE_Q_LIMS = 1` (all violations handled at once):
+
+1. Solve the power flow and compute every in-service generator's reactive
+   output as in section 6 (`pfsoln`: bus total shared in proportion to the
+   reactive ranges, at every bus, PQ buses included).
+2. Generator $k$ violates a limit if $Q_k > Q_k^\max + \epsilon$ or
+   $Q_k < Q_k^\min - \epsilon$, with $\epsilon = 5\cdot10^{-6}$ MVAr
+   (MATPOWER `opf.violation`). Without violations the solution is final.
+3. If the violating generators are exactly the remaining (not yet held)
+   generators at PV and slack buses, the limits cannot be met:
+   `ReactiveLimitsInfeasible`.
+4. Each violating generator is held at the violated limit. Every generator at
+   its bus keeps the reactive and active output just computed (the active
+   output differs from the schedule only at a slack bus), and the bus becomes
+   PQ. If a slack bus becomes PQ, its island promotes its first remaining PV
+   bus to slack (section 4) at its current angle; this new slack absorbs the
+   change in losses.
+5. Solve again, warm-started from the previous solution, and repeat from 1.
+
+Each pass holds at least one more generator, so there are at most as many
+passes as generators. `max_iterations` applies to each pass; the reported
+`iterations` and mismatch history cover all passes. If the slack moved, the
+angles of its island are shifted at the end so that the original slack keeps
+its specified angle (MATPOWER does the same). Every held generator produces a
+`reactive_limit_enforced` notice and every moved slack a `slack_reassigned`
+notice; `buses[].kind` reports the switched buses as `pq`.
+
+MATPOWER refuses to move the slack when there are several slack buses;
+OpenFlux applies step 4 per island, which is the same for one slack and
+well-defined for several. Validation: the `ac-qlim` checks compare with
+references from MATPOWER's loop around PYPOWER's Newton solver (see
+`validation/README.md`).
 
 ## 7. DC power flow
 
@@ -189,7 +228,9 @@ not computed.
 ## 8. Assumptions and limitations
 
 - Constant-power loads; no voltage-dependent load models.
-- Reactive limits reported, not enforced (no PV→PQ switching).
+- Reactive limits are reported, and enforced only on request (section 6a);
+  held generators are not released again if their bus voltage later moves
+  back (MATPOWER behaviour, no PQ→PV back-switching).
 - Single or multiple fixed slack buses; no distributed slack.
 - No automatic tap-changer, phase-shifter or remote voltage control.
 - No HVDC, no FACTS devices, balanced positive-sequence model only.

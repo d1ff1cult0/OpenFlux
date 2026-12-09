@@ -312,3 +312,96 @@ fn reactive_limit_violations_are_reported() {
         sol.notices
     );
 }
+
+fn enforcing(options: AcOptions) -> AcOptions {
+    AcOptions {
+        enforce_q_limits: true,
+        ..options
+    }
+}
+
+/// The meshed case with reactive limits `[-q, q]` on generator `k`.
+fn meshed_limited(limits: &[(usize, f64)]) -> Network {
+    let mut net = meshed();
+    for &(k, q) in limits {
+        let g = net.generator_mut(openflux_core::GenId::new(k));
+        g.q_min_pu = -q;
+        g.q_max_pu = q;
+    }
+    net
+}
+
+#[test]
+fn reactive_limits_are_not_enforced_by_default() {
+    assert!(!AcOptions::default().enforce_q_limits);
+    let net = meshed_limited(&[(1, 0.001)]);
+    let sol = solve_ac(&net, &tight()).unwrap();
+    assert_eq!(sol.bus_kinds[1], BusKind::Pv);
+    assert!((sol.vm_pu[1] - 1.01).abs() < 1e-12);
+}
+
+#[test]
+fn enforcing_reactive_limits_switches_pv_to_pq() {
+    let net = meshed_limited(&[(1, 0.001)]);
+    let sol = solve_ac(&net, &enforcing(tight())).unwrap();
+    assert_eq!(sol.bus_kinds[1], BusKind::Pq);
+    assert!(
+        (sol.gen_q_pu[1].abs() - 0.001).abs() < 1e-12,
+        "{}",
+        sol.gen_q_pu[1]
+    );
+    assert!(
+        (sol.vm_pu[1] - 1.01).abs() > 1e-4,
+        "voltage left its set point"
+    );
+    assert_eq!(sol.va_rad[0], 0.0);
+    assert_power_balance(&net, &sol, 1e-10);
+    assert!(
+        sol.notices
+            .iter()
+            .any(|n| n.code == "reactive_limit_enforced"),
+        "{:?}",
+        sol.notices
+    );
+    assert!(
+        !sol.notices
+            .iter()
+            .any(|n| n.code == "reactive_limit_violation")
+    );
+
+    // Independent check: the same network with bus 2 typed PQ and the
+    // generator fixed at the limit has the same solution.
+    let mut pq = net.clone();
+    pq.update_bus(openflux_core::BusId::new(1), |b| b.kind = BusKind::Pq);
+    pq.generator_mut(openflux_core::GenId::new(1)).q_pu = sol.gen_q_pu[1];
+    let direct = solve_ac(&pq, &tight()).unwrap();
+    for i in 0..3 {
+        assert!((direct.vm_pu[i] - sol.vm_pu[i]).abs() < 1e-10);
+        assert!((direct.va_rad[i] - sol.va_rad[i]).abs() < 1e-10);
+    }
+}
+
+#[test]
+fn slack_at_its_limit_hands_over_and_keeps_the_angle_reference() {
+    let free = solve_ac(&meshed(), &tight()).unwrap();
+    let net = meshed_limited(&[(0, 0.01)]);
+    let sol = solve_ac(&net, &enforcing(tight())).unwrap();
+    assert_eq!(sol.bus_kinds[0], BusKind::Pq);
+    assert_eq!(sol.bus_kinds[1], BusKind::Slack);
+    // Angles still refer to the original slack.
+    assert!(sol.va_rad[0].abs() < 1e-14, "{}", sol.va_rad[0]);
+    // The original slack keeps the active output it had when it was switched.
+    assert!((sol.gen_p_pu[0] - free.gen_p_pu[0]).abs() < 1e-10);
+    assert!((sol.gen_q_pu[0].abs() - 0.01).abs() < 1e-12);
+    assert_power_balance(&net, &sol, 1e-10);
+    assert!(sol.notices.iter().any(|n| n.code == "slack_reassigned"));
+}
+
+#[test]
+fn reactive_limits_that_no_generator_can_meet_are_an_error() {
+    let net = meshed_limited(&[(0, 0.001), (1, 0.001)]);
+    assert!(matches!(
+        solve_ac(&net, &enforcing(tight())),
+        Err(PowerFlowError::ReactiveLimitsInfeasible { .. })
+    ));
+}

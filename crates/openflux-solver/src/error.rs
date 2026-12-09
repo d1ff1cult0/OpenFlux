@@ -69,4 +69,44 @@ pub enum PowerFlowError {
         /// Underlying error.
         source: LinearError,
     },
+    /// Reactive-limit enforcement cannot meet the limits (every remaining
+    /// voltage-controlling generator violates one, or no bus is left to act
+    /// as slack).
+    #[error("reactive limits cannot be enforced: {reason}")]
+    ReactiveLimitsInfeasible {
+        /// Explanation.
+        reason: String,
+    },
+}
+
+impl PowerFlowError {
+    /// Adds `before` iterations from earlier passes to the iteration count of
+    /// a convergence failure, so the count covers the whole solve.
+    pub(crate) fn after_iterations(self, before: usize) -> Self {
+        match self {
+            PowerFlowError::NotConverged {
+                iterations,
+                max_mismatch_pu,
+                worst_bus,
+                tolerance_pu,
+                mismatch_history,
+            } => PowerFlowError::NotConverged {
+                iterations: iterations + before,
+                max_mismatch_pu,
+                worst_bus,
+                tolerance_pu,
+                mismatch_history,
+            },
+            PowerFlowError::Diverged {
+                iteration,
+                reason,
+                mismatch_history,
+            } => PowerFlowError::Diverged {
+                iteration: iteration + before,
+                reason,
+                mismatch_history,
+            },
+            other => other,
+        }
+    }
 }

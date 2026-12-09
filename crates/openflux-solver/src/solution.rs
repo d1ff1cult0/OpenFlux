@@ -202,7 +202,7 @@ pub(crate) fn dispatch_generators(
     (gen_p, gen_q, notices)
 }
 
-fn share_reactive(net: &Network, gens: &[usize], total: f64, gen_q: &mut [f64]) {
+pub(crate) fn share_reactive(net: &Network, gens: &[usize], total: f64, gen_q: &mut [f64]) {
     let g = net.generators();
     let finite = gens
         .iter()
