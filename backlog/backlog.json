@@ -712,6 +712,22 @@
         "screenshots reviewed at 375, 390, 768, 1024 and 1440 px"
       ],
       "notes": "2026-12-09: touch targets at least 24 px on touch devices (sort and row-select buttons, checkboxes, footer and breadcrumb links; hover anchors hidden); no horizontal scrolling at 375-1440 px on the pillar pages, Learn and a private chapter; workbench reviewed at 390 px. Open: below 768 px the workbench inspector stacks under the diagram instead of a bottom sheet; decide whether a bottom sheet is still wanted."
+    },
+    {
+      "id": "public-api",
+      "title": "Public API for open data, cases and power flow",
+      "area": "web",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "only openly licensed data, checked per upstream response; restricted data never served in any data mode",
+        "licence, attribution and changes in every data response (CC BY 4.0)",
+        "no pass-through to upstream services; bounded requests; per-client rate limits",
+        "OpenAPI description and a documentation page",
+        "privacy notice updated"
+      ],
+      "notes": "2026-12-09: /api/v1 (prices/day-ahead, generation, flows, cases, cases/{id}, powerflow, openapi.json), docs at /engineer/api. Terms checked: Energy-Charts API description (CC BY 4.0 unless stated, attribution Energy-Charts.info, 2 req/min per endpoint, cache), Open-Meteo terms (not re-served). 8 unit tests; checked against a running server and engine."
     }
   ]
 }

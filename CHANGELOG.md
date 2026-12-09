@@ -31,6 +31,13 @@ Content of the first release, 0.1.0.
   private course outside the repository, with LaTeX numbering, linked
   references, TikZ as SVG and an import report.
 - `npm run audit:a11y` covers the Learn pages; `npm run screenshots`.
+- Public API `/api/v1` with documentation at `/engineer/api` and an OpenAPI
+  3.1 description: day-ahead prices, generation and cross-border flows from
+  the month archive (open licences only, HTTP 451 otherwise; licence,
+  attribution and changes in every response), the case library and power
+  flow on the engine; per-client rate limits with privacy-preserving keys.
+- Every chart has a folded data table with CSV download as its text
+  alternative.
 
 - Engine (`openflux-core`, `openflux-solver`, `openflux-io`): typed network
   model with per-unit conventions, island detection and MATPOWER bus-type

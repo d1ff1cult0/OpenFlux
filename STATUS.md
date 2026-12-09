@@ -36,8 +36,10 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   with interactive per-unit, three-phase and power-flow figures; lessons open
   their network in the workbench. Private LaTeX courses can be imported and
   read locally (`OPENFLUX_LEARN_PRIVATE_DIR`), never published by default.
-  Checks on 2026-12-09: `npm run typecheck` clean; `npm test` 111 passed
-  (10 files); `npm run lint` 0 errors, 2 warnings (in the generated
+  Public API `/api/v1` (open data, case library, power flow; docs at
+  `/engineer/api`). Every chart has a data table as text alternative.
+  Checks on 2026-12-09: `npm run typecheck` clean; `npm test` 125 passed
+  (12 files); `npm run lint` 0 errors, 2 warnings (in the generated
   `web/public/engine/openflux_wasm.js`); `npm run build` succeeded;
   `npm run audit:a11y` 0 violations on 33 pages and states.
 - **Deployment and CI.** `compose.yaml` with `docker/web.Dockerfile` and
@@ -72,6 +74,30 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+### 2026-12-09: public API (`public-api`) and chart data tables (`accessibility-audit`, still in progress)
+
+- `/api/v1`: day-ahead prices (15 open zones), generation and cross-border
+  flows (7 countries) from the month archive; case library; power flow on
+  `openflux-server`; OpenAPI 3.1 document; documentation page
+  `/engineer/api`. Only open data (HTTP 451 otherwise, in every data mode);
+  licence, attribution and changes in each response; one zone or country and
+  93 days per request; rate limits 60/min (data) and 10/min (power flow) per
+  client, keyed by a salted in-memory hash of the address. Weather and
+  ENTSO-E data deliberately not offered (Open-Meteo terms, ENTSO-E licence);
+  reasons in COMPLIANCE.md. Privacy notice updated.
+- Terms checked on 2026-12-09: Energy-Charts API description (CC BY 4.0
+  unless stated otherwise, attribution to Energy-Charts.info, 2 requests per
+  minute per endpoint, cache on the client side); Open-Meteo terms and
+  licence page.
+- Every chart has a folded data table with CSV download (generic extraction
+  in `components/chartTable.ts`; explicit tables for bands and duration
+  curves). Remaining for `accessibility-audit`: manual screen-reader check.
+- Verification: `npm run typecheck` clean; `npm test` 125 passed (12 files;
+  8 API and 6 chart-table tests new); `npm run lint` 0 errors, 2 warnings
+  (generated wasm glue); `npm run build` succeeded. Against a running server
+  and engine: every endpoint, 400/404/415/429 paths (451 in unit tests), CORS preflight, a
+  converged IEEE 14-bus power flow, and the curl example from the docs page.
 
 ### 2026-12-09: redesign around Learn, Explore and Engineer (`ia-shell`, `landing-page`, `learn-platform`, `learn-private-import`, `learn-engineer-links`; `mobile-pass` in progress)
 

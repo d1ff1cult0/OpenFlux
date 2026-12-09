@@ -67,7 +67,7 @@ dumps the rewritten TeX and the label numbers.
 ## Layout
 
 - `src/platform/`: data layer (types, connectors in `sources/`, licence policy, cache, quality, analytics, registry, ingestion)
-- `src/app/api/`: route handlers (data, sources, engine proxy)
+- `src/app/api/`: route handlers (data, sources, engine proxy for the site itself; `v1/` is the public API, documented at `/engineer/api`, built on `src/platform/publicApi.ts`, `apiCatalog.ts` and `ratelimit.ts`)
 - `src/engine/`: browser client for the WebAssembly engine (worker in `public/engine/worker.js`)
 - `src/components/`, `src/views/`: design system and pages
 - `src/learn/`: course model, Markdown converter, content store, reader (progress and bookmarks in localStorage), interactive components

@@ -94,6 +94,40 @@ are not all openly licensed (CC BY 4.0, CC0, public domain). Private mode
 (`OPENFLUX_DATA_MODE=private`) is meant for a single licensee's internal use
 and must not be exposed publicly.
 
+### Public API (`/api/v1`)
+
+Checked against the providers' terms on 2026-12-09:
+
+- **Energy-Charts API** (OpenAPI description at api.energy-charts.info):
+  "Unless stated otherwise, the data provided by the Energy-Charts API is
+  licensed under the CC BY 4.0 license. Proper attribution to
+  Energy-Charts.info as the source is required." Prices of most zones state
+  otherwise ("for private and internal use only ... raw or derived form",
+  EPEX SPOT); the API offers only the zones whose responses state CC BY 4.0
+  from Bundesnetzagentur | SMARD.de, and re-checks the statement on every
+  response (HTTP 451 if it changes). Rate limits are per IP and endpoint
+  (2 per minute, burst 2 to 4) and clients are asked to cache: the API never
+  passes a request through, it serves the month archive, which fetches each
+  month once (`cache.ts`), and limits requests to one zone or country and
+  93 days.
+- **CC BY 4.0 duties** are met in every data response: `licence.attribution`
+  (as the provider asks), `licence.url`, `licence.changes` (what OpenFlux did
+  to the values: alignment to a UTC grid, averaging of finer intervals, GW to
+  MW) and a notice that the provider does not endorse OpenFlux.
+- **Open-Meteo** data is CC BY 4.0 and its free API is for non-commercial
+  use with call limits per IP; the terms do not address re-serving. The API
+  therefore does not offer weather data; users can call Open-Meteo directly.
+- **ENTSO-E** day-ahead prices (and any other restricted dataset) are never
+  served by the API, whatever `OPENFLUX_DATA_MODE` says: the API always
+  applies the public rules.
+- **Cases**: PGLib-OPF v23.07 cases under CC BY 4.0 with attribution and the
+  conversion stated; OpenFlux test cases under Apache-2.0.
+- **Power flow**: networks are solved in memory by `openflux-server` and not
+  stored. Rate limits protect the shared engine.
+- **Personal data**: rate limiting keeps a salted hash of the client IP in
+  memory for at most ten minutes (salt random per process, never stored);
+  stated in the privacy notice.
+
 ### Learning content
 
 - **Open courses** in `content/learn/` are written for OpenFlux and licensed
