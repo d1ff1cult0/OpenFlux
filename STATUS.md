@@ -9,16 +9,20 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
 
 - **Engine.** AC Newton–Raphson (polar, sparse LU via faer, symbolic analysis
   reused) and DC power flow; MATPOWER import; `openflux.network` JSON;
-  result documents; reproducibility record in the JSON API; CLI
+  result documents; reproducibility record in the JSON API; optional
+  generator reactive-limit enforcement (PV-to-PQ switching, MATPOWER
+  `ENFORCE_Q_LIMS = 1`); CLI
   (`solve`, `check`, `convert`), HTTP server, WebAssembly build.
 - **Validation** (2026-12-09, `openflux-validate --baseline validation/baseline.json`):
-  score 100.0 % (45/45 scored checks). AC: 26 checks, 19 scored, 19 passed,
+  score 100.0 % (61/61 scored checks). AC: 26 checks, 19 scored, 19 passed,
   7 unscored because neither PYPOWER nor OpenFlux converges
   (case3_lmbd, case39_epri, case162_ieee_dtc, case179_goc, case240_pserc,
-  case300_ieee, case500_goc). DC: 26/26. No regressions against the baseline.
+  case300_ieee, case500_goc). DC: 26/26. AC with reactive limits enforced
+  (`ac-qlim`): 16/16 scored, 10 unscored (both fail). No regressions against
+  the baseline.
   Largest AC errors: Pg 1.6e-9 MW (case2383wp_k), Qf 1.1e-9 MVAr
   (case588_sdet), Va 4.0e-11 deg, Vm 1.2e-13 pu.
-- **Rust checks** (2026-12-09): `cargo test --workspace` 41 passed, 0 failed
+- **Rust checks** (2026-12-09): `cargo test --workspace` 46 passed, 0 failed
   (1 ignored); `cargo clippy --workspace --all-targets -- -D warnings` clean;
   `cargo fmt --all --check` clean.
 - **Benchmarks** (baseline `benchmarks/baseline-macos-aarch64.json`, macOS
@@ -70,10 +74,39 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   decision about rights. See COMPLIANCE.md, "Learning content".
 - Below 768 px the workbench inspector stacks under the diagram rather than
   in a bottom sheet. Backlog: `mobile-pass`.
-- Known engine limitations: Q limits reported, not enforced; no distributed
-  slack; no tap/phase-shifter control; no HVDC.
+- Known engine limitations: Q limits enforced only on request and without
+  PQ-to-PV back-switching; no distributed slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+### 2026-12-09: reactive-limit enforcement (`q-limit-enforcement`)
+
+- Engine: `AcOptions::enforce_q_limits` (default off) runs MATPOWER's
+  `ENFORCE_Q_LIMS = 1` loop: violating generators held at their limit, bus
+  switched to PQ, slack moved to the first PV bus of its island when the
+  slack is switched, angles shifted back to the original slack; notices
+  `reactive_limit_enforced` and `slack_reassigned`; error
+  `ReactiveLimitsInfeasible` (status `reactive_limits_infeasible`). Exposed
+  as request option `enforce_q_limits` (also in the reproducibility record),
+  `openflux solve --enforce-q-limits` and a "Q limits" switch in the Grid
+  workbench. spec/power-flow.md section 6a, spec/formats.md.
+- Oracle: PYPOWER 5.1.21's own `ENFORCE_Q_LIMS` raises `IndexError`
+  (`runpf.py` line 212) at the first violation, so `run_pypower_qlim` runs
+  MATPOWER's loop around PYPOWER's unmodified `newtonpf` and `pfsoln`; new
+  reference set `validation/references/qlim/` (generated with `--set qlim`,
+  main references untouched); pandapower `enforce_q_lims=True` as
+  informational cross-check. Harness adds an `ac-qlim` check per case;
+  baseline extended with these checks only (no existing entry changed).
+- Verification: `cargo fmt --all --check` clean; `cargo clippy --workspace
+  --all-targets -- -D warnings` clean; `cargo test --workspace` 46 passed
+  (5 new), 0 failed, 1 ignored; `openflux-validate --baseline` score 100.0 %
+  (61/61; before 45/45), `ac-qlim` 16/16 scored with largest errors Qg
+  2.8e-8 MVAr, Vm 1.3e-10 pu (case57_ieee), AC and DC errors unchanged, no
+  regressions. Web: `npm run typecheck` clean; `npm test` 125 passed (12
+  files); `npm run lint` 0 errors, 2 warnings (generated wasm glue); `npm run
+  build` succeeded; WebAssembly rebuilt; in a headless browser the workbench
+  on case14 shows 3 held generators and the moved slack with the switch on,
+  and the validation page shows the `AC, Q limits` results.
 
 ### 2026-12-09: public API (`public-api`) and chart data tables (`accessibility-audit`, still in progress)
 

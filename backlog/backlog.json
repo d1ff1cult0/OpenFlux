@@ -291,7 +291,7 @@
       "title": "Reactive-limit enforcement with PV-to-PQ switching",
       "area": "engine",
       "priority": 1,
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "ci-pipeline"
       ],
@@ -302,7 +302,7 @@
         "CHANGELOG entry with before/after validation numbers",
         "spec/power-flow.md updated"
       ],
-      "notes": "ROADMAP M2"
+      "notes": "ROADMAP M2. Done 2026-12-09: AcOptions::enforce_q_limits, request option enforce_q_limits, openflux solve --enforce-q-limits, workbench switch; MATPOWER ENFORCE_Q_LIMS=1 semantics incl. slack move. PYPOWER 5.1.21's own ENFORCE_Q_LIMS raises IndexError (runpf.py:212), so the oracle runs MATPOWER's loop around PYPOWER newtonpf/pfsoln (run_pypower_qlim); references in validation/references/qlim/. ac-qlim 16/16 scored pass (10 unscored, both fail); largest error Qg 2.8e-8 MVAr."
     },
     {
       "id": "pandapower-disagreement",
