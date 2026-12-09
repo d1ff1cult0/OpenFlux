@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OpenFlux web application
 
-## Getting Started
+Next.js 16 (App Router) application: Energy overview, Market explorer, Grid
+workbench, Simulation lab, Forecasting lab, Validation & benchmarks and the
+data-source registry. See the repository [README](../README.md) and
+[ARCHITECTURE](../ARCHITECTURE.md) for the overall design.
 
-First, run the development server:
+## Development
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```sh
+npm ci
+npm run build:wasm      # engine → public/engine (needs Docker), or see docker/wasm.Dockerfile
+cargo build --release -p openflux-cli --manifest-path ../Cargo.toml
+npm run build:cases     # validation corpus → public/cases (static case library)
+npm run dev             # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Optional environment (read from the process environment; keep secrets in the
+repository-root `.env`, never in `web/`, because standalone builds copy
+`web/.env*` into the output):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Purpose |
+| --- | --- |
+| `ENTSOE_SECURITY_TOKEN` | ENTSO-E API token (data is withheld in public mode unless openly licensed) |
+| `OPENFLUX_DATA_MODE` | `public` (default) or `private` (licensee's internal use only) |
+| `OPENFLUX_ENGINE_URL` | engine server for the `/api/engine` proxy (default `http://127.0.0.1:8650`) |
+| `OPENFLUX_CACHE_DIR` | response cache directory (default `data/cache`) |
+| `OPENFLUX_INGEST`, `OPENFLUX_INGEST_INTERVAL_MS` | scheduled cache warming (`off` to disable; default 15 min) |
+| `OPENFLUX_OPERATOR_NAME`, `_ADDRESS`, `_EMAIL`, `_EXTRA` | legal notice and privacy contact of the deployment |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+To load the root `.env` in development: `set -a; . ../.env; set +a; npm run dev`.
 
-## Learn More
+## Checks
 
-To learn more about Next.js, take a look at the following resources:
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/platform/` — data layer: types, connectors (`sources/`), licence policy, cache, quality, analytics, registry, ingestion
+- `src/app/api/` — route handlers (data, sources, engine proxy)
+- `src/engine/` — browser client for the WebAssembly engine (worker in `public/engine/worker.js`)
+- `src/components/`, `src/views/` — design system and pages
+- `scripts/` — generators for the case library, map geometry and published reports
