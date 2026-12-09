@@ -316,10 +316,20 @@ export function SimulationLabView() {
         </div>
       </div>
       <div className="content">
-        {error && <div className="notice bad">{error}</div>}
+        {error && <div className="notice bad" role="alert">{error}</div>}
+        <span className="sr-only" role="status">
+          {running ? "Running experiment" : progress && runMeta ? `Experiment finished: ${progress.done} of ${progress.total} runs completed.` : ""}
+        </span>
         {progress && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "var(--text-2)" }}>
-            <div style={{ flex: 1, height: 4, background: "var(--rule)" }}>
+            <div
+              role="progressbar"
+              aria-label="Experiment progress"
+              aria-valuemin={0}
+              aria-valuemax={progress.total}
+              aria-valuenow={progress.done}
+              style={{ flex: 1, height: 4, background: "var(--rule)" }}
+            >
               <div style={{ width: `${(100 * progress.done) / Math.max(1, progress.total)}%`, height: 4, background: "var(--accent)" }} />
             </div>
             <span className="mono">

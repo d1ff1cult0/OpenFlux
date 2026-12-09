@@ -341,6 +341,14 @@ const Ln = ({ c, w = 2, dash }: { c: string; w?: number; dash?: boolean }) => (
 
 /* ───────────── inspector ───────────── */
 
+type InspectorTab = "inspect" | "buses" | "branches" | "run";
+const INSPECTOR_TABS: readonly (readonly [InspectorTab, string])[] = [
+  ["inspect", "Selection"],
+  ["buses", "Buses"],
+  ["branches", "Branches"],
+  ["run", "Solver"],
+];
+
 function NumField({ value, onCommit, step = 1, label, unit }: { value: number; onCommit: (v: number) => void; step?: number; label: string; unit?: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? String(+value.toFixed(6));
@@ -418,7 +426,7 @@ function BusInspector({ net, id, result, baseline, edit }: { net: NetworkDoc; id
             <NumField label="Q" unit="MVAr" value={l.q_mvar ?? 0} onCommit={(v) => edit((n) => void (n.loads[i].q_mvar = v))} />
             <dt>In service</dt>
             <dd>
-              <input type="checkbox" checked={l.in_service !== false} onChange={(e) => edit((n) => void (n.loads[i].in_service = e.target.checked))} />
+              <input type="checkbox" aria-label={`Load ${i + 1} in service`} checked={l.in_service !== false} onChange={(e) => edit((n) => void (n.loads[i].in_service = e.target.checked))} />
             </dd>
           </dl>
         </section>
@@ -433,7 +441,7 @@ function BusInspector({ net, id, result, baseline, edit }: { net: NetworkDoc; id
               <NumField label="V setpoint" unit="pu" step={0.005} value={g.vm_setpoint_pu ?? 1} onCommit={(v) => edit((n) => void (n.generators[i].vm_setpoint_pu = v))} />
               <dt>In service</dt>
               <dd>
-                <input type="checkbox" checked={g.in_service !== false} onChange={(e) => edit((n) => void (n.generators[i].in_service = e.target.checked))} />
+                <input type="checkbox" aria-label={`Generator ${i + 1} in service`} checked={g.in_service !== false} onChange={(e) => edit((n) => void (n.generators[i].in_service = e.target.checked))} />
               </dd>
               {gr && (
                 <>
@@ -483,7 +491,7 @@ function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index:
       <dl className="props">
         <dt>In service</dt>
         <dd>
-          <input type="checkbox" checked={b.in_service !== false} onChange={(e) => edit((n) => void (n.branches[index].in_service = e.target.checked))} />
+          <input type="checkbox" aria-label={`Branch ${index + 1} in service`} checked={b.in_service !== false} onChange={(e) => edit((n) => void (n.branches[index].in_service = e.target.checked))} />
         </dd>
         <NumField label="R" unit="pu" step={0.001} value={b.r_pu} onCommit={(v) => edit((n) => void (n.branches[index].r_pu = v))} />
         <NumField label="X" unit="pu" step={0.001} value={b.x_pu} onCommit={(v) => edit((n) => void (n.branches[index].x_pu = v))} />
@@ -518,7 +526,7 @@ export function GridWorkbenchView() {
   const [method, setMethod] = useState<"ac" | "dc">("ac");
   const [colorMode, setColorMode] = useState<ColorMode>("voltage");
   const [selection, setSelection] = useState<Selection>(null);
-  const [tab, setTab] = useState<"inspect" | "buses" | "branches" | "run">("inspect");
+  const [tab, setTab] = useState<InspectorTab>("inspect");
   const [solveInfo, setSolveInfo] = useState<{ ms: number; where: EngineLocation } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [solvedFor, setSolvedFor] = useState<{ net: NetworkDoc; method: string } | null>(null);
@@ -729,8 +737,8 @@ export function GridWorkbenchView() {
                 {result.convergence.iterations} it · ‖F‖ {result.convergence.max_mismatch_pu.toExponential(1)} · {solveInfo.ms.toFixed(1)} ms in {solveInfo.where === "browser" ? "browser (WASM)" : "server"}
               </div>
             )}
-            {error && <div className="notice bad" style={{ marginTop: 6 }}>{error}</div>}
-            {result && result.status !== "converged" && result.error && <div className="notice bad" style={{ marginTop: 6 }}>{String(result.error.message)}</div>}
+            {error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{error}</div>}
+            {result && result.status !== "converged" && result.error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{String(result.error.message)}</div>}
             {s && (
               <div className="readings" style={{ gap: "2px 18px" }}>
                 <div className="reading"><span className="k">Load</span><span className="v">{fmt(s.load_mw, 0)}<small>MW</small></span></div>
@@ -741,19 +749,45 @@ export function GridWorkbenchView() {
             )}
             {(edits > 0 || loadScale !== 1) && <div style={{ fontSize: 11, color: "var(--warn)", marginTop: 4 }}>Modified: {edits} edit(s){loadScale !== 1 ? `, loads × ${loadScale.toFixed(2)}` : ""}</div>}
           </section>
-          <div className="segmented" role="tablist" style={{ margin: "8px 14px", alignSelf: "flex-start" }}>
-            {(["inspect", "buses", "branches", "run"] as const).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-                {t === "inspect" ? "Selection" : t === "buses" ? "Buses" : t === "branches" ? "Branches" : "Solver"}
+          {/* WAI-ARIA tabs: one tab stop, arrow keys (and Home/End) move between tabs. */}
+          <div
+            className="segmented"
+            role="tablist"
+            aria-label="Inspector views"
+            style={{ margin: "8px 14px", alignSelf: "flex-start" }}
+            onKeyDown={(e) => {
+              const i = INSPECTOR_TABS.findIndex(([t]) => t === tab);
+              const n = INSPECTOR_TABS.length;
+              const next =
+                e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i - 1 + n) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
+              if (next < 0) return;
+              e.preventDefault();
+              const t = INSPECTOR_TABS[next][0];
+              setTab(t);
+              document.getElementById(`inspector-tab-${t}`)?.focus();
+            }}
+          >
+            {INSPECTOR_TABS.map(([t, label]) => (
+              <button
+                key={t}
+                id={`inspector-tab-${t}`}
+                role="tab"
+                aria-selected={tab === t}
+                aria-controls="inspector-panel"
+                tabIndex={tab === t ? 0 : -1}
+                onClick={() => setTab(t)}
+              >
+                {label}
               </button>
             ))}
           </div>
+          <div id="inspector-panel" role="tabpanel" aria-labelledby={`inspector-tab-${tab}`}>
           {tab === "inspect" && net && (
             <>
               {!selection && (
                 <section>
                   <p style={{ color: "var(--text-2)", margin: 0 }}>
-                    Click a bus or branch to inspect and edit it. Every change is re-solved immediately by the Rust engine running in your browser.
+                    Click a bus or branch in the diagram, or choose one in the Buses or Branches tab, to inspect and edit it. Every change is re-solved immediately by the Rust engine running in your browser.
                     Try switching a heavily loaded branch out of service, or raising the load slider until the Newton iteration fails.
                   </p>
                   {overloaded.length > 0 && (
@@ -791,6 +825,7 @@ export function GridWorkbenchView() {
                 maxHeight={9999}
                 selectedKey={selection?.type === "bus" ? String(selection.id) : null}
                 onRowClick={(r) => setSelection({ type: "bus", id: r.id })}
+                rowLabel={(r) => `Select bus ${r.id}`}
                 columns={[
                   { key: "id", label: "Bus", value: (r) => r.id, align: "r" },
                   { key: "kind", label: "Type", value: (r) => r.kind },
@@ -811,6 +846,7 @@ export function GridWorkbenchView() {
                 maxHeight={9999}
                 selectedKey={selection?.type === "branch" ? String(selection.index + 1) : null}
                 onRowClick={(r) => setSelection({ type: "branch", index: r.index - 1 })}
+                rowLabel={(r) => `Select branch ${r.index} (${r.from}–${r.to})`}
                 columns={[
                   { key: "idx", label: "#", value: (r) => r.index, align: "r" },
                   { key: "ft", label: "From–to", value: (r) => `${r.from}–${r.to}` },
@@ -844,6 +880,7 @@ export function GridWorkbenchView() {
               )}
             </section>
           )}
+          </div>
         </aside>
       </div>
     </div>
