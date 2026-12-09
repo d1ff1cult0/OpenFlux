@@ -4,6 +4,7 @@
  */
 
 import { MIX_COUNTRIES, OPEN_PRICE_ZONES } from "./catalog";
+import { WEATHER_LOCATIONS } from "./sources/openMeteo";
 import type { DatasetInfo } from "./publicApi";
 
 const ALIGNED =
@@ -21,6 +22,7 @@ export interface ApiEndpoint {
 
 export const ZONE_CODES = OPEN_PRICE_ZONES.map((z) => z.code);
 export const COUNTRY_CODES = MIX_COUNTRIES.map((c) => c.code);
+export const LOCATION_IDS = WEATHER_LOCATIONS.map((l) => l.id);
 
 const RANGE_PARAMS = [
   { name: "start", description: "First day, YYYY-MM-DD (UTC). Default: 7 days before end." },
@@ -48,6 +50,15 @@ export const DATASETS = {
     source: "Energy-Charts API (Fraunhofer ISE), cross-border physical flows",
     licence: "CC BY 4.0, checked on every upstream response",
     attribution: "Energy-Charts.info",
+  },
+  weather: {
+    id: "weather",
+    changes:
+      "Hourly values as returned by the Open-Meteo forecast API for the location's coordinates (model analyses for past hours, forecasts for future hours, both revised with every model run), placed on a regular UTC grid; hours without data are null. Values unchanged.",
+    attributionUrl: "https://open-meteo.com/",
+    source: "Open-Meteo.com, model data of national weather services (listed at open-meteo.com/en/licence)",
+    licence: "CC BY 4.0",
+    attribution: "Weather data by Open-Meteo.com, with a link to https://open-meteo.com/",
   },
 } as const;
 
@@ -77,6 +88,18 @@ export const ENDPOINTS: ApiEndpoint[] = [
     params: [{ name: "country", description: "Country.", values: COUNTRY_CODES, required: true }, ...RANGE_PARAMS],
     dataset: DATASETS.flows,
     example: "/api/v1/flows?country=be&start=2026-11-01&end=2026-11-07",
+  },
+  {
+    method: "GET",
+    path: "/api/v1/weather",
+    summary: "Hourly temperature (2 m), wind speed (100 m) and global horizontal irradiance at a capital, from weather models: the last 70 days and the next 6.",
+    params: [
+      { name: "location", description: "Location.", values: LOCATION_IDS, required: true },
+      { name: "start", description: "First day, YYYY-MM-DD (UTC), at most 70 days ago. Default: 7 days before end." },
+      { name: "end", description: "Last day, inclusive, YYYY-MM-DD (UTC), at most 6 days ahead. Default: today." },
+    ],
+    dataset: DATASETS.weather,
+    example: "/api/v1/weather?location=brussels",
   },
   {
     method: "GET",

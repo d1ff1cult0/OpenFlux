@@ -31,6 +31,9 @@ function database(): DatabaseSync {
       expires_at INTEGER,          -- NULL = never (historical data)
       body TEXT NOT NULL
     );`);
+  // Weather used to be cached under a key per hour (or day), which left a row behind every
+  // hour; it now has one key per location. Remove the old rows, which nothing reads.
+  db.exec(`DELETE FROM responses WHERE key GLOB 'open-meteo:*:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'`);
   return db;
 }
 

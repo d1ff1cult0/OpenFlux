@@ -58,7 +58,10 @@ describe("public API", () => {
     expect(bad("start=2026-01-01&end=2026-12-01")).toThrow(/93 days/);
     expect(bad("start=2014-12-01&end=2014-12-02")).toThrow(/before 2015/);
     expect(bad("start=2026-11-07&end=2026-11-01")).toThrow(/start/);
-    expect(bad("end=2027-06-01")).toThrow(/future/);
+    expect(bad("end=2027-06-01")).toThrow(/no data after 2026-12-11/);
+    const weather = { earliest: parseDay("2026-12-09") - 70 * DAY, aheadDays: 6 };
+    expect(apiRange(new URLSearchParams("start=2026-12-09&end=2026-12-15"), now, weather)).toMatchObject({ endDay: "2026-12-15" });
+    expect(() => apiRange(new URLSearchParams("start=2026-09-01&end=2026-09-02"), now, weather)).toThrow(/no data before 2026-09-30/);
     expect(bad("start=1.11.2026")).toThrow(ApiError);
   });
 

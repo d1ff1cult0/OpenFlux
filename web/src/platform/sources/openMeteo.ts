@@ -23,30 +23,52 @@ export interface Location {
 
 export const BRUSSELS: Location = { name: "Brussels", latitude: 50.85, longitude: 4.35 };
 
+/** Fixed locations offered by the public API (one per country with energy data), so upstream calls stay bounded. */
+export const WEATHER_LOCATIONS: (Location & { id: string })[] = [
+  { id: "brussels", ...BRUSSELS },
+  { id: "amsterdam", name: "Amsterdam", latitude: 52.37, longitude: 4.89 },
+  { id: "paris", name: "Paris", latitude: 48.86, longitude: 2.35 },
+  { id: "berlin", name: "Berlin", latitude: 52.52, longitude: 13.4 },
+  { id: "vienna", name: "Vienna", latitude: 48.21, longitude: 16.37 },
+  { id: "bern", name: "Bern", latitude: 46.95, longitude: 7.45 },
+  { id: "warsaw", name: "Warsaw", latitude: 52.23, longitude: 21.01 },
+];
+
+/** Days of history and forecast in the one window fetched per location and hour. */
+export const PAST_DAYS = 92;
+export const FORECAST_DAYS = 7;
+
 const VARIABLES: { key: string; label: string; unit: string }[] = [
   { key: "temperature_2m", label: "Temperature (2 m)", unit: "°C" },
   { key: "wind_speed_100m", label: "Wind speed (100 m)", unit: "km/h" },
   { key: "shortwave_radiation", label: "Global horizontal irradiance", unit: "W/m²" },
 ];
 
-/** Hourly weather covering at most the last 92 days plus 2 forecast days. */
+/**
+ * Hourly weather within the last 92 days and the next 7. Every call fetches
+ * the same full window for the location, at most once an hour, and cuts the
+ * range out of it: one upstream request per location and hour whatever the
+ * callers ask for (Open-Meteo's free tier allows 600 a minute, 10 000 a day).
+ * History from the forecast endpoint reaches back about 73 days; older hours
+ * come back empty and show up as gaps in the quality report.
+ */
 export async function hourlyWeather(loc: Location, range: Range): Promise<Frame> {
   const now = Date.now();
-  const pastDays = Math.min(92, Math.max(1, Math.ceil((now - range.start) / (24 * HOUR))));
   const q = new URLSearchParams({
     latitude: String(loc.latitude),
     longitude: String(loc.longitude),
     hourly: VARIABLES.map((v) => v.key).join(","),
-    past_days: String(pastDays),
-    forecast_days: "2",
+    past_days: String(PAST_DAYS),
+    forecast_days: String(FORECAST_DAYS),
     timezone: "UTC",
   });
   const base = process.env.OPEN_METEO_BASE_URL || "https://api.open-meteo.com/v1/forecast";
   const key = process.env.OPEN_METEO_API_KEY;
   const url = `${base}?${q}${key ? `&apikey=${encodeURIComponent(key)}` : ""}`;
-  // Recent weather changes as analyses update; cache for an hour, keyed by day.
-  const day = new Date(now).toISOString().slice(0, 13);
-  const res = await cachedFetch(`open-meteo:${q}:${day}`, url, HOUR);
+  // Analyses and forecasts change with every model run: refresh after an hour. One key per
+  // location, so the row is replaced in place and stays available as a fallback when the
+  // service cannot be reached.
+  const res = await cachedFetch(`open-meteo:${q}`, url, HOUR);
   const body = JSON.parse(res.body) as { hourly: Record<string, (number | null)[]> & { time: string[] } };
   const times = body.hourly.time.map((t) => Date.parse(`${t}:00Z`));
   let duplicates = 0;

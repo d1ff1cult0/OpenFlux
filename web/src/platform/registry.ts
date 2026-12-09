@@ -94,7 +94,7 @@ export const REGISTRY: SourceEntry[] = [
     attribution: "Weather data by Open-Meteo.com",
     update: "Hourly model runs",
     integration: "integrated",
-    notes: "The free API tier is for non-commercial use; commercial deployments need an Open-Meteo API subscription.",
+    notes: "The free API tier is for non-commercial use; commercial deployments need an Open-Meteo API subscription. Also offered through the OpenFlux API (/api/v1/weather) with attribution and link, from one cached window per location.",
     verify: true,
   },
   {

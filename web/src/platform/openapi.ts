@@ -7,7 +7,8 @@ export const RULES = [
   "Only openly licensed data is served (CC BY 4.0 or more permissive). The licence is checked on every upstream response; data that is not open is answered with HTTP 451 and the licence statement instead of the values.",
   "Every data response carries licence.attribution, licence.url and licence.changes. When you publish or pass on the data, give that attribution, link the licence and say what was changed, as CC BY 4.0 requires.",
   `One zone or country per request, at most ${MAX_DAYS} days, no data before ${EARLIEST}. Data comes from OpenFlux's archive, which fetches each month from the provider once; please cache on your side too.`,
-  "ENTSO-E day-ahead prices and other market data whose owners do not allow redistribution are not available. Weather data is not offered: get it from Open-Meteo directly.",
+  "ENTSO-E day-ahead prices and other market data whose owners do not allow redistribution are not available.",
+  "Weather data comes from Open-Meteo.com (CC BY 4.0): wherever you show it, credit Open-Meteo.com with a link to https://open-meteo.com/ (licence.attribution_url). Open-Meteo's free service is for non-commercial use; for commercial use of large amounts, use Open-Meteo directly under its own terms.",
   "Rate limits per client: data and cases 60 requests per minute (bursts of 30); power flow 10 per minute (bursts of 5). Exceeding them returns HTTP 429 with Retry-After.",
 ];
 
@@ -24,6 +25,7 @@ const DATA_SCHEMA = {
         name: { type: "string" },
         url: { type: "string" },
         attribution: { type: "array", items: { type: "string" } },
+        attribution_url: { type: "string", description: "Link the provider asks to show next to its data, if any." },
         changes: { type: "string" },
         notice: { type: "string" },
       },

@@ -26,6 +26,9 @@ export const MAX_DAYS = 93;
 /** Earliest date served: Energy-Charts' public series start in 2015. */
 export const EARLIEST = "2015-01-01";
 export const DOCS_URL = "/engineer/api";
+/** Weather: history the forecast endpoint actually holds (about 73 days), and its forecast horizon. */
+export const WEATHER_PAST_DAYS = 70;
+export const WEATHER_AHEAD_DAYS = 6;
 
 const NOTICE =
   "Provided by OpenFlux without warranty. OpenFlux is not affiliated with or endorsed by the data providers. Check the licence and attribution of every dataset before re-use.";
@@ -91,9 +94,18 @@ export async function apiHandle(req: Request, limiter: RateLimiter, fn: (rate: D
   return res;
 }
 
+export interface Window {
+  /** Earliest first day, ms UTC. Default EARLIEST. */
+  earliest?: number;
+  /** Latest last day, in days after today (UTC). Default 2. */
+  aheadDays?: number;
+}
+
 /** start and end as inclusive YYYY-MM-DD days (UTC); default the last 7 days. */
-export function apiRange(params: URLSearchParams, now = Date.now()): Range & { startDay: string; endDay: string } {
+export function apiRange(params: URLSearchParams, now = Date.now(), window: Window = {}): Range & { startDay: string; endDay: string } {
   const today = startOfDayUtc(now);
+  const earliest = window.earliest ?? parseDay(EARLIEST);
+  const ahead = window.aheadDays ?? 2;
   let start: number;
   let end: number;
   try {
@@ -104,8 +116,8 @@ export function apiRange(params: URLSearchParams, now = Date.now()): Range & { s
   }
   if (!(start < end)) throw new ApiError(400, "start must not be after end");
   if (end - start > MAX_DAYS * DAY) throw new ApiError(400, `range longer than ${MAX_DAYS} days; split it into several requests`);
-  if (start < parseDay(EARLIEST)) throw new ApiError(400, `no data before ${EARLIEST}`);
-  if (end > today + 3 * DAY) throw new ApiError(400, "end is too far in the future");
+  if (start < earliest) throw new ApiError(400, `no data before ${formatDay(earliest)}`);
+  if (end > today + (ahead + 1) * DAY) throw new ApiError(400, `no data after ${formatDay(today + ahead * DAY)}`);
   return { start, end, startDay: formatDay(start), endDay: formatDay(end - DAY) };
 }
 
@@ -118,10 +130,12 @@ export interface DatasetInfo {
   id: string;
   /** What OpenFlux does to the upstream values, stated with every response. */
   changes: string;
+  /** Link the provider asks to show next to its data. */
+  attributionUrl?: string;
 }
 
 /** The envelope of a data response; HTTP 451 when the frame is not openly licensed. */
-export function frameResponse(frame: Frame, info: DatasetInfo, request: Record<string, string>, range: Range): Response {
+export function frameResponse(frame: Frame, info: DatasetInfo, request: Record<string, string>, range: Range, maxAge?: number): Response {
   if (!frameIsOpen(frame)) {
     const lic = frame.provenance.find((p) => p.license.class !== "open")?.license;
     return apiJson(
@@ -144,6 +158,7 @@ export function frameResponse(frame: Frame, info: DatasetInfo, request: Record<s
         name: "CC BY 4.0",
         url: licences[0] ?? "https://creativecommons.org/licenses/by/4.0/",
         attribution: [...new Set(frame.provenance.map((p) => p.license.attribution))],
+        ...(info.attributionUrl ? { attribution_url: info.attributionUrl } : {}),
         changes: info.changes,
         notice: NOTICE,
       },
@@ -166,7 +181,7 @@ export function frameResponse(frame: Frame, info: DatasetInfo, request: Record<s
         notes: frame.quality.notes,
       },
     },
-    { maxAge: maxAgeFor(range), headers: { Link: `<${licences[0] ?? "https://creativecommons.org/licenses/by/4.0/"}>; rel="license"` } },
+    { maxAge: maxAge ?? maxAgeFor(range), headers: { Link: `<${licences[0] ?? "https://creativecommons.org/licenses/by/4.0/"}>; rel="license"` } },
   );
 }
 
