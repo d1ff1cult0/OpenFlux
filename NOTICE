@@ -1,0 +1,18 @@
+OpenFlux
+Copyright 2026 The OpenFlux contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party material distributed with this repository keeps its own licence:
+
+- validation/cases/pglib/: IEEE PES Power Grid Library (PGLib-OPF v23.07),
+  Creative Commons Attribution 4.0 International (see
+  validation/cases/pglib/LICENSE.pglib-opf).
+- web/public/geo/europe.json: derived from Natural Earth (public domain) via
+  the world-atlas package (ISC licence).
+- Fonts: IBM Plex Sans and IBM Plex Mono (SIL Open Font License 1.1), bundled
+  through the @fontsource packages.
+
+Data retrieved at runtime from third-party services (Energy-Charts, SMARD,
+ENTSO-E, Open-Meteo) is not part of this software and is subject to the terms
+of its providers; see web/src/platform/registry.ts and COMPLIANCE.md.

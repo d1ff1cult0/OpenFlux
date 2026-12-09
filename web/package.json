@@ -36,5 +36,6 @@
     "eslint-config-next": "16.5.1",
     "typescript": "^5",
     "vitest": "^5.1.2"
-  }
+  },
+  "license": "Apache-2.0"
 }

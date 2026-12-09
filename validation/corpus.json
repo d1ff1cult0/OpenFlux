@@ -26,7 +26,7 @@
       "path": "cases/openflux/of_2bus.m",
       "format": "matpower",
       "source": "OpenFlux-authored",
-      "license": "MIT OR Apache-2.0",
+      "license": "Apache-2.0",
       "tier": "core",
       "tags": [
         "handmade",
@@ -39,7 +39,7 @@
       "path": "cases/openflux/of_3bus_xfmr.m",
       "format": "matpower",
       "source": "OpenFlux-authored",
-      "license": "MIT OR Apache-2.0",
+      "license": "Apache-2.0",
       "tier": "core",
       "tags": [
         "handmade",
@@ -52,7 +52,7 @@
       "path": "cases/openflux/of_5bus_edge.m",
       "format": "matpower",
       "source": "OpenFlux-authored",
-      "license": "MIT OR Apache-2.0",
+      "license": "Apache-2.0",
       "tier": "core",
       "tags": [
         "handmade",
