@@ -718,3 +718,63 @@ table.data td.ok {
   background: #efefea;
   padding: 0 3px;
 }
+
+/* ───────────── small screens ───────────── */
+
+@media (max-width: 860px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell > * {
+    min-width: 0;
+  }
+  .sidebar {
+    position: static;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .nav {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 4px 6px;
+  }
+  .nav > div {
+    display: flex;
+    gap: 2px;
+  }
+  .nav-section,
+  .sidebar-foot {
+    display: none;
+  }
+  .nav a {
+    white-space: nowrap;
+  }
+  .main {
+    overflow-x: hidden;
+  }
+  .tool-group {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .toolbar select {
+    max-width: calc(100vw - 120px) !important;
+  }
+  .page-head,
+  .toolbar,
+  .content {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .workbench-page {
+    height: auto;
+  }
+  .workbench {
+    grid-template-columns: 1fr;
+    grid-template-rows: 70vh auto;
+  }
+  .canvas-area {
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+}
