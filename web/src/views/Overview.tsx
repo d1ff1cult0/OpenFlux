@@ -54,12 +54,9 @@ function toHourly(f: Frame): Frame {
 const PRICE_COLORS = ["#2f6f9f", "#e9eef2", "#f3e3c3", "#e6b071", "#cf7a45", "#a8442d", "#6e2418"];
 
 function useEuropeMap(): boolean {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(() => !!echarts.getMap("europe"));
   useEffect(() => {
-    if (echarts.getMap("europe")) {
-      setReady(true);
-      return;
-    }
+    if (ready) return;
     fetch("/geo/europe.json")
       .then((r) => r.json())
       .then((geo) => {
@@ -67,7 +64,7 @@ function useEuropeMap(): boolean {
         echarts.registerMap("europe", geo as any);
         setReady(true);
       });
-  }, []);
+  }, [ready]);
   return ready;
 }
 
@@ -217,14 +214,14 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
 }
 
 function ZonePrice({ zone }: { zone: string }) {
-  const range = lastDays(3, true);
+  const [now] = useState(() => Date.now());
+  const [range] = useState(() => lastDays(3, true));
   const res = useApi<{ frames: Record<string, FrameOrWithheld>; errors: Record<string, string> }>(
     `/api/data/prices?zones=${zone}&start=${range.start}&end=${range.end}`,
   );
   const f = res.data?.frames[zone];
   const frame = f && !isWithheld(f) ? f : null;
   const stats = frame ? summarize(frame.series[0].values) : null;
-  const now = Date.now();
   const option = useMemo(
     () =>
       frame && {
@@ -552,7 +549,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
 export function OverviewView() {
   const [zone, setZone] = useState("BE");
   const [country, setCountry] = useState("be");
-  const [range, setRange] = useState<DayRange>(lastDays(7));
+  const [range, setRange] = useState<DayRange>(() => lastDays(7));
   const selectZone = (code: string) => {
     setZone(code);
     const c = OPEN_PRICE_ZONES.find((z) => z.code === code)?.country;

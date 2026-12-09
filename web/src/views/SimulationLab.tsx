@@ -110,11 +110,15 @@ export function SimulationLabView() {
   useEffect(() => {
     fetch("/cases/index.json").then((r) => r.json()).then((d) => setCases(d.cases));
   }, []);
-  useEffect(() => {
+  const chooseCase = (id: string) => {
+    setCaseId(id);
     setNet(null);
     setN1(null);
     setSweep(null);
     setBase(null);
+    setProgress(null);
+  };
+  useEffect(() => {
     fetch(`/cases/${caseId}.json`).then((r) => r.json()).then(setNet).catch((e) => setError(e.message));
   }, [caseId]);
 
@@ -273,7 +277,7 @@ export function SimulationLabView() {
       <div className="toolbar">
         <div className="tool-group">
           <label htmlFor="lab-case">Network</label>
-          <select id="lab-case" value={caseId} onChange={(e) => setCaseId(e.target.value)} disabled={running} style={{ maxWidth: 300 }}>
+          <select id="lab-case" value={caseId} onChange={(e) => chooseCase(e.target.value)} disabled={running} style={{ maxWidth: 300 }}>
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.description ?? c.name} · {c.buses} buses

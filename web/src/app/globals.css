@@ -340,7 +340,8 @@ input[type="checkbox"] {
 .segmented button:last-child {
   border-right: 0;
 }
-.segmented button[aria-pressed="true"] {
+.segmented button[aria-pressed="true"],
+.segmented button[aria-selected="true"] {
   background: var(--accent-wash);
   color: var(--accent-ink);
   font-weight: 500;

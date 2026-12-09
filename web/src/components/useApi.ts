@@ -8,23 +8,25 @@ export interface ApiState<T> {
   loading: boolean;
 }
 
-/** Fetches JSON from an API route; re-fetches when `url` changes; null url = idle. */
+/**
+ * Fetches JSON from an API route and re-fetches when `url` changes (null =
+ * idle). While a new URL loads, the previous data stays visible.
+ */
 export function useApi<T>(url: string | null): ApiState<T> {
-  const [state, setState] = useState<ApiState<T>>({ data: null, error: null, loading: url !== null });
+  const [res, setRes] = useState<{ url: string | null; data: T | null; error: string | null }>({ url: null, data: null, error: null });
   useEffect(() => {
     if (url === null) return;
     const ctrl = new AbortController();
-    setState((s) => ({ data: s.data, error: null, loading: true }));
     fetch(url, { signal: ctrl.signal })
       .then(async (r) => {
         const body = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
         if (!r.ok) throw new Error(body.error ?? `HTTP ${r.status}`);
-        setState({ data: body as T, error: null, loading: false });
+        setRes({ url, data: body as T, error: null });
       })
       .catch((e: Error) => {
-        if (e.name !== "AbortError") setState({ data: null, error: e.message, loading: false });
+        if (e.name !== "AbortError") setRes({ url, data: null, error: e.message });
       });
     return () => ctrl.abort();
   }, [url]);
-  return state;
+  return { data: res.data, error: res.url === url ? res.error : null, loading: url !== null && res.url !== url };
 }

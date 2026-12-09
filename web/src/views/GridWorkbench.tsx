@@ -342,8 +342,8 @@ const Ln = ({ c, w = 2, dash }: { c: string; w?: number; dash?: boolean }) => (
 /* ───────────── inspector ───────────── */
 
 function NumField({ value, onCommit, step = 1, label, unit }: { value: number; onCommit: (v: number) => void; step?: number; label: string; unit?: string }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(+value.toFixed(6))), [value]);
+  const [draft, setDraft] = useState<string | null>(null);
+  const text = draft ?? String(+value.toFixed(6));
   return (
     <>
       <dt>
@@ -356,9 +356,10 @@ function NumField({ value, onCommit, step = 1, label, unit }: { value: number; o
           step={step}
           value={text}
           aria-label={label}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => setDraft(e.target.value)}
           onBlur={() => {
             const v = Number(text);
+            setDraft(null);
             if (Number.isFinite(v) && v !== value) onCommit(v);
           }}
           onKeyDown={(e) => {
@@ -520,7 +521,7 @@ export function GridWorkbenchView() {
   const [tab, setTab] = useState<"inspect" | "buses" | "branches" | "run">("inspect");
   const [solveInfo, setSolveInfo] = useState<{ ms: number; where: EngineLocation } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [solvedFor, setSolvedFor] = useState<{ net: NetworkDoc; method: string } | null>(null);
   const [edits, setEdits] = useState(0);
   const [loadScale, setLoadScale] = useState(1);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -567,7 +568,6 @@ export function GridWorkbenchView() {
   useEffect(() => {
     if (!effective) return;
     let cancelled = false;
-    setBusy(true);
     const t = setTimeout(() => {
       solve({ network: effective, method })
         .then(({ result, ms, where }) => {
@@ -578,7 +578,7 @@ export function GridWorkbenchView() {
           setBaseline((b) => b ?? (result.status === "converged" ? result : null));
         })
         .catch((e) => !cancelled && setError(e.message))
-        .finally(() => !cancelled && setBusy(false));
+        .finally(() => !cancelled && setSolvedFor({ net: effective, method }));
     }, 60);
     return () => {
       cancelled = true;
@@ -612,6 +612,7 @@ export function GridWorkbenchView() {
     }
   };
 
+  const busy = !!effective && (solvedFor?.net !== effective || solvedFor?.method !== method);
   const s = result?.summary;
   const info = cases.find((c) => c.id === caseId);
   const overloaded = (result?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > 100);
@@ -742,7 +743,7 @@ export function GridWorkbenchView() {
           </section>
           <div className="segmented" role="tablist" style={{ margin: "8px 14px", alignSelf: "flex-start" }}>
             {(["inspect", "buses", "branches", "run"] as const).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
                 {t === "inspect" ? "Selection" : t === "buses" ? "Buses" : t === "branches" ? "Branches" : "Solver"}
               </button>
             ))}
