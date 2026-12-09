@@ -13,6 +13,25 @@ Content of the first release, 0.1.0.
 
 ### Added
 
+- Pillar structure: Learn, Explore, Engineer and Trust, with permanent
+  redirects from the old paths, a new shell with a mobile menu and a new
+  visual identity (ADR-008, ADR-010).
+- Landing page built around a live IEEE 14-bus power flow solved in the
+  browser.
+- Learn: `openflux.course/v0` content model (ADR-009), Markdown converter
+  with strict validation, reader with chapter navigation, KaTeX maths,
+  worked examples, self-tests, reading progress and bookmarks, and a mobile
+  drawer. Interactive figures for per-unit conversion, three-phase phasors and
+  symmetrical components, and power flow on an editable three-bus network
+  solved by the engine. First open course: *Power flow fundamentals*
+  (4 chapters, CC BY 4.0).
+- Lessons open their network in the Grid workbench with a link back; the
+  workbench and the Simulation lab link to the lessons that explain them.
+- `web/scripts/import-latex-course.mjs`: converts LaTeX study notes into a
+  private course outside the repository, with LaTeX numbering, linked
+  references, TikZ as SVG and an import report.
+- `npm run audit:a11y` covers the Learn pages; `npm run screenshots`.
+
 - Engine (`openflux-core`, `openflux-solver`, `openflux-io`): typed network
   model with per-unit conventions, island detection and MATPOWER bus-type
   rules applied per island; validation with stable issue codes; Ybus assembly

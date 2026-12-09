@@ -25,14 +25,21 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   aarch64, 8 threads, release): PEGASE 1354 AC end to end 9.4 ms, warm
   re-solve after a load change 2.8 ms; Polish 2383wp AC end to end 18.6 ms;
   synthetic 30 000-bus grid 0.83 s end to end, 281 MB peak heap.
-- **Web platform.** Energy overview, Market explorer, Grid workbench (engine
-  in a Web Worker, server fallback), Simulation lab (N-1, load-scaling sweep,
-  experiment export), Forecasting lab (baseline models, rolling backtest), Validation &
-  benchmarks page, Data sources & licences page, privacy/legal/about pages,
-  SQLite response cache, scheduled ingestion, public/private data mode.
-  Checks on 2026-12-09: `npm run typecheck` clean; `npm test` 74 passed
-  (6 files: licensing, forecast, quality, time, cache, entsoe); `npm run lint` 0 errors, 2 warnings (in the
-  generated `web/public/engine/openflux_wasm.js`).
+- **Web platform.** Four sections: Learn (courses), Explore (Energy
+  overview, Market explorer), Engineer (Grid workbench with the engine in a
+  Web Worker and server fallback, Simulation lab with N-1, load-scaling sweep
+  and experiment export, Forecasting lab with baseline models and rolling
+  backtest) and Trust (Validation & benchmarks, Data sources & licences),
+  plus a landing page with a live IEEE 14-bus solve and privacy/legal/about
+  pages; SQLite response cache, scheduled ingestion, public/private data mode.
+  Learn has one open course (*Power flow fundamentals*, 4 chapters, CC BY 4.0)
+  with interactive per-unit, three-phase and power-flow figures; lessons open
+  their network in the workbench. Private LaTeX courses can be imported and
+  read locally (`OPENFLUX_LEARN_PRIVATE_DIR`), never published by default.
+  Checks on 2026-12-09: `npm run typecheck` clean; `npm test` 111 passed
+  (10 files); `npm run lint` 0 errors, 2 warnings (in the generated
+  `web/public/engine/openflux_wasm.js`); `npm run build` succeeded;
+  `npm run audit:a11y` 0 violations on 33 pages and states.
 - **Deployment and CI.** `compose.yaml` with `docker/web.Dockerfile` and
   `docker/server.Dockerfile`; `.github/workflows/ci.yml` runs Rust checks,
   validation, a benchmark smoke run, the WebAssembly build, web checks,
@@ -55,10 +62,43 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
 - Benchmark timings are sensitive to machine load: a `--quick` run on a
   heavily loaded machine (load average about 21) on 2026-12-09 showed 2–3.4×
   slower medians than the baseline. Compare only on an idle machine.
+- The imported private course (Power System Calculations) is served only
+  where `OPENFLUX_LEARN_PRIVATE_DIR` is set; whether and how to offer it on
+  the public deployment (for example behind authentication) is the author's
+  decision about rights. See COMPLIANCE.md, "Learning content".
+- Below 768 px the workbench inspector stacks under the diagram rather than
+  in a bottom sheet. Backlog: `mobile-pass`.
 - Known engine limitations: Q limits reported, not enforced; no distributed
   slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+### 2026-12-09: redesign around Learn, Explore and Engineer (`ia-shell`, `landing-page`, `learn-platform`, `learn-private-import`, `learn-engineer-links`; `mobile-pass` in progress)
+
+- Pillar routes with permanent redirects, new shell and visual identity
+  (ADR-008, ADR-010); landing page with a live WASM power flow.
+- Learn: `openflux.course/v0` (ADR-009), strict Markdown converter, reader
+  (TOC with scrollspy, phone drawer, progress, bookmarks), open course *Power
+  flow fundamentals* with three interactive components computed from the
+  equations or the engine; authoring guide `content/learn/README.md`.
+- Lessons hand their network to the Grid workbench (link back); workbench
+  and lab link to the lessons.
+- `web/scripts/import-latex-course.mjs`: Power System Calculations imported
+  locally (10 chapters, 3705 maths, 73 figures of which 45 TikZ, 17 tables,
+  32 worked examples, 81 callouts, 91 self-test questions). Report: 0
+  unconverted constructs, 0 maths errors, 1 figure note. All 363 label
+  numbers equal the numbers in LaTeX's own `.aux` files; all 503
+  cross-references resolve. Output stays outside the repository.
+- Mobile and accessibility: no horizontal scrolling at 375, 390, 768, 1024
+  and 1440 px; touch targets at least 24 px on touch devices; axe audit
+  extended to Learn (quiz radios named, wide equations keyboard-reachable):
+  0 violations on 33 pages and states. Scripted end-to-end check of the
+  Learn flows (quiz, solution, calculator, progress, bookmarks, handoff to
+  the workbench, drawer): 15/15.
+- Verification: `npm run typecheck` clean; `npm test` 111 passed (10 files,
+  including 6 importer tests on an original fixture course); `npm run lint`
+  0 errors, 2 warnings (generated wasm glue); `npm run build` succeeded.
+  Rust code unchanged.
 
 ### 2026-12-09: accessibility audit, part 1 (`accessibility-audit`, still in progress)
 

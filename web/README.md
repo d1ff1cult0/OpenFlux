@@ -1,8 +1,9 @@
 # OpenFlux web application
 
-Next.js 16 (App Router) application: Energy overview, Market explorer, Grid
-workbench, Simulation lab, Forecasting lab, Validation & benchmarks and the
-data-source registry. See the repository [README](../README.md) and
+Next.js 16 (App Router) application in four sections: Learn (courses),
+Explore (energy overview, market explorer), Engineer (grid workbench,
+simulation lab, forecasting lab) and Trust (validation & benchmarks,
+data-source registry). See the repository [README](../README.md) and
 [ARCHITECTURE](../ARCHITECTURE.md) for the overall design.
 
 ## Development
@@ -28,6 +29,8 @@ repository-root `.env`, never in `web/`, because standalone builds copy
 | `OPENFLUX_INGEST`, `OPENFLUX_INGEST_INTERVAL_MS` | scheduled refresh of default views (`off` to disable; default 15 min) |
 | `OPENFLUX_BACKFILL_MONTHS` | months of history archived in the background (default 24, `0` disables) |
 | `OPENFLUX_OPERATOR_NAME`, `_ADDRESS`, `_EMAIL`, `_EXTRA` | legal notice and privacy contact of the deployment |
+| `OPENFLUX_CONTENT_DIR` | open courses (default `../content/learn`) |
+| `OPENFLUX_LEARN_PRIVATE_DIR` | directory of private courses; unset (the default) means none are served |
 
 To load the root `.env` in development: `set -a; . ../.env; set +a; npm run dev`.
 
@@ -38,7 +41,28 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run audit:a11y     # axe on every page and state; needs a running server (A11Y_BASE_URL, A11Y_EXTRA)
+npm run screenshots    # regenerates public/screens from a running server
 ```
+
+## Private courses
+
+Study notes written in LaTeX can be read in the Learn reader without being
+published. The importer converts a course folder (`main.tex`, `preamble.tex`,
+`meta.json`, `chapters/*.tex`, `figures/`) with pandoc, compiles TikZ to SVG
+with pdflatex and pdftocairo, and writes block JSON outside the repository:
+
+```sh
+node scripts/import-latex-course.mjs --source ~/notes/my-course --out ~/openflux-private-learn
+OPENFLUX_LEARN_PRIVATE_DIR=~/openflux-private-learn npm run start
+```
+
+Section, equation, figure and table numbers follow LaTeX, references become
+links, and `import-report.md` beside the output lists every construct that
+was not converted. Private courses carry the author's disclaimer, are
+`noindex`, and are served only where `OPENFLUX_LEARN_PRIVATE_DIR` is set.
+The importer refuses to write inside the repository. `IMPORT_DEBUG=<dir>`
+dumps the rewritten TeX and the label numbers.
 
 ## Layout
 
@@ -46,4 +70,5 @@ npm run build
 - `src/app/api/`: route handlers (data, sources, engine proxy)
 - `src/engine/`: browser client for the WebAssembly engine (worker in `public/engine/worker.js`)
 - `src/components/`, `src/views/`: design system and pages
+- `src/learn/`: course model, Markdown converter, content store, reader (progress and bookmarks in localStorage), interactive components
 - `scripts/`: generators for the case library, map geometry and published reports

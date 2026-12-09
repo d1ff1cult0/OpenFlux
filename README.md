@@ -21,13 +21,16 @@ see the consequences.
 - validated against PYPOWER 5.1.21 (a Python port of MATPOWER) on a 26-case
   corpus, with pandapower 3.5.6 as an informational cross-check.
 
-**The platform**: a Next.js 16 web application in [`web/`](web/):
+**The platform**: a Next.js 16 web application in [`web/`](web/), organised
+in three pillars (Learn, Explore, Engineer) plus Trust:
 
 | Page | What it does |
 |---|---|
+| Home | What OpenFlux is, around a live IEEE 14-bus power flow solved in the browser |
+| Learn | Courses with typeset maths, worked examples, self-tests, progress and bookmarks; interactive figures compute from the same equations as the text or run the engine. First open course: *Power flow fundamentals* (CC BY 4.0, in [`content/learn`](content/learn/)) |
 | Energy overview | Generation mix, prices and cross-border flows from openly licensed sources |
 | Market explorer | Day-ahead prices for bidding zones whose data may be redistributed |
-| Grid workbench | Load a case or import your own (MATPOWER `.m` or `openflux.network` JSON), edit it, solve it in the browser (engine compiled to WebAssembly, running in a Web Worker) |
+| Grid workbench | Load a case or import your own (MATPOWER `.m` or `openflux.network` JSON), edit it, solve it in the browser (engine compiled to WebAssembly, running in a Web Worker); networks built in a lesson open here with a link back |
 | Simulation lab | N-1 branch contingency screening and load-scaling sweeps; results export as `openflux.experiment/v0` JSON |
 | Forecasting lab | Transparent baseline forecasts (seasonal naive, profile mean, ridge regression) with rolling-origin backtests and empirical prediction intervals |
 | Validation & benchmarks | The published validation report and benchmark baseline, failures included |

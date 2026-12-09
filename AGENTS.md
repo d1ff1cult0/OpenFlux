@@ -20,12 +20,14 @@ before writing web code) and is maintained by Next.js tooling: keep it as is.
 | `crates/openflux-bench` | Benchmarks, synthetic grids |
 | `validation/` | `corpus.json`, `cases/`, `oracle/`, `references/` (protected), `baseline.json` |
 | `benchmarks/` | `baseline-macos-aarch64.json` |
-| `web/src/app` | Pages and API route handlers |
+| `content/learn` | Open courses (Markdown, CC BY 4.0); authoring guide in its README |
+| `web/src/app` | Pages and API route handlers (`learn/`, `explore/`, `engineer/`, `trust/`) |
+| `web/src/learn` | Course model, Markdown converter, store, reader, interactive components |
 | `web/src/views` | Page views (Overview, Markets, GridWorkbench, SimulationLab, Forecasting, Validation, Sources) |
 | `web/src/platform` | Connectors, licensing, cache, ingestion, registry, operator identity |
 | `web/src/engine` | Browser engine client and format types |
 | `web/public/engine/worker.js` | Engine Web Worker (the `openflux_wasm*` files beside it are generated) |
-| `web/scripts` | `build-cases.mjs`, `build-geo.mjs`, `sync-reports.mjs` (npm scripts `build:cases`, `build:geo`, `sync:reports`) |
+| `web/scripts` | `build-cases.mjs`, `build-geo.mjs`, `sync-reports.mjs`, `a11y-audit.mjs`, `screenshots.mjs` (npm scripts `build:cases`, `build:geo`, `sync:reports`, `audit:a11y`, `screenshots`); `import-latex-course.mjs` (private courses, output never in the repo) |
 | `docker/`, `compose.yaml` | `wasm.Dockerfile`, `web.Dockerfile`, `server.Dockerfile`; `docker compose up --build` |
 | `.github/` | CI workflow, issue/PR templates, CODEOWNERS |
 | `spec/` | `power-flow.md`, `formats.md`, `incremental.md` |

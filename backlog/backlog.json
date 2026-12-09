@@ -284,7 +284,7 @@
         "colour contrast verified for status colours",
         "findings and status recorded in COMPLIANCE.md"
       ],
-      "notes": "2026-12-09: axe audit (npm run audit:a11y) at 0 violations on all pages and interactive states; status colours measured; scripted keyboard-only walkthrough of Grid workbench and Simulation lab passes (20 steps); findings in COMPLIANCE.md. Remaining: table alternatives for the price, duration, heatmap, Sankey, flow, carbon-intensity and forecast charts (generic data-table view in Chart); manual screen-reader check."
+      "notes": "2026-12-09: axe audit (npm run audit:a11y) at 0 violations on all pages and interactive states; status colours measured; scripted keyboard-only walkthrough of Grid workbench and Simulation lab passes (20 steps); findings in COMPLIANCE.md. Remaining: table alternatives for the price, duration, heatmap, Sankey, flow, carbon-intensity and forecast charts (generic data-table view in Chart); manual screen-reader check. 2026-12-09 (Learn): audit extended to /learn and the open course (A11Y_EXTRA for private courses); quiz radios named, wide equations keyboard-reachable; 0 violations on all pages."
     },
     {
       "id": "q-limit-enforcement",
@@ -622,7 +622,7 @@
       "title": "New information architecture and application shell (Learn, Explore, Engineer, Trust)",
       "area": "web",
       "priority": 1,
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "pillar routes with permanent redirects from the old paths",
@@ -630,14 +630,14 @@
         "new colour and type tokens (ADR-010) applied to every page",
         "no horizontal page scrolling at 375, 390, 768, 1024 and 1440 px"
       ],
-      "notes": "ADR-008, ADR-010."
+      "notes": "2026-12-09: pillar routes with permanent redirects (next.config), Shell with pillar navigation and mobile menu, ADR-010 tokens on every page; no horizontal scrolling at 375, 390, 768, 1024 and 1440 px (scripted check)."
     },
     {
       "id": "landing-page",
       "title": "Landing page introducing the platform",
       "area": "web",
       "priority": 1,
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "ia-shell"
       ],
@@ -647,14 +647,14 @@
         "GitHub, licence, validation and documentation visible",
         "entry points per user intent"
       ],
-      "notes": ""
+      "notes": "2026-12-09: / built around a live IEEE 14-bus AC power flow (WASM, load slider), pillar rows with entry points, validation and licence facts, GitHub link."
     },
     {
       "id": "learn-platform",
       "title": "Learn: content model, reader and first open course",
       "area": "web",
       "priority": 1,
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "ia-shell"
       ],
@@ -664,14 +664,14 @@
         "at least one complete open course with interactive components computed from real equations or the engine",
         "unit tests for the content pipeline"
       ],
-      "notes": ""
+      "notes": "2026-12-09: model, Markdown converter (strict), store, reader with TOC/scrollspy, drawer, progress and bookmarks; course Power flow fundamentals (4 chapters) with per-unit, three-phase and power-flow (engine) components; markdown, physics and content tests; authoring guide in content/learn/README.md."
     },
     {
       "id": "learn-private-import",
       "title": "Import private LaTeX courses (cursus) without publishing them",
       "area": "web",
       "priority": 1,
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "learn-platform"
       ],
@@ -680,14 +680,14 @@
         "served only when OPENFLUX_LEARN_PRIVATE_DIR is set; noindex; original disclaimers kept",
         "Power System Calculations imported as the first course"
       ],
-      "notes": "Rights: derived from KU Leuven slides and recordings; never commit or deploy publicly without the author's decision."
+      "notes": "2026-12-09: web/scripts/import-latex-course.mjs; Power System Calculations imported locally (10 chapters, 3705 maths, 73 figures, 91 self-test questions; 0 unconverted constructs, 0 maths errors; all 363 label numbers equal to LaTeX .aux). Output outside the repo; not deployed. Whether to serve it on the public deployment (for example behind authentication) is the author's decision."
     },
     {
       "id": "learn-engineer-links",
       "title": "Links between lessons and engineering tools",
       "area": "web",
       "priority": 1,
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "learn-platform"
       ],
@@ -695,14 +695,14 @@
         "lessons open preconfigured Grid workbench cases",
         "workbench and lab link back to the lessons that explain them"
       ],
-      "notes": ""
+      "notes": "2026-12-09: the power-flow component opens its network in the workbench (sessionStorage handoff, ?from=lesson&lesson=) with a link back; workbench Selection and Solver tabs and the Simulation lab link to the explaining lessons; ?case= preselects a library case."
     },
     {
       "id": "mobile-pass",
       "title": "Responsive design pass on every page",
       "area": "web",
       "priority": 1,
-      "status": "todo",
+      "status": "in-progress",
       "depends_on": [
         "ia-shell"
       ],
@@ -711,7 +711,7 @@
         "touch targets at least 24 px",
         "screenshots reviewed at 375, 390, 768, 1024 and 1440 px"
       ],
-      "notes": ""
+      "notes": "2026-12-09: touch targets at least 24 px on touch devices (sort and row-select buttons, checkboxes, footer and breadcrumb links; hover anchors hidden); no horizontal scrolling at 375-1440 px on the pillar pages, Learn and a private chapter; workbench reviewed at 390 px. Open: below 768 px the workbench inspector stacks under the diagram instead of a bottom sheet; decide whether a bottom sheet is still wanted."
     }
   ]
 }

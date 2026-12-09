@@ -94,6 +94,23 @@ are not all openly licensed (CC BY 4.0, CC0, public domain). Private mode
 (`OPENFLUX_DATA_MODE=private`) is meant for a single licensee's internal use
 and must not be exposed publicly.
 
+### Learning content
+
+- **Open courses** in `content/learn/` are written for OpenFlux and licensed
+  CC BY 4.0, separately from the software licence. Their figures are drawn
+  for OpenFlux; no third-party figure is included.
+- **Private courses** (ADR-009) are personal study notes derived from
+  university lecture slides, recordings and course literature, including
+  figures taken from the slides. OpenFlux does not hold the rights to
+  republish them, and the software licence does not cover them. They are
+  converted by `web/scripts/import-latex-course.mjs` into a directory outside
+  the repository, are served only where `OPENFLUX_LEARN_PRIVATE_DIR` is set
+  (not on the public deployment), carry the author's original disclaimer
+  ("not an official ... publication"), are marked `noindex` (page metadata
+  and `X-Robots-Tag` on their figures), and are never committed. Making one
+  public needs a rights decision per course, and in practice the removal or
+  replacement of the slide figures.
+
 ## NIS2 (Directive (EU) 2022/2555)
 
 NIS2 applies to entities that provide services in listed sectors, including
@@ -153,6 +170,18 @@ Audit of 2026-12-09:
   distinguished by colour only (now underlined), and a brand link whose
   accessible name did not contain its visible text. Result after the fixes:
   0 violations on every page and state.
+- **Learn** (2026-12-09). The audit also covers `/learn`, the open course
+  and its four chapters (and, through `A11Y_EXTRA`, a private course on a
+  local server). Fixed: quiz radio buttons whose only label was typeset maths
+  (now named by a spoken form of the choice) and wide equations that scroll
+  without being reachable by keyboard (now focusable groups with a label).
+  Result: 0 violations. The reader's table of contents marks the section in
+  view with `aria-current="location"`; the chapter drawer on phones is a
+  modal `<dialog>`; progress and bookmarks are kept in the browser only.
+- **Touch targets.** At 390 px on a touch device every control outside
+  running text is at least 24 by 24 px (WCAG 2.2 2.5.8); hover-only heading
+  anchors are hidden on touch screens. No page scrolls horizontally at 375,
+  390, 768, 1024 or 1440 px.
 - **Status colours.** Contrast of every status and data-status colour
   measured against every surface and wash colour: all at least 4.5:1 (lowest:
   `--ok` #28703f on the error wash, 5.15:1).
