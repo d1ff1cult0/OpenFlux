@@ -1,0 +1,18 @@
+[package]
+name = "openflux-io"
+description = "OpenFlux case import/export: MATPOWER case files, native JSON network format, result serialization"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+openflux-core.workspace = true
+openflux-solver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

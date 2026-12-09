@@ -1,0 +1,432 @@
+//! The native OpenFlux network format, `openflux.network` version 0 (JSON).
+//!
+//! The format is declarative and uses engineering units in field names: powers
+//! in MW/MVAr, angles in degrees, impedances in per unit on the system base,
+//! voltages in per unit. Buses are referenced by their external number.
+//! Unbounded limits are written as `null`. The schema is documented in
+//! `spec/formats.md`; [`to_json_string`] and [`from_json_str`] round-trip
+//! every field of the core model.
+//!
+//! ```json
+//! {
+//!   "format": "openflux.network", "version": 0, "name": "two-bus", "base_mva": 100,
+//!   "buses": [ {"id": 1, "kind": "slack", "base_kv": 110},
+//!              {"id": 2, "kind": "pq", "base_kv": 110} ],
+//!   "branches": [ {"from": 1, "to": 2, "r_pu": 0.01, "x_pu": 0.1} ],
+//!   "generators": [ {"bus": 1, "p_mw": 0, "vm_setpoint_pu": 1.0} ],
+//!   "loads": [ {"bus": 2, "p_mw": 50, "q_mvar": 20} ]
+//! }
+//! ```
+
+use serde::{Deserialize, Serialize};
+
+use openflux_core::units::{deg_to_rad, rad_to_deg};
+use openflux_core::{Branch, BranchKind, Bus, BusKind, Generator, Load, Network, Shunt};
+
+use crate::IoError;
+
+/// Format identifier.
+pub const FORMAT: &str = "openflux.network";
+/// Current format version.
+pub const VERSION: u32 = 0;
+
+fn yes() -> bool {
+    true
+}
+fn one() -> f64 {
+    1.0
+}
+fn vmin() -> f64 {
+    0.9
+}
+fn vmax() -> f64 {
+    1.1
+}
+
+/// Document root.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkDoc {
+    /// Must be `"openflux.network"`.
+    pub format: String,
+    /// Must be `0`.
+    pub version: u32,
+    /// Case name.
+    #[serde(default)]
+    pub name: String,
+    /// System base (MVA).
+    pub base_mva: f64,
+    /// Buses.
+    pub buses: Vec<BusDoc>,
+    /// Lines and transformers.
+    #[serde(default)]
+    pub branches: Vec<BranchDoc>,
+    /// Generators.
+    #[serde(default)]
+    pub generators: Vec<GenDoc>,
+    /// Loads.
+    #[serde(default)]
+    pub loads: Vec<LoadDoc>,
+    /// Shunts.
+    #[serde(default)]
+    pub shunts: Vec<ShuntDoc>,
+}
+
+/// Bus kind names.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum KindDoc {
+    /// PQ bus.
+    Pq,
+    /// PV bus.
+    Pv,
+    /// Slack bus.
+    Slack,
+    /// Isolated bus.
+    Isolated,
+}
+
+/// A bus.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct BusDoc {
+    /// External bus number (unique).
+    pub id: u64,
+    /// Optional name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Power-flow role.
+    pub kind: KindDoc,
+    /// Nominal voltage (kV).
+    pub base_kv: f64,
+    /// Initial voltage magnitude (pu). Default 1.
+    #[serde(default = "one")]
+    pub vm_pu: f64,
+    /// Initial voltage angle (degrees). Default 0.
+    #[serde(default)]
+    pub va_deg: f64,
+    /// Lower voltage limit (pu). Default 0.9.
+    #[serde(default = "vmin")]
+    pub vm_min_pu: f64,
+    /// Upper voltage limit (pu). Default 1.1.
+    #[serde(default = "vmax")]
+    pub vm_max_pu: f64,
+}
+
+/// A branch.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct BranchDoc {
+    /// From bus number.
+    pub from: u64,
+    /// To bus number.
+    pub to: u64,
+    /// `"line"` or `"transformer"`. Default: transformer if `tap_ratio != 1`
+    /// or `phase_shift_deg != 0`, else line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Series resistance (pu).
+    pub r_pu: f64,
+    /// Series reactance (pu).
+    pub x_pu: f64,
+    /// Total charging susceptance (pu). Default 0.
+    #[serde(default)]
+    pub b_pu: f64,
+    /// Off-nominal turns ratio. Default 1.
+    #[serde(default = "one")]
+    pub tap_ratio: f64,
+    /// Phase shift (degrees). Default 0.
+    #[serde(default)]
+    pub phase_shift_deg: f64,
+    /// Rating (MVA); `null` or absent means unlimited.
+    #[serde(default)]
+    pub rate_a_mva: Option<f64>,
+    /// Status. Default true.
+    #[serde(default = "yes")]
+    pub in_service: bool,
+}
+
+/// A generator.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GenDoc {
+    /// Bus number.
+    pub bus: u64,
+    /// Active output (MW).
+    pub p_mw: f64,
+    /// Reactive output (MVAr), used only at PQ buses. Default 0.
+    #[serde(default)]
+    pub q_mvar: f64,
+    /// Voltage set point (pu). Default 1.
+    #[serde(default = "one")]
+    pub vm_setpoint_pu: f64,
+    /// Reactive limits (MVAr); `null` means unbounded.
+    #[serde(default)]
+    pub q_min_mvar: Option<f64>,
+    /// See `q_min_mvar`.
+    #[serde(default)]
+    pub q_max_mvar: Option<f64>,
+    /// Active limits (MW); `null` means unbounded.
+    #[serde(default)]
+    pub p_min_mw: Option<f64>,
+    /// See `p_min_mw`.
+    #[serde(default)]
+    pub p_max_mw: Option<f64>,
+    /// Status. Default true.
+    #[serde(default = "yes")]
+    pub in_service: bool,
+}
+
+/// A constant-power load.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LoadDoc {
+    /// Bus number.
+    pub bus: u64,
+    /// Active demand (MW).
+    pub p_mw: f64,
+    /// Reactive demand (MVAr). Default 0.
+    #[serde(default)]
+    pub q_mvar: f64,
+    /// Status. Default true.
+    #[serde(default = "yes")]
+    pub in_service: bool,
+}
+
+/// A shunt; `g_mw` is consumed and `b_mvar` injected at 1 pu voltage
+/// (MATPOWER `GS`/`BS` convention).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ShuntDoc {
+    /// Bus number.
+    pub bus: u64,
+    /// Conductance as MW at 1 pu. Default 0.
+    #[serde(default)]
+    pub g_mw: f64,
+    /// Susceptance as MVAr at 1 pu (positive = capacitive). Default 0.
+    #[serde(default)]
+    pub b_mvar: f64,
+    /// Status. Default true.
+    #[serde(default = "yes")]
+    pub in_service: bool,
+}
+
+fn finite_or_none(v: f64) -> Option<f64> {
+    v.is_finite().then_some(v)
+}
+
+/// Converts a network into its document form.
+pub fn to_doc(net: &Network) -> NetworkDoc {
+    let base = net.base_mva();
+    let ext = |b: openflux_core::BusId| net.bus(b).external_id;
+    let mw = |pu: f64| pu * base;
+    NetworkDoc {
+        format: FORMAT.into(),
+        version: VERSION,
+        name: net.name.clone(),
+        base_mva: base,
+        buses: net
+            .buses()
+            .iter()
+            .map(|b| BusDoc {
+                id: b.external_id,
+                name: b.name.clone(),
+                kind: match b.kind {
+                    BusKind::Pq => KindDoc::Pq,
+                    BusKind::Pv => KindDoc::Pv,
+                    BusKind::Slack => KindDoc::Slack,
+                    BusKind::Isolated => KindDoc::Isolated,
+                },
+                base_kv: b.base_kv,
+                vm_pu: b.vm_init_pu,
+                va_deg: rad_to_deg(b.va_init_rad),
+                vm_min_pu: b.vm_min_pu,
+                vm_max_pu: b.vm_max_pu,
+            })
+            .collect(),
+        branches: net
+            .branches()
+            .iter()
+            .map(|br| BranchDoc {
+                from: ext(br.from),
+                to: ext(br.to),
+                kind: Some(match br.kind {
+                    BranchKind::Line => "line".into(),
+                    BranchKind::Transformer => "transformer".into(),
+                }),
+                r_pu: br.r_pu,
+                x_pu: br.x_pu,
+                b_pu: br.b_pu,
+                tap_ratio: br.tap_ratio,
+                phase_shift_deg: rad_to_deg(br.phase_shift_rad),
+                rate_a_mva: br.rate_a_mva,
+                in_service: br.in_service,
+            })
+            .collect(),
+        generators: net
+            .generators()
+            .iter()
+            .map(|g| GenDoc {
+                bus: ext(g.bus),
+                p_mw: mw(g.p_pu),
+                q_mvar: mw(g.q_pu),
+                vm_setpoint_pu: g.vm_setpoint_pu,
+                q_min_mvar: finite_or_none(mw(g.q_min_pu)),
+                q_max_mvar: finite_or_none(mw(g.q_max_pu)),
+                p_min_mw: finite_or_none(mw(g.p_min_pu)),
+                p_max_mw: finite_or_none(mw(g.p_max_pu)),
+                in_service: g.in_service,
+            })
+            .collect(),
+        loads: net
+            .loads()
+            .iter()
+            .map(|l| LoadDoc {
+                bus: ext(l.bus),
+                p_mw: mw(l.p_pu),
+                q_mvar: mw(l.q_pu),
+                in_service: l.in_service,
+            })
+            .collect(),
+        shunts: net
+            .shunts()
+            .iter()
+            .map(|s| ShuntDoc {
+                bus: ext(s.bus),
+                g_mw: mw(s.g_pu),
+                b_mvar: mw(s.b_pu),
+                in_service: s.in_service,
+            })
+            .collect(),
+    }
+}
+
+/// Builds a network from its document form.
+pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
+    if doc.format != FORMAT || doc.version != VERSION {
+        return Err(IoError::Unsupported(format!(
+            "{} version {} (expected {FORMAT} version {VERSION})",
+            doc.format, doc.version
+        )));
+    }
+    let base = doc.base_mva;
+    let pu = |mw: f64| mw / base;
+    let mut net = Network::new(doc.name.clone(), base);
+    for b in &doc.buses {
+        net.add_bus(Bus {
+            external_id: b.id,
+            name: b.name.clone(),
+            kind: match b.kind {
+                KindDoc::Pq => BusKind::Pq,
+                KindDoc::Pv => BusKind::Pv,
+                KindDoc::Slack => BusKind::Slack,
+                KindDoc::Isolated => BusKind::Isolated,
+            },
+            base_kv: b.base_kv,
+            vm_init_pu: b.vm_pu,
+            va_init_rad: deg_to_rad(b.va_deg),
+            vm_min_pu: b.vm_min_pu,
+            vm_max_pu: b.vm_max_pu,
+        })?;
+    }
+    let bus = |net: &Network, id: u64, what: &str| {
+        net.bus_by_external_id(id)
+            .ok_or_else(|| IoError::Unsupported(format!("{what} refers to unknown bus {id}")))
+    };
+    for (k, br) in doc.branches.iter().enumerate() {
+        let what = format!("branch {}", k + 1);
+        let kind = match br.kind.as_deref() {
+            Some("line") => BranchKind::Line,
+            Some("transformer") => BranchKind::Transformer,
+            None if br.tap_ratio != 1.0 || br.phase_shift_deg != 0.0 => BranchKind::Transformer,
+            None => BranchKind::Line,
+            Some(other) => {
+                return Err(IoError::Unsupported(format!(
+                    "{what}: unknown kind {other:?}"
+                )));
+            }
+        };
+        net.add_branch(Branch {
+            from: bus(&net, br.from, &what)?,
+            to: bus(&net, br.to, &what)?,
+            kind,
+            r_pu: br.r_pu,
+            x_pu: br.x_pu,
+            b_pu: br.b_pu,
+            tap_ratio: br.tap_ratio,
+            phase_shift_rad: deg_to_rad(br.phase_shift_deg),
+            rate_a_mva: br.rate_a_mva,
+            in_service: br.in_service,
+        })?;
+    }
+    for (k, g) in doc.generators.iter().enumerate() {
+        net.add_generator(Generator {
+            bus: bus(&net, g.bus, &format!("generator {}", k + 1))?,
+            p_pu: pu(g.p_mw),
+            q_pu: pu(g.q_mvar),
+            vm_setpoint_pu: g.vm_setpoint_pu,
+            q_min_pu: g.q_min_mvar.map_or(f64::NEG_INFINITY, pu),
+            q_max_pu: g.q_max_mvar.map_or(f64::INFINITY, pu),
+            p_min_pu: g.p_min_mw.map_or(f64::NEG_INFINITY, pu),
+            p_max_pu: g.p_max_mw.map_or(f64::INFINITY, pu),
+            in_service: g.in_service,
+        })?;
+    }
+    for (k, l) in doc.loads.iter().enumerate() {
+        net.add_load(Load {
+            bus: bus(&net, l.bus, &format!("load {}", k + 1))?,
+            p_pu: pu(l.p_mw),
+            q_pu: pu(l.q_mvar),
+            in_service: l.in_service,
+        })?;
+    }
+    for (k, s) in doc.shunts.iter().enumerate() {
+        net.add_shunt(Shunt {
+            bus: bus(&net, s.bus, &format!("shunt {}", k + 1))?,
+            g_pu: pu(s.g_mw),
+            b_pu: pu(s.b_mvar),
+            in_service: s.in_service,
+        })?;
+    }
+    Ok(net)
+}
+
+/// Parses a network from JSON text.
+pub fn from_json_str(text: &str) -> Result<Network, IoError> {
+    let doc: NetworkDoc = serde_json::from_str(text)?;
+    from_doc(&doc)
+}
+
+/// Serializes a network to pretty-printed JSON.
+pub fn to_json_string(net: &Network) -> String {
+    serde_json::to_string_pretty(&to_doc(net)).expect("network documents always serialize")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn minimal_document_uses_defaults() {
+        let text = r#"{
+          "format": "openflux.network", "version": 0, "name": "two-bus", "base_mva": 100,
+          "buses": [ {"id": 1, "kind": "slack", "base_kv": 110}, {"id": 2, "kind": "pq", "base_kv": 110} ],
+          "branches": [ {"from": 1, "to": 2, "r_pu": 0.01, "x_pu": 0.1} ],
+          "generators": [ {"bus": 1, "p_mw": 0} ],
+          "loads": [ {"bus": 2, "p_mw": 50, "q_mvar": 20} ]
+        }"#;
+        let net = from_json_str(text).unwrap();
+        assert_eq!(net.branches()[0].kind, BranchKind::Line);
+        assert_eq!(net.loads()[0].p_pu, 0.5);
+        assert_eq!(net.generators()[0].q_max_pu, f64::INFINITY);
+        assert!(net.branches()[0].in_service);
+    }
+
+    #[test]
+    fn unknown_fields_and_buses_are_rejected() {
+        let typo = r#"{"format":"openflux.network","version":0,"base_mva":100,"buses":[{"id":1,"kind":"slack","base_kv":1,"vm_pu_typo":1}]}"#;
+        assert!(from_json_str(typo).is_err());
+        let dangling = r#"{"format":"openflux.network","version":0,"base_mva":100,"buses":[{"id":1,"kind":"slack","base_kv":1}],"loads":[{"bus":5,"p_mw":1}]}"#;
+        assert!(from_json_str(dangling).is_err());
+    }
+}
