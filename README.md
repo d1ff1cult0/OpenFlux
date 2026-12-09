@@ -29,7 +29,7 @@ see the consequences.
 | Market explorer | Day-ahead prices for bidding zones whose data may be redistributed |
 | Grid workbench | Load a case or import your own (MATPOWER `.m` or `openflux.network` JSON), edit it, solve it in the browser (engine compiled to WebAssembly, running in a Web Worker) |
 | Simulation lab | N-1 branch contingency screening and load-scaling sweeps; results export as `openflux.experiment/v0` JSON |
-| Forecasting lab | Transparent baseline forecasts (seasonal naive, profile mean, ridge regression) with rolling-origin backtests and empirical prediction intervals (in development) |
+| Forecasting lab | Transparent baseline forecasts (seasonal naive, profile mean, ridge regression) with rolling-origin backtests and empirical prediction intervals |
 | Validation & benchmarks | The published validation report and benchmark baseline, failures included |
 | Data sources & licences | Every data source, its licence and whether it may be redistributed |
 

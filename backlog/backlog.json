@@ -186,7 +186,7 @@
       "title": "Forecasting lab: baseline forecasts and backtesting",
       "area": "web",
       "priority": 1,
-      "status": "in-progress",
+      "status": "done",
       "depends_on": [
         "web-data-platform"
       ],
@@ -195,7 +195,7 @@
         "forecast frames have status 'model' and carry input licences",
         "withheld in public mode when any input is restricted"
       ],
-      "notes": "Being built in parallel. platform/forecast.ts (baselines, backtest, residual quantiles), app/api/forecast/backtest, app/forecasting, views/Forecasting.tsx. Mark done when merged with tests passing."
+      "notes": "platform/forecast.ts (baselines, backtest, residual quantiles), app/api/forecast/backtest, app/forecasting, views/Forecasting.tsx. Verified 2026-12-09: forecast.test.ts covers baselines, leakage, quantiles, coverage and licence propagation; the route withholds when any input is restricted."
     },
     {
       "id": "ci-pipeline",

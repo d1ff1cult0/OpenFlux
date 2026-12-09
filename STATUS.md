@@ -27,7 +27,7 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   synthetic 30 000-bus grid 0.83 s end to end, 281 MB peak heap.
 - **Web platform.** Energy overview, Market explorer, Grid workbench (engine
   in a Web Worker, server fallback), Simulation lab (N-1, load-scaling sweep,
-  experiment export), Forecasting lab (in development), Validation &
+  experiment export), Forecasting lab (baseline models, rolling backtest), Validation &
   benchmarks page, Data sources & licences page, privacy/legal/about pages,
   SQLite response cache, scheduled ingestion, public/private data mode.
   Checks on 2026-12-09: `npm run typecheck` clean; `npm test` 25 passed
@@ -59,6 +59,16 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+### 2026-12-09: forecasting lab closed (`forecasting-lab`)
+
+- The forecasting lab (baselines, rolling-origin backtest, residual quantiles,
+  `/api/forecast/backtest`, `/forecasting`) was already merged; checked it
+  against the acceptance criteria and marked it done. Removed the "in
+  development" label from README and STATUS.
+- Verification: `npm run typecheck` clean; `npm test` 25 passed (2 files);
+  `npm run lint` 0 errors, 2 warnings (generated wasm glue); `npm run build`
+  succeeded (20 routes).
 
 ### 2026-12-09: documentation set (`docs-set`)
 
