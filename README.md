@@ -1,0 +1,217 @@
+# OpenFlux
+
+An open-source, extensible engineering platform for understanding, analysing and
+simulating energy systems — from European electricity markets to individual grids.
+
+OpenFlux is aimed first at power-systems researchers, PhD students and students,
+and then at engineers and developers. The flagship workflow: open a (European)
+network in the browser, run a power flow, change the network, and immediately
+see the consequences.
+
+## Two products
+
+**The engine** — a power-system library in Rust:
+
+- typed, format-independent network model (`openflux-core`), per-unit throughout;
+- AC power flow (Newton–Raphson, polar form) and DC power flow (`openflux-solver`),
+  with a prepare/solve split for fast repeated simulation;
+- MATPOWER case import and a native JSON format (`openflux-io`);
+- command-line interface `openflux`, HTTP server `openflux-server`, and a
+  WebAssembly build that runs the same code in the browser;
+- validated against PYPOWER 5.1.21 (a Python port of MATPOWER) on a 26-case
+  corpus, with pandapower 3.5.6 as an informational cross-check.
+
+**The platform** — a Next.js 16 web application in [`web/`](web/):
+
+| Page | What it does |
+|---|---|
+| Energy overview | Generation mix, prices and cross-border flows from openly licensed sources |
+| Market explorer | Day-ahead prices for bidding zones whose data may be redistributed |
+| Grid workbench | Load a case or import your own (MATPOWER `.m` or `openflux.network` JSON), edit it, solve it in the browser (engine compiled to WebAssembly, running in a Web Worker) |
+| Simulation lab | N-1 branch contingency screening and load-scaling sweeps; results export as `openflux.experiment/v0` JSON |
+| Forecasting lab | Transparent baseline forecasts (seasonal naive, profile mean, ridge regression) with rolling-origin backtests and empirical prediction intervals (in development) |
+| Validation & benchmarks | The published validation report and benchmark baseline, failures included |
+| Data sources & licences | Every data source, its licence and whether it may be redistributed |
+
+## Validation status
+
+Measured on 2026-12-09 with `openflux-validate` against references generated
+by PYPOWER 5.1.21 (tolerance 1e-10 pu on both sides).
+
+| Formulation | Checks | Scored | Passed | Unscored (both solvers fail) |
+|---|---:|---:|---:|---:|
+| AC (Newton–Raphson) | 26 | 19 | 19 | 7 |
+| DC | 26 | 26 | 26 | 0 |
+| **Total** | 52 | 45 | 45 | 7 |
+
+Validation score: **100 % (45/45 scored checks)**. A check is scored only when
+the reference solver converged; the seven AC cases on which neither PYPOWER nor
+OpenFlux converges are reported but not counted. Largest AC errors over the
+corpus are of order 1e-9 MW/MVAr and 1e-11 degrees. The full report is
+`validation/reports/latest.json` (generated, not committed); the copy shown on
+the website is [`web/public/reports/validation.json`](web/public/reports/validation.json).
+See [`validation/README.md`](validation/README.md) for method and tolerances.
+
+## Quick start: engine (Rust)
+
+Requires Rust 1.85 or later.
+
+```sh
+cargo build --release
+cargo test --workspace
+
+# Solve a case (AC by default) and print a summary
+cargo run --release -p openflux-cli -- solve validation/cases/pglib/pglib_opf_case14_ieee.m --format summary
+
+# DC power flow, machine-readable result (openflux.powerflow-result v0)
+cargo run --release -p openflux-cli -- solve validation/cases/pglib/pglib_opf_case118_ieee.m --method dc --format json
+
+# Check a case for structural and physical problems
+cargo run --release -p openflux-cli -- check validation/cases/openflux/of_5bus_edge.m
+
+# Convert a MATPOWER case to the native JSON network format
+cargo run --release -p openflux-cli -- convert validation/cases/openflux/of_2bus.m -o of_2bus.json
+
+# Run the validation corpus and compare with the committed baseline
+cargo run --release -p openflux-validate -- --baseline validation/baseline.json
+
+# HTTP API on 127.0.0.1:8650 (run from the repository root)
+cargo run --release -p openflux-server
+```
+
+`openflux solve` options: `--method ac|dc`, `--tol <pu>` (default 1e-8),
+`--max-iter <n>` (default 10), `--flat-start`, `--format summary|json`,
+`-o <file>`. Exit codes: 0 success, 1 usage or I/O error, 2 not converged or
+numerical failure, 3 invalid network.
+
+## Quick start: web platform
+
+Requires Node.js 22.13 or later (the response cache uses the built-in
+`node:sqlite` module; CI and the Docker image use Node 24) and Docker for the
+WebAssembly build.
+
+```sh
+cargo build --release -p openflux-cli   # the case-library script uses target/release/openflux
+cd web
+npm ci
+npm run build:wasm                      # engine -> public/engine (docker/wasm.Dockerfile)
+npm run build:cases                     # validation corpus -> public/cases/*.json
+npm run dev                             # http://localhost:3000
+```
+
+Without Docker, the WebAssembly step is (needs `rustup target add
+wasm32-unknown-unknown` and `wasm-bindgen-cli` 0.2.130, the version pinned in
+`docker/wasm.Dockerfile`), from the repository root:
+
+```sh
+cargo build -p openflux-wasm --release --target wasm32-unknown-unknown
+wasm-bindgen --target web --no-typescript --out-dir web/public/engine \
+  target/wasm32-unknown-unknown/release/openflux_wasm.wasm
+```
+
+The generated files in `web/public/engine/` (all except `worker.js`) and in
+`web/public/cases/` are not committed. Checks: `npm run lint`,
+`npm run typecheck`, `npm test`, `npm run build`. More in
+[web/README.md](web/README.md).
+
+**Environment.** Configuration lives in one `.env` file at the repository root
+(copy [`.env.example`](.env.example)); it is never committed and must not be
+placed in `web/` (standalone builds copy `web/.env*` into the output).
+Everything is optional: without `ENTSOE_SECURITY_TOKEN` the ENTSO-E connector
+is disabled. Next.js does not read the root file by itself, so export it into
+the shell for development:
+
+```sh
+cd web
+set -a; . ../.env; set +a
+npm run dev
+```
+
+If WebAssembly is unavailable, the browser client falls back to the engine
+server through `/api/engine` (`OPENFLUX_ENGINE_URL`, default
+`http://127.0.0.1:8650`; start it with `cargo run --release -p openflux-server`).
+
+## Quick start: Docker
+
+```sh
+cp .env.example .env    # optional
+docker compose up --build
+```
+
+Then open http://localhost:3000 (`OPENFLUX_PORT` changes the host port).
+`compose.yaml` builds two images from the `docker/` directory:
+`web.Dockerfile` (web app with the WebAssembly engine and case library) and
+`server.Dockerfile` (`openflux-server`, reachable only from the web container).
+The root `.env` is read at runtime and never baked into an image; the response
+cache is kept in a named volume.
+
+## Repository map
+
+| Path | Contents |
+|---|---|
+| `crates/openflux-core` | Network model, units, ids, topology, validation (no numerics, no I/O) |
+| `crates/openflux-solver` | Ybus, AC Newton–Raphson, DC power flow, sparse LU wrapper |
+| `crates/openflux-io` | MATPOWER reader, `openflux.network` JSON, result documents, JSON request API |
+| `crates/openflux-cli` | `openflux` binary |
+| `crates/openflux-server` | `openflux-server` HTTP API |
+| `crates/openflux-wasm` | WebAssembly binding of the JSON API |
+| `crates/openflux-validate` | Validation harness, `openflux-validate` binary |
+| `crates/openflux-bench` | Phase benchmarks, `openflux-bench` binary |
+| `validation/` | Corpus manifest, cases, oracle script, protected reference solutions, baseline |
+| `benchmarks/` | Committed benchmark baseline(s) |
+| `web/` | Next.js platform: views, data connectors, licence enforcement, engine client |
+| `docker/`, `compose.yaml` | Container builds and compose deployment |
+| `.github/` | CI workflow, issue and pull-request templates, CODEOWNERS |
+| `spec/` | Mathematics, formats, incremental solving |
+| `backlog/` | Machine-readable backlog |
+
+Further reading: [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md),
+[STATUS.md](STATUS.md), [spec/power-flow.md](spec/power-flow.md),
+[spec/formats.md](spec/formats.md), [COMPLIANCE.md](COMPLIANCE.md).
+
+## Principles
+
+1. **Scientific correctness over feature count.** Every numerical capability is
+   validated against an independent reference before it is advertised.
+2. **Open formats and interoperability over lock-in.** MATPOWER and pandapower
+   are partners, not competitors; data goes in and out in documented formats.
+3. **Reproducibility over opaque results.** Every result from the JSON API
+   carries a `reproducibility` record: engine version, method, effective solver
+   options and an `fnv1a64` hash of the input network.
+4. **Good UX over exposing internals.** The UI works with documented JSON
+   documents, never with solver internals.
+5. **Modular architecture over one enormous application.** Crates and platform
+   modules have narrow responsibilities and stable interfaces.
+
+Coding agents are replaceable contributors, not part of the architecture. The
+documentation ([AGENTS.md](AGENTS.md), [STATUS.md](STATUS.md),
+[backlog/backlog.json](backlog/backlog.json)) is written so that any developer
+or agent can continue the work without conversation history.
+
+## Known limitations
+
+- Generator reactive-power limits are checked and reported, not enforced (no PV→PQ switching).
+- No distributed slack, no tap-changer or phase-shifter control, no HVDC.
+- LU fill-in grows quickly on large 2-D synthetic meshes: the 30 000-bus
+  synthetic grid takes about 0.83 s end to end with a peak heap of about
+  281 MB on the baseline machine (see [benchmarks/README.md](benchmarks/README.md)).
+- pandapower disagrees with PYPOWER on six corpus cases by up to 0.21 pu in
+  voltage magnitude; the cause is under investigation. OpenFlux agrees with PYPOWER.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md) and
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Security issues: [SECURITY.md](SECURITY.md).
+
+## Licence
+
+The software is licensed under the [Apache License 2.0](LICENSE); see also
+[NOTICE](NOTICE).
+
+Data keeps its own licence. The PGLib-OPF cases in `validation/cases/pglib/`
+are CC BY 4.0. Data fetched at runtime (Energy-Charts, SMARD, ENTSO-E,
+Open-Meteo) is subject to its providers' terms; the web app withholds data that
+may not be redistributed unless it runs in private data mode. The registry of
+sources and licences is [`web/src/platform/registry.ts`](web/src/platform/registry.ts)
+and is shown on the Data sources & licences page. None of this documentation
+is legal advice.
