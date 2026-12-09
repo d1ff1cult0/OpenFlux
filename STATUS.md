@@ -55,9 +55,6 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
 
 - Branch protection and GitHub private vulnerability reporting are not
   confirmed as enabled. Backlog: `branch-protection`.
-- The OpenFlux-authored cases still carry "MIT OR Apache-2.0" in their header
-  comment; changing it invalidates their references (SHA-256), so it must be
-  done together with oracle regeneration. Backlog: `regenerate-of-references`.
 - CLI JSON output lacks the reproducibility record. Backlog: `cli-reproducibility`.
 - Benchmark timings are sensitive to machine load: a `--quick` run on a
   heavily loaded machine (load average about 21) on 2026-12-09 showed 2–3.4×
@@ -72,6 +69,17 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   PQ-to-PV back-switching; no distributed slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+### 2026-12-09: CI web job fixed; `regenerate-of-references` recorded as done
+
+- The web job had failed on every push since the Learn section: two Learn
+  tests read `web/public/cases/`, which is generated and gitignored. The job
+  now builds the CLI and runs `npm run build:cases` before `npm test`, and
+  `content.test.ts` takes case ids from `validation/corpus.json`. Locally,
+  from an empty `public/cases/`: `npm test` 125 passed (12 files).
+- `regenerate-of-references` was already done in commit f63a69a (headers
+  Apache-2.0, references regenerated, values identical); backlog and docs
+  updated to say so.
 
 ### 2026-12-09: pandapower disagreement explained (`pandapower-disagreement`)
 

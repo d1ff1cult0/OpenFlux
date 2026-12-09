@@ -322,14 +322,14 @@
       "title": "Update licence header of OpenFlux-authored cases and regenerate their references",
       "area": "validation",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "validation/cases/openflux/*.m header says Apache-2.0",
         "references regenerated with the pinned oracle (--only of_2bus of_3bus_xfmr of_5bus_edge)",
         "openflux-validate passes with no regressions"
       ],
-      "notes": "Headers still say 'MIT OR Apache-2.0'. Editing a case changes its SHA-256 and makes the reference stale, so the edit and the regeneration must land together. Needs maintainer sign-off (protected paths)."
+      "notes": "Headers still say 'MIT OR Apache-2.0'. Editing a case changes its SHA-256 and makes the reference stale, so the edit and the regeneration must land together. Needs maintainer sign-off (protected paths). Done 2026-12-09 in commit f63a69a: headers say Apache-2.0, references regenerated with the pinned oracle (values identical), validation passes without regressions."
     },
     {
       "id": "cli-reproducibility",

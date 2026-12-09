@@ -209,8 +209,6 @@ pandapower keeps the slack.
 - `cases/pglib/`: IEEE PES PGLib-OPF v23.07, Creative Commons Attribution 4.0
   International (`cases/pglib/LICENSE.pglib-opf`). Reference
   [Babaeinejadsarookolaee et al., arXiv:1908.02788].
-- `cases/openflux/`: authored for OpenFlux, Apache-2.0 per `corpus.json`.
-  The header comments of these files still say "MIT OR Apache-2.0"; they will
-  be updated together with a regeneration of their references (backlog
-  `regenerate-of-references`).
+- `cases/openflux/`: authored for OpenFlux, Apache-2.0 (header comment and
+  `corpus.json`).
 - Reference files are derived from the cases and carry the case's licence.
