@@ -13,7 +13,8 @@
     "sync:reports": "node scripts/sync-reports.mjs",
     "build:wasm": "cd .. && docker build -f docker/wasm.Dockerfile --output type=local,dest=web/public/engine .",
     "test": "vitest run",
-    "audit:a11y": "node scripts/a11y-audit.mjs"
+    "audit:a11y": "node scripts/a11y-audit.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.1",

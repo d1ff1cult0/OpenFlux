@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { forceCenter, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from "d3-force";
 import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
+import { HANDOFF_KEY } from "@/engine/handoff";
 import { download, importMatpower, solve, type EngineLocation } from "@/engine/client";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
@@ -515,9 +517,9 @@ function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index:
 
 const clone = (n: NetworkDoc): NetworkDoc => structuredClone(n);
 
-export function GridWorkbenchView() {
+export function GridWorkbenchView({ initialCase, fromLesson, lesson }: { initialCase?: string; fromLesson?: boolean; lesson?: { href: string; title: string } } = {}) {
   const [cases, setCases] = useState<CaseInfo[]>([]);
-  const [caseId, setCaseId] = useState("pglib_case118_ieee");
+  const [caseId, setCaseId] = useState(fromLesson ? "lesson:network" : (initialCase ?? "pglib_case118_ieee"));
   const [original, setOriginal] = useState<NetworkDoc | null>(null);
   const [net, setNet] = useState<NetworkDoc | null>(null);
   const [layout, setLayout] = useState<Layout>(new Map());
@@ -553,12 +555,23 @@ export function GridWorkbenchView() {
   }, []);
 
   useEffect(() => {
-    if (!caseId.startsWith("upload:"))
-      fetch(`/cases/${caseId}.json`)
-        .then((r) => r.json())
+    if (caseId === "lesson:network") {
+      // A network handed over by a lesson's interactive power flow, kept for this tab only.
+      Promise.resolve()
+        .then(() => JSON.parse(sessionStorage.getItem(HANDOFF_KEY) ?? "null") as NetworkDoc | null)
+        .then((doc) => {
+          if (doc?.format !== "openflux.network") throw new Error("no network was handed over");
+          loadNetwork(doc);
+        })
+        .catch(() => setCaseId(initialCase ?? "pglib_case118_ieee"));
+      return;
+    }
+    if (!caseId.includes(":"))
+      fetch(`/cases/${encodeURIComponent(caseId)}.json`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`no case named ${caseId} in the library`))))
         .then(loadNetwork)
         .catch((e) => setError(`case ${caseId}: ${e.message}`));
-  }, [caseId, loadNetwork]);
+  }, [caseId, loadNetwork, initialCase]);
 
   /** Effective network = edited network with load scaling applied. */
   const effective = useMemo(() => {
@@ -658,11 +671,17 @@ export function GridWorkbenchView() {
 
   return (
     <div className="workbench-page">
+      {lesson && (
+        <p className="lesson-return">
+          Opened from the lesson <Link href={lesson.href}>{lesson.title}</Link>. Changes here stay in the workbench.
+        </p>
+      )}
       <div className="toolbar" style={{ borderTop: 0, gap: 12 }}>
         <div className="tool-group">
           <label htmlFor="case">Network</label>
           <select id="case" value={caseId} onChange={(e) => setCaseId(e.target.value)} style={{ maxWidth: 250 }}>
             {caseId.startsWith("upload:") && <option value={caseId}>{caseId.slice(7)} (imported)</option>}
+            {caseId === "lesson:network" && <option value={caseId}>{net?.name ?? "Network from a lesson"}</option>}
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.description ?? c.name} · {c.buses} buses
