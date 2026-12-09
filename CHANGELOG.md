@@ -33,9 +33,17 @@ Content of the first release, 0.1.0.
 - `npm run audit:a11y` covers the Learn pages; `npm run screenshots`.
 - Public API `/api/v1` with documentation at `/engineer/api` and an OpenAPI
   3.1 description: day-ahead prices, generation and cross-border flows from
-  the month archive (open licences only, HTTP 451 otherwise; licence,
-  attribution and changes in every response), the case library and power
-  flow on the engine; per-client rate limits with privacy-preserving keys.
+  the month archive, hourly weather from Open-Meteo for seven capitals (open
+  licences only, HTTP 451 otherwise; licence, attribution and changes in
+  every response), the case library and power flow on the engine;
+  per-client rate limits with privacy-preserving keys.
+
+### Changed
+
+- Weather is fetched as one fixed window per location (92 days back, 7
+  ahead) and cached under one key per location, refreshed hourly; before,
+  each requested range and hour made its own cache entry, which was never
+  removed. Old entries are deleted when the cache opens.
 - Every chart has a folded data table with CSV download as its text
   alternative.
 

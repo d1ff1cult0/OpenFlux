@@ -83,9 +83,11 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   `/engineer/api`. Only open data (HTTP 451 otherwise, in every data mode);
   licence, attribution and changes in each response; one zone or country and
   93 days per request; rate limits 60/min (data) and 10/min (power flow) per
-  client, keyed by a salted in-memory hash of the address. Weather and
-  ENTSO-E data deliberately not offered (Open-Meteo terms, ENTSO-E licence);
-  reasons in COMPLIANCE.md. Privacy notice updated.
+  client, keyed by a salted in-memory hash of the address. ENTSO-E data
+  not offered (licence). Weather added afterwards at the
+  maintainer's decision: `/api/v1/weather` for seven capitals, 70 days back
+  and 6 ahead, attribution with link to open-meteo.com, at most 168 upstream
+  calls a day; reasons in COMPLIANCE.md. Privacy notice updated.
 - Terms checked on 2026-12-09: Energy-Charts API description (CC BY 4.0
   unless stated otherwise, attribution to Energy-Charts.info, 2 requests per
   minute per endpoint, cache on the client side); Open-Meteo terms and

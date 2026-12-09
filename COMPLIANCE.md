@@ -114,9 +114,19 @@ Checked against the providers' terms on 2026-12-09:
   (as the provider asks), `licence.url`, `licence.changes` (what OpenFlux did
   to the values: alignment to a UTC grid, averaging of finer intervals, GW to
   MW) and a notice that the provider does not endorse OpenFlux.
-- **Open-Meteo** data is CC BY 4.0 and its free API is for non-commercial
-  use with call limits per IP; the terms do not address re-serving. The API
-  therefore does not offer weather data; users can call Open-Meteo directly.
+- **Open-Meteo** data is CC BY 4.0 ("You are free to share: copy and
+  redistribute the material in any medium or format"); the terms of the free
+  API do not address re-serving, and the maintainer decided on 2026-12-09
+  that the API may pass the data on. What the terms do require is met:
+  credit to Open-Meteo.com with a link (`licence.attribution` and
+  `licence.attribution_url: https://open-meteo.com/` in every weather
+  response, and on the documentation page), changes indicated, no implied
+  endorsement, and non-commercial use of the free tier (the deployment has no
+  advertising or subscriptions). Upstream calls stay far below the free-tier
+  limits (600 a minute, 5 000 an hour, 10 000 a day): seven fixed locations,
+  one fixed 99-day window each, refreshed at most once an hour, so at most
+  168 calls a day whatever the API traffic. A commercial deployment needs an
+  Open-Meteo subscription (`OPEN_METEO_API_KEY`).
 - **ENTSO-E** day-ahead prices (and any other restricted dataset) are never
   served by the API, whatever `OPENFLUX_DATA_MODE` says: the API always
   applies the public rules.

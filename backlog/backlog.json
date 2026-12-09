@@ -727,7 +727,7 @@
         "OpenAPI description and a documentation page",
         "privacy notice updated"
       ],
-      "notes": "2026-12-09: /api/v1 (prices/day-ahead, generation, flows, cases, cases/{id}, powerflow, openapi.json), docs at /engineer/api. Terms checked: Energy-Charts API description (CC BY 4.0 unless stated, attribution Energy-Charts.info, 2 req/min per endpoint, cache), Open-Meteo terms (not re-served). 8 unit tests; checked against a running server and engine."
+      "notes": "2026-12-09: /api/v1 (prices/day-ahead, generation, flows, cases, cases/{id}, powerflow, openapi.json), docs at /engineer/api. Terms checked: Energy-Charts API description (CC BY 4.0 unless stated, attribution Energy-Charts.info, 2 req/min per endpoint, cache), Open-Meteo terms (not re-served). 8 unit tests; checked against a running server and engine. Weather (Open-Meteo) added on the maintainer's decision: /api/v1/weather, seven fixed locations, one cached window per location refreshed hourly."
     }
   ]
 }
