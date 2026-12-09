@@ -63,6 +63,14 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm run typecheck
+      # public/cases/ is generated (gitignored) by the CLI; the Learn tests
+      # check lesson networks against the engine's own conversion.
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the CLI and the case library
+        run: |
+          cargo build --release --locked -p openflux-cli
+          npm run build:cases
       - run: npm test --if-present
       - run: npm run build
         env:

@@ -15,7 +15,10 @@ import { assetPath, listCourses, loadChapter, openDir, subjects } from "./store"
 /** U+2014, built from its code point so this file does not contain the character itself. */
 const EM_DASH = String.fromCodePoint(0x2014);
 
-const CASES = new Set(fs.readdirSync(path.join(__dirname, "../../public/cases")).map((f) => f.replace(/\.json$/, "")));
+/** Case ids of the library: `npm run build:cases` writes one network per validation corpus case. */
+const CASES = new Set(
+  (JSON.parse(fs.readFileSync(path.join(__dirname, "../../../validation/corpus.json"), "utf8")) as { cases: { id: string }[] }).cases.map((c) => c.id),
+);
 const ROUTES = ["/learn", "/explore", "/explore/overview", "/explore/markets", "/engineer", "/engineer/grid", "/engineer/lab", "/engineer/forecasting", "/trust", "/trust/validation", "/trust/sources", "/about"];
 
 function walk(blocks: Block[], onBlock: (b: Block) => void, onInline: (i: Inline) => void) {
