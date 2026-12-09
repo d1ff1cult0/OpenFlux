@@ -11,6 +11,11 @@
 //! reference did not converge are reported but not scored: agreement on
 //! non-convergence is not evidence of correctness.
 //!
+//! Formulations: `ac` and `dc` for every case, and `ac-qlim` (AC with
+//! generator reactive limits enforced) for every case that has a reference
+//! in the `references/qlim/` set, found by the file name of its main
+//! reference.
+//!
 //! The validation score is `100 × passed / scored`. It is deliberately simple
 //! so that it cannot be improved by anything other than fixing real
 //! discrepancies (or by adding cases that pass).
@@ -114,6 +119,25 @@ pub struct Reference {
     pub cross_check: serde_json::Value,
 }
 
+/// A reference file of the `references/qlim/` set: the AC solution with
+/// generator reactive limits enforced (MATPOWER `ENFORCE_Q_LIMS = 1`).
+#[derive(Deserialize, Debug, Clone)]
+pub struct QLimitReference {
+    /// SHA-256 of the case file the reference was computed from.
+    pub case_sha256: String,
+    /// Oracle description (name, version, options).
+    pub oracle: serde_json::Value,
+    /// AC solution with limits enforced.
+    pub ac: RefSolution,
+}
+
+/// Path of the reactive-limit reference that belongs to a main reference
+/// path: `references/x.json` gives `references/qlim/x.json`.
+pub fn q_limit_reference_path(reference: &Path) -> Option<PathBuf> {
+    let name = reference.file_name()?;
+    Some(reference.parent()?.join("qlim").join(name))
+}
+
 /// One formulation's reference solution.
 #[derive(Deserialize, Debug, Clone)]
 pub struct RefSolution {
@@ -207,7 +231,7 @@ impl Status {
 pub struct CheckResult {
     /// Case id.
     pub case: String,
-    /// `"ac"` or `"dc"`.
+    /// `"ac"`, `"dc"` or `"ac-qlim"`.
     pub formulation: String,
     /// Outcome.
     pub status: Status,
@@ -409,8 +433,15 @@ pub fn run_case(
     corpus: &Corpus,
     entry: &CaseEntry,
 ) -> (Option<CaseInfo>, Vec<CheckResult>) {
+    let ref_path: PathBuf = root.join(&entry.reference);
+    let qlim_path = q_limit_reference_path(&ref_path).filter(|p| p.exists());
+    let formulations: Vec<&str> = if qlim_path.is_some() {
+        vec!["ac", "dc", "ac-qlim"]
+    } else {
+        vec!["ac", "dc"]
+    };
     let harness_error = |msg: String| {
-        ["ac", "dc"]
+        formulations
             .iter()
             .map(|f| CheckResult {
                 case: entry.id.clone(),
@@ -425,7 +456,6 @@ pub fn run_case(
             .collect::<Vec<_>>()
     };
     let case_path: PathBuf = root.join(&entry.path);
-    let ref_path: PathBuf = root.join(&entry.reference);
     let reference: Reference = match std::fs::read_to_string(&ref_path)
         .map_err(|e| e.to_string())
         .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
@@ -438,8 +468,25 @@ pub fn run_case(
             );
         }
     };
+    let qlim_reference: Option<QLimitReference> = match &qlim_path {
+        None => None,
+        Some(p) => match std::fs::read_to_string(p)
+            .map_err(|e| e.to_string())
+            .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
+        {
+            Ok(r) => Some(r),
+            Err(e) => {
+                return (
+                    None,
+                    harness_error(format!("cannot read reference {}: {e}", p.display())),
+                );
+            }
+        },
+    };
     match sha256_file(&case_path) {
-        Ok(h) if h == reference.case_sha256 => {}
+        Ok(h)
+            if h == reference.case_sha256
+                && qlim_reference.as_ref().is_none_or(|q| q.case_sha256 == h) => {}
         Ok(_) => {
             return (
                 None,
@@ -472,15 +519,27 @@ pub fn run_case(
         tolerance_pu: corpus.solver_options.tolerance_pu,
         max_iterations: corpus.solver_options.max_iterations,
         initialization: Initialization::CaseData,
+        enforce_q_limits: false,
     };
+    let qlim_options = AcOptions {
+        enforce_q_limits: true,
+        ..options
+    };
+    let mut runs = vec![
+        ("ac", &reference.ac, Some(&options)),
+        ("dc", &reference.dc, None),
+    ];
+    if let Some(q) = &qlim_reference {
+        runs.push(("ac-qlim", &q.ac, Some(&qlim_options)));
+    }
     let mut checks = Vec::new();
-    for (name, r, is_ac) in [("ac", &reference.ac, true), ("dc", &reference.dc, false)] {
+    for (name, r, ac_options) in runs {
+        let is_ac = ac_options.is_some();
         alloc::reset_peak();
         let t = Instant::now();
-        let result = if is_ac {
-            solve_ac(&net, &options)
-        } else {
-            solve_dc(&net)
+        let result = match ac_options {
+            Some(o) => solve_ac(&net, o),
+            None => solve_dc(&net),
         };
         let solve_seconds = t.elapsed().as_secs_f64();
         let peak_heap_bytes = alloc::peak_bytes();

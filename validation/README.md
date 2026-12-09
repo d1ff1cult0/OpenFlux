@@ -11,6 +11,7 @@ directory holds its inputs.
 | `cases/pglib/` | 23 cases from PGLib-OPF v23.07 (commit `dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3`), 3 to 2383 buses |
 | `oracle/` | `generate_references.py` and pinned `requirements.txt` |
 | `references/` | One `openflux.reference/v0` file per case. **Protected: generated only.** |
+| `references/qlim/` | One `openflux.reference-qlim/v0` file per case: AC with generator reactive limits enforced. **Protected: generated only.** |
 | `baseline.json` | Committed check statuses for regression detection |
 | `reports/` | Generated reports (gitignored) |
 
@@ -41,6 +42,20 @@ least one scored check fails; 5 regression against the baseline.
   `enforce_q_lims=False`). Informational only: the conversion to pandapower's
   element model can itself introduce differences, so it never decides a pass.
 
+- **Reactive limits (`ac-qlim`).** References with generator reactive limits
+  enforced (MATPOWER `ENFORCE_Q_LIMS = 1`). PYPOWER 5.1.21's own
+  `ENFORCE_Q_LIMS` fails with an `IndexError` as soon as a limit is violated
+  (`runpf.py` line 212: float bus indices and an operator-precedence error in
+  the test for remaining PV and slack generators), so `run_pypower_qlim` in
+  the oracle runs MATPOWER's outer loop itself, line for line, around
+  PYPOWER's unmodified `bustypes`, `makeYbus`, `makeSbus`, `newtonpf` and
+  `pfsoln`. Each pass restarts Newton from the case-data voltages, as
+  MATPOWER does; OpenFlux warm-starts from the previous pass, so agreement
+  also shows that the result does not depend on the starting point. The
+  cross-check is pandapower with `enforce_q_lims=True`; pandapower never
+  moves the slack and assigns reactive power to generators at one bus
+  differently, so it differs wherever MATPOWER switches the slack bus.
+
 All versions are pinned in `oracle/requirements.txt` (with numpy 2.4.6, scipy
 1.18.1, pandas 2.3.3). References were generated with Python 3.12.11; the
 versions are recorded in every reference file.
@@ -52,7 +67,12 @@ python3 -m venv .venv-oracle
 .venv-oracle/bin/pip install -r validation/oracle/requirements.txt
 .venv-oracle/bin/python -I validation/oracle/generate_references.py               # all cases
 .venv-oracle/bin/python -I validation/oracle/generate_references.py --only of_2bus # selected ids
+.venv-oracle/bin/python -I validation/oracle/generate_references.py --set qlim     # only references/qlim/
 ```
+
+The harness adds an `ac-qlim` check for every case that has a file in
+`references/qlim/` (same name as its main reference), solved with
+`enforce_q_limits` and compared with the AC tolerances.
 
 Each reference stores the SHA-256 of its case file. If a case file changes
 (even a comment), the harness reports `harness_error: stale reference` until
@@ -116,15 +136,23 @@ disappeared, or a lower score.
 
 ## Current results (2026-12-09)
 
-Score 100.0 % (45/45 scored). AC: 26 checks, 19 scored and passed, 7
+Score 100.0 % (61/61 scored). AC: 26 checks, 19 scored and passed, 7
 `both_nonconvergent` (pglib case3_lmbd, case39_epri, case162_ieee_dtc,
 case179_goc, case240_pserc, case300_ieee, case500_goc). PGLib-OPF cases are
 OPF benchmarks, so their stored set points need not give a power flow that
 Newton's method solves from case data; this has not been analysed per case.
-DC: 26/26.
+DC: 26/26. AC with reactive limits enforced (`ac-qlim`): 26 checks, 16 scored
+and passed, 10 `both_nonconvergent`: the seven above, plus case73_ieee_rts
+and case2383wp_k (a later Newton pass fails in both) and case30_as (both
+report that every remaining PV and slack generator violates a limit). 10 of
+the 16 scored cases hold at least one generator (up to 135 in
+case1354_pegase); the slack moves in case14_ieee, case30_ieee and
+case89_pegase.
 
 Largest AC errors: Pg 1.6e-9 MW, Qg/Qf/Qt about 1.1e-9 MVAr, Pf/Pt 4.4e-10 MW,
-Va 4.0e-11 degrees, Vm 1.2e-13 pu. Largest DC errors: Pg 8.2e-10 MW,
+Va 4.0e-11 degrees, Vm 1.2e-13 pu. Largest `ac-qlim` errors (all in
+case57_ieee): Qg 2.8e-8 MVAr, Qf/Qt 1.5e-8 MVAr, Pg 1.4e-8 MW, Pf/Pt 1.0e-8
+MW, Va 7.9e-9 degrees, Vm 1.3e-10 pu. Largest DC errors: Pg 8.2e-10 MW,
 Pf 8.1e-10 MW, Va 5.7e-11 degrees.
 
 **pandapower cross-check.** pandapower agrees with PYPOWER to better than

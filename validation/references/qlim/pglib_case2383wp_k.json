@@ -1,0 +1,39 @@
+{
+ "schema": "openflux.reference-qlim/v0",
+ "case_id": "pglib_case2383wp_k",
+ "case_path": "cases/pglib/pglib_opf_case2383wp_k.m",
+ "case_sha256": "b3721a381ed2dc29616ed7318a07b0ebd3d5914205f222aa8c6a05c99f9ff70e",
+ "base_mva": 100.0,
+ "oracle": {
+  "name": "PYPOWER",
+  "version": "5.1.21",
+  "numpy": "2.4.6",
+  "python": "3.12.11",
+  "options": {
+   "pf_tol_pu": 1e-10,
+   "pf_max_it": 30,
+   "enforce_q_lims": 1,
+   "q_violation_mvar": 5e-06,
+   "algorithm": "newton-raphson (polar, full Jacobian); MATPOWER runpf reactive-limit loop around PYPOWER newtonpf and pfsoln (run_pypower_qlim in generate_references.py)"
+  }
+ },
+ "conventions": {
+  "bus_order": "case file row order",
+  "branch_order": "case file row order; out-of-service branches report zero flow",
+  "pg_mw/qg_mvar": "sum over in-service generators at the bus",
+  "va_deg": "original slack bus keeps its angle when the slack moved"
+ },
+ "ac": {
+  "converged": false,
+  "oracle_runtime_s": 0.3795227080117911,
+  "passes": 3,
+  "reason": "Newton pass 3 did not converge"
+ },
+ "cross_check": {
+  "oracle": "pandapower",
+  "version": "3.5.6",
+  "enforce_q_lims": true,
+  "converged": false,
+  "error": "LoadflowNotConverged: Power Flow nr did not converge after 30 iterations!"
+ }
+}
