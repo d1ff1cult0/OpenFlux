@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Chart } from "@/components/Chart";
+import { Chart, withTable } from "@/components/Chart";
+import { timeLabel } from "@/components/chartTable";
 import { DataTable, fmt, type Column } from "@/components/DataTable";
 import { Figure, Placeholder, SourceLine, StatusTag, WithheldNotice } from "@/components/Figure";
 import { PageHead } from "@/components/Shell";
@@ -227,7 +228,11 @@ function fanOption(d: BacktestResponse, model: string) {
   const xy = (vals: (number | null)[]) => vals.map((v, i) => [t[i], v]);
   const band = { type: "line", symbol: "none", lineStyle: { opacity: 0 }, stackStrategy: "all", silent: true, tooltip: { show: false } };
   const n = (v: number | null) => (v === null ? "–" : `${fmt(v, 1)} ${d.unit}`);
-  return {
+  const table = {
+    columns: ["Time (Europe/Brussels)", `Actual (${d.unit})`, `${label} point`, "10 %", "25 %", "75 %", "90 %"],
+    rows: t.map((x, i) => [timeLabel(x), actual[i], point[i], q10[i], q25[i], q75[i], q90[i]]),
+  };
+  return withTable({
     grid: { left: 60, right: 16, top: 36, bottom: 58 },
     legend: { top: 0, left: 0, data: ["Actual", `${label} point`, "25–75 %", "10–90 %"] },
     tooltip: {
@@ -271,7 +276,7 @@ function fanOption(d: BacktestResponse, model: string) {
         },
       },
     ],
-  };
+  }, table);
 }
 
 function coverageOption(d: BacktestResponse, mode: "intervals" | "quantiles") {

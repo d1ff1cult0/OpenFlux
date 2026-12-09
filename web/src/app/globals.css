@@ -901,6 +901,50 @@ table.data td {
 table.data td.r {
   font-variant-numeric: tabular-nums;
 }
+/* Folded data table under a chart: its text alternative. */
+.chart-data {
+  margin-top: 6px;
+  font-size: var(--fs-sm);
+}
+.chart-data > summary {
+  cursor: pointer;
+  color: var(--text-2);
+  padding: 4px 0;
+  width: max-content;
+}
+.chart-data-scroll {
+  overflow: auto;
+  max-height: 360px;
+  max-width: 100%;
+  margin-top: 4px;
+}
+.chart-data caption {
+  text-align: left;
+  color: var(--text-2);
+  padding: 0 0 6px;
+}
+.chart-data tbody th {
+  position: static;
+  font-weight: 400;
+  color: var(--ink);
+  border-bottom: 1px solid #e8ecf0;
+  padding: 5px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-data-foot {
+  color: var(--text-2);
+  margin: 6px 0 0;
+}
+button.linklike {
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
 table.data tr:hover td {
   background: #f6f8f9;
 }

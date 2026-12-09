@@ -178,6 +178,14 @@ Audit of 2026-12-09:
   Result: 0 violations. The reader's table of contents marks the section in
   view with `aria-current="location"`; the chapter drawer on phones is a
   modal `<dialog>`; progress and bookmarks are kept in the browser only.
+- **Charts** (2026-12-09). Every chart has a text alternative: a folded
+  "Data table" under it with the plotted values (caption, column and row
+  headers, CSV download), derived from the chart's own data so the two
+  cannot drift apart. Charts that draw derived series (quantile bands,
+  min-max bands, duration curves) supply their own table of the underlying
+  values; the price map, N-1 and load-scaling charts already sit next to an
+  equivalent table. The audit checks the pages with all tables open:
+  0 violations.
 - **Touch targets.** At 390 px on a touch device every control outside
   running text is at least 24 by 24 px (WCAG 2.2 2.5.8); hover-only heading
   anchors are hidden on touch screens. No page scrolls horizontally at 375,
@@ -207,11 +215,6 @@ navigation, ARIA labels on charts, `prefers-reduced-motion`, text status
 labels next to colour.
 
 Open:
-- Not every chart has a table alternative yet. Tables exist for the price
-  map, generation shares, market statistics, validation, benchmarks, N-1 and
-  load-scaling results; the price, duration-curve, heatmap, Sankey,
-  cross-border-flow, carbon-intensity and forecast charts still need one
-  (planned as a generic "data table" view in the chart component).
 - The walkthrough is scripted, not done by a person with a screen reader; a
   manual screen-reader check (VoiceOver, NVDA) is still to do.
 - No accessibility statement page yet.

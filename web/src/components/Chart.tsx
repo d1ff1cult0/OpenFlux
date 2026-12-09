@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { chartTable, formatCell, tableCsv, tableElsewhere, withTable, type ChartTable } from "./chartTable";
 import * as echarts from "echarts/core";
 import { BarChart, HeatmapChart, LineChart, MapChart, SankeyChart, ScatterChart } from "echarts/charts";
 import {
@@ -91,9 +92,79 @@ export interface ChartProps {
   ariaLabel: string;
   onEvent?: Record<string, (params: unknown) => void>;
   className?: string;
+  /**
+   * Text alternative shown under the chart as a folded data table. Default:
+   * derived from the option, or the table attached with withTable(). False
+   * when an equivalent table is already next to the chart.
+   */
+  table?: ChartTable | false;
 }
 
-export function Chart({ option, height = 300, ariaLabel, onEvent, className }: ChartProps) {
+const MAX_ROWS = 1000;
+
+function ChartData({ caption, get }: { caption: string; get: () => ChartTable | null }) {
+  const [open, setOpen] = useState(false);
+  const t = useMemo(() => (open ? get() : null), [open, get]);
+  const download = () => {
+    if (!t) return;
+    const url = URL.createObjectURL(new Blob([tableCsv(t)], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${caption.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "chart"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <details className="chart-data" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary>Data table</summary>
+      {t && t.rows.length > 0 ? (
+        <>
+          <div className="chart-data-scroll" tabIndex={0} role="region" aria-label={`Data table: ${caption}`}>
+            <table className="data">
+              <caption>{caption}</caption>
+              <thead>
+                <tr>
+                  {t.columns.map((c, i) => (
+                    <th key={i} scope="col" className={i ? "r" : undefined}>
+                      {c}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {t.rows.slice(0, MAX_ROWS).map((r, i) => (
+                  <tr key={i}>
+                    {r.map((c, j) =>
+                      j === 0 ? (
+                        <th key={j} scope="row">
+                          {formatCell(c)}
+                        </th>
+                      ) : (
+                        <td key={j} className={typeof c === "number" ? "r mono" : undefined}>
+                          {formatCell(c)}
+                        </td>
+                      ),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="chart-data-foot">
+            {t.rows.length > MAX_ROWS ? `First ${MAX_ROWS} of ${t.rows.length} rows. ` : `${t.rows.length} rows. `}
+            <button type="button" className="linklike" onClick={download}>
+              Download CSV
+            </button>
+          </p>
+        </>
+      ) : (
+        open && <p className="chart-data-foot">No data to tabulate.</p>
+      )}
+    </details>
+  );
+}
+
+export function Chart({ option, height = 300, ariaLabel, onEvent, className, table }: ChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
 
@@ -123,7 +194,15 @@ export function Chart({ option, height = 300, ariaLabel, onEvent, className }: C
     };
   }, [onEvent]);
 
-  return <div ref={ref} className={className} style={{ width: "100%", height }} role="img" aria-label={ariaLabel} />;
+  const getTable = useMemo(() => (table === false || tableElsewhere(option) ? null : () => table || chartTable(option as Record<string, unknown>)), [option, table]);
+  const chartEl = <div ref={ref} className={className} style={{ width: "100%", height }} role="img" aria-label={ariaLabel} />;
+  if (!getTable) return chartEl;
+  return (
+    <>
+      {chartEl}
+      <ChartData caption={ariaLabel} get={getTable} />
+    </>
+  );
 }
 
-export { echarts };
+export { echarts, withTable };

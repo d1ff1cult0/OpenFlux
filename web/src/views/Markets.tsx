@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Chart } from "@/components/Chart";
+import { Chart, withTable } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
 import { RangeControl, lastDays, type DayRange } from "@/components/RangeControl";
@@ -80,14 +80,14 @@ export function MarketsView() {
   );
 
   const durationOption = useMemo(
-    () => ({
+    () => withTable({
       grid: { left: 56, right: 16, top: 36, bottom: 40 },
       legend: { top: 0, left: 0 },
       tooltip: { trigger: "axis", valueFormatter: (v: number) => `${fmt(v, 1)} EUR/MWh` },
       xAxis: { type: "value", name: "share of time (%)", nameLocation: "middle", nameGap: 26, min: 0, max: 100 },
       yAxis: { type: "value", name: "EUR/MWh", nameLocation: "end", nameGap: 8, nameTextStyle: { align: "left" } },
       series: frames.map(([z, f]) => ({ name: z, type: "line", color: color(z), data: durationCurve(f.series[0].values) })),
-    }),
+    }, durationTable(frames.map(([z, f]) => [z, f.series[0].values]))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [frames],
   );
@@ -121,7 +121,8 @@ export function MarketsView() {
   const dailyOption = useMemo(() => {
     if (!focusFrame) return null;
     const d = dailyAggregates(focusFrame.timestamps, focusFrame.series[0].values, TZ);
-    return {
+    const table = { columns: ["Day", "Mean (EUR/MWh)", "Min", "Max"], rows: d.map((x) => [x.day, x.mean, x.min, x.max]) };
+    return withTable({
       grid: { left: 56, right: 16, top: 40, bottom: 30 },
       tooltip: { trigger: "axis", valueFormatter: (v: number) => `${fmt(v, 1)} EUR/MWh` },
       legend: { top: 0, left: 0, data: ["daily mean", "daily range"] },
@@ -132,7 +133,7 @@ export function MarketsView() {
         { name: "daily range", type: "line", stack: "band", data: d.map((x) => x.max - x.min), lineStyle: { opacity: 0 }, areaStyle: { color: "rgba(13,94,166,0.14)" }, symbol: "none", tooltip: { show: false } },
         { name: "daily mean", type: "line", data: d.map((x) => x.mean), color: "#0d5ea6", symbol: "none" },
       ],
-    };
+    }, table);
   }, [focusFrame]);
 
   const stats = frames.map(([z, f]) => {
@@ -237,4 +238,14 @@ export function MarketsView() {
       </div>
     </>
   );
+}
+
+/** Price level per zone that is exceeded during 0, 5, ..., 100 % of the time: the duration curves as a table. */
+function durationTable(zones: [string, (number | null)[]][]) {
+  const sorted = zones.map(([, v]) => v.filter((x): x is number => x !== null && Number.isFinite(x)).sort((a, b) => b - a));
+  const shares = Array.from({ length: 21 }, (_, i) => i * 5);
+  return {
+    columns: ["Share of time (%)", ...zones.map(([z]) => `${z} (EUR/MWh)`)],
+    rows: shares.map((p) => [p, ...sorted.map((v) => (v.length ? v[Math.min(v.length - 1, Math.floor((p / 100) * v.length))] : null))]),
+  };
 }

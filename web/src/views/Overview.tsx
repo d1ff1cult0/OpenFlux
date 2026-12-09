@@ -193,7 +193,7 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
       })()}
       <div className="grid" style={{ gridTemplateColumns: "minmax(0,1fr) 230px", gap: 12 }}>
         {ready ? (
-          <Chart option={option} height={430} ariaLabel="Choropleth map of day-ahead electricity prices by bidding zone" onEvent={onEvent} />
+          <Chart option={option} height={430} ariaLabel="Choropleth map of day-ahead electricity prices by bidding zone" onEvent={onEvent} table={false} />
         ) : (
           <Placeholder>Loading map…</Placeholder>
         )}

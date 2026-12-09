@@ -363,7 +363,7 @@ export function SimulationLabView() {
                 ) : (
                   <Placeholder>Choose a network and run the experiment. The IEEE 118-bus case takes about a second.</Placeholder>
                 )}
-                {n1Option && <Chart option={n1Option} height={460} ariaLabel="Worst contingencies ranked by maximum branch loading" />}
+                {n1Option && <Chart option={n1Option} height={460} ariaLabel="Worst contingencies ranked by maximum branch loading" table={false} />}
               </Figure>
               <Figure title="Contingency results" sub="sorted by severity">
                 {n1 ? (
@@ -406,7 +406,7 @@ export function SimulationLabView() {
                   <div className="reading"><span className="k">Lowest voltage</span><span className="v">{lastOk.vmMin?.toFixed(3)}<small>pu at bus {lastOk.vmMinBus}</small></span></div>
                 </div>
               )}
-              {sweepOption ? <Chart option={sweepOption} height={380} ariaLabel="Minimum voltage and losses versus total load" /> : <Placeholder>Run the experiment to trace the curve.</Placeholder>}
+              {sweepOption ? <Chart option={sweepOption} height={380} ariaLabel="Minimum voltage and losses versus total load" table={false} /> : <Placeholder>Run the experiment to trace the curve.</Placeholder>}
             </Figure>
             <Figure title="Sweep steps">
               {sweep ? (

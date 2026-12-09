@@ -284,7 +284,7 @@
         "colour contrast verified for status colours",
         "findings and status recorded in COMPLIANCE.md"
       ],
-      "notes": "2026-12-09: axe audit (npm run audit:a11y) at 0 violations on all pages and interactive states; status colours measured; scripted keyboard-only walkthrough of Grid workbench and Simulation lab passes (20 steps); findings in COMPLIANCE.md. Remaining: table alternatives for the price, duration, heatmap, Sankey, flow, carbon-intensity and forecast charts (generic data-table view in Chart); manual screen-reader check. 2026-12-09 (Learn): audit extended to /learn and the open course (A11Y_EXTRA for private courses); quiz radios named, wide equations keyboard-reachable; 0 violations on all pages."
+      "notes": "2026-12-09: axe audit (npm run audit:a11y) at 0 violations on all pages and interactive states; status colours measured; scripted keyboard-only walkthrough of Grid workbench and Simulation lab passes (20 steps); findings in COMPLIANCE.md. Remaining: table alternatives for the price, duration, heatmap, Sankey, flow, carbon-intensity and forecast charts (generic data-table view in Chart); manual screen-reader check. 2026-12-09 (Learn): audit extended to /learn and the open course (A11Y_EXTRA for private courses); quiz radios named, wide equations keyboard-reachable; 0 violations on all pages. 2026-12-09 (charts): every chart has a folded data table (generic extraction in components/chartTable.ts, explicit tables for bands and duration curves), audited open: 0 violations. Remaining: manual screen-reader check (VoiceOver, NVDA), which needs a person."
     },
     {
       "id": "q-limit-enforcement",

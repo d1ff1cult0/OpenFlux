@@ -33,7 +33,19 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const FAILING = new Set(["serious", "critical"]);
 
 /** Interactive states audited after the page itself: [label, action]. */
+/** Opens every folded chart data table once the charts have rendered. */
+const openChartTables = async (p) => {
+  await p.waitForSelector("details.chart-data", { timeout: 60_000 });
+  await p.waitForTimeout(1500);
+  for (const s of await p.locator("details.chart-data > summary").all()) await s.click();
+  await p.waitForTimeout(500);
+};
+
 const STATES = {
+  "/explore/overview": [["chart data tables open", openChartTables]],
+  "/explore/markets": [["chart data tables open", openChartTables]],
+  "/engineer/forecasting": [["chart data tables open", openChartTables]],
+  "/trust/validation": [["chart data tables open", openChartTables]],
   "/engineer/grid": [
     ["IEEE 14 solved, Buses tab", async (p) => {
       await p.selectOption("#case", "pglib_case14_ieee");
