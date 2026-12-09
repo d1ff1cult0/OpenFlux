@@ -174,6 +174,23 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
       }
     >
       {latest.error && <div className="notice bad">Price data unavailable: {latest.error}</div>}
+      {(() => {
+        const withDay = zones.filter((z) => z.day);
+        if (withDay.length < 2) return null;
+        const hi = withDay.reduce((a, b) => (b.day!.mean > a.day!.mean ? b : a));
+        const lo = withDay.reduce((a, b) => (b.day!.mean < a.day!.mean ? b : a));
+        const neg = withDay.filter((z) => z.day!.min < 0);
+        const wide = withDay.reduce((a, b) => (b.day!.max - b.day!.min > a.day!.max - a.day!.min ? b : a));
+        return (
+          <div className="readings" style={{ paddingBottom: 8 }}>
+            <div className="reading"><span className="k">Most expensive ({hi.day!.day})</span><span className="v">{hi.code} {fmt(hi.day!.mean, 0)}<small>EUR/MWh</small></span></div>
+            <div className="reading"><span className="k">Cheapest</span><span className="v">{lo.code} {fmt(lo.day!.mean, 0)}<small>EUR/MWh</small></span></div>
+            <div className="reading"><span className="k">Spread between zones</span><span className="v">{fmt(hi.day!.mean - lo.day!.mean, 0)}<small>EUR/MWh</small></span></div>
+            <div className="reading"><span className="k">Widest intraday range</span><span className="v">{wide.code} {fmt(wide.day!.max - wide.day!.min, 0)}<small>EUR/MWh</small></span></div>
+            <div className="reading"><span className="k">Zones with negative prices</span><span className="v" style={{ color: neg.length ? "var(--bad)" : undefined }}>{neg.length}<small>{neg.map((z) => z.code).join(", ")}</small></span></div>
+          </div>
+        );
+      })()}
       <div className="grid" style={{ gridTemplateColumns: "minmax(0,1fr) 230px", gap: 12 }}>
         {ready ? (
           <Chart option={option} height={430} ariaLabel="Choropleth map of day-ahead electricity prices by bidding zone" onEvent={onEvent} />
