@@ -1,0 +1,16 @@
+import { COUNTRY_CODES, DATASETS } from "@/platform/apiCatalog";
+import { ApiError, apiHandle, apiRange, dataLimiter, frameResponse, preflight } from "@/platform/publicApi";
+import { crossBorderFlows } from "@/platform/sources/energyCharts";
+
+/** GET /api/v1/flows?country=be&start=YYYY-MM-DD&end=YYYY-MM-DD */
+export async function GET(req: Request) {
+  return apiHandle(req, dataLimiter, async () => {
+    const params = new URL(req.url).searchParams;
+    const country = params.get("country") ?? "";
+    if (!COUNTRY_CODES.includes(country)) throw new ApiError(400, `country must be one of ${COUNTRY_CODES.join(", ")}`);
+    const range = apiRange(params);
+    return frameResponse(await crossBorderFlows(country, range), DATASETS.flows, { country, start: range.startDay, end: range.endDay }, range);
+  });
+}
+
+export const OPTIONS = preflight;

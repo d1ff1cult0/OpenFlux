@@ -24,6 +24,11 @@ export default async function Page() {
           To deliver pages, the web server necessarily receives your IP address and request details (GDPR art. 6(1)(f), legitimate interest in operating the website).
           OpenFlux itself does not write IP addresses to its logs. A reverse proxy or hosting provider in front of a deployment may keep access logs; their retention is set by the operator.
         </p>
+        <p>
+          The <a href="/engineer/api">API</a> limits how often one client may call it. For that it keeps a hash of the IP address, salted with a random value that changes
+          whenever the server restarts and is never stored, in memory for at most ten minutes after the last request (GDPR art. 6(1)(f), protecting the service and the
+          data providers from overload). Networks sent to the power-flow endpoint are solved in memory and not stored.
+        </p>
         <h2>Controller and contact</h2>
         {op.name ? (
           <p>

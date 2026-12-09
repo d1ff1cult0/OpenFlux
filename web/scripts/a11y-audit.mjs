@@ -26,7 +26,7 @@ const require = createRequire(import.meta.url);
 const AXE_SOURCE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 
 const BASE = (process.env.A11Y_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
-const PAGES = ["/", "/learn", "/learn/power-flow-fundamentals", "/learn/power-flow-fundamentals/per-unit", "/learn/power-flow-fundamentals/three-phase", "/learn/power-flow-fundamentals/network-model", "/learn/power-flow-fundamentals/power-flow", "/explore", "/explore/overview", "/explore/markets", "/engineer", "/engineer/grid", "/engineer/lab", "/engineer/forecasting", "/trust", "/trust/validation", "/trust/sources", "/about", "/privacy", "/legal"];
+const PAGES = ["/", "/learn", "/learn/power-flow-fundamentals", "/learn/power-flow-fundamentals/per-unit", "/learn/power-flow-fundamentals/three-phase", "/learn/power-flow-fundamentals/network-model", "/learn/power-flow-fundamentals/power-flow", "/explore", "/explore/overview", "/explore/markets", "/engineer", "/engineer/grid", "/engineer/lab", "/engineer/forecasting", "/engineer/api", "/trust", "/trust/validation", "/trust/sources", "/about", "/privacy", "/legal"];
 // Extra paths for one run, e.g. a private course on a deployment that serves one: A11Y_EXTRA="/learn/x/y,/learn/x/z".
 PAGES.push(...(process.env.A11Y_EXTRA ?? "").split(",").filter(Boolean));
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];

@@ -1600,3 +1600,31 @@ table.data td.ok {
   border-bottom: 1px solid var(--rule);
   font-size: var(--fs);
 }
+
+/* API documentation */
+.api-endpoint h3 {
+  margin: 28px 0 4px;
+  font-size: var(--fs-md);
+}
+.api-endpoint h3 code {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.api-endpoint p,
+.api-endpoint li {
+  overflow-wrap: anywhere;
+}
+.api-licences dt {
+  margin-top: 12px;
+}
+.api-licences dd {
+  margin: 2px 0 0;
+}
+.api-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  padding: 12px;
+}

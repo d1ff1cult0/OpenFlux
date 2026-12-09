@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { ENDPOINTS } from "./apiCatalog";
+import { openApiDocument } from "./openapi";
+import { API_VERSION, ApiError, apiHandle, apiRange, frameResponse, maxAgeFor } from "./publicApi";
+import { RateLimiter, clientKey } from "./ratelimit";
+import { DAY, parseDay } from "./time";
+import type { Frame, License } from "./types";
+
+const OPEN: License = { text: "CC BY 4.0 (creativecommons.org/licenses/by/4.0) from Bundesnetzagentur | SMARD.de", class: "open", attribution: "Bundesnetzagentur | SMARD.de, via Energy-Charts.info (CC BY 4.0)", url: "https://creativecommons.org/licenses/by/4.0/" };
+const RESTRICTED: License = { text: "The data provided herein is for private and internal use only.", class: "restricted", attribution: "Energy-Charts.info (restricted)" };
+
+function frame(license: License): Frame {
+  const t0 = parseDay("2026-11-01");
+  return {
+    timestamps: [t0, t0 + 3_600_000],
+    resolutionMinutes: 60,
+    series: [{ key: "BE", label: "Day-ahead price BE", unit: "EUR/MWh", values: [90.5, null] }],
+    provenance: [{ source: "Energy-Charts API", dataset: "Day-ahead price, BE", endpoint: "https://api.energy-charts.info/v2/price?bzn=BE", retrievedAt: "2026-12-01T00:00:00Z", status: "historical", license }],
+    quality: { expectedPoints: 2, presentPoints: 1, missingPoints: 1, gaps: [], duplicateTimestamps: 0, implausibleValues: 0, notes: [] },
+  };
+}
+
+const info = { id: "day-ahead-price", changes: "Aligned to a UTC grid." };
+const range = { start: parseDay("2026-11-01"), end: parseDay("2026-11-02") };
+const req = (ip: string) => new Request("http://x/api/v1", { headers: { "x-forwarded-for": `10.0.0.1, ${ip}` } });
+
+describe("public API", () => {
+  it("serves open data with licence, attribution and changes", async () => {
+    const res = frameResponse(frame(OPEN), info, { zone: "BE" }, range);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(res.headers.get("Link")).toBe('<https://creativecommons.org/licenses/by/4.0/>; rel="license"');
+    const body = await res.json();
+    expect(body.api).toBe(API_VERSION);
+    expect(body.licence.attribution).toEqual([OPEN.attribution]);
+    expect(body.licence.changes).toBe(info.changes);
+    expect(body.timestamps).toEqual(["2026-11-01T00:00:00Z", "2026-11-01T01:00:00Z"]);
+    expect(body.series[0].values).toEqual([90.5, null]);
+    expect(body.provenance[0].licence_statement).toBe(OPEN.text);
+  });
+
+  it("answers 451 without values when any input is not openly licensed", async () => {
+    const f = frame(OPEN);
+    f.provenance.push({ ...f.provenance[0], license: RESTRICTED });
+    const res = frameResponse(f, info, { zone: "BE" }, range);
+    expect(res.status).toBe(451);
+    const body = await res.json();
+    expect(body.series).toBeUndefined();
+    expect(body.timestamps).toBeUndefined();
+    expect(body.licence_statement).toBe(RESTRICTED.text);
+  });
+
+  it("checks the date range", () => {
+    const now = parseDay("2026-12-09") + 12 * 3_600_000;
+    expect(apiRange(new URLSearchParams(), now)).toMatchObject({ startDay: "2026-12-03", endDay: "2026-12-09" });
+    expect(apiRange(new URLSearchParams("start=2026-11-01&end=2026-11-07"), now)).toMatchObject({ start: parseDay("2026-11-01"), end: parseDay("2026-11-08") });
+    const bad = (q: string) => () => apiRange(new URLSearchParams(q), now);
+    expect(bad("start=2026-01-01&end=2026-12-01")).toThrow(/93 days/);
+    expect(bad("start=2014-12-01&end=2014-12-02")).toThrow(/before 2015/);
+    expect(bad("start=2026-11-07&end=2026-11-01")).toThrow(/start/);
+    expect(bad("end=2027-06-01")).toThrow(/future/);
+    expect(bad("start=1.11.2026")).toThrow(ApiError);
+  });
+
+  it("caches archived months long and recent data briefly", () => {
+    const now = parseDay("2026-12-09");
+    expect(maxAgeFor({ start: now - 200 * DAY, end: now - 100 * DAY }, now)).toBe(86_400);
+    expect(maxAgeFor({ start: now - 7 * DAY, end: now }, now)).toBe(300);
+  });
+
+  it("rate-limits per client with Retry-After", async () => {
+    const limiter = new RateLimiter({ capacity: 2, perMinute: 6 });
+    const ok = async () => new Response("{}");
+    expect((await apiHandle(req("1.2.3.4"), limiter, ok)).status).toBe(200);
+    expect((await apiHandle(req("1.2.3.4"), limiter, ok)).status).toBe(200);
+    const third = await apiHandle(req("1.2.3.4"), limiter, ok);
+    expect(third.status).toBe(429);
+    expect(Number(third.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect((await apiHandle(req("5.6.7.8"), limiter, ok)).status).toBe(200);
+    expect(limiter.take("k", 0).ok).toBe(true);
+  });
+
+  it("never keeps the address itself", () => {
+    const k = clientKey(req("1.2.3.4"));
+    expect(k).toBe(clientKey(req("1.2.3.4")));
+    expect(k).not.toBe(clientKey(req("1.2.3.5")));
+    expect(k).not.toContain("1.2.3.4");
+    // the last X-Forwarded-For entry is the one the proxy appended
+    expect(clientKey(new Request("http://x", { headers: { "x-forwarded-for": "9.9.9.9, 1.2.3.4" } }))).toBe(k);
+  });
+
+  it("turns errors into JSON with the right status", async () => {
+    const limiter = new RateLimiter({ capacity: 10, perMinute: 60 });
+    const res = await apiHandle(req("1.1.1.1"), limiter, async () => {
+      throw new ApiError(400, "zone must be one of BE");
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toBe("zone must be one of BE");
+    const crash = await apiHandle(req("1.1.1.1"), limiter, async () => {
+      throw new Error("secret path /data/x");
+    });
+    expect(crash.status).toBe(500);
+    expect(JSON.stringify(await crash.json())).not.toContain("secret");
+  });
+
+  it("describes every endpoint in the OpenAPI document", () => {
+    const doc = openApiDocument();
+    expect(doc.openapi).toBe("3.1.0");
+    for (const e of ENDPOINTS) expect(doc.paths[e.path]?.[e.method.toLowerCase()]).toBeDefined();
+    const zone = (doc.paths["/api/v1/prices/day-ahead"].get as { parameters: { name: string; schema: { enum?: string[] } }[] }).parameters.find((p) => p.name === "zone");
+    expect(zone?.schema.enum).toContain("BE");
+    expect(zone?.schema.enum).not.toContain("ES"); // Energy-Charts marks ES prices private and internal
+  });
+});
