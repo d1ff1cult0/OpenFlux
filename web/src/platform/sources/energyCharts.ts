@@ -8,14 +8,16 @@
  * for all others. Every v2 response states its licence in a `license` field;
  * this connector classifies each response individually and never assumes.
  *
- * Requests are split into calendar-month chunks so that completed months are
- * cached permanently and overlapping queries reuse them.
+ * Data is fetched per whole calendar month and stored in the local archive
+ * (see cache.ts and time.ts archiveTtl): closed months are kept permanently,
+ * recent months are re-checked for revisions, and every query, whatever its
+ * exact dates, reuses the stored months and is cut to its range afterwards.
  */
 
 import { cachedFetch } from "../cache";
 import { classifyLicenseText } from "../licensing";
 import { alignToGrid, assess, type RawPoint } from "../quality";
-import { type Range, chunkTtl, monthChunks, DAY } from "../time";
+import { type Range, archiveTtl, calendarMonths, monthLabel, DAY } from "../time";
 import type { DataStatus, Frame, License, Provenance, Series } from "../types";
 
 const BASE = "https://api.energy-charts.info/v2";
@@ -52,19 +54,21 @@ function isoDay(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-/** Fetches one endpoint over a range, chunked by month, and merges the chunks. */
+/** Fetches one endpoint over a range as whole stored months and merges them. */
 async function fetchChunks(endpoint: string, params: Record<string, string>, range: Range): Promise<{
   envelopes: V2Envelope[];
   oldestFetch: number;
 }> {
-  const chunks = monthChunks(range);
+  const chunks = calendarMonths(range);
   const results = await Promise.all(
     chunks.map(async (c) => {
       // Energy-Charts interprets day dates in the zone's local time; request
       // one day of margin on both sides and cut to the exact UTC range later.
       const q = new URLSearchParams({ ...params, start: isoDay(c.start - DAY), end: isoDay(c.end) });
       const url = `${BASE}/${endpoint}?${q}`;
-      const res = await cachedFetch(`energy-charts:${endpoint}:${q}`, url, chunkTtl(c));
+      // Key by month, not by the exact request, so the archive has one entry per month.
+      const key = `energy-charts:${endpoint}:${new URLSearchParams(params)}:month=${monthLabel(c.start)}`;
+      const res = await cachedFetch(key, url, archiveTtl(c));
       return { env: JSON.parse(res.body) as V2Envelope, fetchedAt: res.fetchedAt };
     }),
   );

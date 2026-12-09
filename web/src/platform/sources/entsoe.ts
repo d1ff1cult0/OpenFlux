@@ -13,7 +13,7 @@
 import { cachedFetch } from "../cache";
 import { entsoeLicense } from "../licensing";
 import { alignToGrid, assess, type RawPoint } from "../quality";
-import { type Range, chunkTtl, monthChunks } from "../time";
+import { type Range, archiveTtl, calendarMonths } from "../time";
 import type { Frame } from "../types";
 
 const BASE = "https://web-api.tp.entsoe.eu/api";
@@ -74,10 +74,10 @@ async function fetchDocument(
   const all: RawPoint[] = [];
   let res = 60;
   let oldest = Date.now();
-  for (const c of monthChunks(range)) {
+  for (const c of calendarMonths(range)) {
     const q = new URLSearchParams({ ...params, periodStart: ymdhm(c.start), periodEnd: ymdhm(c.end) });
     const key = `entsoe:${q}`; // no token in the key
-    const r = await cachedFetch(key, `${BASE}?securityToken=${encodeURIComponent(token)}&${q}`, chunkTtl(c), 60_000);
+    const r = await cachedFetch(key, `${BASE}?securityToken=${encodeURIComponent(token)}&${q}`, archiveTtl(c), 60_000);
     oldest = Math.min(oldest, r.fetchedAt);
     if (r.body.includes("<Acknowledgement_MarketDocument")) continue; // "no matching data"
     const parsed = parseTimeSeriesXml(r.body, valueTag);
