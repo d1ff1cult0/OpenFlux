@@ -4,14 +4,16 @@
  */
 
 const ENGINE = process.env.OPENFLUX_ENGINE_URL ?? "http://127.0.0.1:8650";
-const MAX_BODY = 32 * 1024 * 1024;
+// Public deployments: power flow is the only compute endpoint exposed, and
+// its request size is bounded. Running the validation corpus is deliberately
+// not proxied (expensive; run it with the CLI or directly on the engine).
+const MAX_BODY = 8 * 1024 * 1024;
 
 const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^health$/ },
   { method: "GET", pattern: /^v0\/cases$/ },
   { method: "GET", pattern: /^v0\/cases\/[A-Za-z0-9_.-]+$/ },
   { method: "POST", pattern: /^v0\/powerflow$/ },
-  { method: "POST", pattern: /^v0\/validation\/run$/ },
   { method: "GET", pattern: /^v0\/benchmarks\/baseline$/ },
 ];
 
