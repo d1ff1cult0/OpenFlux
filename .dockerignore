@@ -1,0 +1,17 @@
+# Secrets never enter a build context.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+
+# Build outputs and local state
+target/
+.venv-oracle/
+**/node_modules/
+web/.next/
+web/data/
+validation/reports/
+benchmarks/results/
+.git/
+.DS_Store

@@ -1,0 +1,179 @@
+//! `openflux-server`: a small synchronous HTTP API around the engine.
+//!
+//! | Method | Path                      | Body / result                                      |
+//! |--------|---------------------------|----------------------------------------------------|
+//! | GET    | `/health`                 | `{"status":"ok","version":...}`                    |
+//! | GET    | `/v0/cases`               | corpus case list (id, size, source, license)       |
+//! | GET    | `/v0/cases/{id}`          | the case as an `openflux.network` document         |
+//! | POST   | `/v0/powerflow`           | `openflux.powerflow-request` → result document     |
+//! | POST   | `/v0/validation/run`      | runs the validation corpus, returns the report     |
+//! | GET    | `/v0/benchmarks/baseline` | stored benchmark baseline                          |
+//!
+//! Configuration (environment): `OPENFLUX_BIND` (default `127.0.0.1:8650`),
+//! `OPENFLUX_ROOT` (repository root holding `validation/` and `benchmarks/`,
+//! default `.`). Requests are handled by a fixed pool of worker threads; the
+//! solver itself is single-threaded per request. Bodies above 32 MiB are
+//! rejected.
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+use tiny_http::{Header, Method, Request, Response, Server};
+
+const MAX_BODY: u64 = 32 * 1024 * 1024;
+
+fn respond(req: Request, status: u16, body: String) {
+    let header = Header::from_bytes("Content-Type", "application/json").expect("static header");
+    let _ = req.respond(
+        Response::from_string(body)
+            .with_status_code(status)
+            .with_header(header),
+    );
+}
+
+fn error(req: Request, status: u16, message: &str) {
+    respond(req, status, json!({"error": message}).to_string());
+}
+
+fn read_body(req: &mut Request) -> Result<String, String> {
+    if req.body_length().is_some_and(|n| n as u64 > MAX_BODY) {
+        return Err("request body too large".into());
+    }
+    let mut body = String::new();
+    req.as_reader()
+        .take(MAX_BODY + 1)
+        .read_to_string(&mut body)
+        .map_err(|e| e.to_string())?;
+    if body.len() as u64 > MAX_BODY {
+        return Err("request body too large".into());
+    }
+    Ok(body)
+}
+
+fn list_cases(root: &Path) -> Result<Value, String> {
+    let corpus = openflux_validate::load_corpus(&root.join("validation/corpus.json"))?;
+    let mut out = Vec::new();
+    for c in &corpus.cases {
+        let reference: Option<Value> =
+            std::fs::read_to_string(root.join("validation").join(&c.reference))
+                .ok()
+                .and_then(|t| serde_json::from_str(&t).ok());
+        let ac_converges = reference
+            .as_ref()
+            .and_then(|r| r["ac"]["converged"].as_bool());
+        let buses = reference
+            .as_ref()
+            .and_then(|r| r["dc"]["bus"]["id"].as_array().map(|a| a.len()));
+        out.push(
+            json!({"id": c.id, "buses": buses, "source": c.source, "license": c.license,
+                        "tier": c.tier, "tags": c.tags, "reference_ac_converges": ac_converges}),
+        );
+    }
+    Ok(Value::Array(out))
+}
+
+fn get_case(root: &Path, id: &str) -> Result<Option<String>, String> {
+    let corpus = openflux_validate::load_corpus(&root.join("validation/corpus.json"))?;
+    let Some(entry) = corpus.cases.iter().find(|c| c.id == id) else {
+        return Ok(None);
+    };
+    let net = openflux_io::load_network(&root.join("validation").join(&entry.path))
+        .map_err(|e| e.to_string())?;
+    Ok(Some(openflux_io::json::to_json_string(&net)))
+}
+
+fn run_validation(root: &Path) -> Result<String, String> {
+    let manifest = root.join("validation/corpus.json");
+    let corpus = openflux_validate::load_corpus(&manifest)?;
+    let dir = manifest.parent().map(PathBuf::from).unwrap_or_default();
+    let (mut infos, mut checks) = (Vec::new(), Vec::new());
+    for entry in &corpus.cases {
+        let (info, mut c) = openflux_validate::run_case(&dir, &corpus, entry);
+        infos.extend(info);
+        checks.append(&mut c);
+    }
+    let report = openflux_validate::report::build(infos, checks, corpus.tolerances);
+    serde_json::to_string(&report).map_err(|e| e.to_string())
+}
+
+fn handle(root: &Path, mut req: Request) {
+    let url = req.url().split('?').next().unwrap_or("").to_string();
+    match (req.method().clone(), url.as_str()) {
+        (Method::Get, "/health") => respond(
+            req,
+            200,
+            json!({"status": "ok", "version": env!("CARGO_PKG_VERSION")}).to_string(),
+        ),
+        (Method::Get, "/v0/cases") => match list_cases(root) {
+            Ok(v) => respond(req, 200, v.to_string()),
+            Err(e) => error(req, 500, &e),
+        },
+        (Method::Get, path) if path.starts_with("/v0/cases/") => {
+            let id = &path["/v0/cases/".len()..];
+            match get_case(root, id) {
+                Ok(Some(text)) => respond(req, 200, text),
+                Ok(None) => error(req, 404, "unknown case"),
+                Err(e) => error(req, 500, &e),
+            }
+        }
+        (Method::Post, "/v0/powerflow") => match read_body(&mut req) {
+            Ok(body) => respond(req, 200, openflux_io::api::handle_powerflow_json(&body)),
+            Err(e) => error(req, 413, &e),
+        },
+        (Method::Post, "/v0/validation/run") => match run_validation(root) {
+            Ok(text) => respond(req, 200, text),
+            Err(e) => error(req, 500, &e),
+        },
+        (Method::Get, "/v0/benchmarks/baseline") => {
+            let dir = root.join("benchmarks");
+            let file = std::fs::read_dir(&dir).ok().and_then(|it| {
+                it.filter_map(|e| e.ok().map(|e| e.path())).find(|p| {
+                    p.file_name()
+                        .is_some_and(|n| n.to_string_lossy().starts_with("baseline"))
+                })
+            });
+            match file.and_then(|p| std::fs::read_to_string(p).ok()) {
+                Some(text) => respond(req, 200, text),
+                None => error(req, 404, "no benchmark baseline found"),
+            }
+        }
+        _ => error(req, 404, "not found"),
+    }
+}
+
+fn main() {
+    let bind = std::env::var("OPENFLUX_BIND").unwrap_or_else(|_| "127.0.0.1:8650".into());
+    let root = Arc::new(PathBuf::from(
+        std::env::var("OPENFLUX_ROOT").unwrap_or_else(|_| ".".into()),
+    ));
+    let server = match Server::http(&bind) {
+        Ok(s) => Arc::new(s),
+        Err(e) => {
+            eprintln!("error: cannot bind {bind}: {e}");
+            std::process::exit(1);
+        }
+    };
+    eprintln!(
+        "openflux-server {} listening on http://{bind} (root {})",
+        env!("CARGO_PKG_VERSION"),
+        root.display()
+    );
+    let workers = std::thread::available_parallelism()
+        .map_or(2, |n| n.get())
+        .clamp(2, 8);
+    let handles: Vec<_> = (0..workers)
+        .map(|_| {
+            let (server, root) = (Arc::clone(&server), Arc::clone(&root));
+            std::thread::spawn(move || {
+                for req in server.incoming_requests() {
+                    handle(&root, req);
+                }
+            })
+        })
+        .collect();
+    for h in handles {
+        let _ = h.join();
+    }
+}

@@ -1,0 +1,21 @@
+[package]
+name = "openflux-server"
+description = "OpenFlux HTTP API: power flow, benchmark cases, validation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "openflux-server"
+path = "src/main.rs"
+
+[dependencies]
+openflux-io.workspace = true
+openflux-validate = { path = "../openflux-validate" }
+serde_json.workspace = true
+tiny_http = "0.12"
+
+[lints]
+workspace = true
