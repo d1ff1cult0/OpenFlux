@@ -1,0 +1,146 @@
+import fs from "node:fs";
+import path from "node:path";
+import katex from "katex";
+import { describe, expect, it } from "vitest";
+import { INTERACTIVE_NAMES } from "./interactive/names";
+import type { Block, Inline } from "./model";
+import { assetPath, listCourses, loadChapter, openDir, subjects } from "./store";
+
+/**
+ * Checks every course shipped in content/learn: chapters parse, every formula
+ * compiles in KaTeX's strict mode, referenced components, figures, cases and
+ * lessons exist, and nothing contains an em-dash (CI rejects them).
+ */
+
+/** U+2014, built from its code point so this file does not contain the character itself. */
+const EM_DASH = String.fromCodePoint(0x2014);
+
+const CASES = new Set(fs.readdirSync(path.join(__dirname, "../../public/cases")).map((f) => f.replace(/\.json$/, "")));
+const ROUTES = ["/learn", "/explore", "/explore/overview", "/explore/markets", "/engineer", "/engineer/grid", "/engineer/lab", "/engineer/forecasting", "/trust", "/trust/validation", "/trust/sources", "/about"];
+
+function walk(blocks: Block[], onBlock: (b: Block) => void, onInline: (i: Inline) => void) {
+  const inl = (c: Inline[] | undefined) =>
+    c?.forEach((i) => {
+      onInline(i);
+      if ("c" in i) inl(i.c);
+    });
+  for (const b of blocks) {
+    onBlock(b);
+    switch (b.t) {
+      case "heading":
+      case "para":
+        inl(b.c);
+        break;
+      case "list":
+        b.items.forEach((it) => walk(it, onBlock, onInline));
+        break;
+      case "callout":
+        inl(b.title);
+        walk(b.c, onBlock, onInline);
+        break;
+      case "quote":
+        walk(b.c, onBlock, onInline);
+        break;
+      case "example":
+        inl(b.title);
+        walk(b.c, onBlock, onInline);
+        walk(b.solution ?? [], onBlock, onInline);
+        break;
+      case "quiz":
+        walk(b.question, onBlock, onInline);
+        b.choices?.forEach((c) => inl(c.c));
+        walk(b.answer ?? [], onBlock, onInline);
+        break;
+      case "table":
+        b.head.forEach(inl);
+        b.rows.forEach((r) => r.forEach(inl));
+        break;
+      case "figure":
+        inl(b.caption);
+        break;
+      case "interactive":
+        inl(b.caption);
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+describe("shipped learning content", () => {
+  const courses = listCourses().filter((c) => c.meta.visibility === "public");
+
+  it("has at least one public course, in a known subject", () => {
+    expect(courses.length).toBeGreaterThan(0);
+    const ids = new Set(subjects().map((s) => s.id));
+    for (const c of courses) expect(ids.has(c.meta.subject), `${c.meta.id}: subject ${c.meta.subject}`).toBe(true);
+  });
+
+  for (const course of courses) {
+    describe(course.meta.id, () => {
+      it("has an open licence and unique, numbered chapters", () => {
+        expect(course.meta.licence.id).toBe("CC-BY-4.0");
+        const ids = course.meta.chapters.map((c) => c.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(course.meta.chapters.map((c) => c.number)).toEqual(course.meta.chapters.map((_, i) => i + 1));
+      });
+
+      for (const meta of course.meta.chapters) {
+        it(`chapter ${meta.id} parses, and everything it refers to exists`, () => {
+          const ch = loadChapter(course, meta.id)!;
+          expect(ch.blocks.length).toBeGreaterThan(5);
+          const problems: string[] = [];
+          const tex = (s: string, display: boolean) => {
+            try {
+              katex.renderToString(s, { displayMode: display, throwOnError: true, strict: "error" });
+            } catch (e) {
+              problems.push(`formula ${s}: ${(e as Error).message}`);
+            }
+          };
+          const link = (href: string) => {
+            if (/^https?:\/\//.test(href) || href.startsWith("#")) return;
+            const [p, query] = href.split("?");
+            const pathOnly = p.split("#")[0];
+            const m = pathOnly.match(/^\/learn\/([^/]+)\/([^/]+)$/);
+            if (m) {
+              const target = listCourses().find((c) => c.meta.id === m[1]);
+              if (!target?.meta.chapters.some((c) => c.id === m[2])) problems.push(`link to missing lesson ${href}`);
+            } else if (!ROUTES.includes(pathOnly)) problems.push(`link to unknown route ${href}`);
+            const cs = new URLSearchParams(query ?? "").get("case");
+            if (cs && !CASES.has(cs)) problems.push(`link to missing case ${cs}`);
+          };
+          walk(
+            ch.blocks,
+            (b) => {
+              if (b.t === "math") tex(b.tex, true);
+              if (b.t === "interactive") {
+                if (!(INTERACTIVE_NAMES as readonly string[]).includes(b.component)) problems.push(`unknown component ${b.component}`);
+                if (typeof b.props.case === "string" && !CASES.has(b.props.case)) problems.push(`missing case ${b.props.case}`);
+              }
+              if (b.t === "figure" && !/^https?:/.test(b.src) && !assetPath(course, b.src.split("/"))) problems.push(`missing figure ${b.src}`);
+              if (b.t === "tool") link(b.href);
+            },
+            (i) => {
+              if (i.t === "math") tex(i.tex, false);
+              if (i.t === "link") link(i.href);
+            },
+          );
+          expect(problems).toEqual([]);
+        });
+      }
+    });
+  }
+
+  it("contains no em-dash in any content file", () => {
+    const bad: string[] = [];
+    const scan = (d: string) => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const f = path.join(d, e.name);
+        if (e.isDirectory()) scan(f);
+        else if (/\.(md|json|svg)$/.test(e.name) && fs.readFileSync(f, "utf8").includes(EM_DASH)) bad.push(f);
+      }
+    };
+    scan(openDir());
+    expect(bad).toEqual([]);
+  });
+});

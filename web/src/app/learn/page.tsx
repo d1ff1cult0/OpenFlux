@@ -1,0 +1,95 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { connection } from "next/server";
+import { Bookmarks } from "@/learn/reader";
+import { REPO_URL } from "@/site";
+import { chapterMinutes, listCourses, subjects } from "@/learn/store";
+
+export const metadata: Metadata = {
+  title: "Learn",
+  description: "Courses on energy systems with live equations, worked examples, self-tests and networks solved by the OpenFlux engine.",
+};
+
+export default async function LearnPage() {
+  await connection();
+  const courses = listCourses();
+  const subs = subjects();
+  const catalogue: Record<string, { course: string; title: string }> = {};
+  for (const c of courses) for (const ch of c.meta.chapters) catalogue[`${c.meta.id}/${ch.id}`] = { course: c.meta.title, title: ch.title };
+  const open = courses.filter((c) => c.meta.visibility === "public");
+  const priv = courses.filter((c) => c.meta.visibility === "private");
+
+  return (
+    <div className="learn-index">
+      <header className="learn-head">
+        <h1>Learn</h1>
+        <p>
+          Courses on how energy systems work, written for reading on screen. Equations are typeset, worked examples show every step, and the figures compute: the
+          per-unit calculator does the arithmetic, the phasor diagram follows the sliders, and the networks are solved by the same engine as the grid workbench.
+        </p>
+      </header>
+
+      <Bookmarks catalogue={catalogue} />
+
+      {subs.map((s) => {
+        const list = open.filter((c) => c.meta.subject === s.id);
+        if (!list.length) return null;
+        return (
+          <section key={s.id} className="learn-subject" aria-labelledby={`subject-${s.id}`}>
+            <div className="learn-subject-head">
+              <h2 id={`subject-${s.id}`}>{s.title}</h2>
+              <p>{s.summary}</p>
+            </div>
+            <ul className="course-list">
+              {list.map((c) => {
+                const mins = Object.values(chapterMinutes(c)).reduce((a, b) => a + b, 0);
+                return (
+                  <li key={c.meta.id}>
+                    <h3>
+                      <Link href={`/learn/${c.meta.id}`}>{c.meta.title}</Link>
+                    </h3>
+                    <p>{c.meta.summary}</p>
+                    <p className="course-meta">
+                      {c.meta.chapters.length} chapters, about {mins} minutes of reading. {c.meta.licence.name}.
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+
+      {priv.length > 0 && (
+        <section className="learn-subject learn-private" aria-labelledby="private-h">
+          <div className="learn-subject-head">
+            <h2 id="private-h">Personal study notes</h2>
+            <p>
+              Notes that are available on this deployment only. They are personal study material, not official course publications, and they are not part of OpenFlux&apos;s
+              open content.
+            </p>
+          </div>
+          <ul className="course-list">
+            {priv.map((c) => (
+              <li key={c.meta.id}>
+                <h3>
+                  <Link href={`/learn/${c.meta.id}`}>{c.meta.title}</Link>
+                </h3>
+                <p>{c.meta.summary}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="learn-contribute" aria-labelledby="contribute-h">
+        <h2 id="contribute-h">More courses</h2>
+        <p>
+          This is the first course. Courses are Markdown files with equations and interactive figures, kept in the repository under <code>content/learn</code> and
+          licensed CC BY 4.0, so anyone can correct or extend them.{" "}
+          <a href={`${REPO_URL}/tree/main/content/learn`}>See how a course is written</a>.
+        </p>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,9 @@
+{
+  "subjects": [
+    {
+      "id": "power-systems",
+      "title": "Power systems",
+      "summary": "How electricity networks are modelled and analysed: per-unit quantities, three-phase circuits, network models and power flow."
+    }
+  ]
+}

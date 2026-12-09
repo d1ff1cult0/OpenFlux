@@ -1,0 +1,130 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { BookmarkButton, MarkReadButton, ReaderNav, ReadMark, VisitTracker } from "@/learn/reader";
+import { Blocks } from "@/learn/render";
+import { REPO_URL } from "@/site";
+import { findCourse, loadChapter } from "@/learn/store";
+
+type Params = { params: Promise<{ course: string; chapter: string }> };
+
+async function load(params: Params["params"]) {
+  await connection();
+  const { course: cid, chapter: chid } = await params;
+  const course = findCourse(cid);
+  const chapter = course && loadChapter(course, chid);
+  return course && chapter ? { course, chapter } : null;
+}
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const x = await load(params);
+  if (!x) return { title: "Lesson not found" };
+  return {
+    title: `${x.chapter.title} | ${x.course.meta.title}`,
+    description: x.chapter.summary,
+    robots: x.course.meta.visibility === "private" ? { index: false, follow: false } : undefined,
+  };
+}
+
+export default async function ChapterPage({ params }: Params) {
+  const x = await load(params);
+  if (!x) notFound();
+  const { course, chapter } = x;
+  const m = course.meta;
+  const i = m.chapters.findIndex((c) => c.id === chapter.id);
+  const prev = m.chapters[i - 1];
+  const next = m.chapters[i + 1];
+
+  const toc = (
+    <nav aria-label="Chapters of this course">
+      <p className="toc-course">
+        <Link href={`/learn/${m.id}`}>{m.title}</Link>
+      </p>
+      <ol className="toc-chapters">
+        {m.chapters.map((c) => (
+          <li key={c.id}>
+            <Link href={`/learn/${m.id}/${c.id}`} aria-current={c.id === chapter.id ? "page" : undefined}>
+              <span className="toc-num">{c.number}</span>
+              <span>{c.title}</span>
+              <ReadMark course={m.id} chapter={c.id} />
+            </Link>
+            {c.id === chapter.id && chapter.sections.length > 0 && (
+              <ol className="toc-sections">
+                {chapter.sections
+                  .filter((s) => s.level === 2)
+                  .map((s) => (
+                    <li key={s.id}>
+                      <a href={`#${s.id}`} data-section={s.id}>
+                        {s.title}
+                      </a>
+                    </li>
+                  ))}
+              </ol>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+
+  return (
+    <div className="reader">
+      <VisitTracker course={m.id} chapter={chapter.id} />
+      <ReaderNav sectionIds={chapter.sections.filter((s) => s.level === 2).map((s) => s.id)}>{toc}</ReaderNav>
+      <article className="lesson" aria-labelledby="lesson-title">
+        <header className="lesson-head">
+          <p className="lesson-kicker">
+            <Link href={`/learn/${m.id}`}>{m.title}</Link>, chapter {chapter.number} of {m.chapters.length}
+          </p>
+          <h1 id="lesson-title">{chapter.title}</h1>
+          <div className="lesson-meta">
+            <span>{chapter.minutes} min read</span>
+            <BookmarkButton course={m.id} chapter={chapter.id} />
+          </div>
+          {m.notice && <p className="course-notice">{m.notice}</p>}
+          {chapter.status === "in-progress" && <p className="course-notice">This chapter is unfinished; sections may be missing.</p>}
+        </header>
+
+        <div className="lesson-body">
+          <Blocks blocks={chapter.blocks} ctx={{ assetBase: `/learn/${m.id}/figures` }} />
+        </div>
+
+        <footer className="lesson-foot">
+          <MarkReadButton course={m.id} chapter={chapter.id} />
+          <nav className="lesson-pager" aria-label="Previous and next chapter">
+            {prev ? (
+              <Link href={`/learn/${m.id}/${prev.id}`} rel="prev">
+                <span>Previous</span>
+                {prev.title}
+              </Link>
+            ) : (
+              <span />
+            )}
+            {next ? (
+              <Link href={`/learn/${m.id}/${next.id}`} rel="next" className="next">
+                <span>Next</span>
+                {next.title}
+              </Link>
+            ) : (
+              <Link href={`/learn/${m.id}`} className="next">
+                <span>Done</span>
+                Back to the course
+              </Link>
+            )}
+          </nav>
+          <p className="lesson-licence">
+            {m.title} by {m.authors.join(", ")}.{" "}
+            {m.licence.url ? <a href={m.licence.url}>{m.licence.name}</a> : m.licence.name}.
+            {m.visibility === "public" && (
+              <>
+                {" "}
+                <a href={`${REPO_URL}/blob/main/content/learn/${m.id}/chapters/${chapter.id}.md`}>Suggest a correction</a>.
+              </>
+            )}
+          </p>
+        </footer>
+      </article>
+    </div>
+  );
+}

@@ -29,11 +29,15 @@ RUN node scripts/build-cases.mjs /usr/local/bin/openflux /repo \
 # 3. Runtime: standalone server, non-root, cache on a volume.
 FROM node:24-trixie-slim
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 \
-    OPENFLUX_CACHE_DIR=/data OPENFLUX_DATA_MODE=public
+    OPENFLUX_CACHE_DIR=/data OPENFLUX_DATA_MODE=public \
+    OPENFLUX_CONTENT_DIR=/app/content/learn
 WORKDIR /app
 COPY --from=web --chown=node:node /repo/web/.next/standalone ./
 COPY --from=web --chown=node:node /repo/web/.next/static ./.next/static
 COPY --from=web --chown=node:node /repo/web/public ./public
+# Open courses (CC BY 4.0). Private study notes are never baked into the image:
+# mount them read-only and set OPENFLUX_LEARN_PRIVATE_DIR (ADR-009).
+COPY --chown=node:node content/learn ./content/learn
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

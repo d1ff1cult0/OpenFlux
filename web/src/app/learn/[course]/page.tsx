@@ -1,0 +1,101 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { CourseProgress, ReadMark } from "@/learn/reader";
+import { chapterMinutes, findCourse, subjects } from "@/learn/store";
+
+type Params = { params: Promise<{ course: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  await connection();
+  const course = findCourse((await params).course);
+  if (!course) return { title: "Course not found" };
+  return {
+    title: course.meta.title,
+    description: course.meta.summary,
+    robots: course.meta.visibility === "private" ? { index: false, follow: false } : undefined,
+  };
+}
+
+export default async function CoursePage({ params }: Params) {
+  await connection();
+  const course = findCourse((await params).course);
+  if (!course) notFound();
+  const m = course.meta;
+  const subject = subjects().find((s) => s.id === m.subject);
+  const minutes = chapterMinutes(course);
+
+  return (
+    <div className="course-page">
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <Link href="/learn">Learn</Link>
+        {subject && <span>{subject.title}</span>}
+      </nav>
+      <header className="course-head">
+        <h1>{m.title}</h1>
+        <p className="course-summary">{m.summary}</p>
+        {m.notice && <p className="course-notice">{m.notice}</p>}
+        <CourseProgress course={m.id} chapters={m.chapters.map((c) => ({ id: c.id, title: c.title }))} />
+      </header>
+
+      <div className="course-body">
+        <section aria-labelledby="chapters-h">
+          <h2 id="chapters-h">Chapters</h2>
+          <ol className="chapter-list">
+            {m.chapters.map((c) => (
+              <li key={c.id}>
+                <span className="chapter-num" aria-hidden="true">
+                  {c.number}
+                </span>
+                <div>
+                  <h3>
+                    <Link href={`/learn/${m.id}/${c.id}`}>{c.title}</Link>
+                    <ReadMark course={m.id} chapter={c.id} />
+                  </h3>
+                  {c.summary && <p>{c.summary}</p>}
+                  <p className="chapter-meta">
+                    {minutes[c.id] ? `${minutes[c.id]} min read` : "Not yet available"}
+                    {c.status === "in-progress" && ", unfinished"}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <aside className="course-aside" aria-label="About this course">
+          <dl>
+            {m.level && (
+              <>
+                <dt>Level</dt>
+                <dd>{m.level}</dd>
+              </>
+            )}
+            <dt>{m.authors.length > 1 ? "Authors" : "Author"}</dt>
+            <dd>{m.authors.join(", ")}</dd>
+            <dt>Licence</dt>
+            <dd>{m.licence.url ? <a href={m.licence.url}>{m.licence.name}</a> : m.licence.name}</dd>
+            {m.updated && (
+              <>
+                <dt>Updated</dt>
+                <dd>{m.updated}</dd>
+              </>
+            )}
+          </dl>
+          {m.related && m.related.length > 0 && (
+            <>
+              <h2>Use it in the tools</h2>
+              <ul>
+                {m.related.map((r) => (
+                  <li key={r.href}>
+                    <Link href={r.href}>{r.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
