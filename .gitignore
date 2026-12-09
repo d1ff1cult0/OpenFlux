@@ -1,0 +1,15 @@
+/target
+/.venv-oracle
+/validation/reports/
+/benchmarks/results/
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+/web/data/cache/
+.DS_Store
+
+# Generated web assets (built from the Rust workspace; see web/README.md)
+/web/public/engine/openflux_wasm*
+/web/public/cases/
