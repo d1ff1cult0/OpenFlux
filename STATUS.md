@@ -60,6 +60,20 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-09: accessibility audit, part 1 (`accessibility-audit`, still in progress)
+
+- New `npm run audit:a11y` (axe-core 4.14.1 through Playwright 1.65.2, local
+  Chrome as fallback browser). First run: 4 serious issue types on every
+  page (contrast of `--text-3` and `--warn`, colour-only links, brand link
+  name). After the fixes: 0 violations on 10 pages and 6 interactive states.
+- Keyboard: table rows, sort headers and inspector tabs made operable; labels,
+  progressbar, status and alert semantics added; inspector tabs no longer
+  squashed by long tables. Scripted keyboard-only walkthrough: 20/20 steps pass.
+- Open: table alternatives for 13 charts, manual screen-reader check.
+  Details in COMPLIANCE.md.
+- Verification: `npm run typecheck` clean; `npm test` 74 passed; `npm run lint`
+  0 errors, 2 warnings (generated wasm glue); `npm run build` succeeded.
+
 ### 2026-12-09: platform unit tests (`vitest-platform`), `branch-protection` blocked
 
 - Added `quality.test.ts` (grid alignment, gaps, duplicates, plausible

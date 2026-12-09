@@ -140,21 +140,51 @@ member states) that deploy OpenFlux may fall under the Web Accessibility
 Directive (EU) 2016/2102. Independently of legal scope, OpenFlux targets
 **WCAG 2.1 level AA**.
 
-**Status: partial, not audited.**
+**Status: partial. Audited 2026-12-09 (automated and scripted keyboard check).**
 
-Done:
-- Skip link to the main content; visible keyboard focus (`:focus-visible`).
-- `aria-current` on navigation, `aria-label`s on charts (rendered as
-  `role="img"` with ECharts' ARIA description) and on icon controls.
-- `prefers-reduced-motion` respected.
-- Data tables next to most canvas charts, so values are available without the chart.
-- Text status labels (e.g. "Historical", "Model output", "Synthetic") in
-  addition to colour.
+Audit of 2026-12-09:
+- **Automated.** `npm run audit:a11y` (web/scripts/a11y-audit.mjs) runs
+  axe-core 4.14.1 with the WCAG 2.0/2.1 A and AA rules on all ten pages and
+  on interactive states (Grid workbench: each inspector tab and a selected bus
+  on IEEE 14; Simulation lab: finished N-1 and load-scaling runs). The first
+  run found four serious issues, all fixed: text colour `--text-3` at
+  3.4–4.0:1 (now #63676d, at least 4.85:1 on every surface and wash), warning
+  colour `--warn` at 3.8–4.4:1 (now #8a5608, at least 5.2:1), links in text
+  distinguished by colour only (now underlined), and a brand link whose
+  accessible name did not contain its visible text. Result after the fixes:
+  0 violations on every page and state.
+- **Status colours.** Contrast of every status and data-status colour
+  measured against every surface and wash colour: all at least 4.5:1 (lowest:
+  `--ok` #28703f on the error wash, 5.15:1).
+- **Keyboard.** Scripted keyboard-only walkthrough (Tab, Shift+Tab, arrow
+  keys, Home/End, Enter, Space; no pointer) of the Grid workbench (choose a
+  case, switch inspector tabs, filter and select a bus, edit a load and see the
+  re-solve, toggle in-service, select a branch, sort a column, reach Export)
+  and the Simulation lab (choose a case, run N-1, export, switch to load
+  scaling, run and cancel): all 20 steps pass. Fixed on the way: table rows
+  were selectable by mouse only (now a button in the first cell), sort headers
+  reacted to Enter only (now buttons), inspector tabs lacked tab-panel
+  semantics and arrow-key navigation, in-service checkboxes had no accessible
+  name, experiment progress and completion were not announced (now a
+  progressbar and a status message), errors were not announced (now
+  `role="alert"`), and a layout bug squashed the inspector tabs to 6 px when a
+  long table was open.
+- The network diagram itself is pointer-only (zoom, pan, click). Every
+  element it shows is reachable and editable through the Buses and Branches
+  tables, which is the keyboard and screen-reader route.
+
+Still in place from before: skip link, visible focus, `aria-current` on
+navigation, ARIA labels on charts, `prefers-reduced-motion`, text status
+labels next to colour.
 
 Open:
-- No systematic audit (automated or manual) yet; backlog `accessibility-audit`.
-- Keyboard operation of the network diagram in the Grid workbench is not verified.
-- Colour contrast of status colours not measured.
+- Not every chart has a table alternative yet. Tables exist for the price
+  map, generation shares, market statistics, validation, benchmarks, N-1 and
+  load-scaling results; the price, duration-curve, heatmap, Sankey,
+  cross-border-flow, carbon-intensity and forecast charts still need one
+  (planned as a generic "data table" view in the chart component).
+- The walkthrough is scripted, not done by a person with a screen reader; a
+  manual screen-reader check (VoiceOver, NVDA) is still to do.
 - No accessibility statement page yet.
 
 ## AI Act (Regulation (EU) 2024/1689)
