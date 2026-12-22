@@ -8,6 +8,7 @@
   "authors": ["OpenFlux contributors"],
   "licence": { "id": "CC-BY-4.0", "name": "Creative Commons Attribution 4.0", "url": "https://creativecommons.org/licenses/by/4.0/" },
   "visibility": "public",
+  "order": 1,
   "related": [
     { "href": "/engineer/lab", "label": "Simulation lab: outages, load scaling and maximum loading" },
     { "href": "/engineer/grid", "label": "Grid workbench: open and change a network" },

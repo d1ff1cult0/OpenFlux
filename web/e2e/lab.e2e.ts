@@ -225,3 +225,24 @@ test("a higher overload limit is in the link and leaves fewer violations", async
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page).toHaveURL(/overload=120/);
 });
+
+test("takes out generators, and shows such an outage with the output shared over the others", async ({ page }) => {
+  await page.goto("/engineer/lab?case=pglib_case118_ieee&experiment=n-1&method=ac&elements=generators&balance=1&run=1");
+  await expect(page.getByLabel("Take out")).toHaveValue("generators");
+  await expect(page.locator(".reading").filter({ hasText: "Outages" }).locator(".v")).toHaveText("54");
+  await expect(page.locator(".reading").filter({ hasText: "No solution" }).locator(".v")).toHaveText("0");
+
+  // The slack bus is 69; the engine and the link must agree on what the others take over.
+  await page.getByLabel("Filter").fill("at 69");
+  const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Outage Generator at 69", exact: true }) });
+  await page.getByRole("button", { name: "Outage Generator at 69", exact: true }).click();
+  await expect(page.getByText(/the other generators take over [\d.,]+ MW/)).toBeVisible();
+  const lowest = (await row.getByRole("cell").nth(5).textContent())!;
+  const [loading, branch] = [await row.getByRole("cell").nth(2).textContent(), await row.getByRole("cell").nth(3).textContent()];
+  await page.getByRole("button", { name: "Open in the workbench" }).click();
+  await expect(page).toHaveURL(/case=pglib_case118_ieee&set=.*g\d+s:0.*&balance=1/);
+  const inspector = page.locator(".inspector");
+  await expect(inspector).toContainText(`${lowest}`);
+  await expect(inspector).toContainText(branch!);
+  await expect(inspector).toContainText(`${loading}`);
+});

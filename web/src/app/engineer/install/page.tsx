@@ -21,7 +21,7 @@ openflux screen ${CASE}.json
 # Maximum loading, and the bus that limits it
 openflux cpf ${CASE}.json`;
 
-const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.1.0`;
+const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.2.0`;
 const python = `import openflux
 
 net = openflux.load("${CASE}.json")
@@ -149,6 +149,11 @@ export default async function Page() {
         <h2 id="pandapower">With pandapower</h2>
         <p>OpenFlux solves pandapower networks and returns the results under the names you know. Elements it has no model for raise an error.</p>
         <CopyCode label="pandapower example">{pandapower}</CopyCode>
+
+        <p>
+          Guides with complete examples: <Link href="/learn/guides/n-1-python">N-1 analysis</Link>, <Link href="/learn/guides/ptdf-lodf-python">PTDF and LODF</Link>,{" "}
+          <Link href="/learn/guides/pypsa-ac-power-flow">PyPSA snapshots</Link> and <Link href="/learn/guides/pandapower-from-ppc">why pandapower and MATPOWER can differ</Link>.
+        </p>
 
         <h2 id="pypsa">With PyPSA</h2>
         <p>

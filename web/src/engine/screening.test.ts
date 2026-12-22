@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { bySeverity, newViolations, outageCount, outageList, outcome, plan, summarize } from "./screening";
+import { bySeverity, newViolations, outageList, pairCount, outcome, plan, summarize } from "./screening";
 import type { NetworkDoc, OutageRow, PowerFlowResult } from "./types";
 
-const net = { branches: [{}, { in_service: false }, {}, { in_service: true }] } as unknown as NetworkDoc;
+const net = { branches: [{}, { in_service: false }, {}, { in_service: true }], generators: [{ in_service: false }, {}] } as unknown as NetworkDoc;
 const row = (over: Partial<OutageRow>): OutageRow => ({
   branches: [1],
   status: "converged",
@@ -28,7 +28,11 @@ describe("outageList", () => {
   it("lists in-service branches by 1-based position, alone or in pairs", () => {
     expect(outageList(net, 1)).toEqual([[1], [3], [4]]);
     expect(outageList(net, 2)).toEqual([[1, 3], [1, 4], [3, 4]]);
-    for (const depth of [1, 2] as const) expect(outageCount(net, depth)).toBe(outageList(net, depth).length);
+    expect(pairCount(net)).toBe(3);
+  });
+  it("lists in-service generators, alone or after the branches", () => {
+    expect(outageList(net, 1, "generators")).toEqual([{ generators: [2] }]);
+    expect(outageList(net, 1, "all")).toEqual([[1], [3], [4], { generators: [2] }]);
   });
 });
 

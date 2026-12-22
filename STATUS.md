@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
+Last updated: 2026-12-22. Version: 0.2.0.
 
 ## What works
 
@@ -73,6 +73,8 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+- **2026-12-22**: Version 0.2.0. (1) The MATPOWER reader carries out unit conversions after the tables (`matpower_expr.rs`); before, 23 of MATPOWER's 79 cases were read in kW and ohm without a warning. Any other statement that changes the tables is an error. All 79 cases equal an independent reading in Python; 78 converge, `case16am` does not because of its reactance of 1e-8 ohm (issue 2). 12,000 randomly damaged files gave no crash. (2) Outages of generators and named lists in the solver, documents, command, Python, MCP server and lab; `lost_generation` is `share` by default, because the first generator bus often cannot replace the slack generator (bus 69 of IEEE 118). (3) Eight guides under `/learn/guides`, linked from the home page, lab, converter, install and validation pages.
 
 - **2026-12-22**: Release v0.1.0 published on GitHub (programs, wheels, source distribution, checksums); `pip install openflux-engine --find-links …` checked in a new environment. The PyPI job failed with `invalid-publisher`: the owner of the account has to add the trusted publisher, then `gh workflow run publish.yml -f tag=v0.1.0`. Submitted to best-of-ps (pull request 296) and Scientific Computing in Rust Monthly (132); issues 1 to 6 opened for feedback and first contributions. PyPSA times measured again with the released wheel, median of three: 744 hours in 0.73 s against 12.2 s, and 1.16 s against 46.2 s with a distributed slack; all texts now use these.
 

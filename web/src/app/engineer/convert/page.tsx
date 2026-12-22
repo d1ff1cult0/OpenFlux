@@ -42,6 +42,11 @@ export default function Page() {
           <a href={`${REPO_URL}/blob/main/spec/formats.md#psse-raw-import`}>format description</a>.
         </p>
 
+        <p>
+          More detail with an example: <Link href="/learn/guides/psse-raw">opening a RAW file without PSS/E</Link> and{" "}
+          <Link href="/learn/guides/matpower-without-matlab">running a MATPOWER case without MATLAB</Link>.
+        </p>
+
         <h2 id="many">Many files</h2>
         <p>
           The <Link href="/engineer/install">OpenFlux command and Python package</Link> do the same without a browser:

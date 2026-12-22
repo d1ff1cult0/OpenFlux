@@ -1,7 +1,7 @@
 "use client";
 
 import { plan } from "./screening";
-import type { BalanceResult, ContinuationRequest, ContinuationResult, NetworkDoc, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult, SeriesRequest, SeriesResult } from "./types";
+import type { BalanceResult, ContinuationRequest, ContinuationResult, NetworkDoc, Outage, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult, SeriesRequest, SeriesResult } from "./types";
 
 /**
  * Browser client for the OpenFlux engine. Runs the Rust engine compiled to
@@ -115,7 +115,7 @@ async function inChunks<T>(buses: number, count: number, message: (from: number,
  * order; every one is a complete screening-result document for its outages, so
  * all of them carry the same base case.
  */
-export async function screenOutages(request: ScreeningRequest & { outages: number[][] }, onPart: (part: ScreeningResult) => void, signal?: AbortSignal): Promise<void> {
+export async function screenOutages(request: ScreeningRequest & { outages: Outage[] }, onPart: (part: ScreeningResult) => void, signal?: AbortSignal): Promise<void> {
   const { outages, ...base } = request;
   await inChunks<ScreeningResult>(
     request.network.buses.length,

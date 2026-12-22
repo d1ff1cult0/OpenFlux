@@ -6,7 +6,7 @@ solves the full AC equations for every outage. This guide starts from a pandapow
 net; a MATPOWER or PSS/E file works the same with `openflux.load("mygrid.m")`.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.1.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.2.0
 pip install "pandapower==3.5.6"
 ```
 
@@ -98,8 +98,7 @@ why. `screen(net, pairs=True)` tries every pair of branches (N-2).
 ## Short-time ratings
 
 Many operators accept a higher loading for a short time after an outage. Say that 120 %
-of the rating is allowed until the operator has acted (`overload_percent` is available
-from version 0.2):
+of the rating is allowed until the operator has acted:
 
 ```python
 short = openflux.screen(case.network, overload_percent=120)
@@ -119,10 +118,6 @@ setting of the Simulation lab.
 
 - The result is the steady state after the outage: no transients, no protection, no
   remedial actions. The slack bus supplies any change in losses.
-- By default only branches are taken out. From version 0.2,
-  `openflux.screen(case.network, "generators")` takes out every generator, `"all"` both.
-  In version 0.1.0, set `in_service` to `False` in `network.to_dict()["generators"]` and
-  solve again.
 - Reactive limits of generators are ignored unless you pass `enforce_q_limits=True`.
 - Loadings are apparent power against a rating in MVA. pandapower divides currents by
   `max_i_ka`, so its percentages differ where the voltage is not 1 pu.

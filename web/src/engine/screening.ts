@@ -1,20 +1,28 @@
-import type { BranchResult, BusResult, NetworkDoc, OutageRow, PowerFlowResult, ScreeningResult } from "./types";
+import type { BranchResult, BusResult, NetworkDoc, Outage, OutageRow, PowerFlowResult, ScreeningResult } from "./types";
 
 /** Outage screening ("openflux.screening-result"): which outages to run, how to split and order them. */
 
 export type OutageDepth = 1 | 2;
 
-/** Every in-service branch (N-1) or pair of them (N-2), by 1-based position. */
-export function outageList(net: Pick<NetworkDoc, "branches">, depth: OutageDepth): number[][] {
-  const on = net.branches.flatMap((b, i) => (b.in_service !== false ? [i + 1] : []));
-  if (depth === 1) return on.map((k) => [k]);
+/** What an N-1 screening takes out in turn. */
+export const ELEMENTS = { branches: "Lines and transformers", generators: "Generators", all: "Both" } as const;
+export type Elements = keyof typeof ELEMENTS;
+
+const inService = (list: { in_service?: boolean }[]) => list.flatMap((e, i) => (e.in_service !== false ? [i + 1] : []));
+
+/** Every in-service branch, generator or both in turn (N-1), or every pair of branches (N-2), by 1-based position. */
+export function outageList(net: Pick<NetworkDoc, "branches" | "generators">, depth: OutageDepth, elements: Elements = "branches"): Outage[] {
+  const on = inService(net.branches);
+  if (depth === 1) {
+    return [...(elements === "generators" ? [] : on.map((k) => [k])), ...(elements === "branches" ? [] : inService(net.generators).map((k) => ({ generators: [k] })))];
+  }
   return on.flatMap((a, i) => on.slice(i + 1).map((b) => [a, b]));
 }
 
-/** Number of outages `outageList` returns. */
-export function outageCount(net: Pick<NetworkDoc, "branches">, depth: OutageDepth): number {
-  const n = net.branches.filter((b) => b.in_service !== false).length;
-  return depth === 1 ? n : (n * (n - 1)) / 2;
+/** Number of pairs of branches. */
+export function pairCount(net: Pick<NetworkDoc, "branches">): number {
+  const n = inService(net.branches).length;
+  return (n * (n - 1)) / 2;
 }
 
 /**

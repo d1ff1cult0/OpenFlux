@@ -18,6 +18,7 @@ const LAB_EXAMPLE = `/engineer/lab?${labQuery({
   direction: "load_and_generation",
   step: 0.05,
   overload: 100,
+  elements: "branches",
   follow: true,
   load: null,
   balance: false,

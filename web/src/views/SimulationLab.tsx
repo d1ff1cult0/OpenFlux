@@ -12,7 +12,7 @@ import { balanceGeneration, download, engineVersion, NETWORK_FILES, readNetworkF
 import { COUNTRIES, countryName, fetchCountryLoad, monthName, pastMonths, type CountryMonth } from "@/engine/countryLoad";
 import { readHandoff } from "@/engine/handoff";
 import { EXPERIMENTS, labQuery, OVERLOAD, type Experiment, type LabSettings } from "@/engine/lab";
-import { bySeverity, outageCount, outageList, summarize } from "@/engine/screening";
+import { bySeverity, ELEMENTS, outageList, pairCount, summarize, type Elements } from "@/engine/screening";
 import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility, SeriesRequest } from "@/engine/types";
 import { bySeverity as byStepSeverity, exampleYear, finished, join, stepCount, summarize as summarizeSeries, type Profile, type SeriesRun } from "@/engine/series";
 import { LoadProfile } from "./LoadProfile";
@@ -30,6 +30,7 @@ interface Screening {
   network: NetworkDoc;
   method: "ac" | "dc";
   overload: number;
+  elements: Elements;
 }
 
 /** The network that the workbench left in this tab (engine/handoff.ts). */
@@ -55,6 +56,7 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
   const [method, setMethod] = useState<"ac" | "dc">(initial.method ?? "ac");
   const [step, setStep] = useState(initial.step ?? 0.05);
   const [overload, setOverload] = useState(initial.overload ?? 100);
+  const [elements, setElements] = useState<Elements>(initial.elements ?? "branches");
   const [balance, setBalance] = useState(initial.balance ?? false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [screening, setScreening] = useState<Record<"n-1" | "n-2", Screening | null>>({ "n-1": null, "n-2": null });
@@ -150,7 +152,7 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
 
   const info = cases.find((c) => c.id === caseId);
   const running = progress !== null && progress.done < progress.total;
-  const pairs = net ? outageCount(net, 2) : 0;
+  const pairs = net ? pairCount(net) : 0;
   const hasResult = kind === "maximum-loading" ? curve !== null : kind === "load-profile" ? series !== null : kind === "load-scaling" ? !!sweep?.length : !!screening[kind]?.rows.length;
 
   const run = async (balanced = balance) => {
@@ -189,14 +191,14 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
         if (parts) setSeries({ run: finished(parts), request, profile: used });
       } else if (kind === "n-1" || kind === "n-2") {
         setScreening((all) => ({ ...all, [kind]: null }));
-        const outages = outageList(net, kind === "n-1" ? 1 : 2);
+        const outages = outageList(net, kind === "n-1" ? 1 : 2, elements);
         const rows: OutageRow[] = [];
         setProgress({ done: 0, total: outages.length });
         await screenOutages(
           { network, method, outages, overload_percent: overload },
           (part) => {
             rows.push(...(part.outages ?? []));
-            setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility, network, method, overload } }));
+            setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility, network, method, overload, elements } }));
             setProgress({ done: rows.length, total: outages.length });
           },
           control.signal,
@@ -257,7 +259,7 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
   }, [net]);
 
   const copyLink = async () => {
-    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, overload, follow, load: country, balance })}&run=1`, window.location.href).href;
+    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, overload, elements, follow, load: country, balance })}&run=1`, window.location.href).href;
     window.history.replaceState(null, "", url);
     try {
       await navigator.clipboard.writeText(url);
@@ -289,7 +291,7 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
           : kind === "load-profile"
             ? { method, profile: used?.name, profile_status: used?.status, profile_source: used?.source, solver_options: options }
           : screened
-            ? { method, outages: kind === "n-1" ? "each in-service branch, one at a time" : "each pair of in-service branches", solver_options: options }
+            ? { method, outages: kind === "n-2" ? "each pair of in-service branches" : { branches: "each in-service branch, one at a time", generators: "each in-service generator, one at a time", all: "each in-service branch and each in-service generator, one at a time" }[screened.elements], solver_options: options }
             : { method, step, scaling: "all loads (P and Q) and generator P setpoints scaled by the same factor", solver_options: options },
       results:
         kind === "maximum-loading"
@@ -302,7 +304,7 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
       runtime_ms: runMeta?.ms,
       reproduce: uploaded || (kind === "load-profile" && profile)
         ? "Import the same files in the OpenFlux Simulation lab with the same parameters, or use the openflux command."
-        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, overload, follow, load: country, balance })} on an OpenFlux site, or use the openflux command.`,
+        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, overload, elements, follow, load: country, balance })} on an OpenFlux site, or use the openflux command.`,
     });
   };
 
@@ -336,7 +338,8 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
             Experiments on a network, computed in your browser by the OpenFlux engine and exported as a self-describing, reproducible JSON record. The power-flow
             equations behind them are explained in the lesson <Link href="/learn/power-flow-fundamentals/power-flow">Power flow</Link>, outages and
             maximum loading in <Link href="/learn/power-flow-fundamentals/security">Security and voltage collapse</Link>, load profiles in{" "}
-            <Link href="/learn/power-flow-fundamentals/year-of-operation">A year of operation</Link>.
+            <Link href="/learn/power-flow-fundamentals/year-of-operation">A year of operation</Link>. The same in Python: guides on{" "}
+            <Link href="/learn/guides/n-1-python">N-1 analysis</Link> and <Link href="/learn/guides/pv-curve">PV curves</Link>.
           </>
         }
       />
@@ -463,6 +466,24 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
             <input id="step" type="number" min={0.005} max={0.5} step={0.005} value={step} onChange={(e) => setStep(Math.max(0.005, Number(e.target.value)))} disabled={running} />
           </div>
         )}
+        {kind === "n-1" && (
+          <div className="tool-group" title="What is taken out of service in turn. The other generators take over what a lost one produced, up to their limits.">
+            <label htmlFor="elements">Take out</label>
+            <select
+              id="elements"
+              value={elements}
+              disabled={running}
+              onChange={(e) => {
+                clearResults();
+                setElements(e.target.value as Elements);
+              }}
+            >
+              {Object.entries(ELEMENTS).map(([k, label]) => (
+                <option key={k} value={k}>{label}</option>
+              ))}
+            </select>
+          </div>
+        )}
         {(kind === "n-1" || kind === "n-2") && (
           <div className="tool-group" title="Loading in percent of rating A. Use a higher value if branches may carry more for a short time after an outage, for example 120.">
             <label htmlFor="overload">Overload above</label>
@@ -543,7 +564,7 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
           </div>
         )}
         {(kind === "n-1" || kind === "n-2") && (
-          <OutageScreening key={`${caseId}|${kind}`} net={net} screened={screening[kind]?.network ?? null} method={screening[kind]?.method ?? method} overload={screening[kind]?.overload ?? overload} depth={kind === "n-1" ? 1 : 2} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} caseId={uploaded ? null : caseId} balance={balance} />
+          <OutageScreening key={`${caseId}|${kind}`} net={net} screened={screening[kind]?.network ?? null} method={screening[kind]?.method ?? method} overload={screening[kind]?.overload ?? overload} depth={kind === "n-1" ? 1 : 2} elements={kind === "n-1" ? elements : "branches"} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} caseId={uploaded ? null : caseId} balance={balance} />
         )}
         {kind === "load-profile" && <LoadProfile key={caseId} run={series?.run ?? null} request={series?.request ?? null} profile={series?.profile ?? null} />}
         {kind === "maximum-loading" && <MaximumLoading net={net} result={curve} />}

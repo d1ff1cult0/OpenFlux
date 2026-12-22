@@ -138,6 +138,12 @@ export default async function NetworkPage({ params }: Params) {
                   <>
                     {" "}
                     To compare with a textbook, open it <Link href={originalPath(id)}>with the original set points</Link>: losses of {fmt(ORIGINAL_CASES[id].losses, 2)} MW.
+                    {id === "pglib_case14_ieee" && (
+                      <>
+                        {" "}
+                        All values are in the guide <Link href="/learn/guides/ieee-14-bus">IEEE 14-bus power flow solution</Link>.
+                      </>
+                    )}
                   </>
                 )}
               </p>

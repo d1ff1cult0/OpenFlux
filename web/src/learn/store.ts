@@ -55,7 +55,8 @@ function scan(root: string, visibility: CourseMeta["visibility"]): Located[] {
 /** Every course the current deployment may serve. */
 export function listCourses(): Located[] {
   const priv = privateDir();
-  return [...scan(openDir(), "public"), ...(priv ? scan(priv, "private") : [])];
+  const all = [...scan(openDir(), "public"), ...(priv ? scan(priv, "private") : [])];
+  return all.sort((a, b) => (a.meta.order ?? 0) - (b.meta.order ?? 0));
 }
 
 export function subjects(): Subject[] {

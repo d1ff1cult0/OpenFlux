@@ -43,7 +43,7 @@ notice[reactive_limit_violation]: generator 3 at bus 3: Q = 0.671199 pu outside 
 ## In Python
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.1.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.2.0
 ```
 
 ```python
@@ -69,17 +69,15 @@ True 16.666 MW losses
 | `mpc.bus_name` | Read if there is one name per bus |
 | `mpc.gencost`, `mpc.dcline` and other fields | Ignored |
 | `RATE_B`, `RATE_C`, `ANGMIN`, `ANGMAX`, areas and zones | Ignored |
-| MATLAB statements such as `mpc.bus(:, 3) = ...` | **Not executed** |
-
-A calculation inside a table, such as `50/2`, is an error with the line number.
+| Unit conversions such as `mpc.bus(:, [PD, QD]) = mpc.bus(:, [PD, QD]) / 1e3;` | Carried out, from version 0.2 |
+| Any other statement that changes the tables | An error with its line number |
 
 :::warning[Cases that end with a unit conversion]
-Of the 79 cases that MATPOWER ships, 23 are distribution networks whose loads, and for
-most of them the impedances, are converted to MW and per unit by MATLAB statements at the
-end of the file, `case33bw` and `case69` for example. OpenFlux 0.1.0 skips those statements without a
-warning, reads loads of 1,000 times their size, and stops with "Newton-Raphson
-diverged". Do the conversion yourself, as below, or have Octave write a finished
-case: `savecase('case33bw_pu.m', loadcase('case33bw'))`.
+Of the 79 cases that MATPOWER ships, 23 are distribution networks with loads in kW and, for
+most of them, impedances in ohm. MATLAB statements at the end of the file convert them,
+`case33bw` and `case69` for example. A program that only reads the tables gets loads of 1,000
+times their size, and its power flow diverges. OpenFlux 0.1.0 did that too; version 0.2 carries the
+statements out. Look for them at the end of the file when you use another tool.
 :::
 
 ```sh
@@ -87,16 +85,7 @@ curl -O https://raw.githubusercontent.com/MATPOWER/matpower/master/data/case33bw
 ```
 
 ```python
-document = openflux.load("case33bw.m").to_dict()
-ohm = document["buses"][0]["base_kv"] ** 2 / document["base_mva"]
-for branch in document["branches"]:
-    branch["r_pu"] /= ohm
-    branch["x_pu"] /= ohm
-for load in document["loads"]:
-    load["p_mw"] /= 1000
-    load["q_mvar"] /= 1000
-
-feeder = openflux.solve(openflux.Network.from_dict(document))
+feeder = openflux.solve(openflux.load("case33bw.m"))
 losses = 1000 * feeder.summary["branch_losses_mw"]
 print(f"{losses:.1f} kW losses, lowest voltage {feeder.summary['vm_min_pu']:.4f} pu")
 ```
@@ -104,6 +93,9 @@ print(f"{losses:.1f} kW losses, lowest voltage {feeder.summary['vm_min_pu']:.4f}
 ```text
 202.7 kW losses, lowest voltage 0.9131 pu
 ```
+
+If a case does more than that, load it in MATLAB or GNU Octave and write the result with
+`savecase('finished.m', loadcase('mycase'))`.
 
 ## Are the results the same as in MATPOWER?
 

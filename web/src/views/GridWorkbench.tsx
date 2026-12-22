@@ -19,7 +19,7 @@ import { addGenerator, addLoad, applyChanges, gridQuery, LOAD_SCALE, type GridLi
 import { handOver, readHandoff } from "@/engine/handoff";
 import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
-import { busNames, endNames } from "@/engine/names";
+import { branchNames, busNames, endNames } from "@/engine/names";
 import { applyOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
@@ -680,6 +680,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
   );
   const violated = useMemo(() => new Set(vViol), [vViol]);
   const names = useMemo(() => busNames(net), [net]);
+  const branches = useMemo(() => branchNames(net), [net]);
 
   const exportExperiment = () => {
     if (!net || !result) return;
@@ -926,7 +927,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                       <h3 style={{ marginTop: 12 }}>Overloaded branches</h3>
                       {overloaded.slice(0, 12).map((b) => (
                         <button key={b.index} className="ghost" style={{ display: "block" }} onClick={() => setSelection({ type: "branch", index: b.index - 1 })}>
-                          {b.from}–{b.to}{endNames(names, b.from, b.to) && ` (${endNames(names, b.from, b.to)})`}: <span style={{ color: "var(--bad)" }}>{fmt(b.loading_percent, 0)}%</span>
+                          {branches[b.index - 1]}{endNames(names, b.from, b.to) && ` (${endNames(names, b.from, b.to)})`}: <span style={{ color: "var(--bad)" }}>{fmt(b.loading_percent, 0)}%</span>
                         </button>
                       ))}
                     </>

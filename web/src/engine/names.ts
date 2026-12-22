@@ -13,6 +13,13 @@ export function branchNames(net: Pick<NetworkDoc, "branches"> | null): string[] 
   return (net?.branches ?? []).map((b, i) => `${b.from}–${b.to}${count.get(ends[i])! > 1 ? ` #${i + 1}` : ""}`);
 }
 
+/** "Generator at 12"; where a bus has several, "Generator 3 at 12" with its number in the network. */
+export function generatorNames(net: Pick<NetworkDoc, "generators"> | null): string[] {
+  const count = new Map<number, number>();
+  for (const g of net?.generators ?? []) count.set(g.bus, (count.get(g.bus) ?? 0) + 1);
+  return (net?.generators ?? []).map((g, i) => `Generator ${count.get(g.bus)! > 1 ? `${i + 1} ` : ""}at ${g.bus}`);
+}
+
 /** "WEST 400 – EAST 400", with the number for a bus without a name; null if neither end has one. */
 export function endNames(names: Map<number, string>, from: number, to: number): string | null {
   if (!names.has(from) && !names.has(to)) return null;

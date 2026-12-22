@@ -1,4 +1,5 @@
 import { parseCountryMonth, type CountryMonth } from "./countryLoad";
+import { ELEMENTS, type Elements } from "./screening";
 import type { LoadingDirection } from "./types";
 
 /** The experiments of the Simulation lab and their settings in the address, so that a link holds a complete experiment. */
@@ -25,6 +26,8 @@ export interface LabSettings {
   follow: boolean;
   /** The load profile is the measured load of a country, instead of the example. */
   load: CountryMonth | null;
+  /** What the N-1 screening takes out. */
+  elements: Elements;
   /** Outages: loading in percent above which a branch counts as overloaded. */
   overload: number;
   /** Share the difference between generation and load over all generators first. */
@@ -44,6 +47,7 @@ export function labQuery(s: LabSettings): string {
   }
   else q.set("method", s.method);
   if (s.experiment === "load-scaling") q.set("step", String(s.step));
+  if (s.experiment === "n-1" && s.elements !== "branches") q.set("elements", s.elements);
   if ((s.experiment === "n-1" || s.experiment === "n-2") && s.overload !== 100) q.set("overload", String(s.overload));
   if (s.balance) q.set("balance", "1");
   return q.toString();
@@ -58,6 +62,8 @@ export function parseLabQuery(get: (name: string) => string | undefined): Partia
   if (method === "ac" || method === "dc") out.method = method;
   if (direction === "load_and_generation" || direction === "load_only") out.direction = direction;
   if (step && Number(step) >= 0.005 && Number(step) <= 0.5) out.step = Number(step);
+  const elements = get("elements");
+  if (elements && Object.hasOwn(ELEMENTS, elements)) out.elements = elements as Elements;
   const overload = Number(get("overload"));
   if (overload >= OVERLOAD.min && overload <= OVERLOAD.max) out.overload = overload;
   const load = parseCountryMonth(get("load"), get("month"));

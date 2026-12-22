@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { fmt } from "@/components/format";
 import { solve } from "@/engine/client";
+import { withOutage } from "@/engine/outage";
 import { newViolations, type Violations } from "@/engine/screening";
 import type { NetworkDoc, OutageRow } from "@/engine/types";
 
@@ -14,9 +15,8 @@ export function ViolationList({ net, row, method, overload, name }: { net: Netwo
   const [found, setFound] = useState<Violations | "none" | null>(null);
   useEffect(() => {
     let stale = false;
-    const out = structuredClone(net);
-    for (const k of row.branches) out.branches[k - 1].in_service = false;
-    Promise.all([solve({ network: net, method }), solve({ network: out, method })])
+    solve({ network: net, method })
+      .then(async (before) => [before, await solve({ network: withOutage(net, before.result, row), method })])
       .then(([before, after]) => {
         if (stale) return;
         const solved = before.result.status === "converged" && after.result.status === "converged";

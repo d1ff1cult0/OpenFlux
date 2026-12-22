@@ -80,6 +80,7 @@ const AUDIENCES = [
     links: [
       { href: "/engineer/networks", label: "Test networks with solutions" },
       { href: "/engineer/install", label: "Python, pandapower and PyPSA" },
+      { href: "/learn/guides", label: "Guides: PV curves, N-1, PTDF and LODF" },
       { href: "/trust/validation", label: "Validation against PYPOWER" },
     ],
   },
@@ -89,6 +90,7 @@ const AUDIENCES = [
     links: [
       { href: "/engineer/lab", label: "Screen N-1 and N-2 outages" },
       { href: "/engineer/convert", label: "Convert a PSS/E file" },
+      { href: "/learn/guides/n-1-python", label: "N-1 analysis in Python" },
       { href: "/engineer/api", label: "HTTP API" },
     ],
   },
@@ -121,7 +123,7 @@ const BIBTEX = `@software{openflux,
   author = {{The OpenFlux contributors}},
   year   = {2026},
   url    = {${REPO_URL}},
-  note   = {Apache-2.0. Version 0.1.0}
+  note   = {Apache-2.0. Version 0.2.0}
 }`;
 
 const time = (s: number) => (s >= 0.1 ? `${s.toFixed(s < 1 ? 2 : 1)} s` : `${(1000 * s).toFixed(s < 0.001 ? 2 : 1)} ms`);
@@ -266,6 +268,9 @@ export default async function Home() {
             </p>
             <p>
               <Link href="/learn/power-flow-fundamentals">Power flow fundamentals</Link>
+            </p>
+            <p>
+              For a question from practice, there are <Link href="/learn/guides">short guides</Link>: from a PV curve in Python to the IEEE 14-bus solution.
             </p>
           </div>
           <div className="learn-sample" aria-label="Excerpt from the course on power flow">

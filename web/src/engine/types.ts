@@ -121,11 +121,14 @@ export interface PowerFlowResult {
   wall_ms?: number;
 }
 
+/** 1-based positions taken out together: branches, or an object with generators. */
+export type Outage = number[] | { name?: string; branches?: number[]; generators?: number[] };
+
 export interface ScreeningRequest {
   network: NetworkDoc;
   method?: "ac" | "dc";
-  /** 1-based branch positions taken out together; default: every in-service branch in turn. */
-  outages?: number[][];
+  /** Default: every in-service branch in turn. */
+  outages?: Outage[];
   /** Loading in percent of rating A above which a branch counts as overloaded; default 100. */
   overload_percent?: number;
   options?: PowerFlowRequest["options"];
@@ -145,6 +148,10 @@ export interface NetworkLimits {
 
 export interface OutageRow extends NetworkLimits {
   branches: number[];
+  /** Only for outages with generators. */
+  generators?: number[];
+  /** What these generators produce in the base case. */
+  lost_generation_mw?: number;
   status: PowerFlowResult["status"];
   iterations: number | null;
   new_overloads: number;
