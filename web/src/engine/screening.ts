@@ -1,4 +1,4 @@
-import type { NetworkDoc, OutageRow, ScreeningResult } from "./types";
+import type { BranchResult, BusResult, NetworkDoc, OutageRow, PowerFlowResult, ScreeningResult } from "./types";
 
 /** Outage screening ("openflux.screening-result"): which outages to run, how to split and order them. */
 
@@ -58,4 +58,37 @@ export function summarize(rows: OutageRow[]): NonNullable<ScreeningResult["summa
     with_lost_load: count((r) => r.lost_load_mw !== 0),
     without_solution: count((r) => r.status !== "converged"),
   };
+}
+
+/** An overload of the base case counts as new if it grows by more than this, as in the engine. */
+const WORSE_LOADING = 5;
+const VOLTAGE_MARGIN = 1e-9;
+
+export interface Violations {
+  overloads: { branch: BranchResult; before: number | null }[];
+  voltages: { bus: BusResult; before: number | null; limit: number }[];
+}
+
+/** Which branches and buses the counts of new violations are, worst first: `after` is the power flow with the outage. */
+export function newViolations(net: NetworkDoc, before: PowerFlowResult, after: PowerFlowResult, overloadPercent: number): Violations {
+  const loading = new Map((before.branches ?? []).map((b) => [b.index, b.loading_percent ?? null]));
+  const voltage = new Map((before.buses ?? []).map((b) => [b.id, b.vm_pu]));
+  const overloads = (after.branches ?? [])
+    .map((branch) => ({ branch, before: loading.get(branch.index) ?? null }))
+    .filter(({ branch, before: was }) => (branch.loading_percent ?? 0) > overloadPercent && ((was ?? 0) <= overloadPercent || branch.loading_percent! > was! + WORSE_LOADING))
+    .sort((a, b) => b.branch.loading_percent! - a.branch.loading_percent!);
+  const limits = new Map(net.buses.map((b) => [b.id, [b.vm_min_pu ?? -Infinity, b.vm_max_pu ?? Infinity]]));
+  /** The limit that this voltage breaks. */
+  const broken = (id: number, vm: number) => {
+    const [low, high] = limits.get(id)!;
+    return vm < low - VOLTAGE_MARGIN ? low : vm > high + VOLTAGE_MARGIN ? high : null;
+  };
+  const voltages = (after.buses ?? [])
+    .flatMap((bus) => {
+      const limit = broken(bus.id, bus.vm_pu);
+      const was = voltage.get(bus.id) ?? null;
+      return limit === null || (was !== null && broken(bus.id, was) !== null) ? [] : [{ bus, before: was, limit }];
+    })
+    .sort((a, b) => Math.abs(b.bus.vm_pu - b.limit) - Math.abs(a.bus.vm_pu - a.limit));
+  return { overloads, voltages };
 }

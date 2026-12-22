@@ -921,7 +921,7 @@
       "title": "Findings of the user test in the Grid workbench",
       "area": "web",
       "priority": 1,
-      "status": "in-progress",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "values in the diagram",
@@ -930,7 +930,7 @@
         "selection visible on a phone",
         "outage screening of the network in the workbench"
       ],
-      "notes": "All but the last done 2026-12-22."
+      "notes": "Done 2026-12-22, with screening from the workbench, the list of violated elements and a chosen overload limit in the Simulation lab."
     }
   ]
 }

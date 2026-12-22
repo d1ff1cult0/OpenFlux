@@ -74,6 +74,8 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+- **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 246 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.
+
 - **2026-12-22**: Page /teach (embed code, studies as links, an assignment with another case for every student; student links checked against the key on 7 networks). Grid workbench: values and flow directions in the diagram, a button to take a branch out of service beside the diagram and above the branch table, totals and largest changes against the baseline, the selection visible on a phone. Tables sort missing values last. Unit tests passed, end-to-end 42 passed, no serious accessibility violations.
 
 - **2026-12-22**: Prepared release 0.1.0 (the maintainer gave the go-ahead): licence texts in the wheels, a tested source distribution, `publish.yml` for PyPI by trusted publishing, install instructions that need no Rust, and a section on the install page about what OpenFlux cannot replace. 245 Python tests passed, `twine check --strict` clean.

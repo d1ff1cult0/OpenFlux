@@ -9,6 +9,17 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Outage screening with another overload limit than 100 % of rating A, such as a
+  short-time rating: `overload_percent` in the request document, in `openflux.screen` and
+  in the tool for AI assistants, `--overload-percent` of `openflux screen`, and "Overload
+  above" in the Simulation lab.
+- The Simulation lab lists the branches and buses that an outage violates, with their
+  values before it and their limits, and tells parallel branches apart by number.
+- "Screen outages" in the Grid workbench takes the network as shown, also an imported or
+  changed one, to the Simulation lab; outages of an imported network open in the workbench.
+
 ## [0.1.0] - 2026-12-22
 
 The first release.

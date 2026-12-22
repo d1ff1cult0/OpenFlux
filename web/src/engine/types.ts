@@ -126,6 +126,8 @@ export interface ScreeningRequest {
   method?: "ac" | "dc";
   /** 1-based branch positions taken out together; default: every in-service branch in turn. */
   outages?: number[][];
+  /** Loading in percent of rating A above which a branch counts as overloaded; default 100. */
+  overload_percent?: number;
   options?: PowerFlowRequest["options"];
 }
 

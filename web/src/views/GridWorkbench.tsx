@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
@@ -15,7 +16,7 @@ import { ImportNotes } from "@/components/ImportNotes";
 import { creditText, finishSvg, svgToPng } from "@/components/chartImage";
 import { drawNetwork, LEGEND_HEIGHT, legendSvg, SvgPen, type ColorMode, type DrawFigure, type Scene, type Selection } from "@/components/networkDrawing";
 import { addGenerator, addLoad, applyChanges, gridQuery, LOAD_SCALE, type GridLink } from "@/engine/gridLink";
-import { readHandoff } from "@/engine/handoff";
+import { handOver, readHandoff } from "@/engine/handoff";
 import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import { busNames, endNames } from "@/engine/names";
@@ -616,6 +617,24 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
     }
   };
 
+  /** The outage screening of the Simulation lab, on the network as it is now. */
+  const router = useRouter();
+  const screen = () => {
+    if (!effective) return;
+    const settings = `experiment=n-1&method=${method}&run=1`;
+    if (info && !edits && loadScale === 1) {
+      router.push(`/engineer/lab?case=${caseId}&${settings}`);
+      return;
+    }
+    try {
+      handOver({ ...effective, name: `${effective.name || "network"}${edits || loadScale !== 1 ? " (changed)" : ""}` }, importNotes);
+    } catch {
+      setError("This network is too large to hand over; export it and use Import in the Simulation lab.");
+      return;
+    }
+    router.push(`/engineer/lab?from=handoff&${settings}`);
+  };
+
   /** The address may hold a link to another network. */
   const forgetLink = () => {
     if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
@@ -778,6 +797,9 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
           <span className="mono" style={{ width: 44 }}>{(loadScale * 100).toFixed(0)}%</span>
         </div>
         <div className="tool-group" style={{ marginLeft: "auto", justifyContent: "flex-end" }}>
+          <button onClick={screen} disabled={result?.status !== "converged"} title="Take every branch out of service in turn, in the Simulation lab, starting from the network as shown">
+            Screen outages
+          </button>
           <button onClick={() => result?.status === "converged" && setBaseline(result)} disabled={result?.status !== "converged"} title="Use the current result as the comparison baseline">
             Set baseline
           </button>

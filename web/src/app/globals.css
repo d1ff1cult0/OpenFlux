@@ -1017,7 +1017,12 @@ table.data td.ok {
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
+.violations-note {
+  margin: 6px 0;
+  color: var(--ink-2);
+}
 .changes th[scope="row"] {
+  border-bottom: 1px solid var(--rule);
   font-weight: 400;
   text-align: left;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bySeverity, outageCount, outageList, outcome, plan, summarize } from "./screening";
-import type { NetworkDoc, OutageRow } from "./types";
+import { bySeverity, newViolations, outageCount, outageList, outcome, plan, summarize } from "./screening";
+import type { NetworkDoc, OutageRow, PowerFlowResult } from "./types";
 
 const net = { branches: [{}, { in_service: false }, {}, { in_service: true }] } as unknown as NetworkDoc;
 const row = (over: Partial<OutageRow>): OutageRow => ({
@@ -65,5 +65,22 @@ describe("severity", () => {
       with_lost_load: 1,
       without_solution: 1,
     });
+  });
+});
+
+describe("newViolations", () => {
+  const limited = { buses: [1, 2, 3].map((id) => ({ id, vm_min_pu: 0.95, vm_max_pu: 1.05 })) } as unknown as NetworkDoc;
+  const result = (loadings: (number | null)[], volts: number[]) =>
+    ({ branches: loadings.map((loading_percent, i) => ({ index: i + 1, loading_percent })), buses: volts.map((vm_pu, i) => ({ id: i + 1, vm_pu })) }) as unknown as PowerFlowResult;
+  const before = result([80, 110, 110, 90, null], [1, 0.94, 1]);
+  const after = result([130, 114, 116, 105, null], [0.9, 0.93, 1.06]);
+
+  it("leaves out what the base case has already, unless it is clearly worse", () => {
+    const v = newViolations(limited, before, after, 100);
+    expect(v.overloads.map((o) => [o.branch.index, o.before])).toEqual([[1, 80], [3, 110], [4, 90]]);
+    expect(v.voltages.map((x) => [x.bus.id, x.limit])).toEqual([[1, 0.95], [3, 1.05]]);
+  });
+  it("uses the overload limit", () => {
+    expect(newViolations(limited, before, after, 120).overloads.map((o) => o.branch.index)).toEqual([1]);
   });
 });

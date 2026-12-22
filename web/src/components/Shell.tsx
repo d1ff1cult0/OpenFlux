@@ -170,7 +170,7 @@ function SiteFooter() {
               <Link href={p.href}>{p.label}</Link>
             </h2>
             <ul>
-              {(p.items.some((it) => it.href !== p.href) ? p.items.filter((it) => it.href !== p.href) : p.items).map((it) => (
+              {p.items.map((it) => (
                 <li key={it.href}>
                   <Link href={it.href}>{it.label}</Link>
                 </li>

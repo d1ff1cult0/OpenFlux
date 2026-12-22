@@ -10,7 +10,8 @@ import { ImportNotes } from "@/components/ImportNotes";
 import { PageHead } from "@/components/Shell";
 import { balanceGeneration, download, engineVersion, NETWORK_FILES, readNetworkFile, readText, screenOutages, solve, solveContinuation, solveSeries } from "@/engine/client";
 import { COUNTRIES, countryName, fetchCountryLoad, monthName, pastMonths, type CountryMonth } from "@/engine/countryLoad";
-import { EXPERIMENTS, labQuery, type Experiment, type LabSettings } from "@/engine/lab";
+import { readHandoff } from "@/engine/handoff";
+import { EXPERIMENTS, labQuery, OVERLOAD, type Experiment, type LabSettings } from "@/engine/lab";
 import { bySeverity, outageCount, outageList, summarize } from "@/engine/screening";
 import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility, SeriesRequest } from "@/engine/types";
 import { bySeverity as byStepSeverity, exampleYear, finished, join, stepCount, summarize as summarizeSeries, type Profile, type SeriesRun } from "@/engine/series";
@@ -25,7 +26,15 @@ interface Screening {
   base: NetworkLimits;
   rows: OutageRow[];
   reproducibility?: Reproducibility;
+  /** What was screened. */
+  network: NetworkDoc;
+  method: "ac" | "dc";
+  overload: number;
 }
+
+/** The network that the workbench left in this tab (engine/handoff.ts). */
+const HANDOFF = "upload:handoff";
+
 interface SweepRow {
   scale: number;
   status: string;
@@ -38,13 +47,14 @@ interface SweepRow {
 }
 
 /** `initial` comes from the address, so a link can hold a complete experiment; `autoRun` starts it. */
-export function SimulationLabView({ initial = {}, autoRun = false }: { initial?: Partial<LabSettings>; autoRun?: boolean }) {
+export function SimulationLabView({ initial = {}, autoRun = false, handedOver = false }: { initial?: Partial<LabSettings>; autoRun?: boolean; handedOver?: boolean }) {
   const [cases, setCases] = useState<CaseInfo[]>([]);
-  const [caseId, setCaseId] = useState(initial.caseId ?? "pglib_case118_ieee");
+  const [caseId, setCaseId] = useState(handedOver ? HANDOFF : (initial.caseId ?? "pglib_case118_ieee"));
   const [net, setNet] = useState<NetworkDoc | null>(null);
   const [kind, setKind] = useState<Experiment>(initial.experiment ?? "n-1");
   const [method, setMethod] = useState<"ac" | "dc">(initial.method ?? "ac");
   const [step, setStep] = useState(initial.step ?? 0.05);
+  const [overload, setOverload] = useState(initial.overload ?? 100);
   const [balance, setBalance] = useState(initial.balance ?? false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [screening, setScreening] = useState<Record<"n-1" | "n-2", Screening | null>>({ "n-1": null, "n-2": null });
@@ -66,6 +76,8 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   const cancel = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploaded = caseId.startsWith("upload:");
+  /** What the list calls a network that is not in the library. */
+  const fileName = caseId === HANDOFF ? (net?.name ?? "network") : caseId.slice("upload:".length);
 
   useEffect(() => {
     fetch("/cases/index.json").then((r) => r.json()).then((d) => setCases(d.cases));
@@ -91,6 +103,17 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
     clearResults();
   };
   useEffect(() => {
+    if (caseId === HANDOFF) {
+      Promise.resolve()
+        .then(readHandoff)
+        .then((h) => {
+          if (!h) throw new Error("no network was handed over");
+          setNet(h.network);
+          setImportNotes(h.notes);
+        })
+        .catch(() => setCaseId("pglib_case118_ieee"));
+      return;
+    }
     if (uploaded) return;
     // A slow answer for a case that is no longer selected must not replace the network.
     const stale = new AbortController();
@@ -170,10 +193,10 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
         const rows: OutageRow[] = [];
         setProgress({ done: 0, total: outages.length });
         await screenOutages(
-          { network, method, outages },
+          { network, method, outages, overload_percent: overload },
           (part) => {
             rows.push(...(part.outages ?? []));
-            setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility } }));
+            setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility, network, method, overload } }));
             setProgress({ done: rows.length, total: outages.length });
           },
           control.signal,
@@ -234,7 +257,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   }, [net]);
 
   const copyLink = async () => {
-    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, follow, load: country, balance })}&run=1`, window.location.href).href;
+    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, overload, follow, load: country, balance })}&run=1`, window.location.href).href;
     window.history.replaceState(null, "", url);
     try {
       await navigator.clipboard.writeText(url);
@@ -251,7 +274,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
     // The record of a part names the outages or steps of that part; the experiment lists all of them.
     const options = { ...reproducibility?.options, outages: undefined, first_step: undefined, steps: undefined };
     const used = series?.profile;
-    const name = uploaded ? caseId.slice("upload:".length).replace(/\.(m|raw|json)$/i, "") : caseId;
+    const name = uploaded ? fileName.replace(/\.(m|raw|json)$/i, "") : caseId;
     download(`openflux-${kind}-${name}.json`, {
       format: "openflux.experiment/v0",
       experiment: EXPERIMENTS[kind].id,
@@ -279,7 +302,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
       runtime_ms: runMeta?.ms,
       reproduce: uploaded || (kind === "load-profile" && profile)
         ? "Import the same files in the OpenFlux Simulation lab with the same parameters, or use the openflux command."
-        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, follow, load: country, balance })} on an OpenFlux site, or use the openflux command.`,
+        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, overload, follow, load: country, balance })} on an OpenFlux site, or use the openflux command.`,
     });
   };
 
@@ -321,7 +344,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
         <div className="tool-group">
           <label htmlFor="lab-case">Network</label>
           <select id="lab-case" value={caseId} onChange={(e) => chooseCase(e.target.value)} disabled={running} style={{ maxWidth: 300 }}>
-            {uploaded && <option value={caseId}>{caseId.slice("upload:".length)}</option>}
+            {uploaded && <option value={caseId}>{fileName}</option>}
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.description ?? c.name} · {c.buses} buses
@@ -440,6 +463,24 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
             <input id="step" type="number" min={0.005} max={0.5} step={0.005} value={step} onChange={(e) => setStep(Math.max(0.005, Number(e.target.value)))} disabled={running} />
           </div>
         )}
+        {(kind === "n-1" || kind === "n-2") && (
+          <div className="tool-group" title="Loading in percent of rating A. Use a higher value if branches may carry more for a short time after an outage, for example 120.">
+            <label htmlFor="overload">Overload above</label>
+            <input
+              id="overload"
+              type="number"
+              min={OVERLOAD.min}
+              max={OVERLOAD.max}
+              step={5}
+              value={overload}
+              disabled={running}
+              style={{ width: 70 }}
+              onChange={(e) => setOverload(Number(e.target.value))}
+              onBlur={() => setOverload((v) => Math.min(OVERLOAD.max, Math.max(OVERLOAD.min, v || 100)))}
+            />
+            <span>%</span>
+          </div>
+        )}
         <label className="tool-group" title="Raises or lowers every generator in proportion to the room it has left within its limits, until they cover the load and the losses. Costs play no part.">
           <input
             type="checkbox"
@@ -502,7 +543,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
           </div>
         )}
         {(kind === "n-1" || kind === "n-2") && (
-          <OutageScreening key={`${caseId}|${kind}`} net={net} depth={kind === "n-1" ? 1 : 2} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} caseId={uploaded ? null : caseId} balance={balance} />
+          <OutageScreening key={`${caseId}|${kind}`} net={net} screened={screening[kind]?.network ?? null} method={screening[kind]?.method ?? method} overload={screening[kind]?.overload ?? overload} depth={kind === "n-1" ? 1 : 2} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} caseId={uploaded ? null : caseId} balance={balance} />
         )}
         {kind === "load-profile" && <LoadProfile key={caseId} run={series?.run ?? null} request={series?.request ?? null} profile={series?.profile ?? null} />}
         {kind === "maximum-loading" && <MaximumLoading net={net} result={curve} />}

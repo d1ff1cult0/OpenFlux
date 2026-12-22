@@ -12,6 +12,9 @@ export const EXPERIMENTS = {
 } as const;
 export type Experiment = keyof typeof EXPERIMENTS;
 
+/** Percent of rating A. */
+export const OVERLOAD = { min: 50, max: 300 };
+
 export interface LabSettings {
   caseId: string;
   experiment: Experiment;
@@ -22,6 +25,8 @@ export interface LabSettings {
   follow: boolean;
   /** The load profile is the measured load of a country, instead of the example. */
   load: CountryMonth | null;
+  /** Outages: loading in percent above which a branch counts as overloaded. */
+  overload: number;
   /** Share the difference between generation and load over all generators first. */
   balance: boolean;
 }
@@ -39,6 +44,7 @@ export function labQuery(s: LabSettings): string {
   }
   else q.set("method", s.method);
   if (s.experiment === "load-scaling") q.set("step", String(s.step));
+  if ((s.experiment === "n-1" || s.experiment === "n-2") && s.overload !== 100) q.set("overload", String(s.overload));
   if (s.balance) q.set("balance", "1");
   return q.toString();
 }
@@ -52,6 +58,8 @@ export function parseLabQuery(get: (name: string) => string | undefined): Partia
   if (method === "ac" || method === "dc") out.method = method;
   if (direction === "load_and_generation" || direction === "load_only") out.direction = direction;
   if (step && Number(step) >= 0.005 && Number(step) <= 0.5) out.step = Number(step);
+  const overload = Number(get("overload"));
+  if (overload >= OVERLOAD.min && overload <= OVERLOAD.max) out.overload = overload;
   const load = parseCountryMonth(get("load"), get("month"));
   if (load) out.load = load;
   const generation = get("generation");

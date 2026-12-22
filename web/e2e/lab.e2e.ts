@@ -190,3 +190,38 @@ test("saves a chart as SVG and PNG", async ({ page }) => {
   const [png] = await Promise.all([page.waitForEvent("download"), save.getByRole("button", { name: "PNG" }).click()]);
   expect(fs.readFileSync(await png.path()).subarray(1, 4).toString()).toBe("PNG");
 });
+
+test("screens the network of the workbench as it is, and names what an outage violates", async ({ page }) => {
+  await page.goto(`/engineer/grid?case=${CASE}&set=b3s:0&load=1.1`);
+  await expect(page.locator(".inspector")).toContainText("Load285MW");
+  await page.getByRole("button", { name: "Screen outages" }).click();
+  await expect(page.locator("#lab-case option:checked")).toHaveText("pglib_opf_case14_ieee (changed)");
+  // Branch 3 is out already.
+  await expect(page.locator(".reading").filter({ hasText: "Outages" })).toContainText("19");
+
+  await page.getByRole("button", { name: "Outage 2–4", exact: true }).click();
+  const list = page.getByRole("table").filter({ hasText: "New violations" }).filter({ hasText: "With the outage" });
+  await expect(list.getByRole("row", { name: "Loading of 1–5" })).toContainText("126 %100 %");
+  // As many as the row counts.
+  const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Outage 2–4", exact: true }) });
+  const [overloads, voltages] = [await row.getByRole("cell").nth(4).textContent(), await row.getByRole("cell").nth(6).textContent()];
+  await expect(list.locator("tbody tr")).toHaveCount(Number(overloads) + Number(voltages));
+
+  await page.getByRole("button", { name: "Open in the workbench" }).click();
+  await expect(page).toHaveURL(/\/engineer\/grid\?from=handoff&out=4$/);
+  await expect(page.getByLabel("Branch 4 in service")).not.toBeChecked();
+  await expect(page.locator(".inspector")).toContainText("pglib_opf_case14_ieee (changed)");
+});
+
+test("a higher overload limit is in the link and leaves fewer violations", async ({ page }) => {
+  await page.goto("/engineer/lab?case=pglib_case118_ieee&experiment=n-1&method=ac&run=1");
+  const secure = page.locator(".reading").filter({ hasText: "Secure" }).locator(".v");
+  await expect(page.getByRole("status").filter({ hasText: "Experiment finished" })).toBeAttached();
+  await expect(secure).toHaveText("135");
+  await page.getByLabel("Overload above").fill("120");
+  await page.getByRole("button", { name: "Run experiment" }).click();
+  await expect(secure).not.toHaveText("135");
+  await expect.poll(async () => Number(await secure.textContent())).toBeGreaterThan(135);
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page).toHaveURL(/overload=120/);
+});

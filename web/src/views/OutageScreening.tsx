@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Ends } from "@/components/Ends";
 import { Figure, Placeholder } from "@/components/Figure";
-import { busNames, endNames } from "@/engine/names";
-import { bySeverity, outcome, summarize, type OutageDepth, type Outcome } from "@/engine/screening";
+import { ViolationList } from "@/components/ViolationList";
+import { handOver } from "@/engine/handoff";
+import { branchNames, busNames, endNames } from "@/engine/names";
+import { bySeverity, hasNewViolation, outcome, summarize, type OutageDepth, type Outcome } from "@/engine/screening";
 import type { NetworkDoc, NetworkLimits, OutageRow } from "@/engine/types";
 
 /** Outages drawn in the chart, and rows listed in the table. */
@@ -20,7 +23,22 @@ const words = (status: string) => status.replaceAll("_", " ");
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Result of the N-1 and N-2 experiments: totals, the worst outages, and all of them. */
-export function OutageScreening({ net, depth, base, rows, caseId, balance }: { net: NetworkDoc | null; depth: OutageDepth; base: NetworkLimits | null; rows: OutageRow[] | null; caseId: string | null; balance: boolean }) {
+export function OutageScreening({ net, screened, method, overload, depth, base, rows, caseId, balance }: {
+  net: NetworkDoc | null;
+  /** The network of the results, after balancing. */
+  screened: NetworkDoc | null;
+  method: "ac" | "dc";
+  /** Loading in percent above which a branch counts as overloaded. */
+  overload: number;
+  depth: OutageDepth;
+  base: NetworkLimits | null;
+  rows: OutageRow[] | null;
+  /** Null for a network from a file. */
+  caseId: string | null;
+  balance: boolean;
+}) {
+  const router = useRouter();
+  const [note, setNote] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const ranked = useMemo(() => (rows ? [...rows].sort(bySeverity) : []), [rows]);
   const rank = useMemo(() => new Map(ranked.map((r, i) => [r, i + 1])), [ranked]);
@@ -29,7 +47,7 @@ export function OutageScreening({ net, depth, base, rows, caseId, balance }: { n
   const selected = ranked.find((r) => key(r) === chosen) ?? null;
 
   const ends = useMemo(() => {
-    const names = net?.branches.map((b) => `${b.from}–${b.to}`) ?? [];
+    const names = branchNames(net);
     return (k: number | null) => (k === null ? null : (names[k - 1] ?? `#${k}`));
   }, [net]);
   const name = (r: OutageRow) => r.branches.map(ends).join(" + ");
@@ -59,15 +77,26 @@ export function OutageScreening({ net, depth, base, rows, caseId, balance }: { n
             const over = r.max_loading_percent ?? 0;
             return {
               value: over,
-              itemStyle: { color: over > 100 ? "#b3261e" : over > 90 ? "#d9772b" : "#a9a9a1" },
+              itemStyle: { color: over > overload ? "#b3261e" : over > 0.9 * overload ? "#d9772b" : "#a9a9a1" },
               label: label ? { show: true, position: "insideLeft", formatter: label, color: "#fff", fontSize: 10 } : undefined,
             };
           }),
-          markLine: { symbol: "none", silent: true, label: { show: false }, lineStyle: { color: "#b3261e", type: "dashed" }, data: [{ xAxis: 100 }] },
+          markLine: { symbol: "none", silent: true, label: { show: false }, lineStyle: { color: "#b3261e", type: "dashed" }, data: [{ xAxis: overload }] },
         },
       ],
     };
-  }, [ranked, ends]);
+  }, [ranked, ends, overload]);
+
+  /** A file is in this browser only, so it cannot be opened by a link. */
+  const openFile = (r: OutageRow) => {
+    try {
+      handOver(screened!);
+    } catch {
+      setNote("This network is too large to hand over; use Import in the Grid workbench.");
+      return;
+    }
+    router.push(`/engineer/grid?from=handoff&out=${r.branches.join(",")}`);
+  };
 
   return (
     <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }}>
@@ -76,7 +105,7 @@ export function OutageScreening({ net, depth, base, rows, caseId, balance }: { n
         sub={depth === 1 ? "each in-service branch taken out of service in turn" : "each pair of in-service branches taken out of service together"}
         foot={
           <span>
-            Every outage is a full power flow. It is secure when it converges, loses no load and adds no violation to the base case: no branch above rating A that was within it before (or is now more than 5 percentage points worse), and no new
+            Every outage is a full power flow. It is secure when it converges, loses no load and adds no violation to the base case: no branch above {overload === 100 ? "rating A" : `${overload} % of rating A`} that was within it before (or is now more than 5 percentage points worse), and no new
             voltage-limit violation. Where an outage cuts buses off from every generator, their load counts as lost and the rest of the network is solved. No remedial actions are modelled; generator reactive limits are not enforced.
           </span>
         }
@@ -103,7 +132,15 @@ export function OutageScreening({ net, depth, base, rows, caseId, balance }: { n
               {selected && (
                 <>
                   <strong>{full(selected)}</strong>: {describe(selected, ends)}{" "}
-                  {caseId && <Link href={`/engineer/grid?case=${caseId}&out=${selected.branches.join(",")}${balance ? "&balance=1" : ""}`}>Open in the workbench</Link>}
+                  {caseId ? (
+                    <Link href={`/engineer/grid?case=${caseId}&out=${selected.branches.join(",")}${balance ? "&balance=1" : ""}`}>Open in the workbench</Link>
+                  ) : (
+                    screened && <button onClick={() => openFile(selected)}>Open in the workbench</button>
+                  )}{" "}
+                  {note}
+                  {screened && selected.status === "converged" && hasNewViolation(selected) && (
+                    <ViolationList key={key(selected)} net={screened} row={selected} method={method} overload={overload} name={ends} />
+                  )}
                 </>
               )}
             </div>
@@ -121,7 +158,7 @@ export function OutageScreening({ net, depth, base, rows, caseId, balance }: { n
               columns={[
                 { key: "br", label: "Outage", value: full, format: (_, r) => <Ends short={name(r)} names={named(r)} />, title: "branches taken out of service" },
                 { key: "out", label: "Outcome", value: outcome, format: (v) => <span className="status" style={{ color: COLOR[v as Outcome] }}>{v}</span> },
-                { key: "ml", label: "Max load %", align: "r", value: (r) => r.max_loading_percent, format: (v) => fmt(v as number | null, 0), className: (r) => ((r.max_loading_percent ?? 0) > 100 ? "bad" : undefined) },
+                { key: "ml", label: "Max load %", align: "r", value: (r) => r.max_loading_percent, format: (v) => fmt(v as number | null, 0), className: (r) => ((r.max_loading_percent ?? 0) > overload ? "bad" : undefined) },
                 { key: "wb", label: "on branch", value: (r) => ends(r.max_loading_branch) },
                 { key: "nov", label: "New overloads", align: "r", value: (r) => (r.status === "converged" ? r.new_overloads : null), className: (r) => (r.new_overloads ? "bad" : undefined) },
                 { key: "vm", label: "V min", align: "r", value: (r) => r.vm_min_pu, format: pu },
