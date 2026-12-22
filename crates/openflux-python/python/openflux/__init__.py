@@ -14,6 +14,8 @@ result that did not converge has no values: reading them raises
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 import warnings
@@ -30,6 +32,7 @@ __all__ = [
     "Network",
     "NotConvergedError",
     "PowerFlowResult",
+    "ProfileResult",
     "ScreeningResult",
     "__version__",
     "balance",
@@ -37,11 +40,17 @@ __all__ = [
     "convert",
     "load",
     "maximum_loading",
+    "network_at",
     "screen",
     "solve",
     "solve_outages",
+    "solve_profile",
     "solve_scenarios",
 ]
+
+
+#: Names of the column with the labels of a profile.
+_TIME = ("time", "timestamp", "date", "datetime")
 
 
 class NotConvergedError(RuntimeError):
@@ -267,6 +276,57 @@ class ScreeningResult(_Result):
         if not self.converged:
             return f"{head}{self.status}>"
         return f"{head}{self.summary['secure']} of {self.summary['outages']} outages secure>"
+
+
+class ProfileResult(_Result):
+    """An openflux.series-result document: a power flow for every step of a profile.
+
+    Steps and branches count from 0 here, with -1 where there is none; in
+    ``document`` they count from 1.
+    """
+
+    __slots__ = ("by_severity",)
+
+    def __init__(self, document: dict[str, Any], by_severity: Sequence[int]) -> None:
+        super().__init__(document)
+        #: Rows of ``steps``, most severe first: no solution, then the number of
+        #: violations and the highest loading.
+        self.by_severity: np.ndarray = np.array(by_severity, dtype=np.int64)
+
+    @property
+    def converged(self) -> bool:
+        """Whether the network was valid. ``steps["status"]`` has each step."""
+        return self.status == "completed"
+
+    def _counted(self, key: str, positions: Sequence[str]) -> dict[str, np.ndarray]:
+        if key not in self._tables:
+            rows = self._get(key)
+            table = _columns(rows)
+            for name in positions:
+                table[name] = np.array([(r[name] or 0) - 1 for r in rows], dtype=np.int64)
+            self._tables[key] = table
+        return self._tables[key]
+
+    @property
+    def steps(self) -> dict[str, np.ndarray]:
+        """One row per step: load, losses, highest loading, voltages, violations."""
+        return self._counted("steps", ["step", "max_loading_branch"])
+
+    @property
+    def branches(self) -> dict[str, np.ndarray]:
+        """Highest loading of every branch, its step, and the steps with an overload."""
+        return self._counted("branches", ["index", "max_loading_step"])
+
+    @property
+    def buses(self) -> dict[str, np.ndarray]:
+        """Lowest and highest voltage of every bus, and the steps outside its limits."""
+        return self._counted("buses", ["vm_min_step", "vm_max_step"])
+
+    def __repr__(self) -> str:
+        head = f"<openflux.ProfileResult {self.document.get('case')!r}: "
+        if not self.converged:
+            return f"{head}{self.status}>"
+        return f"{head}{self.summary['within_limits']} of {self.summary['steps']} steps within limits>"
 
 
 class ContinuationResult(_Result):
@@ -578,6 +638,52 @@ def screen(
     return ScreeningResult(json.loads(text), order)
 
 
+def solve_profile(
+    network: Network,
+    profile: Any,
+    *,
+    generation_follows_load: bool = True,
+    threads: int = 0,
+    tolerance_pu: float = 1e-8,
+    max_iterations: int = 10,
+    flat_start: bool = False,
+    enforce_q_limits: bool = False,
+) -> ProfileResult:
+    """Solve the AC power flow for every step of a load profile.
+
+    ``profile`` is the path of a CSV file, a pandas ``DataFrame`` or a mapping
+    from column names to sequences. Columns: ``load`` and ``generation`` (factors on
+    the values in the network), ``load_mw`` and ``generation_mw`` (totals), each
+    also for one bus, as in ``load_mw@12``, and ``time`` for labels (default: the
+    index of the frame). Generators without a column share the change in load
+    within their limits, unless ``generation_follows_load`` is false; then the slack
+    bus supplies it.
+
+    :func:`solve_scenarios` takes a value for every single load and generator and
+    returns all voltages and loadings; this returns the extremes.
+    """
+    text, order = _native(network).solve_profile(
+        _profile_text(profile),
+        generation_follows_load,
+        threads,
+        tolerance_pu,
+        max_iterations,
+        flat_start,
+        enforce_q_limits,
+    )
+    return ProfileResult(json.loads(text), order)
+
+
+def network_at(
+    network: Network, profile: Any, step: int, *, generation_follows_load: bool = True
+) -> Network:
+    """The network with the loads and generation of one step, counted from 0, of a
+    profile as in :func:`solve_profile`."""
+    if step < 0:
+        raise ValueError("steps are counted from 0")
+    return Network(_native(network).network_at(_profile_text(profile), step, generation_follows_load))
+
+
 def maximum_loading(
     network: Network,
     direction: str = "load_and_generation",
@@ -599,6 +705,31 @@ def _native(network: Network) -> NativeNetwork:
     if not isinstance(network, Network):
         raise TypeError(f"expected an openflux.Network, got {type(network).__name__}")
     return network._native
+
+
+def _profile_text(profile: Any) -> str:
+    """The profile as CSV text for the engine."""
+    if isinstance(profile, (str, os.PathLike)):
+        with open(profile, encoding="utf-8-sig") as file:
+            return file.read()
+    if not hasattr(profile, "keys"):
+        kind = type(profile).__name__
+        raise TypeError(f"expected a path, a DataFrame or a mapping of columns, got {kind}")
+    columns = {str(name): list(profile[name]) for name in profile.keys()}
+    lengths = {len(values) for values in columns.values()}
+    if len(lengths) != 1:
+        raise ValueError("the columns of the profile must have the same length")
+    if not any(name.lower() in _TIME for name in columns):
+        columns = {"time": list(getattr(profile, "index", range(*lengths)))} | columns
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(columns)
+    cells = [
+        [str(v) for v in values] if name.lower() in _TIME else [repr(float(v)) for v in values]
+        for name, values in columns.items()
+    ]
+    writer.writerows(zip(*cells))
+    return out.getvalue()
 
 
 def _outage_sets(outages: Iterable[int | Iterable[int]]) -> list[tuple[int, ...]]:

@@ -30,6 +30,7 @@ result = openflux.solve(net)
 print(result.buses["vm_pu"].min())
 
 n1 = openflux.screen(net)
+year = openflux.solve_profile(net, "profile.csv")   # time,load: a line per hour
 print(n1.summary)
 
 limit = openflux.maximum_loading(net)

@@ -70,6 +70,17 @@ class NativeNetwork:
         flat_start: bool,
         enforce_q_limits: bool,
     ) -> tuple[str, list[int]]: ...
+    def solve_profile(
+        self,
+        profile: str,
+        generation_follows_load: bool,
+        threads: int,
+        tolerance_pu: float,
+        max_iterations: int,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> tuple[str, list[int]]: ...
+    def network_at(self, profile: str, step: int, generation_follows_load: bool) -> NativeNetwork: ...
     def maximum_loading(
         self, direction: str, tolerance_pu: float, max_iterations: int, flat_start: bool
     ) -> str: ...

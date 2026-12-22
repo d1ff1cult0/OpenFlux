@@ -53,6 +53,8 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
 | `screen(net, outages=None, pairs=False, method="ac", threads=0, ...)` | `ScreeningResult`: every outage against the limits |
 | `solve_outages(net, outages=None, outputs=("vm_pu", "va_deg", "loading_percent"), threads=0, ...)` | `BatchResult`, one row per outage |
 | `solve_scenarios(net, load_p_mw=None, load_q_mvar=None, generator_p_mw=None, outputs=..., threads=0, ...)` | `BatchResult`, one row per scenario |
+| `solve_profile(net, profile, generation_follows_load=True, threads=0, ...)` | `ProfileResult`: a power flow for every step of a CSV file or `DataFrame` |
+| `network_at(net, profile, step)` | `Network` with the loads and generation of one step |
 | `maximum_loading(net, direction="load_and_generation", tolerance_pu=1e-8, max_iterations=20, flat_start=False)` | `ContinuationResult` |
 
 - A solve that fails does not raise: `result.converged` is false and
@@ -75,6 +77,20 @@ n1 = openflux.screen(net)                    # every branch in turn; pairs=True 
 n1.summary                                   # {'outages': 186, 'secure': 135, 'with_new_violations': 49, ...}
 table = pd.DataFrame(n1.outages)             # new overloads, voltages, load lost, ... per outage
 table.loc[n1.by_severity[:10]]               # the ten worst
+```
+
+A year of hours, from a CSV file or a `DataFrame` with columns such as `load` (a
+factor), `load_mw` (a total) or `generation_mw@12` (at one bus):
+
+```python
+import numpy as np
+
+hours = pd.date_range("2030-01-01", periods=8760, freq="h")
+profile = pd.DataFrame({"load": 0.8 + 0.2 * np.sin(hours.hour * 2 * np.pi / 24)}, index=hours)
+year = openflux.solve_profile(net, profile)  # the other generators follow the load
+year.summary                                 # {'steps': 8760, 'within_limits': ..., 'with_overloads': ...}
+pd.DataFrame(year.branches)                  # highest loading of each branch, and when
+worst = openflux.network_at(net, profile, year.by_severity[0])
 ```
 
 The voltages and loadings themselves, for outages and for load profiles:

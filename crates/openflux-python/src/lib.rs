@@ -17,6 +17,7 @@ use openflux_core::{BranchId, Network};
 use openflux_io::balance::run_balance;
 use openflux_io::matpower_writer::to_matpower;
 use openflux_io::screening::{OutageSet, run_screening};
+use openflux_io::series::{Profile, SeriesError, SeriesOptions, network_at, run_series};
 use openflux_io::{
     Import, IoError, api, continuation, import_network, json, matpower, psse, results,
 };
@@ -425,6 +426,57 @@ impl NativeNetwork {
             let order = result.map_or(Vec::new(), |s| s.by_severity());
             (doc.to_string(), order)
         }))
+    }
+
+    /// `openflux.series-result` document as JSON text, and the positions of its
+    /// steps from the most to the least severe. `profile` is CSV text.
+    #[allow(clippy::too_many_arguments)]
+    fn solve_profile(
+        &self,
+        py: Python<'_>,
+        profile: &str,
+        generation_follows_load: bool,
+        threads: usize,
+        tolerance_pu: f64,
+        max_iterations: usize,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> PyResult<(String, Vec<usize>)> {
+        check_tolerance(tolerance_pu)?;
+        let options = SeriesOptions {
+            generation_follows_load,
+            range: (0, None),
+            solver: AcOptions {
+                tolerance_pu,
+                max_iterations,
+                initialization: initialization(flat_start),
+                enforce_q_limits,
+            },
+            threads,
+        };
+        let profile = Profile::parse(profile).map_err(to_py)?;
+        let (doc, result) = py.detach(|| run_series(&self.net, &profile, &options));
+        match result {
+            Err(SeriesError::Profile(message)) => Err(PyValueError::new_err(message)),
+            Err(SeriesError::Network(_)) => Ok((doc.to_string(), Vec::new())),
+            Ok(series) => Ok((doc.to_string(), series.by_severity())),
+        }
+    }
+
+    /// The network with the set points of one step (0-based) of a profile.
+    fn network_at(
+        &self,
+        profile: &str,
+        step: usize,
+        generation_follows_load: bool,
+    ) -> PyResult<Self> {
+        let profile = Profile::parse(profile).map_err(to_py)?;
+        let net = network_at(&self.net, &profile, step, generation_follows_load)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok(Self {
+            net,
+            notes: self.notes.clone(),
+        })
     }
 
     /// `openflux.continuation-result` document as JSON text.
