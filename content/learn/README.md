@@ -17,7 +17,8 @@ content/learn/
 ```
 
 `course.json` gives `id` (equal to the folder name), `title`, `subject`,
-`summary`, `level`, `authors`, `licence`, `visibility` (`public` here),
+`summary`, `level`, `authors`, `licence`, `visibility` (`public` here), `order`
+(optional; lower comes first on the Learn page),
 `related` (links to tools), `updated` and `chapters`, each with `id`,
 `number`, `title` and `summary`. Copy
 [power-flow-fundamentals/course.json](power-flow-fundamentals/course.json) as

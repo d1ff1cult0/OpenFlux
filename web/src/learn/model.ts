@@ -89,6 +89,8 @@ export interface CourseMeta {
   licence: Licence;
   /** `private` courses are served only when OPENFLUX_LEARN_PRIVATE_DIR is set (ADR-009). */
   visibility: "public" | "private";
+  /** Lower comes first in the list of courses; 0 if absent, then by id. */
+  order?: number;
   /** Shown on every page of the course: provenance, disclaimers. */
   notice?: string;
   /** Tools and courses this course relates to, shown on the course page. */
