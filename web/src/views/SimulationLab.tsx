@@ -6,10 +6,11 @@ import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, Placeholder } from "@/components/Figure";
 import { PageHead } from "@/components/Shell";
-import { download, engineVersion, solve, solveMany } from "@/engine/client";
-import type { CaseInfo, NetworkDoc, PowerFlowRequest, PowerFlowResult } from "@/engine/types";
+import { download, engineVersion, solve, solveContinuation, solveMany } from "@/engine/client";
+import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, PowerFlowRequest, PowerFlowResult } from "@/engine/types";
+import { MaximumLoading } from "./MaximumLoading";
 
-type Kind = "n1" | "sweep";
+type Kind = "n1" | "sweep" | "maxload";
 
 interface ContingencyRow {
   branch: number;
@@ -104,6 +105,8 @@ export function SimulationLabView() {
   const [n1, setN1] = useState<ContingencyRow[] | null>(null);
   const [base, setBase] = useState<PowerFlowResult | null>(null);
   const [sweep, setSweep] = useState<SweepRow[] | null>(null);
+  const [direction, setDirection] = useState<LoadingDirection>("load_and_generation");
+  const [curve, setCurve] = useState<ContinuationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [runMeta, setRunMeta] = useState<{ started: string; ms: number; engine: string } | null>(null);
   const cancel = useRef(false);
@@ -112,15 +115,26 @@ export function SimulationLabView() {
     fetch("/cases/index.json").then((r) => r.json()).then((d) => setCases(d.cases));
   }, []);
   const chooseCase = (id: string) => {
+    if (id === caseId) return;
+    setError(null);
     setCaseId(id);
     setNet(null);
     setN1(null);
     setSweep(null);
+    setCurve(null);
     setBase(null);
     setProgress(null);
   };
   useEffect(() => {
-    fetch(`/cases/${caseId}.json`).then((r) => r.json()).then(setNet).catch((e) => setError(e.message));
+    // A slow answer for a case that is no longer selected must not replace the network.
+    const stale = new AbortController();
+    fetch(`/cases/${caseId}.json`, { signal: stale.signal })
+      .then((r) => r.json())
+      .then(setNet)
+      .catch((e) => {
+        if (!stale.signal.aborted) setError(e.message);
+      });
+    return () => stale.abort();
   }, [caseId]);
 
   const info = cases.find((c) => c.id === caseId);
@@ -134,7 +148,13 @@ export function SimulationLabView() {
     const started = new Date().toISOString();
     const engine = await engineVersion().catch(() => "unknown");
     try {
-      if (kind === "n1") {
+      if (kind === "maxload") {
+        setCurve(null);
+        setProgress({ done: 0, total: 1 });
+        const { result } = await solveContinuation({ network: net, direction });
+        if (result.status !== "converged") throw new Error(`no maximum loading found (${result.status.replaceAll("_", " ")}): ${result.error?.message ?? "no details"}`);
+        setCurve(result);
+      } else if (kind === "n1") {
         setN1(null);
         const b = await solve({ network: net, method });
         setBase(b.result);
@@ -203,18 +223,21 @@ export function SimulationLabView() {
 
   const exportExperiment = () => {
     if (!net) return;
-    download(`openflux-${kind === "n1" ? "n-1" : "loadability"}-${caseId}.json`, {
+    const reproducibility = kind === "maxload" ? curve?.reproducibility : base?.reproducibility;
+    download(`openflux-${{ n1: "n-1", sweep: "loadability", maxload: "maximum-loading" }[kind]}-${caseId}.json`, {
       format: "openflux.experiment/v0",
-      experiment: kind === "n1" ? "n-1-branch-contingency-screening" : "load-scaling-sweep",
+      experiment: { n1: "n-1-branch-contingency-screening", sweep: "load-scaling-sweep", maxload: "maximum-loading" }[kind],
       created_at: runMeta?.started,
       engine: { name: "openflux", version: runMeta?.engine, runtime: "wasm32 (browser)" },
       case: info ? { id: info.id, name: info.name, source: info.source, license: info.license } : { id: caseId },
-      network_hash: base?.reproducibility?.network_hash,
+      network_hash: reproducibility?.network_hash,
       parameters:
-        kind === "n1"
-          ? { method, outages: "each in-service branch, one at a time", solver_options: base?.reproducibility?.options }
-          : { method, step, scaling: "all loads (P and Q) and generator P setpoints scaled by the same factor", solver_options: base?.reproducibility?.options },
-      results: kind === "n1" ? n1 : sweep,
+        kind === "maxload"
+          ? { method: curve?.method, direction: curve?.direction, solver_options: reproducibility?.options }
+          : kind === "n1"
+            ? { method, outages: "each in-service branch, one at a time", solver_options: reproducibility?.options }
+            : { method, step, scaling: "all loads (P and Q) and generator P setpoints scaled by the same factor", solver_options: reproducibility?.options },
+      results: kind === "maxload" ? { summary: curve?.summary, buses: curve?.buses, curve: curve?.curve } : kind === "n1" ? n1 : sweep,
       runtime_ms: runMeta?.ms,
       reproduce: "Load the case in the OpenFlux Simulation Lab with the same parameters, or replay with the openflux CLI.",
     });
@@ -275,8 +298,8 @@ export function SimulationLabView() {
         title="Simulation lab"
         lead={
           <>
-            Batch experiments on a network, computed in your browser by the OpenFlux engine and exported as a self-describing, reproducible JSON record. Each case is one AC
-            power flow; the equations are explained in the lesson <Link href="/learn/power-flow-fundamentals/power-flow">Power flow</Link>.
+            Experiments on a network, computed in your browser by the OpenFlux engine and exported as a self-describing, reproducible JSON record. The power-flow
+            equations behind them are explained in the lesson <Link href="/learn/power-flow-fundamentals/power-flow">Power flow</Link>.
           </>
         }
       />
@@ -297,15 +320,26 @@ export function SimulationLabView() {
           <div className="segmented" role="group" aria-label="Experiment">
             <button aria-pressed={kind === "n1"} onClick={() => setKind("n1")} disabled={running}>N-1 contingencies</button>
             <button aria-pressed={kind === "sweep"} onClick={() => setKind("sweep")} disabled={running}>Load scaling</button>
+            <button aria-pressed={kind === "maxload"} onClick={() => setKind("maxload")} disabled={running}>Maximum loading</button>
           </div>
         </div>
-        <div className="tool-group">
-          <label>Method</label>
-          <div className="segmented" role="group" aria-label="Method">
-            <button aria-pressed={method === "ac"} onClick={() => setMethod("ac")} disabled={running}>AC</button>
-            <button aria-pressed={method === "dc"} onClick={() => setMethod("dc")} disabled={running}>DC</button>
+        {kind === "maxload" ? (
+          <div className="tool-group">
+            <label>What grows</label>
+            <div className="segmented" role="group" aria-label="What grows">
+              <button aria-pressed={direction === "load_and_generation"} onClick={() => setDirection("load_and_generation")} disabled={running}>Load and generation</button>
+              <button aria-pressed={direction === "load_only"} onClick={() => setDirection("load_only")} disabled={running}>Load only</button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="tool-group">
+            <label>Method</label>
+            <div className="segmented" role="group" aria-label="Method">
+              <button aria-pressed={method === "ac"} onClick={() => setMethod("ac")} disabled={running}>AC</button>
+              <button aria-pressed={method === "dc"} onClick={() => setMethod("dc")} disabled={running}>DC</button>
+            </div>
+          </div>
+        )}
         {kind === "sweep" && (
           <div className="tool-group">
             <label htmlFor="step">Step</label>
@@ -313,12 +347,12 @@ export function SimulationLabView() {
           </div>
         )}
         <div className="tool-group" style={{ marginLeft: "auto" }}>
-          {running ? (
+          {running && kind !== "maxload" ? (
             <button onClick={() => (cancel.current = true)}>Cancel</button>
           ) : (
-            <button className="primary" onClick={run} disabled={!net}>Run experiment</button>
+            <button className="primary" onClick={run} disabled={!net || running}>Run experiment</button>
           )}
-          <button onClick={exportExperiment} disabled={running || !(kind === "n1" ? n1?.length : sweep?.length)}>Export</button>
+          <button onClick={exportExperiment} disabled={running || !(kind === "maxload" ? curve : kind === "n1" ? n1?.length : sweep?.length)}>Export</button>
         </div>
       </div>
       <div className="content">
@@ -392,12 +426,13 @@ export function SimulationLabView() {
             </div>
           </>
         )}
+        {kind === "maxload" && <MaximumLoading net={net} result={curve} />}
         {kind === "sweep" && (
           <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)" }}>
             <Figure
               title="Load scaling: voltage versus total load"
               sub="loads and generator setpoints scaled together"
-              foot={<span>The sweep stops at the first scale where Newton–Raphson fails. Plain Newton–Raphson cannot pass the nose of the PV curve, so the last converged point is a lower bound on loadability, not the exact limit (a continuation power flow is on the roadmap).</span>}
+              foot={<span>The sweep stops at the first scale where Newton–Raphson fails. Plain Newton–Raphson cannot pass the nose of the PV curve, so the last converged point is a lower bound on loadability; the &ldquo;Maximum loading&rdquo; experiment finds the limit itself.</span>}
             >
               {lastOk && (
                 <div className="readings">

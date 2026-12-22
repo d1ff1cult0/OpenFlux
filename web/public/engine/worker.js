@@ -1,6 +1,6 @@
 // OpenFlux engine worker: runs the Rust power-flow engine (WebAssembly) off
 // the main thread. Protocol: {id, op, ...} -> {id, ok, result | error, ms}.
-import init, { solvePowerflow, matpowerToNetwork, engineVersion } from "./openflux_wasm.js";
+import init, { solvePowerflow, solveContinuation, matpowerToNetwork, engineVersion } from "./openflux_wasm.js";
 
 const ready = init({ module_or_path: new URL("./openflux_wasm_bg.wasm", import.meta.url) });
 
@@ -12,6 +12,7 @@ self.onmessage = async (e) => {
     let result;
     if (op === "version") result = engineVersion();
     else if (op === "solve") result = JSON.parse(solvePowerflow(JSON.stringify(e.data.request)));
+    else if (op === "continuation") result = JSON.parse(solveContinuation(JSON.stringify(e.data.request)));
     else if (op === "solveMany") {
       // Batch of requests (contingency screening, sweeps): one round trip.
       result = e.data.requests.map((r) => {

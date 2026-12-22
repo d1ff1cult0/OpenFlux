@@ -233,13 +233,13 @@ Simulation lab (batch study):
 | Field | Meaning |
 |---|---|
 | `format` | `"openflux.experiment/v0"` |
-| `experiment` | `"n-1-branch-contingency-screening"` or `"load-scaling-sweep"` |
+| `experiment` | `"n-1-branch-contingency-screening"`, `"load-scaling-sweep"` or `"maximum-loading"` |
 | `created_at` | ISO time the run started |
 | `engine` | `{name: "openflux", version, runtime: "wasm32 (browser)"}` |
 | `case` | `{id, name, source, license}` |
 | `network_hash` | From the base-case result's reproducibility record |
-| `parameters` | `method`, `solver_options` (effective), plus `outages` (N-1) or `step` and `scaling` (sweep) |
-| `results` | Rows for N-1: `branch`, `from`, `to`, `status`, `iterations`, `maxLoading`, `worstBranch`, `overloads`, `vmMin`, `vViolations`, `severity`; rows for the sweep: `scale`, `status`, `loadMw`, `vmMin`, `vmMinBus`, `losses`, `overloads`, `iterations` |
+| `parameters` | `method`, `solver_options` (effective), plus `outages` (N-1) or `step` and `scaling` (sweep) or `direction` (maximum loading) |
+| `results` | Rows for N-1: `branch`, `from`, `to`, `status`, `iterations`, `maxLoading`, `worstBranch`, `overloads`, `vmMin`, `vViolations`, `severity`; rows for the sweep: `scale`, `status`, `loadMw`, `vmMin`, `vmMinBus`, `losses`, `overloads`, `iterations`; for maximum loading an object with `summary`, `buses` and `curve` of the `openflux.continuation-result` |
 | `runtime_ms` | Wall time of the run |
 | `reproduce` | Free-text instructions |
 

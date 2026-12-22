@@ -121,6 +121,41 @@ export interface PowerFlowResult {
   wall_ms?: number;
 }
 
+export type LoadingDirection = "load_and_generation" | "load_only";
+
+export interface ContinuationRequest {
+  network: NetworkDoc;
+  direction?: LoadingDirection;
+  options?: { tolerance_pu?: number; max_iterations?: number; flat_start?: boolean };
+}
+
+/** openflux.continuation-result v0: maximum loading and PV curve (see spec/formats.md). */
+export interface ContinuationResult {
+  format: "openflux.continuation-result";
+  version: 0;
+  case?: string;
+  method?: string;
+  direction?: LoadingDirection;
+  status: PowerFlowResult["status"] | "continuation_failed";
+  summary?: {
+    lambda_max: number;
+    base_load_mw: number;
+    max_load_mw: number;
+    margin_mw: number;
+    critical_bus: number | null;
+    steps: number;
+    corrector_iterations: number;
+  };
+  buses?: { id: number; kind: string; vm_base_pu: number; vm_nose_pu: number; nose_dvm: number }[];
+  /** `vm_pu` is in the order of `buses`. */
+  curve?: { lambda: number; load_mw: number; vm_pu: number[] }[];
+  base?: PowerFlowResult;
+  nose?: PowerFlowResult;
+  validation?: { severity: string; code: string; message: string }[];
+  error?: { message: string; [k: string]: unknown };
+  reproducibility?: Omit<Reproducibility, "options"> & { options: Record<string, number | string> };
+}
+
 export interface CaseInfo {
   id: string;
   name: string;

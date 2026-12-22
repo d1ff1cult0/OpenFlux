@@ -1,6 +1,6 @@
 "use client";
 
-import type { NetworkDoc, PowerFlowRequest, PowerFlowResult } from "./types";
+import type { ContinuationRequest, ContinuationResult, NetworkDoc, PowerFlowRequest, PowerFlowResult } from "./types";
 
 /**
  * Browser client for the OpenFlux engine. Runs the Rust engine compiled to
@@ -67,6 +67,11 @@ export async function solve(request: PowerFlowRequest): Promise<{ result: PowerF
 
 export async function solveMany(requests: PowerFlowRequest[]): Promise<{ result: PowerFlowResult[]; ms: number }> {
   return call<PowerFlowResult[]>({ op: "solveMany", requests });
+}
+
+/** Maximum loading and PV curve; browser only, like the other batch studies. */
+export async function solveContinuation(request: ContinuationRequest): Promise<{ result: ContinuationResult; ms: number }> {
+  return call<ContinuationResult>({ op: "continuation", request });
 }
 
 export async function importMatpower(text: string, name: string): Promise<NetworkDoc> {
