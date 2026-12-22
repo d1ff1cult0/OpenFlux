@@ -365,7 +365,7 @@
       "title": "Python bindings (PyO3)",
       "area": "engine",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "ci-pipeline"
       ],
@@ -375,7 +375,7 @@
         "corpus runs from Python with identical results",
         "wheels for Linux, macOS, Windows built in CI"
       ],
-      "notes": "ROADMAP M4"
+      "notes": "Done 2026-12-22: crates/openflux-python, .github/workflows/python.yml. Not on PyPI: the name openflux belongs to an unrelated project; publishing (as openflux-engine or another name) is the maintainer's decision."
     },
     {
       "id": "pandapower-interop",
@@ -472,7 +472,7 @@
       "title": "End-to-end browser tests",
       "area": "web",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "ci-pipeline"
       ],
@@ -482,14 +482,14 @@
         "public mode: restricted dataset shows a withheld notice",
         "runs in CI"
       ],
-      "notes": ""
+      "notes": "Done 2026-12-22: web/e2e, CI job e2e."
     },
     {
       "id": "operator-deployment-guide",
       "title": "Operator deployment guide",
       "area": "docs",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "docker compose deployment behind a reverse proxy with TLS",
@@ -498,7 +498,7 @@
         "cache volume and backup",
         "data mode and Open-Meteo commercial-use note"
       ],
-      "notes": ""
+      "notes": "Done 2026-12-22: deploy/README.md, Caddyfile, compose.public.yaml. Open: a switch to turn weather data off."
     },
     {
       "id": "public-demo",

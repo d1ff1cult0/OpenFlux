@@ -72,6 +72,29 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22: Python package, browser tests, deployment guide (`pyo3-bindings`, `e2e-tests`, `operator-deployment-guide`)
+
+- `crates/openflux-python`: package `openflux` (PyO3, stable ABI, Python 3.10
+  and later) with load, solve, maximum loading, check and convert; results as
+  documents and NumPy arrays. API, CLI and Python share
+  `openflux_io::api::run_powerflow`; new `openflux check --format json`.
+- `web/e2e`: Playwright tests of the Grid workbench (voltages against the
+  oracle references and a closed form), the Simulation lab (every N-1 outage
+  against the native CLI) and withheld data in public mode; CI job `e2e`.
+- `deploy/`: guide, Caddyfile and compose file for public instances.
+- Defects found on the way and fixed: a late answer for the previous case
+  replaced the network in the workbench; the API rate limiter kept hashed
+  client addresses until 50,000 clients had called, while the privacy page
+  promises ten minutes.
+- Verification: `cargo test --workspace` 60 passed, 0 failed, 1 ignored;
+  validation 100.0 % (99/99), no regressions; pytest 113 passed locally and in
+  CI on Linux x86_64 and aarch64, macOS and Windows, each with Python 3.10 and
+  3.14; `npm test` 131 passed, 6 skipped; end-to-end 5 passed. The proxy was
+  tested with Caddy 2.11.9 without TLS, backup and restore in a separate
+  container.
+- For the maintainer: decide on publishing the Python package and its PyPI
+  name; review `tolerances.cpf` in `validation/corpus.json`.
+
 ### 2026-12-22: small items (`env-empty-values`, `scheduled-audit`, `doc-drift-fixes`)
 
 - Environment variables that are set but blank count as unset everywhere:
