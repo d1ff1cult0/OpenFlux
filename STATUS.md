@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-22. Version: 0.4.0.
+Last updated: 2026-12-22. Version: 0.5.0.
 
 ## What works
 
@@ -14,7 +14,7 @@ Last updated: 2026-12-22. Version: 0.4.0.
   generator reactive-limit enforcement (PV-to-PQ switching, MATPOWER
   `ENFORCE_Q_LIMS = 1`); continuation power flow (maximum loading, critical
   bus, PV curve); CLI
-  (`solve`, `cpf`, `check`, `convert`), HTTP server, WebAssembly build.
+  (`solve`, `screen`, `capacity`, `series`, `cpf`, `check`, `convert`), HTTP server, WebAssembly build.
 - **Validation** (2026-12-22, `openflux-validate --baseline validation/baseline.json`):
   score 100.0 % (99/99 scored checks). AC: 26 checks, 19 scored, 19 passed,
   7 unscored because neither PYPOWER nor OpenFlux converges
@@ -25,7 +25,7 @@ Last updated: 2026-12-22. Version: 0.4.0.
   regressions against the baseline.
   Largest AC errors: Pg 1.6e-9 MW (case2383wp_k), Qf 1.1e-9 MVAr
   (case588_sdet), Va 4.0e-11 deg, Vm 1.2e-13 pu.
-- **Rust checks** (2026-12-22): `cargo test --workspace` 142 passed, 0 failed
+- **Rust checks** (2026-12-22): `cargo test --workspace` 147 passed, 0 failed
   (1 ignored); `cargo clippy --workspace --all-targets -- -D warnings` clean;
   `cargo fmt --all --check` clean.
 - **Benchmarks** (baseline `benchmarks/baseline-macos-aarch64.json`, macOS
@@ -35,7 +35,7 @@ Last updated: 2026-12-22. Version: 0.4.0.
   synthetic 30 000-bus grid 0.83 s end to end, 281 MB peak heap.
 - **Web platform.** Four sections: Learn (courses), Explore (Energy
   overview, Market explorer), Engineer (Grid workbench with the engine in a
-  Web Worker and server fallback, Simulation lab with N-1 and N-2, load-scaling sweep,
+  Web Worker and server fallback, Simulation lab with N-1 and N-2, connection capacity, load-scaling sweep,
   maximum loading and experiment export, Forecasting lab with baseline models and rolling
   backtest) and Trust (Validation & benchmarks, Data sources & licences),
   plus a landing page with a live IEEE 14-bus solve and privacy/legal/about
@@ -73,6 +73,12 @@ Last updated: 2026-12-22. Version: 0.4.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+- 2026-12-22: Version 0.5.0: connection capacity. For every bus the largest generation or load that violates no
+  limit the network keeps without it, optionally after every outage too, and what sets the limit: `openflux capacity`,
+  `openflux.connection_capacity`, `from_pandapower(net).capacity()`, and an experiment in the Simulation lab with a drawing.
+  Checked with 190,095 power flows of PYPOWER (none of 340 answers violates a limit, nor does a smaller power) and with
+  pandapower. New guide with a map of a 110 kV network.
 
 - 2026-12-22: Python guides open as notebooks in Google Colab (`content/learn/notebooks.py` makes nine of them from
   the text of the guides; a test checks that they are up to date). All nine were executed with 0.4.0 and pandapower 3.5.6, and give the

@@ -16,6 +16,7 @@ command, and a website that runs the same engine in your browser.
 |---|---|---|---|
 | Solve an AC or DC power flow | [Grid workbench](https://openflux.eu/engineer/grid) | `openflux.solve` | `openflux solve` |
 | Screen every single or double outage | [N-2 on IEEE 118](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=n-2&method=ac&run=1) | `openflux.solve_outages` | `openflux screen` |
+| Find how much every bus can take, with N-1 | [Connection capacity](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=capacity&connect=generation&run=1) | `openflux.connection_capacity` | `openflux capacity` |
 | Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` | `openflux series` |
 | Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `openflux.maximum_loading` | `openflux cpf` |
 | Get PTDF, LODF, Ybus and the Jacobian | | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | |
@@ -31,7 +32,7 @@ flows](https://openflux.eu/explore/overview), and an [HTTP API](https://openflux
 **Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.4.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.5.0
 ```
 
 `pip install openflux` is an unrelated project. To try it without installing anything, open
@@ -116,6 +117,9 @@ own (1.6 with lightsim2grid installed), with voltages within 1e-8 pu ([guide](ht
 
 N-1 for every hour of a year on a 110 kV SimBench network, 887,000 power flows: 27 s with
 `openflux.pandapower.screen_timeseries(net, profiles)` ([guide](https://openflux.eu/learn/guides/n-1-every-hour)).
+
+The largest plant at each of the 82 buses of another 110 kV network that keeps all limits after every one of 116
+outages: 1 s with `from_pandapower(net).capacity(outages="branches")` ([guide](https://openflux.eu/learn/guides/connection-capacity)).
 
 Intel i5-8400 (2017), pandapower 3.5.6, lightsim2grid 0.13.1 (1.4.0 for the year), PyPSA 1.4.0, tolerance 1e-8 pu,
 outages that do not split the network. The time of `runpp` includes building its model and

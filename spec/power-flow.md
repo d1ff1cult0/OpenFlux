@@ -332,8 +332,8 @@ can relieve a line at first and overload it later, and in a loop the opposite ca
 small range. The buses are also independent questions: the capacities of two buses cannot be added.
 
 The answers for the 14-, 24- and 30-bus PGLib cases, with and without outages, were compared with
-7,911 power flows of PYPOWER: none of the 340 answers violates a limit there, and each named limit is
-violated by 0.11 % more. The same holds in 120 power flows of pandapower for its Oberrhein network with the
+power flows of PYPOWER: none of the 340 answers violates a limit there, each named limit is
+violated by 0.11 % more, and the assumption held for 24 smaller powers per answer (190,095 power flows). The same holds in 120 power flows of pandapower for its Oberrhein network with the
 iron losses of the transformers set to zero. OpenFlux puts those at the bus instead of in the loading of the
 transformer; with them, capacities that a transformer limits came out up to 0.4 % higher than in pandapower.
 

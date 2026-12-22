@@ -1096,6 +1096,20 @@
         "link to Google Colab on the page"
       ],
       "notes": "Done 2026-12-22: `content/learn/notebooks.py`. All nine were executed and give the outputs of the guides. They download case files with curl, because the web server's protection refuses Python's urllib."
+    },
+    {
+      "id": "connection-capacity",
+      "title": "Connection capacity of every bus, with N-1",
+      "area": "engine",
+      "priority": 2,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "engine, command, Python, pandapower and Simulation lab",
+        "answers checked with another program",
+        "guide with a map"
+      ],
+      "notes": "Done 2026-12-22: `crates/openflux-io/src/capacity.rs`, spec/power-flow.md section 6d. 340 answers checked with 190,095 PYPOWER power flows, and a 110 kV network with 9,645 of pandapower (`crates/openflux-python/benchmarks/connection_capacity_map.py --check`). Known difference: iron losses of transformers are not in their loading."
     }
   ]
 }

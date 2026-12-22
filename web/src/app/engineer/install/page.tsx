@@ -18,11 +18,14 @@ openflux solve ${CASE}.json
 # Every outage of one branch; add --pairs for two at a time
 openflux screen ${CASE}.json
 
+# How much generation every bus can take, also after every outage
+openflux capacity ${CASE}.json --n-1
+
 # Maximum loading, and the bus that limits it
 openflux cpf ${CASE}.json`;
 
 const COLAB = (name: string) => `${REPO_URL.replace("https://github.com", "https://colab.research.google.com/github")}/blob/main/examples/${name}.ipynb`;
-const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.4.0`;
+const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.5.0`;
 const python = `import openflux
 
 net = openflux.load("${CASE}.json")
@@ -163,7 +166,7 @@ export default async function Page() {
         <p>
           A year of quarter-hours on a SimBench network of 97 buses takes 1.4 s. pandapower&apos;s own time series takes 3.2 minutes, or 1.6 with lightsim2grid. How to do that is in the{" "}
           <Link href="/learn/guides/pandapower-time-series">guide on time series</Link>. <Link href="/learn/guides/n-1-every-hour">N-1 for every hour of a year</Link> on a 110 kV network,
-          887,000 power flows, takes 27 s.
+          887,000 power flows, takes 27 s. A <Link href="/learn/guides/connection-capacity">map of the connection capacity</Link> shows how much every substation can still take.
         </p>
 
         <p>

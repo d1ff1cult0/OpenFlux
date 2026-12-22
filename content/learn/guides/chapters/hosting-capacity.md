@@ -10,7 +10,7 @@ on this, with 50 random build-outs. This guide does the same study with 10,000 i
 why 50 are not enough.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.4.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.5.0
 pip install "pandapower==3.5.6"
 ```
 
@@ -182,7 +182,8 @@ much less, because then a line is the limit. That is hard to see in one worst-ca
   and money. Give `rng.choice` your own probabilities.
 - The first violation ends a build-out. In practice an operator would first change a tap or a set point.
 - Nothing here says that the network survives an outage. The 50 % limit stands in for that;
-  [N-1 for every hour](/learn/guides/n-1-every-hour) shows how to calculate it.
+  [N-1 for every hour](/learn/guides/n-1-every-hour) shows how to calculate it, and
+  [connection capacity](/learn/guides/connection-capacity) what one plant may be with it.
 
 The network is `mv_oberrhein` from pandapower, a generic network based on open data. The method follows the tutorial by
 the pandapower developers, which also names refinements.
