@@ -121,7 +121,7 @@ that do not split the network:
 
 Intel i5-8400, pandapower 3.5.6, lightsim2grid 0.13.1, all with tolerance 1e-8.
 Measure it on your own machine with
-[`benchmarks/n_minus_1.py`](benchmarks/n_minus_1.py).
+[`benchmarks/n_minus_1.py`](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/n_minus_1.py).
 
 ## Matrices and sensitivity factors
 
@@ -154,7 +154,7 @@ How far the linear factors can be trusted is the subject of a notebook,
 [`examples/linear-factors.ipynb`](https://github.com/d1ff1cult0/OpenFlux/blob/main/examples/linear-factors.ipynb).
 
 The factors, `Ybus`, `Yf` and `Yt` agree with those of PYPOWER to 1e-11 on the networks
-of the validation corpus ([test](tests/test_pandapower.py)); the equations are in
+of the validation corpus ([test](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/tests/test_pandapower.py)); the equations are in
 `spec/power-flow.md`, section 7a.
 
 ## With pandapower
@@ -208,7 +208,7 @@ transmission grid of PyPSA's examples (585 buses), in seconds:
 | `n.pf(distribute_slack=True)` | 11.8 | 47.5 |
 
 Intel i5-8400, 6 cores, PyPSA 1.4.0; the time includes PyPSA's own preparation of the
-network. Measure it with [`benchmarks/pypsa_series.py`](benchmarks/pypsa_series.py).
+network. Measure it with [`benchmarks/pypsa_series.py`](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/pypsa_series.py).
 The tests compare every result table with `n.pf()` on a network with line and
 transformer types, both transformer models, taps on either side, shunts, storage,
 links and several sub-networks. Not supported: DC sub-networks, processes,
@@ -216,10 +216,16 @@ stochastic networks and custom tables of slack weights; these raise `ValueError`
 
 ## Installing
 
-The package is not on PyPI. **`pip install openflux` installs an unrelated
-project.** Wheels for Linux, macOS and Windows (Python 3.10 and later, not the
-free-threaded builds) are attached to each run of the *Python* workflow on
-GitHub. From a checkout, with a Rust toolchain:
+The package is called `openflux-engine` and imported as `openflux`. **`pip install
+openflux` installs an unrelated project.** The wheels are part of each
+[release](https://github.com/d1ff1cult0/OpenFlux/releases), for Linux, macOS and
+Windows on Python 3.10 and later (not the free-threaded builds):
+
+```sh
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.1.0
+```
+
+From a checkout of the repository, with a Rust toolchain:
 
 ```sh
 pip install ./crates/openflux-python

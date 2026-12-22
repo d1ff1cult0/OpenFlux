@@ -885,6 +885,22 @@
         "privacy notice updated"
       ],
       "notes": "2026-12-09: /api/v1 (prices/day-ahead, generation, flows, cases, cases/{id}, powerflow, openapi.json), docs at /engineer/api. Terms checked: Energy-Charts API description (CC BY 4.0 unless stated, attribution Energy-Charts.info, 2 req/min per endpoint, cache), Open-Meteo terms (not re-served). 8 unit tests; checked against a running server and engine. Weather (Open-Meteo) added on the maintainer's decision: /api/v1/weather, seven fixed locations, one cached window per location refreshed hourly."
+    },
+    {
+      "id": "first-release",
+      "title": "First release (0.1.0) with programs and wheels, and PyPI",
+      "area": "infra",
+      "priority": 1,
+      "status": "in-progress",
+      "depends_on": [
+        "pyo3-bindings"
+      ],
+      "acceptance": [
+        "GitHub release v0.1.0 with programs, wheels, source distribution, licence texts and checksums",
+        "pip installs a wheel without a Rust toolchain",
+        "openflux-engine on PyPI"
+      ],
+      "notes": "The maintainer gave the go-ahead on 2026-12-22. PyPI needs its trusted publisher set up once by the owner of the account (values in .github/workflows/publish.yml); then run that workflow for v0.1.0."
     }
   ]
 }

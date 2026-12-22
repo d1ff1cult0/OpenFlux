@@ -9,7 +9,9 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
-Content of the first release, 0.1.0.
+## [0.1.0] - 2026-12-22
+
+The first release.
 
 ### Added
 
@@ -101,7 +103,7 @@ Content of the first release, 0.1.0.
   maximum loading, check and convert, with results as JSON documents and NumPy
   arrays. The corpus runs from Python with documents identical to the CLI's.
   Wheels for Linux, macOS and Windows (Python 3.10 and later) are built and
-  tested in CI; not published on PyPI.
+  tested in CI, and part of the release.
 - `openflux.pandapower`: solve a pandapower net with OpenFlux (`runpp`), and
   convert in both directions (`from_pandapower`, `to_pandapower`). Unsupported
   elements raise an error; differences in representation are listed.

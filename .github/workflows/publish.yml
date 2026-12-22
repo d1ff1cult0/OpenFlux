@@ -1,0 +1,41 @@
+name: Publish to PyPI
+
+# Uploads the wheels and the source distribution of a published release, exactly
+# the files a person checked in the draft. PyPI trusts this workflow by name
+# (https://docs.pypi.org/trusted-publishers/), so there is no token to keep:
+# project openflux-engine, owner d1ff1cult0, repository OpenFlux, workflow
+# publish.yml, environment pypi.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to upload, for example v0.1.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    name: PyPI
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/openflux-engine/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the files of the release and compare their checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist --pattern "openflux_engine-*" --pattern SHA256SUMS
+          cd dist
+          sha256sum --check --ignore-missing --strict SHA256SUMS
+          rm SHA256SUMS
+          ls -l
+      - uses: pypa/gh-action-pypi-publish@release/v1

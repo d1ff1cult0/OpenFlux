@@ -14,3 +14,8 @@ node_modules/
 /web/public/engine/openflux_wasm*
 /web/public/cases/
 __pycache__/
+
+# Copied into the Python package by its workflow
+/crates/openflux-python/LICENSE
+/crates/openflux-python/NOTICE
+/crates/openflux-python/THIRD-PARTY-LICENSES.txt

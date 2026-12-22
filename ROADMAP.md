@@ -76,8 +76,8 @@ definition of done in addition to the general one in [AGENTS.md](AGENTS.md).
   with results as the same JSON documents and NumPy arrays.
 - Wheels for Linux, macOS and Windows built in CI; the validation corpus can be
   run from Python with identical results.
-- Done 2026-12-22, except publishing: the PyPI name `openflux` belongs to an
-  unrelated project, so the distribution is called `openflux-engine` for now.
+- Done 2026-12-22. The PyPI name `openflux` belongs to an unrelated project, so
+  the distribution is called `openflux-engine`.
 
 ### M5: pandapower import/export
 - Convert pandapower nets to and from `openflux.network` for the element types

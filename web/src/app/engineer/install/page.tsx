@@ -21,7 +21,7 @@ openflux screen ${CASE}.json
 # Maximum loading, and the bus that limits it
 openflux cpf ${CASE}.json`;
 
-const pip = `pip install "openflux-engine @ git+${REPO_URL}#subdirectory=crates/openflux-python"`;
+const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.1.0`;
 const python = `import openflux
 
 net = openflux.load("${CASE}.json")
@@ -78,11 +78,14 @@ export default async function Page() {
       />
       <div className="content prose">
         <p>
-          There are no ready-made downloads yet, so the command and the Python package are compiled on your computer, which takes a minute or two. That needs{" "}
-          <a href="https://rustup.rs">Rust</a> 1.85 or later and Git. File formats are at version 0 and can still change.
+          The Python package installs with pip, and the command is a single file to download. File formats are at version 0 and can still change.
         </p>
 
         <h2 id="command-line">Command line</h2>
+        <p>
+          Download the program for Linux, macOS or Windows from the <a href={`${REPO_URL}/releases/latest`}>latest release</a>, or build it with <a href="https://rustup.rs">Rust</a> 1.85 or
+          later in a minute or two:
+        </p>
         <CopyCode label="install the command">{install}</CopyCode>
         <p>
           It reads MATPOWER <code>.m</code>, PSS/E <code>.raw</code> and OpenFlux <code>.json</code> files; <code>openflux help</code> lists everything it can do. To turn a RAW file into a MATPOWER case: <code>openflux convert grid.raw -o grid.m</code>.
@@ -102,7 +105,10 @@ export default async function Page() {
         </p>
 
         <h2 id="python">Python</h2>
-        <p>Python 3.10 or later. Results are NumPy arrays; screening uses all cores.</p>
+        <p>
+          Python 3.10 or later on Linux, macOS or Windows; nothing is compiled. The package is called <code>openflux-engine</code>; <code>openflux</code> on PyPI is another project.
+          Results are NumPy arrays; screening uses all cores.
+        </p>
         <CopyCode label="install the Python package">{pip}</CopyCode>
         <CopyCode label="Python example">{python}</CopyCode>
         <p>
@@ -147,10 +153,23 @@ export default async function Page() {
         <h2 id="pypsa">With PyPSA</h2>
         <p>
           <code>pf(n)</code> solves all snapshots together and fills the same tables as <code>n.pf()</code>. A month of hours on PyPSA&apos;s German example network, 585 buses, takes
-          0.7 s instead of 12.5 s, and 1.2 s instead of 47.5 s with a distributed slack (Intel i5-8400, PyPSA 1.4.0;{" "}
+          0.6 s instead of 12 s, and 1.2 s instead of 47.5 s with a distributed slack (Intel i5-8400, PyPSA 1.4.0;{" "}
           <a href={`${REPO_URL}/blob/main/crates/openflux-python/benchmarks/pypsa_series.py`}>the script</a>).
         </p>
         <CopyCode label="PyPSA example">{pypsa}</CopyCode>
+
+        <h2 id="limits">Can it replace pandapower, PyPSA or MATPOWER?</h2>
+        <p>For power flows, outage screening, load profiles and PV curves of balanced transmission networks: yes, and the results are checked against theirs. For other work, no:</p>
+        <ul>
+          <li>There is no optimal power flow, unit commitment or investment planning.</li>
+          <li>There are no short circuits, no dynamics and no unbalanced phases.</li>
+          <li>Tap changers and phase shifters stay where the file puts them, and HVDC lines have no model of their own.</li>
+          <li>Reactive limits of generators are reported, and enforced only if you ask for it. They are not enforced along a PV curve.</li>
+        </ul>
+        <p>
+          The two connections above exist for this reason: keep your model in pandapower or PyPSA, and let OpenFlux solve the many power flows. The full list is in the{" "}
+          <a href={`${REPO_URL}#what-it-does-not-do`}>README</a>, and the comparison with PYPOWER on <Link href="/trust/validation">Validation &amp; benchmarks</Link>.
+        </p>
 
         <h2 id="platform">The whole platform</h2>
         <p>This website with its own engine, on your computer or server, with Docker. It opens at http://localhost:3000.</p>

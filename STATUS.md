@@ -74,6 +74,8 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+- **2026-12-22**: Prepared release 0.1.0 (the maintainer gave the go-ahead): licence texts in the wheels, a tested source distribution, `publish.yml` for PyPI by trusted publishing, install instructions that need no Rust, and a section on the install page about what OpenFlux cannot replace. 245 Python tests passed, `twine check --strict` clean.
+
 - **2026-12-22**: Titles and descriptions in the words people search with, one canonical address per page, schema.org data for the site, course, lessons and networks, and a preview picture for each network (`networks/[id]/opengraph-image.tsx`). Course chapter 4 has the Jacobian elements and a worked Newton-Raphson iteration, recomputed independently. Stored energy data up to six hours past its time is shown at once and renewed behind the answer.
 
 ### 2026-12-22 Figures for papers and reports

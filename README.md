@@ -28,15 +28,21 @@ flows](https://openflux.eu/explore/overview), and an [HTTP API](https://openflux
 
 ## Install
 
-There is no release yet. With [Rust](https://rustup.rs) 1.85 or later, both build from this
-repository in a minute or two:
+**Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-cargo install --locked --git https://github.com/d1ff1cult0/OpenFlux openflux-cli
-pip install "openflux-engine @ git+https://github.com/d1ff1cult0/OpenFlux#subdirectory=crates/openflux-python"
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.1.0
 ```
 
 `pip install openflux` is an unrelated project.
+
+**The command**: programs for Linux, macOS and Windows are in the
+[latest release](https://github.com/d1ff1cult0/OpenFlux/releases/latest). Or build it with
+[Rust](https://rustup.rs) 1.85 or later:
+
+```sh
+cargo install --locked --git https://github.com/d1ff1cult0/OpenFlux openflux-cli
+```
 
 ## A first look
 
@@ -130,7 +136,7 @@ docker compose up --build    # http://localhost:3000
 ## Cite
 
 [`CITATION.cff`](CITATION.cff) has the details, and GitHub turns it into BibTeX or
-APA under "Cite this repository". There is no release yet, so name the commit too.
+APA under "Cite this repository". Name the version you used.
 To let others repeat a result, publish the result document with it: its
 `reproducibility` record holds the engine version, the solver settings and a hash of
 the network. When you use a library case, cite its source as well.

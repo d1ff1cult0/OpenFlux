@@ -47,7 +47,7 @@ python3 -m venv .venv-oracle
 | `crates/openflux-cli` | `openflux` binary |
 | `crates/openflux-server` | `openflux-server` HTTP API |
 | `crates/openflux-wasm` | WebAssembly binding of the JSON API |
-| `crates/openflux-python` | Python package (import name `openflux`; not on PyPI, where that name is an unrelated project) |
+| `crates/openflux-python` | Python package (import name `openflux`, package name `openflux-engine`; on PyPI `openflux` is an unrelated project) |
 | `crates/openflux-validate` | Validation harness, `openflux-validate` binary |
 | `crates/openflux-bench` | Phase benchmarks, `openflux-bench` binary |
 | `validation/` | Corpus manifest, cases, oracle script, protected reference solutions, baseline |
@@ -172,7 +172,12 @@ whether everything builds. For a release:
 2. Commit, wait for CI, then `git tag vx.y.z && git push origin vx.y.z`.
 3. The workflow puts programs for Linux, macOS and Windows, Python wheels,
    licence texts and checksums in a **draft** release. Check it and publish it.
-   Nothing is uploaded to PyPI or crates.io.
+4. Publishing starts the workflow *Publish to PyPI*, which uploads the wheels and
+   the source distribution of that release. It needs a trusted publisher on PyPI
+   (the values are at the top of `.github/workflows/publish.yml`); it can also be
+   started by hand for a release that is already out. Nothing goes to crates.io.
+5. Change the version in the install commands of `README.md`,
+   `crates/openflux-python/README.md` and the install page of the website.
 
 ## Good first issues
 

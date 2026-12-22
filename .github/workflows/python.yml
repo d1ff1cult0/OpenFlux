@@ -31,6 +31,14 @@ jobs:
           - { name: Windows x64, runner: windows-latest, target: x64, artifact: windows-x64 }
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Licence texts for in the wheel
+        shell: bash
+        run: &licences |
+          python=python3
+          if [ "$RUNNER_OS" = Windows ]; then python=python; fi
+          PYTHONUTF8=1 "$python" scripts/third_party_licenses.py openflux-python > THIRD-PARTY-LICENSES.txt
+          cp LICENSE NOTICE THIRD-PARTY-LICENSES.txt crates/openflux-python/
       - uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.target }}
@@ -43,7 +51,6 @@ jobs:
           if-no-files-found: error
       # The wheel is for the stable ABI: test the oldest and the newest Python.
       # The corpus tests compare its documents with those of the command.
-      - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --release --locked -p openflux-cli
       - uses: actions/setup-python@v5
         with:
@@ -73,3 +80,30 @@ jobs:
           pypsa-env/bin/pip install --only-binary :all: pypsa==1.4.0 pytest pytest-xdist
           pypsa-env/bin/pip install --no-index --find-links dist openflux-engine
           pypsa-env/bin/python -m pytest -q -n auto crates/openflux-python/tests/test_pypsa.py
+
+  sdist:
+    name: Source distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Licence texts for in the package
+        shell: bash
+        run: *licences
+      - uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          args: --out dist --manifest-path crates/openflux-python/Cargo.toml
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build it as pip does, and solve a case
+        run: |
+          python -m pip install dist/*.tar.gz
+          cd "$RUNNER_TEMP"
+          python -c "import openflux, sys; r = openflux.solve(openflux.load(sys.argv[1])); assert r.converged; print(r)" "$GITHUB_WORKSPACE/validation/cases/pglib/pglib_opf_case118_ieee.m"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
