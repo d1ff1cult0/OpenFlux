@@ -7,6 +7,7 @@ export const EXPERIMENTS = {
   "n-2": { label: "N-2 outages", id: "n-2-branch-contingency-screening" },
   "load-scaling": { label: "Load scaling", id: "load-scaling-sweep" },
   "maximum-loading": { label: "Maximum loading", id: "maximum-loading" },
+  "load-profile": { label: "Load profile", id: "load-profile" },
 } as const;
 export type Experiment = keyof typeof EXPERIMENTS;
 
@@ -16,6 +17,8 @@ export interface LabSettings {
   method: "ac" | "dc";
   direction: LoadingDirection;
   step: number;
+  /** In a load profile, generators without a column share the change in load. */
+  follow: boolean;
   /** Share the difference between generation and load over all generators first. */
   balance: boolean;
 }
@@ -24,6 +27,7 @@ export interface LabSettings {
 export function labQuery(s: LabSettings): string {
   const q = new URLSearchParams({ case: s.caseId, experiment: s.experiment });
   if (s.experiment === "maximum-loading") q.set("direction", s.direction);
+  else if (s.experiment === "load-profile") q.set("generation", s.follow ? "follows" : "fixed");
   else q.set("method", s.method);
   if (s.experiment === "load-scaling") q.set("step", String(s.step));
   if (s.balance) q.set("balance", "1");
@@ -39,6 +43,8 @@ export function parseLabQuery(get: (name: string) => string | undefined): Partia
   if (method === "ac" || method === "dc") out.method = method;
   if (direction === "load_and_generation" || direction === "load_only") out.direction = direction;
   if (step && Number(step) >= 0.005 && Number(step) <= 0.5) out.step = Number(step);
+  const generation = get("generation");
+  if (generation === "follows" || generation === "fixed") out.follow = generation === "follows";
   if (get("balance") === "1") out.balance = true;
   return out;
 }

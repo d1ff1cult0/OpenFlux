@@ -1164,6 +1164,15 @@ table.data td.ok {
   .page-head h1 {
     font-size: var(--fs-xl);
   }
+  .segmented {
+    flex-wrap: wrap;
+  }
+  .segmented button {
+    flex: 1 0 auto;
+    /* A line between the rows if the buttons wrap; the frame hides the others. */
+    margin-bottom: -1px;
+    border-bottom: 1px solid var(--rule);
+  }
 }
 
 @media (pointer: coarse) {

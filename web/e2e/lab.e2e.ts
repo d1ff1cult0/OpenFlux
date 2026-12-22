@@ -108,3 +108,52 @@ test("screens a case that only has a solution with balanced generation", async (
   await expect(page).toHaveURL(/&balance=1$/);
   await expect(page.getByText("Modified: 2 edit(s)")).toBeVisible();
 });
+
+test("solves an imported load profile like the command, and opens a step in the workbench", async ({ page }, info) => {
+  const lines = Array.from({ length: 300 }, (_, i) => `h${i};${(0.6 + 0.5 * Math.sin(i / 20) ** 2).toFixed(4).replace(".", ",")};${i % 40}`);
+  const profile = info.outputPath("profile.csv");
+  fs.writeFileSync(profile, `time;load;generation (MW)@2\n${lines.join("\n")}\n`);
+  const native = info.outputPath("native.json");
+  execFileSync(CLI, ["series", path.join(ROOT, "web/public/cases", `${CASE}.json`), profile, "--format", "json", "--output", native], { stdio: "pipe" });
+  const expected = readJson(native);
+
+  await page.goto(`/engineer/lab?case=${CASE}&experiment=load-profile`);
+  await page.getByLabel("Import a load profile").setInputFiles(profile);
+  await expect(page.getByLabel("Profile", { exact: true })).toHaveValue("file");
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeDisabled();
+  await page.getByRole("button", { name: "Run experiment" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 300 of 300 runs completed." })).toBeAttached();
+
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export", exact: true }).click()]);
+  const doc = readJson(await file.path());
+  expect(doc.parameters).toMatchObject({ profile: "profile.csv", profile_status: "imported", solver_options: { generation_follows_load: true } });
+  expect(doc.parameters.solver_options.profile_hash).toBe(expected.reproducibility.options.profile_hash);
+  expect(doc.results.steps).toHaveLength(300);
+  for (const [i, row] of doc.results.steps.entries()) {
+    expect(row.time).toBe(expected.steps[i].time);
+    for (const field of ["load_mw", "slack_mw", "max_loading_percent", "vm_min_pu"]) expect(row[field], `${field} of ${row.time}`).toBeCloseTo(expected.steps[i][field], 6);
+  }
+  for (const [i, row] of doc.results.branches.entries()) expect(row.max_loading_step).toBe(expected.branches[i].max_loading_step);
+
+  await page.getByRole("searchbox", { name: "Filter steps" }).fill("h31");
+  await page.getByRole("button", { name: "Step h31", exact: true }).click();
+  await page.getByRole("button", { name: "Open this step in the workbench" }).click();
+  await expect(page).toHaveURL(/from=handoff$/);
+  await expect(page.locator(".inspector")).toContainText("pglib_opf_case14_ieee, h31");
+  await expect(page.locator(".reading").filter({ hasText: "Load" }).first()).toContainText(expected.steps[31].load_mw.toFixed(0));
+});
+
+test("a mistake in a load profile is named with its line", async ({ page }) => {
+  await page.goto(`/engineer/lab?case=${CASE}&experiment=load-profile`);
+  await page.getByLabel("Import a load profile").setInputFiles({ name: "p.csv", mimeType: "text/csv", buffer: Buffer.from("time,load\na,1\nb,-\n") });
+  await page.getByRole("button", { name: "Run experiment" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: 'line 3: "load": "-" is no number' })).toBeVisible();
+});
+
+test("a link runs the example year", async ({ page }) => {
+  await page.goto("/engineer/lab?case=pglib_case39_epri&experiment=load-profile&generation=follows&balance=1&run=1");
+  await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 8760 of 8760 runs completed." })).toBeAttached({ timeout: 30_000 });
+  await expect(page.locator(".reading").filter({ hasText: "With overloads" })).toContainText("5,641");
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page).toHaveURL(/experiment=load-profile&generation=follows&balance=1&run=1$/);
+});

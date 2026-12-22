@@ -168,6 +168,60 @@ export interface ScreeningResult {
   reproducibility?: Reproducibility;
 }
 
+export interface SeriesRequest {
+  network: NetworkDoc;
+  /** CSV with a line per step; columns in spec/formats.md. */
+  profile: string;
+  /** Default true: generators without a column share the change in load. */
+  generation_follows_load?: boolean;
+  /** From 1. */
+  first_step?: number;
+  steps?: number;
+  options?: PowerFlowRequest["options"];
+}
+
+export interface SeriesStep extends NetworkLimits {
+  step: number;
+  time: string;
+  status: PowerFlowResult["status"];
+  iterations: number | null;
+  load_mw: number;
+  generation_mw: number | null;
+  slack_mw: number | null;
+  branch_losses_mw: number | null;
+}
+export interface SeriesBranch {
+  index: number;
+  from: number;
+  to: number;
+  max_loading_percent: number | null;
+  max_loading_step: number | null;
+  steps_overloaded: number;
+}
+export interface SeriesBus {
+  id: number;
+  vm_min_pu: number | null;
+  vm_min_step: number | null;
+  vm_max_pu: number | null;
+  vm_max_step: number | null;
+  steps_outside_limits: number;
+}
+
+/** openflux.series-result v0: a power flow for every step of a load profile (see spec/formats.md). */
+export interface SeriesResult {
+  format: "openflux.series-result";
+  version: 0;
+  case?: string;
+  method?: string;
+  status: "completed" | "invalid_network" | "bad_request";
+  steps?: SeriesStep[];
+  branches?: SeriesBranch[];
+  buses?: SeriesBus[];
+  validation?: PowerFlowResult["validation"];
+  error?: { message: string; [k: string]: unknown };
+  reproducibility?: Reproducibility;
+}
+
 export type LoadingDirection = "load_and_generation" | "load_only";
 
 export interface ContinuationRequest {

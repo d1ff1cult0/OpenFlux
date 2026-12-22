@@ -8,10 +8,12 @@ import { Figure, Placeholder } from "@/components/Figure";
 import { DispatchNotice } from "@/components/DispatchNotice";
 import { ImportNotes } from "@/components/ImportNotes";
 import { PageHead } from "@/components/Shell";
-import { balanceGeneration, download, engineVersion, NETWORK_FILES, readNetworkFile, screenOutages, solve, solveContinuation } from "@/engine/client";
+import { balanceGeneration, download, engineVersion, NETWORK_FILES, readNetworkFile, readText, screenOutages, solve, solveContinuation, solveSeries } from "@/engine/client";
 import { EXPERIMENTS, labQuery, type Experiment, type LabSettings } from "@/engine/lab";
 import { bySeverity, outageCount, outageList, summarize } from "@/engine/screening";
-import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility } from "@/engine/types";
+import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility, SeriesRequest } from "@/engine/types";
+import { bySeverity as byStepSeverity, exampleYear, finished, join, stepCount, summarize as summarizeSeries, type Profile, type SeriesRun } from "@/engine/series";
+import { LoadProfile } from "./LoadProfile";
 import { MaximumLoading } from "./MaximumLoading";
 import { OutageScreening } from "./OutageScreening";
 
@@ -49,6 +51,11 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   const [sweep, setSweep] = useState<SweepRow[] | null>(null);
   const [direction, setDirection] = useState<LoadingDirection>(initial.direction ?? "load_and_generation");
   const [curve, setCurve] = useState<ContinuationResult | null>(null);
+  /** `null` is the example year. */
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [follow, setFollow] = useState(initial.follow ?? true);
+  const [series, setSeries] = useState<{ run: SeriesRun; request: SeriesRequest } | null>(null);
+  const profileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [importNotes, setImportNotes] = useState<string[]>([]);
   const [runMeta, setRunMeta] = useState<{ started: string; ms: number; engine: string } | null>(null);
@@ -64,6 +71,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
     setScreening({ "n-1": null, "n-2": null });
     setSweep(null);
     setCurve(null);
+    setSeries(null);
     setBase(null);
     setProgress(null);
     setError(null);
@@ -100,10 +108,22 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
     }
   };
 
+  const onProfile = async (file: File) => {
+    try {
+      const csv = await readText(file);
+      if (!stepCount(csv)) throw new Error("there is no line after the header");
+      clearResults();
+      setLinkNote(null);
+      setProfile({ name: file.name, csv, synthetic: false });
+    } catch (e) {
+      setError(`import ${file.name}: ${(e as Error).message}`);
+    }
+  };
+
   const info = cases.find((c) => c.id === caseId);
   const running = progress !== null && progress.done < progress.total;
   const pairs = net ? outageCount(net, 2) : 0;
-  const hasResult = kind === "maximum-loading" ? curve !== null : kind === "load-scaling" ? !!sweep?.length : !!screening[kind]?.rows.length;
+  const hasResult = kind === "maximum-loading" ? curve !== null : kind === "load-profile" ? series !== null : kind === "load-scaling" ? !!sweep?.length : !!screening[kind]?.rows.length;
 
   const run = async (balanced = balance) => {
     if (!net) return;
@@ -121,6 +141,23 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
         const { result } = await solveContinuation({ network, direction });
         if (result.status !== "converged") throw new Error(`no maximum loading found (${result.status.replaceAll("_", " ")}): ${result.error?.message ?? "no details"}`);
         setCurve(result);
+      } else if (kind === "load-profile") {
+        setSeries(null);
+        const { csv } = profile ?? exampleYear();
+        const request: SeriesRequest = { network, profile: csv, generation_follows_load: follow };
+        const total = stepCount(csv);
+        let parts: SeriesRun | null = null;
+        setProgress({ done: 0, total });
+        await solveSeries(
+          request,
+          total,
+          (part) => {
+            parts = join(parts, part);
+            setProgress({ done: parts.steps.length, total });
+          },
+          control.signal,
+        );
+        if (parts) setSeries({ run: finished(parts), request });
       } else if (kind === "n-1" || kind === "n-2") {
         setScreening((all) => ({ ...all, [kind]: null }));
         const outages = outageList(net, kind === "n-1" ? 1 : 2);
@@ -191,7 +228,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   }, [net]);
 
   const copyLink = async () => {
-    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, balance })}&run=1`, window.location.href).href;
+    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, follow, balance })}&run=1`, window.location.href).href;
     window.history.replaceState(null, "", url);
     try {
       await navigator.clipboard.writeText(url);
@@ -204,9 +241,10 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   const exportExperiment = () => {
     if (!net) return;
     const screened = kind === "n-1" || kind === "n-2" ? screening[kind] : null;
-    const reproducibility = (kind === "maximum-loading" ? curve : (screened ?? base))?.reproducibility;
-    // The record of a part names the outages of that part; the experiment lists all of them.
-    const options = { ...reproducibility?.options, outages: undefined };
+    const reproducibility = (kind === "maximum-loading" ? curve : kind === "load-profile" ? series?.run : (screened ?? base))?.reproducibility;
+    // The record of a part names the outages or steps of that part; the experiment lists all of them.
+    const options = { ...reproducibility?.options, outages: undefined, first_step: undefined, steps: undefined };
+    const used = profile ?? { name: "example year", synthetic: true };
     const name = uploaded ? caseId.slice("upload:".length).replace(/\.(m|raw|json)$/i, "") : caseId;
     download(`openflux-${kind}-${name}.json`, {
       format: "openflux.experiment/v0",
@@ -219,19 +257,23 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
       parameters:
         kind === "maximum-loading"
           ? { method: curve?.method, direction: curve?.direction, solver_options: options }
+          : kind === "load-profile"
+            ? { method, profile: used.name, profile_status: used.synthetic ? "synthetic" : "imported", solver_options: options }
           : screened
             ? { method, outages: kind === "n-1" ? "each in-service branch, one at a time" : "each pair of in-service branches", solver_options: options }
             : { method, step, scaling: "all loads (P and Q) and generator P setpoints scaled by the same factor", solver_options: options },
       results:
         kind === "maximum-loading"
           ? { summary: curve?.summary, buses: curve?.buses, curve: curve?.curve }
+          : kind === "load-profile" && series
+            ? { summary: summarizeSeries(series.run.steps), worst_step: [...series.run.steps].sort(byStepSeverity)[0], steps: series.run.steps, branches: series.run.branches, buses: series.run.buses }
           : screened
             ? { base: screened.base, summary: summarize(screened.rows), outages: [...screened.rows].sort(bySeverity) }
             : sweep,
       runtime_ms: runMeta?.ms,
-      reproduce: uploaded
-        ? "Import the same network in the OpenFlux Simulation lab with the same parameters, or use the openflux command."
-        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, balance })} on an OpenFlux site, or use the openflux command.`,
+      reproduce: uploaded || (kind === "load-profile" && profile)
+        ? "Import the same files in the OpenFlux Simulation lab with the same parameters, or use the openflux command."
+        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, follow, balance })} on an OpenFlux site, or use the openflux command.`,
     });
   };
 
@@ -318,6 +360,32 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
               <button aria-pressed={direction === "load_only"} onClick={() => setDirection("load_only")} disabled={running}>Load only</button>
             </div>
           </div>
+        ) : kind === "load-profile" ? (
+          <div className="tool-group">
+            <label htmlFor="lab-profile">Profile</label>
+            <select id="lab-profile" value={profile ? "file" : "example"} disabled={running} style={{ maxWidth: 220 }} onChange={(e) => { if (e.target.value === "example") { clearResults(); setProfile(null); } }}>
+              <option value="example">Example year, hourly (synthetic)</option>
+              {profile && <option value="file">{profile.name}</option>}
+            </select>
+            <button onClick={() => profileInput.current?.click()} disabled={running} title="A CSV file with a line per step; it stays in your browser">Import CSV…</button>
+            <button onClick={() => download("openflux-example-year-synthetic.csv", exampleYear().csv, "text/csv")} title="The example as a CSV file, to see the format">Download example</button>
+            <input
+              ref={profileInput}
+              type="file"
+              accept=".csv,.txt,.tsv"
+              hidden
+              aria-label="Import a load profile"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void onProfile(f);
+                e.target.value = "";
+              }}
+            />
+            <label className="tool-group" title="Generators without a column of their own share the change in load, within their limits. Off: they keep their set points and the slack bus supplies the change.">
+              <input type="checkbox" checked={follow} disabled={running} onChange={(e) => { clearResults(); setFollow(e.target.checked); }} />
+              Generation follows load
+            </label>
+          </div>
         ) : (
           <div className="tool-group">
             <label>Method</label>
@@ -352,7 +420,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
             <button className="primary" onClick={() => void run()} disabled={!net || running || (kind === "n-2" && pairs > MAX_PAIRS)}>Run experiment</button>
           )}
           <button onClick={exportExperiment} disabled={running || !hasResult}>Export</button>
-          <button onClick={copyLink} disabled={uploaded} title={uploaded ? "An imported network stays in your browser, so a link cannot contain it" : "A link that opens and runs this experiment"}>Copy link</button>
+          <button onClick={copyLink} disabled={uploaded || (kind === "load-profile" && !!profile)} title={uploaded || (kind === "load-profile" && profile) ? "An imported file stays in your browser, so a link cannot contain it" : "A link that opens and runs this experiment"}>Copy link</button>
           <span role="status" style={{ fontSize: "var(--fs-xs)", color: "var(--text-2)" }}>{linkNote}</span>
         </div>
       </div>
@@ -397,6 +465,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
         {(kind === "n-1" || kind === "n-2") && (
           <OutageScreening key={`${caseId}|${kind}`} net={net} depth={kind === "n-1" ? 1 : 2} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} caseId={uploaded ? null : caseId} balance={balance} />
         )}
+        {kind === "load-profile" && <LoadProfile key={caseId} run={series?.run ?? null} request={series?.request ?? null} />}
         {kind === "maximum-loading" && <MaximumLoading net={net} result={curve} />}
         {kind === "load-scaling" && (
           <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)" }}>

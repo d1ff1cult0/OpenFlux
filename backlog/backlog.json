@@ -443,14 +443,14 @@
       "title": "Load profiles: a power flow for every hour of a year",
       "area": "engine",
       "priority": 2,
-      "status": "in-progress",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "profile from CSV with loads and generation, for the network or per bus",
         "every row equals a separate power flow of that step, for any number of threads",
         "available in the command and the Simulation lab"
       ],
-      "notes": "2026-12-22: crates/openflux-io/src/series.rs and openflux series are done; the Simulation lab is next."
+      "notes": "2026-12-22: crates/openflux-io/src/series.rs, openflux series, and the experiment \"Load profile\" in the Simulation lab."
     },
     {
       "id": "balance-generation",

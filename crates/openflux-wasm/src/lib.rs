@@ -45,6 +45,20 @@ pub fn screen_outages_json(request: &str) -> String {
     openflux_io::screening::handle_screening_json(request, 1)
 }
 
+/// Runs an `openflux.series-request` given as JSON text and returns an
+/// `openflux.series-result` document as JSON text. Never panics on bad input;
+/// errors are reported in the result document.
+pub fn solve_series_json(request: &str) -> String {
+    openflux_io::series::handle_series_json(request, 1)
+}
+
+/// The network with the set points of `first_step` of an
+/// `openflux.series-request`: `{"ok":true,"network":{...}}` or
+/// `{"ok":false,"error":"..."}`.
+pub fn series_step_json(request: &str) -> String {
+    openflux_io::series::handle_series_step_json(request)
+}
+
 /// Converts the text of a network file into an `openflux.network` JSON
 /// document. The extension of `file_name` picks the format: `.m` (MATPOWER),
 /// `.raw` (PSS/E) or `.json`. Returns `{"ok":true,"network":{...},"notes":[...]}`,
@@ -112,6 +126,18 @@ mod bindings {
         super::screen_outages_json(request)
     }
 
+    /// JavaScript: `solveSeries(requestJson: string): string`.
+    #[wasm_bindgen(js_name = solveSeries)]
+    pub fn solve_series(request: &str) -> String {
+        super::solve_series_json(request)
+    }
+
+    /// JavaScript: `seriesStep(requestJson: string): string`.
+    #[wasm_bindgen(js_name = seriesStep)]
+    pub fn series_step(request: &str) -> String {
+        super::series_step_json(request)
+    }
+
     /// JavaScript: `importNetwork(text: string, fileName: string): string`.
     #[wasm_bindgen(js_name = importNetwork)]
     pub fn import_network(text: &str, file_name: &str) -> String {
@@ -156,6 +182,10 @@ mod tests {
         assert!(out.contains("bad_request"));
         let out = super::balance_generation_json("not json");
         assert!(out.contains("bad_request"));
+        let out = super::solve_series_json("not json");
+        assert!(out.contains("bad_request"));
+        let out = super::series_step_json("not json");
+        assert!(out.contains("\"ok\":false"));
     }
 
     #[test]

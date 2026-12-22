@@ -81,6 +81,12 @@ const STATES = {
       await p.getByText("Critical bus").waitFor();
       await openChartTables(p);
     }],
+    ["load profile on IEEE 14 finished", async (p) => {
+      await p.getByRole("button", { name: "Load profile" }).click();
+      await p.getByRole("button", { name: "Run experiment" }).click();
+      await p.getByText("Steps overloaded").waitFor({ timeout: 60_000 });
+      await p.getByRole("button", { name: /^Step 2030/ }).first().click();
+    }],
   ],
 };
 

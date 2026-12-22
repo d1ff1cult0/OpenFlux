@@ -74,6 +74,19 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Load profiles
+
+- `openflux series CASE PROFILE.csv` and the experiment "Load profile" in the
+  Simulation lab solve a power flow for every step of a profile. Generators without a
+  column share the change in load by the rule of `openflux balance`. Tests compare every
+  row with a separate power flow of that step, and the browser with the command.
+- 8,760 hours take 0.25 s for 118 buses and 3.1 s for 1,354 buses with the command on
+  six cores, and 0.6 s (39 buses) and 5 s (1,354 buses) in the browser.
+- The example year is made up from smooth curves and labelled synthetic in the lab, the
+  file name and the exported record.
+- Outage screening shares its limit checks with this; its JSON output for five studies
+  is byte for byte the same as before.
+
 ### 2026-12-22 Readable diagrams of large networks
 
 - `forceLayout.ts` joins neighbours step by step, lays out the smallest version and

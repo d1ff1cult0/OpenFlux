@@ -36,6 +36,11 @@ const EXPERIMENTS = [
     text: "All 17,205 pairs of branches, each a full AC power flow, ranked by what they overload. Takes a few seconds.",
   },
   {
+    href: "/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1",
+    title: "Run a year in a second",
+    text: "8,760 hourly power flows of the New England test system for a made-up load year. Which hours overload a line? Import your own profile as CSV.",
+  },
+  {
     href: `${LAB}maximum-loading&direction=load_and_generation&run=1`,
     title: "Load the grid until it collapses",
     text: "The PV curve up to the largest load the network can carry, and the bus where the voltage gives way.",
@@ -49,6 +54,11 @@ const EXPERIMENTS = [
     href: "/engineer/lab",
     title: "Bring your own network",
     text: "Import a MATPOWER or PSS/E case and screen its outages. The file stays in your browser.",
+  },
+  {
+    href: "/engineer/convert",
+    title: "Convert a PSS/E file",
+    text: "From RAW to a MATPOWER case or JSON, with a list of what was approximated or left out. Nothing is uploaded.",
   },
 ];
 
@@ -200,7 +210,7 @@ export default function Home() {
       <section className="band try-band" aria-labelledby="try-h">
         <div className="band-inner">
           <h2 id="try-h">Run an experiment now</h2>
-          <p>Each link opens a study of the IEEE 118-bus test network and computes it on your own machine, in this browser. Nothing to install, no account.</p>
+          <p>Each link opens a tool or a study on a test network and computes it on your own machine, in this browser. Nothing to install, no account.</p>
           <ul className="starts">
             {EXPERIMENTS.map((x) => (
               <li key={x.href}>

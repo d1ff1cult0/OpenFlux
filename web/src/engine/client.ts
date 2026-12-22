@@ -1,7 +1,7 @@
 "use client";
 
 import { plan } from "./screening";
-import type { BalanceResult, ContinuationRequest, ContinuationResult, NetworkDoc, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult } from "./types";
+import type { BalanceResult, ContinuationRequest, ContinuationResult, NetworkDoc, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult, SeriesRequest, SeriesResult } from "./types";
 
 /**
  * Browser client for the OpenFlux engine. Runs the Rust engine compiled to
@@ -83,29 +83,22 @@ export async function solve(request: PowerFlowRequest): Promise<{ result: PowerF
 }
 
 /**
- * Screens outages on several workers and reports each finished part. The parts
- * arrive in any order; every one is a complete screening-result document for
- * its outages, so all of them carry the same base case. Resolves when all are
- * done or `signal` is aborted.
+ * Runs `count` power flows of a network in chunks on several workers. Resolves
+ * when all are done or `signal` is aborted; the first error stops the rest.
  */
-export async function screenOutages(
-  request: ScreeningRequest & { outages: number[][] },
-  onPart: (part: ScreeningResult) => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  const { outages, ...base } = request;
+async function inChunks<T>(buses: number, count: number, message: (from: number, to: number) => Record<string, unknown>, onPart: (part: T) => void, signal?: AbortSignal): Promise<void> {
   const first = getWorker();
   if (!first) throw new Error("WebAssembly engine unavailable");
-  const { workers, chunk } = plan(request.network.buses.length, outages.length, navigator.hardwareConcurrency || 2);
+  const { workers, chunk } = plan(buses, count, navigator.hardwareConcurrency || 2);
   const extra = Array.from({ length: workers - 1 }, () => new EngineWorker());
   let next = 0;
   let failed = false;
   const run = async (w: EngineWorker) => {
-    while (next < outages.length && !failed && !signal?.aborted) {
-      const part = outages.slice(next, (next += chunk));
-      const { result } = await w.call<ScreeningResult>({ op: "screen", request: { ...base, outages: part } });
+    while (next < count && !failed && !signal?.aborted) {
+      const from = next;
+      next = Math.min(count, next + chunk);
+      const { result } = await w.call<T>(message(from, next));
       if (failed || signal?.aborted) return;
-      if (result.status !== "converged") throw new Error(`the base case has no solution (${result.status.replaceAll("_", " ")}): ${result.error?.message ?? "no details"}`);
       onPart(result);
     }
   };
@@ -115,6 +108,46 @@ export async function screenOutages(
     failed = true;
     for (const w of extra) w.stop();
   }
+}
+
+/**
+ * Screens outages and reports each finished part. The parts arrive in any
+ * order; every one is a complete screening-result document for its outages, so
+ * all of them carry the same base case.
+ */
+export async function screenOutages(request: ScreeningRequest & { outages: number[][] }, onPart: (part: ScreeningResult) => void, signal?: AbortSignal): Promise<void> {
+  const { outages, ...base } = request;
+  await inChunks<ScreeningResult>(
+    request.network.buses.length,
+    outages.length,
+    (from, to) => ({ op: "screen", request: { ...base, outages: outages.slice(from, to) } }),
+    (part) => {
+      if (part.status !== "converged") throw new Error(`the base case has no solution (${part.status.replaceAll("_", " ")}): ${part.error?.message ?? "no details"}`);
+      onPart(part);
+    },
+    signal,
+  );
+}
+
+/** Solves `steps` steps of a load profile and reports each finished part, in any order; `SeriesParts` joins them. */
+export async function solveSeries(request: SeriesRequest, steps: number, onPart: (part: SeriesResult) => void, signal?: AbortSignal): Promise<void> {
+  await inChunks<SeriesResult>(
+    request.network.buses.length,
+    steps,
+    (from, to) => ({ op: "series", request: { ...request, first_step: from + 1, steps: to - from } }),
+    (part) => {
+      if (part.status !== "completed") throw new Error(part.error?.message ?? part.status);
+      onPart(part);
+    },
+    signal,
+  );
+}
+
+/** The network with the set points of one step (from 1) of a profile. */
+export async function networkAtStep(request: SeriesRequest, step: number): Promise<NetworkDoc> {
+  const { result } = await call<{ ok: boolean; network?: NetworkDoc; error?: string }>({ op: "series-step", request: { ...request, first_step: step } });
+  if (!result.network) throw new Error(result.error ?? "no network");
+  return result.network;
 }
 
 /** Maximum loading and PV curve; browser only, like the other batch studies. */
@@ -132,9 +165,11 @@ export async function balanceGeneration(network: NetworkDoc): Promise<NetworkDoc
 /** File types of `readNetworkFile`, for the `accept` attribute of a file input. */
 export const NETWORK_FILES = ".m,.raw,.json";
 
-/** Text of a file in UTF-8, or in Latin-1 as many older MATPOWER and PSS/E files are. */
-async function readText(file: File): Promise<string> {
+/** Text of a file in UTF-8 (UTF-16 with a byte order mark, as Excel writes "Unicode text"), or in Latin-1 as many older MATPOWER and PSS/E files are. */
+export async function readText(file: File): Promise<string> {
   const bytes = await file.arrayBuffer();
+  const start = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+  if (start[0] === 0xff && start[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {

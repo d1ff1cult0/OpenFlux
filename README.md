@@ -48,7 +48,7 @@ in three pillars (Learn, Explore, Engineer) plus Trust:
 | Energy overview | Generation mix, prices and cross-border flows from openly licensed sources |
 | Market explorer | Day-ahead prices for bidding zones whose data may be redistributed |
 | Grid workbench | Load a case or import your own (MATPOWER `.m`, PSS/E `.raw` or `openflux.network` JSON), edit it, solve it in the browser (engine compiled to WebAssembly, running in a Web Worker); networks built in a lesson open here with a link back; "Copy link" shares a library case with your edits |
-| Simulation lab | N-1 and N-2 outage screening, load-scaling sweeps and maximum loading (PV curves), on library or imported networks; an experiment is a link that others can open and run, and results export as `openflux.experiment/v0` JSON |
+| Simulation lab | N-1 and N-2 outage screening, load-scaling sweeps, maximum loading (PV curves) and load profiles (a power flow for every hour of a year, from a CSV file), on library or imported networks; an experiment is a link that others can open and run, and results export as `openflux.experiment/v0` JSON |
 | Forecasting lab | Transparent baseline forecasts (seasonal naive, profile mean, ridge regression) with rolling-origin backtests and empirical prediction intervals |
 | Convert files | PSS/E RAW files to MATPOWER cases in the browser, without an upload, with a list of what could not be converted exactly |
 | API | `/api/v1`: open energy data (day-ahead prices, generation, cross-border flows), the case library and the power-flow engine over HTTP; licence, attribution and changes in every response, restricted data never served; OpenAPI 3.1 at `/api/v1/openapi.json` |
@@ -134,6 +134,10 @@ cargo run --release -p openflux-cli -- balance validation/cases/pglib/pglib_opf_
 
 # Every single-branch outage (N-1; --pairs for N-2): overloads, voltages, load cut off
 cargo run --release -p openflux-cli -- screen validation/cases/pglib/pglib_opf_case118_ieee.m
+
+# A power flow for every step of a load profile (CSV: time,load or time,load_mw,generation_mw@12, ...);
+# 8,760 hours of this case take about 0.3 s on six cores
+cargo run --release -p openflux-cli -- series validation/cases/pglib/pglib_opf_case118_ieee.m profile.csv
 
 # Check a case for structural and physical problems
 cargo run --release -p openflux-cli -- check validation/cases/openflux/of_5bus_edge.m
