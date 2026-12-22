@@ -28,6 +28,7 @@ before writing web code) and is maintained by Next.js tooling: keep it as is.
 | `web/src/platform` | Connectors, licensing, cache, ingestion, registry, operator identity |
 | `web/src/engine` | Browser engine client and format types |
 | `web/public/engine/worker.js` | Engine Web Worker (the `openflux_wasm*` files beside it are generated) |
+| `web/e2e` | End-to-end browser tests (Playwright, `npm run test:e2e`) |
 | `web/scripts` | `build-cases.mjs`, `build-geo.mjs`, `sync-reports.mjs`, `a11y-audit.mjs`, `screenshots.mjs` (npm scripts `build:cases`, `build:geo`, `sync:reports`, `audit:a11y`, `screenshots`); `import-latex-course.mjs` (private courses, output never in the repo) |
 | `docker/`, `compose.yaml` | `wasm.Dockerfile`, `web.Dockerfile`, `server.Dockerfile`; `docker compose up --build` |
 | `.github/` | CI workflow, issue/PR templates, CODEOWNERS |
@@ -126,7 +127,9 @@ changes and vice versa, but run validation for any engine change):
 5. `cd web && npm run typecheck` (`tsc --noEmit`)
 6. `cd web && npm run lint`
 7. `cd web && npm test` (vitest)
-8. `cd web && npm run build`
+8. `cd web && npm run build`; after a change to the workbench, the Simulation
+   lab, the engine binding or licence enforcement also `npm run test:e2e`
+   (needs `build:wasm`, `build:cases` and a release build of the CLI)
 9. Docs, `CHANGELOG.md` (numerical changes with before/after numbers) and
    `STATUS.md` updated.
 

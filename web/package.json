@@ -13,6 +13,7 @@
     "sync:reports": "node scripts/sync-reports.mjs",
     "build:wasm": "cd .. && docker build -f docker/wasm.Dockerfile --output type=local,dest=web/public/engine .",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "audit:a11y": "node scripts/a11y-audit.mjs",
     "screenshots": "node scripts/screenshots.mjs"
   },

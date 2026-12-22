@@ -76,6 +76,44 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
+  e2e:
+    name: End-to-end browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the CLI, the case library and the browser engine
+        run: |
+          cargo build --release --locked -p openflux-cli
+          cargo build --release --locked -p openflux-wasm --target wasm32-unknown-unknown
+          version=$(sed -n '/^name = "wasm-bindgen"$/{n;s/version = "\(.*\)"/\1/p}' Cargo.lock)
+          cargo install --locked wasm-bindgen-cli --version "$version"
+          wasm-bindgen --target web --no-typescript --out-dir web/public/engine target/wasm32-unknown-unknown/release/openflux_wasm.wasm
+          node web/scripts/build-cases.mjs
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      - run: npm run test:e2e
+        working-directory: web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-traces
+          path: /tmp/openflux-e2e/
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest

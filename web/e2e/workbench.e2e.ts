@@ -1,0 +1,81 @@
+import type { Page } from "playwright/test";
+import { expect, readJson, ROOT, test } from "./fixtures";
+
+const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
+
+async function open(page: Page, id: string) {
+  await page.goto("/engineer/grid");
+  await page.locator(`#case option[value="${id}"]`).waitFor({ state: "attached" });
+  await page.selectOption("#case", id);
+  await expect(inspector(page).locator("strong").first()).toHaveText(readJson(ROOT, "web/public/cases", `${id}.json`).name);
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+}
+
+/** Voltage of a bus as the Buses tab shows it. */
+const voltage = (page: Page, bus: number) =>
+  page.getByRole("tabpanel").getByRole("row").filter({ has: page.getByRole("button", { name: `Select bus ${bus}`, exact: true }) }).getByRole("cell").nth(2);
+
+test("solves a case in the browser with the reference voltages", async ({ page }) => {
+  const calls: string[] = [];
+  page.on("request", (r) => r.url().includes("/api/") && calls.push(r.url()));
+  await open(page, "pglib_case14_ieee");
+  await expect(inspector(page)).toContainText("browser (WASM)");
+  await page.getByRole("tab", { name: "Buses" }).click();
+  const { bus } = readJson(ROOT, "validation/references/pglib_case14_ieee.json").ac;
+  expect(bus.id).toHaveLength(14);
+  for (const [i, id] of bus.id.entries()) await expect(voltage(page, id)).toHaveText(bus.vm_pu[i].toFixed(4));
+  expect(calls.filter((u) => /powerflow|engine/.test(u))).toEqual([]);
+});
+
+/** |V2| behind r + jx = 0.01 + j0.1 pu from a 1 pu source, load p + jq (closed form). */
+function closedForm(p: number, q: number) {
+  const [r, x] = [0.01, 0.1];
+  const b = 2 * (p * r + q * x) - 1;
+  return Math.sqrt((-b + Math.sqrt(b * b - 4 * (r * r + x * x) * (p * p + q * q))) / 2);
+}
+
+test("solves again after an edit, and reverts it", async ({ page }) => {
+  await open(page, "of_2bus");
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await expect(voltage(page, 2)).toHaveText(closedForm(0.5, 0.2).toFixed(4));
+
+  await page.getByRole("button", { name: "Select bus 2", exact: true }).click();
+  await page.getByRole("tab", { name: "Selection" }).click();
+  const p = page.getByRole("spinbutton", { name: "P", exact: true });
+  await expect(p).toHaveValue("50");
+  await p.fill("120");
+  await p.press("Enter");
+  await expect(inspector(page)).toContainText("Modified: 1 edit(s)");
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await expect(voltage(page, 2)).toHaveText(closedForm(1.2, 0.2).toFixed(4));
+
+  // Far beyond the maximum loading there is no solution, and none may be shown.
+  await page.getByRole("tab", { name: "Selection" }).click();
+  await p.fill("5000");
+  await p.press("Enter");
+  await expect(inspector(page).getByRole("alert")).toBeVisible();
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await expect(page.getByRole("button", { name: "Select bus 2", exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(voltage(page, 2)).toHaveText(closedForm(0.5, 0.2).toFixed(4));
+  await expect(inspector(page)).not.toContainText("Modified");
+});
+
+test("a slow answer for the previous case does not replace the chosen one", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/cases/pglib_case118_ieee.json", async (route) => {
+    await held;
+    // The page may have cancelled the request by now.
+    await route.continue().catch(() => {});
+  });
+  // The workbench starts with the 118-bus case; its answer is held back.
+  await open(page, "of_2bus");
+  const late = page.waitForEvent("requestfinished", { predicate: (r) => r.url().includes("case118"), timeout: 1500 }).catch(() => null);
+  release();
+  await late;
+  await expect(inspector(page).locator("strong").first()).toHaveText("of_2bus");
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await expect(page.getByRole("tabpanel")).toContainText("2 of 2 rows");
+});

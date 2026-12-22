@@ -41,6 +41,7 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run test:e2e       # browser tests in e2e/ on the build; first: npx playwright install chromium
 npm run audit:a11y     # axe on every page and state; needs a running server (A11Y_BASE_URL, A11Y_EXTRA)
 npm run screenshots    # regenerates public/screens from a running server
 ```

@@ -78,6 +78,8 @@ Content of the first release, 0.1.0.
 
 - Simulation lab: a slow answer for a previously selected case could replace
   the network of the current one.
+- Grid workbench: a slow answer for a previously chosen case no longer
+  replaces the current network.
 - Environment variables that are set but blank count as unset in the web app
   and in `openflux-server`. Before, an empty `OPENFLUX_BACKFILL_MONTHS`
   switched the archive off and an empty `OPENFLUX_BIND` stopped the server
