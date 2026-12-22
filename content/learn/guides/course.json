@@ -25,6 +25,7 @@
     { "id": "psse-raw", "number": 5, "title": "Open a PSS/E RAW file without PSS/E and convert it to MATPOWER", "summary": "Read PSS/E RAW files of versions 32 to 35 without a PSS/E licence, solve them, convert them to MATPOWER, and check what the conversion approximates." },
     { "id": "pypsa-ac-power-flow", "number": 6, "title": "AC power flow for many PyPSA snapshots", "summary": "Check an optimised PyPSA dispatch with an AC power flow of every snapshot, solved together, and spread the losses over all generators." },
     { "id": "pandapower-from-ppc", "number": 7, "title": "Why pandapower and MATPOWER give different results for the same case", "summary": "Five ways in which pandapower's from_ppc converter changes a MATPOWER or PYPOWER case, how large each effect is, and how to check your own case." },
-    { "id": "ieee-14-bus", "number": 8, "title": "IEEE 14-bus system: power flow solution with all voltages and angles", "summary": "The textbook power flow solution of the IEEE 14-bus system: voltages, angles, generator outputs and losses, with a link and a script that reproduce it." }
+    { "id": "ieee-14-bus", "number": 8, "title": "IEEE 14-bus system: power flow solution with all voltages and angles", "summary": "The textbook power flow solution of the IEEE 14-bus system: voltages, angles, generator outputs and losses, with a link and a script that reproduce it." },
+    { "id": "feeder-reconfiguration", "number": 9, "title": "Feeder reconfiguration: solve all 50,751 radial layouts of the 33-bus network", "summary": "Find the layout of the Baran and Wu 33-bus feeder with the lowest losses by solving every radial layout with an AC power flow in Python, in under a second." }
   ]
 }

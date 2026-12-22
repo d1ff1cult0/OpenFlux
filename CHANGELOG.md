@@ -9,6 +9,17 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Guide: feeder reconfiguration, with all 50,751 radial layouts of the 33-bus network of Baran
+  and Wu solved in under a second.
+
+### Fixed
+
+- Maximum loading could end with "matrix is numerically singular" when the first steps already
+  reached the largest load, as in lightly loaded radial networks. Close to the maximum the
+  curve is now followed by a voltage instead of the load factor.
+
 ## [0.2.0] - 2026-12-22
 
 ### Fixed
