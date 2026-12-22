@@ -242,7 +242,8 @@ export default async function Home() {
             </p>
             <CopyCode label="the Python example">{PYTHON}</CopyCode>
             <p>
-              <Link href="/engineer/install">Install it</Link> or read the <a href={GH("examples/python-tour.ipynb")}>notebook with results</a>.
+              <Link href="/engineer/install">Install it</Link> or{" "}
+              <a href={GH("examples/python-tour.ipynb").replace("https://github.com", "https://colab.research.google.com/github")}>try it in Google Colab</a> without installing anything.
             </p>
           </div>
           {comparison && (

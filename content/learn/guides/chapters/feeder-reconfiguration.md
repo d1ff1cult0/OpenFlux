@@ -9,6 +9,9 @@ less than a second.
 
 ![Histogram of the losses of the 44,679 radial layouts that have a solution. The most common losses are 180 to 200 kW and half of the layouts lose more than 371 kW. The network as published has 202.7 kW, the best layout 139.6 kW.](feeder-losses.svg "Losses of the radial layouts of the 33-bus network, in steps of 20 kW. The 3,757 layouts above 1,000 kW are not shown. Computed with OpenFlux.")
 
+The same study is a notebook, with a plot of losses against voltage. It runs in
+[Google Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/feeder-reconfiguration.ipynb) without installing anything.
+
 ## Read the network
 
 ```sh

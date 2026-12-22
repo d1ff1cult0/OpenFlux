@@ -14,7 +14,8 @@ Numerical-behaviour changes must state before/after validation numbers
 - A warning (`near_zero_impedance`) that names branches with an impedance below 1e-7 pu, where
   rounding can keep a power flow above its tolerance.
 - Guide: feeder reconfiguration, with all 50,751 radial layouts of the 33-bus network of Baran
-  and Wu solved in under a second.
+  and Wu solved in under a second, also as a notebook.
+- The notebooks open in Google Colab and set themselves up there.
 
 ### Fixed
 

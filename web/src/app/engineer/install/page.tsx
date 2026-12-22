@@ -21,6 +21,7 @@ openflux screen ${CASE}.json
 # Maximum loading, and the bus that limits it
 openflux cpf ${CASE}.json`;
 
+const COLAB = (name: string) => `${REPO_URL.replace("https://github.com", "https://colab.research.google.com/github")}/blob/main/examples/${name}.ipynb`;
 const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.2.0`;
 const python = `import openflux
 
@@ -110,6 +111,9 @@ export default async function Page() {
           Results are NumPy arrays; screening uses all cores.
         </p>
         <CopyCode label="install the Python package">{pip}</CopyCode>
+        <p>
+          Or try it first without installing anything: <a href={COLAB("python-tour")}>open the tour in Google Colab</a>.
+        </p>
         <CopyCode label="Python example">{python}</CopyCode>
         <p>
           Thousands of load and generation scenarios, PV curves and outage tables: see the <a href={`${REPO_URL}/blob/main/examples/python-tour.ipynb`}>tour with results</a> and
@@ -117,7 +121,8 @@ export default async function Page() {
         </p>
         <p>
           For your own method, <code>openflux.matrices</code> gives the PTDF and LODF tables, the admittance matrices and the Jacobian. A second notebook shows{" "}
-          <a href={`${REPO_URL}/blob/main/examples/linear-factors.ipynb`}>what a linear outage screening misses</a> compared with full power flows.
+          <a href={`${REPO_URL}/blob/main/examples/linear-factors.ipynb`}>what a linear outage screening misses</a> compared with full power flows, and a third solves{" "}
+          <a href={`${REPO_URL}/blob/main/examples/feeder-reconfiguration.ipynb`}>every radial layout of a distribution feeder</a>.
         </p>
 
         <p id="speed">Time per outage in an N-1 analysis, every outage a full AC solution:</p>

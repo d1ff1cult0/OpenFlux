@@ -34,7 +34,8 @@ flows](https://openflux.eu/explore/overview), and an [HTTP API](https://openflux
 pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.2.0
 ```
 
-`pip install openflux` is an unrelated project.
+`pip install openflux` is an unrelated project. To try it without installing anything, open
+[the tour in Google Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/python-tour.ipynb).
 
 **The command**: programs for Linux, macOS and Windows are in the
 [latest release](https://github.com/d1ff1cult0/OpenFlux/releases/latest). Or build it with
@@ -75,7 +76,8 @@ outage  status         max loading  on branch  new overloads  lowest voltage  lo
 
 More: [Python guide](crates/openflux-python/README.md) with pandapower and PyPSA,
 notebooks with results ([a tour](examples/python-tour.ipynb),
-[linear factors against full AC](examples/linear-factors.ipynb)), [command-line guide](crates/openflux-cli/README.md),
+[linear factors against full AC](examples/linear-factors.ipynb),
+[every radial layout of a feeder](examples/feeder-reconfiguration.ipynb)), [command-line guide](crates/openflux-cli/README.md),
 [tools for AI assistants](crates/openflux-cli/README.md#with-an-ai-assistant).
 
 ## Checked

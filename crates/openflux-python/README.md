@@ -20,7 +20,8 @@ limit.curve_load_mw, limit.curve_vm_pu       # the PV curve: (points,), (points,
 ```
 
 [`examples/python-tour.ipynb`](https://github.com/d1ff1cult0/OpenFlux/blob/main/examples/python-tour.ipynb)
-shows outage screening, a year of hourly power flows and a PV curve, with results.
+shows outage screening, a year of hourly power flows and a PV curve, with results. It also
+[runs in Google Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/python-tour.ipynb), without installing anything.
 
 With pandas or Matplotlib:
 
