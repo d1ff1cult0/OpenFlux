@@ -27,6 +27,9 @@ Content of the first release, 0.1.0.
 - A page for every network of the case library (`/engineer/networks`): bus and branch
   data, the solved AC power flow, a diagram, what to cite, and downloads as MATPOWER,
   JSON and CSV.
+- Networks of up to 300 buses can be played with on their page (take lines out, scale the
+  load) and put on other sites with an `<iframe>` of `/embed/<network>`. These are the only
+  pages that other sites may frame.
 - `openflux.pypsa`: `pf(n)` solves the AC power flow of all snapshots of a PyPSA network
   and fills the same tables as `n.pf()`, also with a distributed slack. A month of hours
   on the German example network (585 buses) takes 0.7 s instead of 12.5 s, or 1.2 s
@@ -165,6 +168,9 @@ Content of the first release, 0.1.0.
 
 ### Fixed
 
+- After an update behind a CDN, the browser engine could fail to start for hours, as the
+  CDN combined scripts of the old build with the new WebAssembly file. The addresses of
+  these files now contain a version.
 - Reading `openflux.network` JSON: long decimals (for example scaled loads) could
   change by one unit in the last place, and with them the reproducibility hash.
 - Grid workbench: "fit" left the diagram in a corner instead of fitting it.

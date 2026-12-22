@@ -1,13 +1,18 @@
 // OpenFlux engine worker: runs the Rust power-flow engine (WebAssembly) off
 // the main thread. Protocol: {id, op, ...} -> {id, ok, result | error, ms}.
-import init, { solvePowerflow, solveContinuation, screenOutages, importNetwork, exportMatpower, balanceGeneration, solveSeries, seriesStep, engineVersion } from "./openflux_wasm.js";
+// The page asks for this file with the version of the engine in the address, and the other
+// two files get the same one: a cache on the way must not combine files of two builds.
+const { search } = new URL(import.meta.url);
 
-const ready = init({ module_or_path: new URL("./openflux_wasm_bg.wasm", import.meta.url) });
+const ready = import(`./openflux_wasm.js${search}`).then(async (engine) => {
+  await engine.default({ module_or_path: new URL(`./openflux_wasm_bg.wasm${search}`, import.meta.url) });
+  return engine;
+});
 
 self.onmessage = async (e) => {
   const { id, op } = e.data;
   try {
-    await ready;
+    const { solvePowerflow, solveContinuation, screenOutages, importNetwork, exportMatpower, balanceGeneration, solveSeries, seriesStep, engineVersion } = await ready;
     const t0 = performance.now();
     let result;
     if (op === "version") result = engineVersion();

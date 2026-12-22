@@ -233,3 +233,13 @@ test("fits the diagram again after zooming, and shows a bus chosen in the table"
   await canvas.click({ position: { x: 5, y: 5 } });
   await expect.poll(drawing).toBe(fitted);
 });
+
+test("the files of the engine are asked for by version, so that a cache cannot mix two builds", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("/engine/") && asked.push(r.url().split("/engine/")[1]));
+  await page.goto("/engineer/grid?case=pglib_case14_ieee");
+  await expect(page.locator(".inspector")).toContainText("converged");
+  const version = asked[0].split("?v=")[1];
+  expect(version).toMatch(/^[0-9a-f]{12}$/);
+  expect(new Set(asked)).toEqual(new Set(["worker.js", "openflux_wasm.js", "openflux_wasm_bg.wasm"].map((f) => `${f}?v=${version}`)));
+});

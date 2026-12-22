@@ -13,7 +13,7 @@ type Pending = { resolve: (v: Answer<unknown>) => void; reject: (e: Error) => vo
 
 /** One Web Worker with its own engine; answers are matched to calls by id. */
 class EngineWorker {
-  private worker = new Worker("/engine/worker.js", { type: "module" });
+  private worker = new Worker(`/engine/worker.js?v=${process.env.NEXT_PUBLIC_ENGINE_VERSION}`, { type: "module" });
   private seq = 0;
   private pending = new Map<number, Pending>();
 

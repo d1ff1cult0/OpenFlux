@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const dev = process.env.NODE_ENV !== "production";
@@ -9,7 +12,7 @@ const dev = process.env.NODE_ENV !== "production";
  * 'wasm-unsafe-eval' allows compiling the engine; 'unsafe-inline' is needed
  * for Next's inline bootstrap scripts and for chart/inline styles.
  */
-const csp = [
+const csp = (ancestors: string) => [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
@@ -20,19 +23,31 @@ const csp = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'none'",
+  `frame-ancestors ${ancestors}`,
 ].join("; ");
 
+/**
+ * Fingerprint of the browser engine, part of the address of its files. Their names stay
+ * the same between builds, and a CDN may keep the scripts but not the WebAssembly file.
+ */
+function engineVersion(): string {
+  const hash = createHash("sha256");
+  for (const file of ["worker.js", "openflux_wasm.js", "openflux_wasm_bg.wasm"]) {
+    const at = path.join(process.cwd(), "public", "engine", file);
+    if (fs.existsSync(at)) hash.update(fs.readFileSync(at));
+  }
+  return hash.digest("hex").slice(0, 12);
+}
+
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: csp },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "no-referrer" },
-  { key: "X-Frame-Options", value: "DENY" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()" },
 ];
 
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_ENGINE_VERSION: engineVersion() },
   // Self-contained server bundle for the Docker image (docker/web.Dockerfile).
   output: "standalone",
   // Pages are interactive client views that fetch from /api route handlers;
@@ -56,6 +71,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/((?!embed/).*)",
+        headers: [
+          { key: "Content-Security-Policy", value: csp("'none'") },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+      // Interactive networks for other sites. There is nothing to click that acts for a visitor.
+      { source: "/embed/:path*", headers: [{ key: "Content-Security-Policy", value: csp("*") }] },
       // The engine and case library change only with a new build.
       { source: "/engine/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=3600" }] },
       { source: "/cases/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=3600" }] },
