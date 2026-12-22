@@ -14,9 +14,10 @@ Content of the first release, 0.1.0.
 ### Added
 
 - Load profiles: `openflux series`, `openflux.solve_profile` in Python (also from a
-  pandas `DataFrame`) and the experiment "Load profile" in the Simulation lab solve an AC power flow for every step of a CSV file with loads and generation,
-  for the whole network or per bus. They report the steps outside the limits and the
-  worst step of every branch and bus, and open any step in the Grid workbench.
+  pandas `DataFrame`) and the experiment "Load profile" in the Simulation lab solve an
+  AC power flow for every step of a CSV file with loads and generation, for the whole
+  network or per bus. They report the steps outside the limits and the worst step of
+  every branch and bus, and open any step in the Grid workbench.
 - Large networks in the Grid workbench: the diagram is arranged in a Web Worker and the
   tables list 500 rows. Results of a 9,241-bus network show after 0.8 s instead of 9 s,
   and the page no longer freezes meanwhile.

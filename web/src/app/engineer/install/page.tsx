@@ -30,8 +30,11 @@ result = openflux.solve(net)
 print(result.buses["vm_pu"].min())
 
 n1 = openflux.screen(net)
-year = openflux.solve_profile(net, "profile.csv")   # time,load: a line per hour
 print(n1.summary)
+
+# Load factors per hour; a DataFrame or a CSV file works too
+day = openflux.solve_profile(net, {"load": [0.6, 0.7, 0.9, 1.0]})
+print(day.steps["max_loading_percent"])
 
 limit = openflux.maximum_loading(net)
 print(limit.critical_bus)`;
