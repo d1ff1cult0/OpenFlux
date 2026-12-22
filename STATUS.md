@@ -73,6 +73,13 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Speed next to other tools, where visitors see it
+
+- The measured N-1 times next to pandapower and lightsim2grid moved from the README of
+  the Python package to the main README and the install page as well. Numbers unchanged.
+- The end-to-end job in CI installs only the browser. Installing system packages again
+  stalled on a slow mirror and failed a run in which no test had started.
+
 ### 2026-12-22 A page that converts files
 
 - `/engineer/convert` turns a PSS/E RAW file into a MATPOWER case in the browser. It

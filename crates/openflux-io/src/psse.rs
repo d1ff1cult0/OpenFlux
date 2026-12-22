@@ -239,7 +239,9 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
     }
     let base_mva = id.number(1, "SBASE", 100.0)?;
     if base_mva < 1e-6 {
-        return Err(id.error(format!("SBASE must be positive, found {base_mva}")));
+        return Err(id.error(format!(
+            "SBASE must be positive and not almost zero, found {base_mva}"
+        )));
     }
     let version = match id.optional(2, "REV")? {
         // The revision may have a minor part, such as 35.3.
@@ -636,7 +638,9 @@ impl RawCase {
             (_, None) => 1.0,
         };
         if ratio < 1e-6 {
-            return Err(r.error(format!("winding ratio must be positive, found {ratio}")));
+            return Err(r.error(format!(
+                "winding ratio must be positive and not almost zero, found {ratio}"
+            )));
         }
         Ok(Winding {
             bus,

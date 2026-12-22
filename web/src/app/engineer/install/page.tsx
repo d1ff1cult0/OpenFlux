@@ -35,6 +35,14 @@ print(n1.summary)
 limit = openflux.maximum_loading(net)
 print(limit.critical_bus)`;
 
+/** From crates/openflux-python/README.md, measured with benchmarks/n_minus_1.py. */
+const SPEED = [
+  ["OpenFlux, 1 thread", "0.13", "1.99"],
+  ["OpenFlux, 6 cores", "0.04", "0.40"],
+  ["pandapower with lightsim2grid, 1 thread", "0.36", "2.15"],
+  ["pandapower runpp in a loop", "19.5", "32.4"],
+];
+
 const pandapower = `import pandapower.networks as pn
 from openflux.pandapower import runpp
 
@@ -75,6 +83,32 @@ export default async function Page() {
         <p>
           Thousands of load and generation scenarios, PV curves and outage tables: see the <a href={`${REPO_URL}/blob/main/examples/python-tour.ipynb`}>tour with results</a> and
           the <a href={`${REPO_URL}/blob/main/crates/openflux-python/README.md`}>list of functions</a>.
+        </p>
+
+        <p id="speed">Time per outage in an N-1 analysis, every outage a full AC solution:</p>
+        <div className="table-wrap">
+          <table className="data" aria-labelledby="speed">
+            <thead>
+              <tr>
+                <th scope="col">Function</th>
+                <th scope="col" className="r">118 buses</th>
+                <th scope="col" className="r">1,354 buses</th>
+              </tr>
+            </thead>
+            <tbody>
+              {SPEED.map(([name, small, large]) => (
+                <tr key={name}>
+                  <td style={{ whiteSpace: "normal" }}>{name}</td>
+                  <td className="r">{small} ms</td>
+                  <td className="r">{large} ms</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Measured on an Intel i5-8400 with pandapower 3.5.6 and lightsim2grid 0.13.1, all with tolerance 1e-8 per unit. The time of <code>runpp</code> includes
+          building its model and result tables. <a href={`${REPO_URL}/blob/main/crates/openflux-python/benchmarks/n_minus_1.py`}>The script</a> measures it on your computer.
         </p>
 
         <h2 id="pandapower">With pandapower</h2>

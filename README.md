@@ -82,6 +82,22 @@ corpus are of order 1e-9 MW/MVAr and 1e-11 degrees. The full report is
 the website is [`web/public/reports/validation.json`](web/public/reports/validation.json).
 See [`validation/README.md`](validation/README.md) for method and tolerances.
 
+## Speed
+
+Time per outage in an N-1 analysis from Python, every outage a full AC solution:
+
+| | IEEE 118 buses | PEGASE 1,354 buses |
+|---|---:|---:|
+| `openflux.solve_outages`, 1 thread | 0.13 ms | 1.99 ms |
+| `openflux.solve_outages`, 6 cores | 0.04 ms | 0.40 ms |
+| pandapower `run_contingency_ls2g` (lightsim2grid), 1 thread | 0.36 ms | 2.15 ms |
+| pandapower `runpp` in a loop, numba | 19.5 ms | 32.4 ms |
+
+Intel i5-8400, pandapower 3.5.6, lightsim2grid 0.13.1, all with tolerance 1e-8 pu and
+only outages that do not split the network. The time of `runpp` includes building
+its model and result tables. Measure it yourself with
+[`n_minus_1.py`](crates/openflux-python/benchmarks/n_minus_1.py).
+
 ## Install
 
 With [Rust](https://rustup.rs) 1.85 or later, the command and the Python package
