@@ -18,6 +18,7 @@ command, and a website that runs the same engine in your browser.
 | Screen every single or double outage | [N-2 on IEEE 118](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=n-2&method=ac&run=1) | `openflux.solve_outages` | `openflux screen` |
 | Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` | `openflux series` |
 | Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `openflux.maximum_loading` | `openflux cpf` |
+| Get PTDF, LODF, Ybus and the Jacobian | | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | |
 | Convert PSS/E RAW to MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 
 Also on the website: a [course on power flow](https://openflux.eu/learn/power-flow-fundamentals)

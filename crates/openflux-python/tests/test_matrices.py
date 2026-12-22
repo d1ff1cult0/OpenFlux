@@ -1,0 +1,145 @@
+"""Matrices and distribution factors, against the power flows they describe."""
+
+from pathlib import Path
+
+import numpy as np
+import openflux
+import pytest
+from openflux.matrices import admittance, jacobian, lodf, ptdf
+
+CASES = Path(__file__).resolve().parents[3] / "validation" / "cases"
+# Phase shifters, parallel lines, radial branches, taps and shunts.
+FILES = [
+    "openflux/of_5bus_edge.m",
+    "pglib/pglib_opf_case14_ieee.m",
+    "pglib/pglib_opf_case118_ieee.m",
+    "pglib/pglib_opf_case300_ieee.m",
+]
+
+
+@pytest.fixture(params=FILES, ids=lambda f: Path(f).stem)
+def net(request):
+    return openflux.load(CASES / request.param)
+
+
+def islands(buses, branches):
+    label = {bus["id"]: bus["id"] for bus in buses}
+
+    def root(i):
+        while label[i] != i:
+            i = label[i]
+        return i
+
+    for branch in branches:
+        if branch["in_service"]:
+            label[root(branch["from"])] = root(branch["to"])
+    return len({root(i) for i in label})
+
+
+def dc_flow(document):
+    result = openflux.solve(openflux.Network.from_dict(document), "dc")
+    return result.branches["p_from_mw"]
+
+
+def test_ptdf_is_the_change_of_the_dc_flow(net):
+    table = ptdf(net)
+    document = net.to_dict()
+    before = dc_flow(document)
+    assert table.shape == (len(document["branches"]), len(document["buses"]))
+    for i in range(0, len(document["buses"]), 1 + len(document["buses"]) // 10):
+        bus = document["buses"][i]
+        if bus["kind"] == "isolated":
+            continue
+        extra = {"bus": bus["id"], "p_mw": -50.0, "q_mvar": 0.0, "in_service": True}
+        after = dc_flow(document | {"loads": [*document["loads"], extra]})
+        np.testing.assert_allclose(table[:, i], (after - before) / 50, atol=1e-10)
+
+
+def test_lodf_is_the_dc_flow_after_the_outage(net):
+    document = net.to_dict()
+    before = dc_flow(document)
+    table = lodf(net)
+    for o in range(0, len(before), 1 + len(before) // 15):
+        branches = [dict(b) for b in document["branches"]]
+        whole = islands(document["buses"], branches)
+        branches[o]["in_service"] = False
+        # Also if the part cut off has a generator and could run on its own.
+        if islands(document["buses"], branches) > whole:
+            assert np.isnan(table[:, o]).all()
+            continue
+        after = dc_flow(document | {"branches": branches})
+        np.testing.assert_allclose(before + table[:, o] * before[o], after, atol=1e-7)
+
+
+def test_selections_are_rows_and_columns_of_the_whole():
+    net = openflux.load(CASES / FILES[2])
+    np.testing.assert_array_equal(ptdf(net, [7, 3]), ptdf(net, threads=1)[[7, 3]])
+    np.testing.assert_array_equal(lodf(net, [7, 3]), lodf(net, threads=1)[:, [7, 3]])
+    with pytest.raises(ValueError, match="no branch 186"):
+        ptdf(net, [186])
+    with pytest.raises(ValueError, match="counted from 0"):
+        lodf(net, [-1])
+
+
+def test_distributed_slack_does_not_change_transfers():
+    net = openflux.load(CASES / FILES[1])
+    single, weights = ptdf(net), np.arange(14.0)
+    shared = ptdf(net, slack=weights)
+    np.testing.assert_allclose(shared @ weights, 0, atol=1e-10)
+    np.testing.assert_allclose(
+        shared[:, 3] - shared[:, 9], single[:, 3] - single[:, 9], atol=1e-12
+    )
+    with pytest.raises(ValueError, match="shape"):
+        ptdf(net, slack=[1, 2])
+    with pytest.raises(ValueError, match="sum"):
+        ptdf(net, slack=np.zeros(14))
+
+
+def test_admittance_gives_the_solved_flows(net):
+    pytest.importorskip("scipy")
+    y = admittance(net)
+    result = openflux.solve(openflux.balance(net), tolerance_pu=1e-10)
+    v = result.buses["vm_pu"] * np.exp(1j * np.radians(result.buses["va_deg"]))
+    ends = net.to_dict()["branches"]
+    position = {b["id"]: i for i, b in enumerate(net.to_dict()["buses"])}
+    for matrix, end in ((y.from_end, "from"), (y.to_end, "to")):
+        at = np.array([position[b[end]] for b in ends])
+        power = v[at] * np.conj(matrix @ v) * net.base_mva
+        np.testing.assert_allclose(power.real, result.branches[f"p_{end}_mw"], atol=1e-6)
+        np.testing.assert_allclose(power.imag, result.branches[f"q_{end}_mvar"], atol=1e-6)
+    injected = v * np.conj(y.bus @ v) * net.base_mva
+    np.testing.assert_allclose(injected.real, result.buses["p_injection_mw"], atol=1e-6)
+
+
+def test_jacobian_is_the_derivative_of_the_injections(net):
+    pytest.importorskip("scipy")
+    net = openflux.balance(net)
+    result = openflux.solve(net)
+    matrix, angle, magnitude = jacobian(net, result)
+    assert matrix.shape == (len(angle) + len(magnitude),) * 2
+    ybus = admittance(net).bus
+    vm, va = result.buses["vm_pu"], np.radians(result.buses["va_deg"])
+
+    def injections(vm, va):
+        v = vm * np.exp(1j * va)
+        s = v * np.conj(ybus @ v)
+        return np.concatenate([s.real[angle], s.imag[magnitude]])
+
+    direction = np.random.default_rng(1).normal(size=matrix.shape[0])
+    dva, dvm = np.zeros_like(va), np.zeros_like(vm)
+    dva[angle], dvm[magnitude] = direction[: len(angle)], direction[len(angle) :]
+    h = 1e-6
+    difference = injections(vm + h * dvm, va + h * dva) - injections(vm - h * dvm, va - h * dva)
+    expected = difference / (2 * h)
+    np.testing.assert_allclose(matrix @ direction, expected, atol=1e-6 * abs(expected).max())
+
+
+def test_an_invalid_network_is_an_error():
+    document = openflux.load(CASES / FILES[1]).to_dict()
+    document["buses"][0]["kind"] = "pq"
+    for generator in document["generators"]:
+        generator["in_service"] = False
+    broken = openflux.Network.from_dict(document)
+    for function in (ptdf, lodf):
+        with pytest.raises(ValueError):
+            function(broken)

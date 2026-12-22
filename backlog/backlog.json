@@ -467,6 +467,20 @@
       "notes": "Done 2026-12-22 at the maintainer's request. ADR-010 updated; web/public/reports/comparison.json holds the measured times."
     },
     {
+      "id": "python-matrices",
+      "title": "PTDF, LODF, admittance matrices and Jacobian from Python",
+      "area": "engine",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "Factors equal differences of DC power flows, NaN where an outage cuts buses off",
+        "Agreement with PYPOWER on the corpus is a test",
+        "Documented with the equations and an example that the tests run"
+      ],
+      "notes": "Done 2026-12-22: openflux_solver::sensitivity, openflux.matrices. Not in the command or the browser yet."
+    },
+    {
       "id": "difficult-corpus",
       "title": "Known-difficult case collection (tier 'difficult')",
       "area": "validation",

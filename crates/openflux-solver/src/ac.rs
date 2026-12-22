@@ -245,6 +245,26 @@ impl AcPowerFlow {
         self.jac.nnz
     }
 
+    /// Buses whose angle and whose voltage magnitude are unknown, in the order
+    /// of the rows and columns of the Jacobian: angles (active power) first.
+    pub fn unknowns(&self) -> (&[usize], &[usize]) {
+        (&self.partition.pvpq, &self.partition.pq)
+    }
+
+    /// The Jacobian of the power injections at the bus voltages `v`, as
+    /// `(row, column)` pairs, sorted by column, with their values in per unit
+    /// (per radian for angles).
+    ///
+    /// # Panics
+    /// If `v` does not have one entry per bus.
+    pub fn jacobian(&self, v: &[Complex64]) -> (&[(usize, usize)], Vec<f64>) {
+        assert_eq!(v.len(), self.partition.kinds.len(), "one voltage per bus");
+        let vm: Vec<f64> = v.iter().map(|v| v.norm()).collect();
+        let mut values = vec![0.0; self.jac.nnz];
+        self.fill_jacobian(v, &vm, &self.ybus.currents(v), &mut values);
+        (&self.jac_coords, values)
+    }
+
     /// Solves the power flow for the current set points of `net`, which must
     /// have the structure this solver was prepared for.
     ///

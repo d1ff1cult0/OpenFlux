@@ -39,6 +39,7 @@ __all__ = [
     "check",
     "convert",
     "load",
+    "matrices",
     "maximum_loading",
     "network_at",
     "screen",
@@ -763,3 +764,7 @@ def _columns(rows: list[dict[str, Any]]) -> dict[str, np.ndarray]:
     return {
         name: np.array([np.nan if (v := row.get(name)) is None else v for row in rows]) for name in names
     }
+
+
+# Last, because the module builds on the names above.
+from . import matrices  # noqa: E402

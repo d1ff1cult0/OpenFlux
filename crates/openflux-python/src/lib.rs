@@ -13,7 +13,8 @@ use pyo3::prelude::*;
 
 use pyo3::types::{PyByteArray, PyDict};
 
-use openflux_core::{BranchId, Network};
+use num_complex::Complex64;
+use openflux_core::{BranchId, BusKind, Network};
 use openflux_io::balance::run_balance;
 use openflux_io::matpower_writer::to_matpower;
 use openflux_io::screening::{OutageSet, run_screening};
@@ -22,8 +23,10 @@ use openflux_io::{
     Import, IoError, api, continuation, import_network, json, matpower, psse, results,
 };
 use openflux_solver::batch::{Scenarios, solve_outages, solve_scenarios};
+use openflux_solver::problem::checked_partition;
+use openflux_solver::ybus::Ybus;
 use openflux_solver::{
-    AcOptions, CpfOptions, Initialization, Method, PowerFlowError, PowerFlowSolution,
+    AcOptions, AcPowerFlow, CpfOptions, Initialization, Method, PowerFlowError, PowerFlowSolution,
 };
 
 fn to_py(e: IoError) -> PyErr {
@@ -50,6 +53,34 @@ fn parse_method(name: &str) -> PyResult<Method> {
     api::parse_method(name).ok_or_else(|| {
         PyValueError::new_err(format!("unknown method {name:?} (expected 'ac' or 'dc')"))
     })
+}
+
+fn solver_error(e: PowerFlowError) -> PyErr {
+    PyValueError::new_err(e.to_string())
+}
+
+/// The bytes of a table, for `numpy.frombuffer`.
+fn float_bytes<'py>(
+    py: Python<'py>,
+    values: impl ExactSizeIterator<Item = f64>,
+) -> PyResult<Bound<'py, PyByteArray>> {
+    PyByteArray::new_with(py, values.len() * size_of::<f64>(), |out| {
+        for (to, v) in out.chunks_exact_mut(size_of::<f64>()).zip(values) {
+            to.copy_from_slice(&v.to_ne_bytes());
+        }
+        Ok(())
+    })
+}
+
+fn complex_bytes<'py>(py: Python<'py>, values: &[Complex64]) -> PyResult<Bound<'py, PyByteArray>> {
+    let parts: Vec<f64> = values.iter().flat_map(|v| [v.re, v.im]).collect();
+    float_bytes(py, parts.into_iter())
+}
+
+/// One branch per entry, counted from 0 and checked against the network.
+fn branch_list(net: &Network, branches: Vec<usize>) -> PyResult<Vec<BranchId>> {
+    let sets = branch_sets(net, vec![branches])?;
+    Ok(sets.into_iter().flatten().collect())
 }
 
 /// Branch sets counted from 0, checked against the network.
@@ -477,6 +508,115 @@ impl NativeNetwork {
             net,
             notes: self.notes.clone(),
         })
+    }
+
+    /// Power transfer distribution factors, one row per entry of `branches`.
+    fn ptdf<'py>(
+        &self,
+        py: Python<'py>,
+        branches: Vec<usize>,
+        threads: usize,
+    ) -> PyResult<Bound<'py, PyByteArray>> {
+        let branches = branch_list(&self.net, branches)?;
+        let table = py
+            .detach(|| openflux_solver::ptdf(&self.net, &branches, threads))
+            .map_err(solver_error)?;
+        float_bytes(py, table.into_iter())
+    }
+
+    /// Line outage distribution factors, one column per entry of `outages`.
+    fn lodf<'py>(
+        &self,
+        py: Python<'py>,
+        outages: Vec<usize>,
+        threads: usize,
+    ) -> PyResult<Bound<'py, PyByteArray>> {
+        let outages = branch_list(&self.net, outages)?;
+        let table = py
+            .detach(|| openflux_solver::lodf(&self.net, &outages, threads))
+            .map_err(solver_error)?;
+        float_bytes(py, table.into_iter())
+    }
+
+    /// Positions of the buses that are PV or PQ, slack, and isolated.
+    fn bus_roles(&self) -> PyResult<(Vec<usize>, Vec<usize>, Vec<usize>)> {
+        let (partition, _) = checked_partition(&self.net).map_err(solver_error)?;
+        let isolated = (0..partition.kinds.len())
+            .filter(|&i| partition.kinds[i] == BusKind::Isolated)
+            .collect();
+        Ok((partition.pvpq, partition.slack, isolated))
+    }
+
+    /// Rows, columns and values of `Ybus`; from and to bus of every branch, and its
+    /// `y_ff`, `y_ft`, `y_tf`, `y_tt`.
+    #[allow(clippy::type_complexity)]
+    fn admittance<'py>(
+        &self,
+        py: Python<'py>,
+    ) -> PyResult<(
+        Vec<usize>,
+        Vec<usize>,
+        Bound<'py, PyByteArray>,
+        Vec<usize>,
+        Bound<'py, PyByteArray>,
+    )> {
+        checked_partition(&self.net).map_err(solver_error)?;
+        let y = Ybus::build(&self.net);
+        let m = &y.matrix;
+        let rows = (0..m.nrows())
+            .flat_map(|i| m.row_range(i).map(move |_| i))
+            .collect();
+        let columns = (0..m.nnz()).map(|p| m.col(p)).collect();
+        let ends = y.branches.iter().flat_map(|b| [b.from, b.to]).collect();
+        let entries: Vec<Complex64> = y
+            .branches
+            .iter()
+            .flat_map(|b| [b.yff, b.yft, b.ytf, b.ytt])
+            .collect();
+        Ok((
+            rows,
+            columns,
+            complex_bytes(py, m.values())?,
+            ends,
+            complex_bytes(py, &entries)?,
+        ))
+    }
+
+    /// Rows, columns and values of the Jacobian at the given voltages, and the
+    /// buses whose angle and whose magnitude are unknown.
+    #[allow(clippy::type_complexity)]
+    fn jacobian<'py>(
+        &self,
+        py: Python<'py>,
+        vm_pu: Vec<f64>,
+        va_rad: Vec<f64>,
+    ) -> PyResult<(
+        Vec<usize>,
+        Vec<usize>,
+        Bound<'py, PyByteArray>,
+        Vec<usize>,
+        Vec<usize>,
+    )> {
+        let n = self.net.buses().len();
+        if vm_pu.len() != n || va_rad.len() != n {
+            return Err(PyValueError::new_err("one voltage per bus is needed"));
+        }
+        let v: Vec<Complex64> = vm_pu
+            .iter()
+            .zip(&va_rad)
+            .map(|(m, a)| Complex64::from_polar(*m, *a))
+            .collect();
+        let ac = AcPowerFlow::new(&self.net).map_err(solver_error)?;
+        let (coordinates, values) = ac.jacobian(&v);
+        let (rows, columns) = coordinates.iter().copied().unzip();
+        let (angle, magnitude) = ac.unknowns();
+        Ok((
+            rows,
+            columns,
+            float_bytes(py, values.into_iter())?,
+            angle.to_vec(),
+            magnitude.to_vec(),
+        ))
     }
 
     /// `openflux.continuation-result` document as JSON text.

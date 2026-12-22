@@ -114,14 +114,45 @@ that do not split the network:
 
 | | IEEE 118 buses | PEGASE 1,354 buses |
 |---|---:|---:|
-| `openflux.solve_outages`, 1 thread | 0.13 ms | 1.99 ms |
-| `openflux.solve_outages`, 6 cores | 0.04 ms | 0.40 ms |
-| pandapower `run_contingency_ls2g` (lightsim2grid), 1 thread | 0.36 ms | 2.15 ms |
-| pandapower `runpp` in a loop, numba | 19.5 ms | 32.4 ms |
+| `openflux.solve_outages`, 6 cores | 0.03 ms | 0.42 ms |
+| `openflux.solve_outages`, 1 thread | 0.13 ms | 2.00 ms |
+| pandapower `run_contingency_ls2g` (lightsim2grid), 1 thread | 0.37 ms | 2.08 ms |
+| pandapower `runpp` in a loop, numba | 19.5 ms | 32.0 ms |
 
 Intel i5-8400, pandapower 3.5.6, lightsim2grid 0.13.1, all with tolerance 1e-8.
 Measure it on your own machine with
 [`benchmarks/n_minus_1.py`](benchmarks/n_minus_1.py).
+
+## Matrices and sensitivity factors
+
+For your own method, take the matrices the solver itself uses:
+
+```python
+from openflux.matrices import admittance, jacobian, lodf, ptdf
+
+factors = ptdf(net)                          # DC: MW on each branch per MW at each bus
+transfer = factors[:, 9] - factors[:, 58]    # MW per MW sent from the 10th to the 59th bus
+
+flow = openflux.solve(net, "dc").branches["p_from_mw"]
+after = flow + lodf(net)[:, 7] * flow[7]     # every flow after the outage of branch 7
+
+y = admittance(net)                          # y.bus, y.from_end, y.to_end: Ybus, Yf, Yt
+result = openflux.solve(net)
+v = result.buses["vm_pu"] * np.exp(1j * np.radians(result.buses["va_deg"]))
+injected = v * np.conj(y.bus @ v) * net.base_mva
+
+j = jacobian(net, result)                    # j.matrix, j.angle_buses, j.magnitude_buses
+```
+
+- Rows and columns are in network order and count from 0. `ptdf(net, [3, 7])` and
+  `lodf(net, [3, 7])` compute only those branches, which matters on a large network.
+- `ptdf(net, slack=weights)` spreads the slack over buses.
+- A column of `lodf` is NaN where the outage cuts buses off: no factor exists there.
+- `admittance` and `jacobian` give SciPy sparse arrays (`pip install scipy`).
+
+The factors, `Ybus`, `Yf` and `Yt` agree with those of PYPOWER to 1e-11 on the networks
+of the validation corpus ([test](tests/test_pandapower.py)); the equations are in
+`spec/power-flow.md`, section 7a.
 
 ## With pandapower
 

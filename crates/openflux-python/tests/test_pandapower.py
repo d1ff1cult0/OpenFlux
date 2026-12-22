@@ -142,3 +142,44 @@ def test_no_solution_raises():
     net.load["p_mw"] = 1e5
     with pytest.raises(openflux.NotConvergedError):
         runpp(net)
+
+
+def test_matrices_agree_with_pypower():
+    """pandapower carries PYPOWER's makePTDF, makeLODF and makeYbus."""
+    from openflux.matrices import admittance, lodf, ptdf
+    from pandapower.pypower.makeLODF import makeLODF
+    from pandapower.pypower.makePTDF import makePTDF
+    from pandapower.pypower.makeYbus import makeYbus
+
+    types = {"pq": 1, "pv": 2, "slack": 3, "isolated": 4}
+    compared = 0
+    for path in sorted((VALIDATION / "cases" / "pglib").glob("*.m")):
+        net = openflux.load(path)
+        case = net.to_dict()
+        buses, branches = case["buses"], case["branches"]
+        slack = [i for i, b in enumerate(buses) if b["kind"] == "slack"]
+        if len(slack) != 1 or not all(b["in_service"] for b in branches):
+            continue
+        at = {b["id"]: i for i, b in enumerate(buses)}
+        bus = np.zeros((len(buses), 13))
+        bus[:, 0] = range(len(buses))
+        bus[:, 1] = [types[b["kind"]] for b in buses]
+        for shunt in case["shunts"]:
+            if shunt["in_service"]:
+                bus[at[shunt["bus"]], 4:6] += shunt["g_mw"], shunt["b_mvar"]
+        # pandapower adds columns for unsymmetrical branches to those of PYPOWER.
+        branch = np.zeros((len(branches), 40))
+        for row, b in zip(branch, branches):
+            row[:5] = at[b["from"]], at[b["to"]], b["r_pu"], b["x_pu"], b["b_pu"]
+            row[8:11] = b["tap_ratio"], b["phase_shift_deg"], 1
+        reference = makePTDF(net.base_mva, bus, branch, slack[0], using_sparse_solver=True)
+        np.testing.assert_allclose(ptdf(net), reference, atol=1e-11)
+        ours = lodf(net)
+        meshed = ~np.isnan(ours).any(axis=0)
+        with np.errstate(all="ignore"):
+            theirs = makeLODF(branch, reference)
+        np.testing.assert_allclose(ours[:, meshed], theirs[:, meshed], atol=1e-10)
+        for a, b in zip(admittance(net), makeYbus(net.base_mva, bus, branch.astype(complex))):
+            assert abs(a - b).max() <= 1e-12 * abs(b).max()
+        compared += 1
+    assert compared >= 20

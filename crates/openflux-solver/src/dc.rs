@@ -57,11 +57,11 @@ use crate::sparse::{CscPattern, Csr};
 /// A DC power flow prepared for one network structure.
 pub struct DcPowerFlow {
     fingerprint: u64,
-    partition: BusPartition,
+    pub(crate) partition: BusPartition,
     /// Full `B` (n × n).
     bbus: Csr<f64>,
     /// `b_k` per branch (0 if out of service).
-    branch_b: Vec<f64>,
+    pub(crate) branch_b: Vec<f64>,
     /// Phase-shift injection `P_shift` per bus.
     p_shift: Vec<f64>,
     /// Shunt conductance per bus.
@@ -142,6 +142,32 @@ impl DcPowerFlow {
             reduced_index,
             factors,
         })
+    }
+
+    /// Angles of all buses (radians) when 1 pu enters at bus `from` and leaves at
+    /// bus `to`, with the slack angles held at zero: `B⁻¹ (e_from − e_to)`.
+    pub(crate) fn transfer_angles(
+        &self,
+        from: usize,
+        to: usize,
+    ) -> Result<Vec<f64>, PowerFlowError> {
+        let mut rhs = vec![0.0; self.partition.pvpq.len()];
+        for (bus, power) in [(from, 1.0), (to, -1.0)] {
+            if let Some(r) = self.reduced_index[bus] {
+                rhs[r] += power;
+            }
+        }
+        self.factors
+            .solve_in_place(&mut rhs)
+            .map_err(|source| PowerFlowError::Linear {
+                context: "distribution factors".into(),
+                source,
+            })?;
+        Ok(self
+            .reduced_index
+            .iter()
+            .map(|r| r.map_or(0.0, |r| rhs[r]))
+            .collect())
     }
 
     /// Solves for the current load and generation set points of `net`, which

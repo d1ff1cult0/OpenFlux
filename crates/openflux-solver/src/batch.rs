@@ -56,7 +56,7 @@ fn thread_count(requested: usize, count: usize) -> usize {
 
 /// Runs `task(worker state, index)` for every index and hands the results to
 /// `sink` on the calling thread, in no particular order.
-fn run<W, T: Send>(
+pub(crate) fn run<W, T: Send>(
     count: usize,
     threads: usize,
     worker: impl Fn() -> W + Sync,

@@ -23,7 +23,8 @@ dependencies = ["numpy>=1.24"]
 dynamic = ["version"]
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+matrices = ["scipy>=1.9"]
+test = ["pytest>=8", "scipy>=1.9"]
 pandapower = ["pandapower>=3.5,<4"]
 pypsa = ["pypsa>=1,<2"]
 

@@ -710,6 +710,7 @@ dependencies = [
 name = "openflux-python"
 version = "0.1.0"
 dependencies = [
+ "num-complex",
  "openflux-core",
  "openflux-io",
  "openflux-solver",

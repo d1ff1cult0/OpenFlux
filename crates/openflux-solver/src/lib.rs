@@ -9,6 +9,7 @@
 //! * [`batch`]: many scenarios or outages of one network, in parallel.
 //! * [`cpf`]: continuation power flow, maximum loading ([`solve_cpf`]).
 //! * [`lu`]: sparse LU factorization and refactorization.
+//! * [`sensitivity`]: transfer and outage distribution factors (PTDF, LODF).
 //! * [`sparse`]: compressed sparse storage.
 //!
 //! Every solver validates its input, refuses ill-posed problems with a
@@ -28,6 +29,7 @@ pub mod dc;
 pub mod error;
 pub mod lu;
 pub mod problem;
+pub mod sensitivity;
 pub mod solution;
 pub mod sparse;
 pub mod ybus;
@@ -38,4 +40,5 @@ pub use cpf::{CpfDirection, CpfOptions, CpfPoint, CpfSolution, solve_cpf};
 pub use dc::{DcPowerFlow, solve_dc};
 pub use error::PowerFlowError;
 pub use problem::Initialization;
+pub use sensitivity::{lodf, ptdf};
 pub use solution::{BranchFlow, Convergence, Method, Notice, PowerFlowSolution};

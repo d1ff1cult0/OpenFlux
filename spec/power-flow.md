@@ -313,6 +313,31 @@ factorized once at prepare time. Every in-service branch needs $x \ne 0$
 (`ZeroReactance` otherwise). Reactive power, voltage magnitudes and losses are
 not computed.
 
+## 7a. Distribution factors (PTDF, LODF)
+
+The DC flow $P_{f,k} = b_k(\theta_f - \theta_t - \varphi_k)$ is linear in the
+injections, so its sensitivities do not depend on the operating point. With $B$ the
+reduced matrix of section 7, $e_f$ and $e_t$ the unit vectors of the end buses of
+branch $k$ (zero for a slack bus):
+
+$$\text{PTDF}_{k,:} = b_k\,(e_f - e_t)^T B^{-1}$$
+
+is the change of the flow on $k$ per MW that enters at a bus and leaves at the slack bus
+of its island. $B$ is symmetric, so one sparse solve gives a row. With slack weights
+$w$, $\sum_i w_i = 1$, the factors are $\text{PTDF} - (\text{PTDF}\,w)\mathbf{1}^T$.
+
+An outage of branch $o$ between buses $f_o$ and $t_o$ has the effect of a transfer
+between them that cancels the flow on $o$:
+
+$$T_{k,o} = \text{PTDF}_{k,f_o} - \text{PTDF}_{k,t_o}, \qquad
+\text{LODF}_{k,o} = \frac{T_{k,o}}{1 - T_{o,o}}, \qquad \text{LODF}_{o,o} = -1$$
+
+If the outage cuts buses off from every slack bus, $T_{o,o} = 1$ and the factor does not
+exist. These branches (the bridges of the network, with all slack buses as one node) are
+found by a depth-first search and get NaN, also when the part that is cut off has a
+generator and could run as an island. Implementation: `openflux_solver::sensitivity`;
+Python: `openflux.matrices`.
+
 ## 8. Assumptions and limitations
 
 - Constant-power loads; no voltage-dependent load models.

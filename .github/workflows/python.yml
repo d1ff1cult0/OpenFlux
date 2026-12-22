@@ -51,7 +51,7 @@ jobs:
       - name: Test on Python 3.10
         shell: bash
         run: &test |
-          python -m pip install --only-binary :all: numpy pytest pytest-xdist
+          python -m pip install --only-binary :all: numpy scipy pytest pytest-xdist
           python -m pip install --no-index --find-links dist openflux-engine
           python -m pytest -q -n auto crates/openflux-python/tests
       - uses: actions/setup-python@v5
