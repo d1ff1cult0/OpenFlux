@@ -16,7 +16,9 @@ openflux-io = { path = "crates/openflux-io" }
 faer = { version = "0.24", default-features = false, features = ["std", "sparse-linalg"] }
 num-complex = "0.4"
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+# float_roundtrip: without it, long decimals are read up to one unit in the last
+# place off, and a network changes (with its hash) when it is written and read back.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 thiserror = "2"
 
 [profile.release]
