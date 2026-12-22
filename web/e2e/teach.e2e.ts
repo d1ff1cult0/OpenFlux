@@ -44,7 +44,7 @@ test("an assignment has a case for every student, and its links lead to the answ
   ]) {
     await make(page, network, 30, "e2e");
     await expect(page.locator(".teach-question")).toContainText(`/engineer/grid?case=${id}`);
-    await expect(page.locator("table.data tbody tr")).toHaveCount(30);
+    await expect(page.locator(".teach-tool table.data tbody tr")).toHaveCount(30);
     const students = await download(page, "List for students");
     const key = await download(page, "Answer key");
     expect([students.name, key.name]).toEqual([`${id}-students.csv`, `${id}-answer-key.csv`]);
@@ -77,7 +77,7 @@ test("a student who follows the question finds the answers of the key", async ({
 });
 
 test("the same seed text gives the same variants", async ({ page }) => {
-  const table = page.locator("table.data tbody");
+  const table = page.locator(".teach-tool table.data tbody");
   await page.goto("/teach");
   await make(page, "IEEE 14-bus system", 12, "group A");
   const first = await table.innerText();

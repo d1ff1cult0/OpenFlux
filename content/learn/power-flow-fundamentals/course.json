@@ -20,6 +20,7 @@
     { "id": "network-model", "number": 3, "title": "Lines, transformers and the admittance matrix", "summary": "The branch pi model, off-nominal taps and the bus admittance matrix." },
     { "id": "power-flow", "number": 4, "title": "The power-flow problem", "summary": "Bus types, the power balance equations, Newton-Raphson and the DC approximation." },
     { "id": "security", "number": 5, "title": "Security and voltage collapse", "summary": "The N-1 criterion, outage screening, PV curves and the largest load a network can carry." },
-    { "id": "year-of-operation", "number": 6, "title": "A year of operation", "summary": "Load profiles, the load duration curve, losses over a year, hours of overload and what an hourly series leaves out." }
+    { "id": "year-of-operation", "number": 6, "title": "A year of operation", "summary": "Load profiles, the load duration curve, losses over a year, hours of overload and what an hourly series leaves out." },
+    { "id": "exercises", "number": 7, "title": "Exercises with solutions", "summary": "Fourteen worked exercises, from per-unit impedances and Newton-Raphson by hand to N-1 limits, voltage collapse and yearly losses." }
   ]
 }

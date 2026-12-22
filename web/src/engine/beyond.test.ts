@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { beyondLimits } from "./beyond";
+import { beyondLimits, movedSlack } from "./beyond";
 import type { NetworkDoc, PowerFlowResult } from "./types";
 
 const net = {
@@ -21,4 +21,10 @@ it("names outputs beyond the limits, the furthest first", () => {
     ],
   });
   expect(beyondLimits(net, result([-5, 80, 20], [0, 99, 0], "dc"))).toEqual({ active: [{ bus: 1, output: -5, limit: 0 }], reactive: [] });
+});
+
+it("finds the bus that took over as slack bus", () => {
+  const buses = [{ id: 1, kind: "slack" }, { id: 2, kind: "pv" }, { id: 3, kind: "pv" }] as NetworkDoc["buses"];
+  expect(movedSlack({ ...net, buses }, result([130, 80, 20], [0, 0, 0]))).toBeNull();
+  expect(movedSlack({ ...net, buses }, result([130, 80, 17], [0, 0, 0]))).toBe(3);
 });

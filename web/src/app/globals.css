@@ -1493,8 +1493,8 @@ table.data td.ok {
   background:
     linear-gradient(to right, var(--cover) 40%, transparent) left / 36px 100% no-repeat local,
     linear-gradient(to left, var(--cover) 40%, transparent) right / 36px 100% no-repeat local,
-    linear-gradient(to right, rgb(22 32 42 / 0.22), transparent) left / 12px 100% no-repeat scroll,
-    linear-gradient(to left, rgb(22 32 42 / 0.22), transparent) right / 12px 100% no-repeat scroll;
+    linear-gradient(to right, rgb(22 32 42 / 0.22), transparent) left / 12px calc(100% - 4px) no-repeat scroll,
+    linear-gradient(to left, rgb(22 32 42 / 0.22), transparent) right / 12px calc(100% - 4px) no-repeat scroll;
 }
 .note .math-display,
 .quiz .math-display {

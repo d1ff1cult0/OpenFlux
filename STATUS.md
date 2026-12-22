@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-22. Version: 0.3.0.
+Last updated: 2026-12-22. Version: 0.4.0.
 
 ## What works
 
@@ -73,6 +73,10 @@ Last updated: 2026-12-22. Version: 0.3.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+- 2026-12-22: Version 0.4.0: N-1 for every time step, loading by current, corrections to the pandapower import, and a
+  course chapter with fourteen exercises whose results a test computes again. Results: 142 Rust tests, 292 Python
+  tests, validation 99/99 without regressions, 61 browser tests, no accessibility violations.
 
 - 2026-12-22: N-1 for every time step (`screen_timeseries`), loading by current, and corrections to the pandapower
   import. Course chapters 3 to 5 corrected after a test reading: reactive limits change the 14-bus N-1 result

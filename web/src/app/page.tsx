@@ -92,6 +92,7 @@ const AUDIENCES = [
       { href: "/engineer/lab", label: "Screen N-1 and N-2 outages" },
       { href: "/engineer/convert", label: "Convert a PSS/E file" },
       { href: "/learn/guides/n-1-python", label: "N-1 analysis in Python" },
+      { href: "/learn/guides/n-1-every-hour", label: "N-1 for every hour of a year" },
       { href: "/engineer/api", label: "HTTP API" },
     ],
   },
@@ -124,7 +125,7 @@ const BIBTEX = `@software{openflux,
   author = {{The OpenFlux contributors}},
   year   = {2026},
   url    = {${REPO_URL}},
-  note   = {Apache-2.0. Version 0.3.0}
+  note   = {Apache-2.0. Version 0.4.0}
 }`;
 
 const YEAR = `import simbench
@@ -261,7 +262,7 @@ export default async function Home() {
             <CopyCode label="the Python example">{PYTHON}</CopyCode>
             <p>
               With load and generation profiles on a pandapower net, it answers <Link href="/learn/guides/pandapower-time-series">how many hours a year</Link> a limit is
-              exceeded:
+              exceeded, and <Link href="/learn/guides/n-1-every-hour">how many it is not N-1 secure</Link>:
             </p>
             <CopyCode label="the time-series example">{YEAR}</CopyCode>
             <p>

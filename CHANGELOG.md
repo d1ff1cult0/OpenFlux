@@ -9,6 +9,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 Validation is unchanged: 99 of 99 scored checks, with the same largest errors as 0.3.0.
 
 ### Added
@@ -25,7 +27,10 @@ Validation is unchanged: 99 of 99 scored checks, with the same largest errors as
 - Notebook: a year of quarter-hours on a SimBench network.
 - Course: the transformer model with its derivation and a figure, distribution factors worked out by hand,
   outages of generators, and what enforced reactive limits do to the N-1 result and the largest load.
+- Course chapter with fourteen exercises and worked solutions; a test computes the results again. The Teach
+  page lists learning outcomes and hours per chapter.
 - Grid workbench: the load can be typed as a percentage.
+- It says which bus took over as slack bus when the generators at the slack bus reach a reactive limit.
 
 ### Changed
 

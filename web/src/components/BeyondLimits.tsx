@@ -1,4 +1,4 @@
-import { beyondLimits, type Beyond } from "@/engine/beyond";
+import { beyondLimits, movedSlack, type Beyond } from "@/engine/beyond";
 import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
 import { fmt } from "./format";
 
@@ -15,9 +15,15 @@ const list = (found: Beyond[], unit: string) =>
 export function BeyondLimits({ net, result, onEnforce }: { net: NetworkDoc | null; result: PowerFlowResult | null; onEnforce?: () => void }) {
   if (!net || result?.status !== "converged") return null;
   const { active, reactive } = beyondLimits(net, result);
-  if (!active.length && !(reactive.length && onEnforce)) return null;
+  const moved = movedSlack(net, result);
+  if (!active.length && moved === null && !(reactive.length && onEnforce)) return null;
   return (
     <div className="notice warn" style={{ marginTop: 6 }}>
+      {moved !== null && (
+        <p style={{ margin: active.length ? "0 0 6px" : 0 }}>
+          The generators at the slack bus reached a reactive limit and no longer hold its voltage. Bus {moved} has taken over as the slack bus.
+        </p>
+      )}
       {active.length > 0 && <p style={{ margin: 0 }}>The slack bus has to produce more or less than its generators can: {list(active, "MW")}.</p>}
       {reactive.length > 0 && onEnforce && (
         <p style={{ margin: active.length ? "6px 0 0" : 0 }}>

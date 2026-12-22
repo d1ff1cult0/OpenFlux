@@ -11,6 +11,16 @@ export interface Beyond {
 const MARGIN = 1e-4;
 
 /**
+ * The bus that took over as slack bus, because the generators at the slack bus of the network
+ * reached a reactive limit and no longer hold its voltage; null if none did.
+ */
+export function movedSlack(net: NetworkDoc, result: PowerFlowResult): number | null {
+  const own = new Set(net.buses.filter((b) => b.kind === "slack").map((b) => b.id));
+  const moved = (result.generators ?? []).find((r) => r.in_service && !own.has(r.bus) && Math.abs(r.p_mw - (net.generators[r.index - 1]?.p_mw ?? 0)) > MARGIN);
+  return moved?.bus ?? null;
+}
+
+/**
  * Generators whose calculated output is beyond their limits. Reactive power is only
  * limited if the power flow enforces it; active power only leaves the limits at the
  * slack bus, which covers whatever the set points leave over.

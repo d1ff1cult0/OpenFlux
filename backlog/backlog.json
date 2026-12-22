@@ -1058,7 +1058,7 @@
       "title": "Exercises with worked solutions, learning outcomes and a marking scheme",
       "area": "content",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "course-review"
       ],
@@ -1067,7 +1067,7 @@
         "every number checked by a test or script",
         "learning outcomes and estimated hours per chapter"
       ],
-      "notes": ""
+      "notes": "Done 2026-12-22: chapter `exercises.md`, checked by `crates/openflux-python/tests/test_course.py`. The hours are an estimate, not measured with students."
     }
   ]
 }

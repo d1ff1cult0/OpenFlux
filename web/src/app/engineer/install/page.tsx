@@ -22,7 +22,7 @@ openflux screen ${CASE}.json
 openflux cpf ${CASE}.json`;
 
 const COLAB = (name: string) => `${REPO_URL.replace("https://github.com", "https://colab.research.google.com/github")}/blob/main/examples/${name}.ipynb`;
-const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.3.0`;
+const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.4.0`;
 const python = `import openflux
 
 net = openflux.load("${CASE}.json")
@@ -162,7 +162,8 @@ export default async function Page() {
         <CopyCode label="pandapower example">{pandapower}</CopyCode>
         <p>
           A year of quarter-hours on a SimBench network of 97 buses takes 1.4 s. pandapower&apos;s own time series takes 3.2 minutes, or 1.6 with lightsim2grid. How to do that is in the{" "}
-          <Link href="/learn/guides/pandapower-time-series">guide on time series</Link>.
+          <Link href="/learn/guides/pandapower-time-series">guide on time series</Link>. <Link href="/learn/guides/n-1-every-hour">N-1 for every hour of a year</Link> on a 110 kV network,
+          887,000 power flows, takes 27 s.
         </p>
 
         <p>

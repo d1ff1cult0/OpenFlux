@@ -19,7 +19,7 @@ MATPOWER, PSS/E or OpenFlux file of your own; it stays in your browser.
 ## In Python
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.3.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.4.0
 pip install matplotlib
 curl -O https://openflux.eu/cases/pglib_case14_ieee.m
 ```

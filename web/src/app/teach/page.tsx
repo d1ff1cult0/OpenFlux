@@ -25,6 +25,16 @@ const LAB_EXAMPLE = `/engineer/lab?${labQuery({
   balance: false,
 })}&run=1`;
 
+/** Chapter, title, learning outcome, exercises that go with it, and hours of study. */
+const OUTCOMES = [
+  ["per-unit", "Per unit", "convert a network with transformers to one base, and estimate a voltage drop", "1", 2],
+  ["three-phase", "Three-phase systems", "compute currents, losses and compensation from three-phase power, and say when one phase is enough", "2", 2],
+  ["network-model", "Network model", "derive the branch model with tap and phase shift, and assemble an admittance matrix", "3 to 5", 4],
+  ["power-flow", "Power flow", "set up the equations, do a Newton-Raphson iteration by hand, and say when the DC approximation is good enough", "6 to 8, 13", 6],
+  ["security", "Security and voltage collapse", "judge N-1 security, use PTDF and LODF, and find the largest load of a network", "9, 10, 14", 5],
+  ["year-of-operation", "A year of operation", "compute energy, losses and overload hours from profiles, and name what an hourly series leaves out", "11, 12", 3],
+] as const;
+
 export default async function TeachPage() {
   const cases = (await caseIndex())
     .filter((c) => c.tier === "core" && c.dispatch && c.buses <= PLAY_BUSES)
@@ -92,6 +102,34 @@ export default async function TeachPage() {
             change it if you name the source. The chapters are Markdown files; <a href={`${REPO_URL}/blob/main/content/learn/README.md`}>the authoring guide</a> explains how to
             adapt them or write your own.
           </p>
+          <p>
+            What students can do after each chapter, with a suggestion for the hours of study, reading and exercises together. <Link href="/learn/power-flow-fundamentals/exercises">Fourteen
+            exercises</Link> with worked solutions go with the chapters; a test computes their results again.
+          </p>
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th scope="col">Chapter</th>
+                  <th scope="col">Students can</th>
+                  <th scope="col">Exercises</th>
+                  <th scope="col" className="num">Hours</th>
+                </tr>
+              </thead>
+              <tbody>
+                {OUTCOMES.map(([id, chapter, can, exercises, hours]) => (
+                  <tr key={id}>
+                    <td>
+                      <Link href={`/learn/power-flow-fundamentals/${id}`}>{chapter}</Link>
+                    </td>
+                    <td style={{ whiteSpace: "normal", minWidth: 220 }}>{can}</td>
+                    <td>{exercises}</td>
+                    <td className="num">{hours}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       </div>
     </>
