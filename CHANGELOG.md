@@ -15,6 +15,7 @@ Numerical-behaviour changes must state before/after validation numbers
   rounding can keep a power flow above its tolerance.
 - Guide: feeder reconfiguration, with all 50,751 radial layouts of the 33-bus network of Baran
   and Wu solved in under a second, also as a notebook.
+- Guide: a Newton-Raphson power flow in less than 60 lines of NumPy, checked against the engine.
 - The notebooks open in Google Colab and set themselves up there.
 - Every lesson and guide has its own preview picture when a link to it is shared, and the site has a
   plain-text overview for AI assistants (`/llms.txt`).
