@@ -395,6 +395,19 @@
       "notes": "Done 2026-12-22: openflux.pandapower (from_pandapower, to_pandapower, runpp), tested with pandapower 3.5.6."
     },
     {
+      "id": "pypsa-interop",
+      "title": "PyPSA: power flow of all snapshots, and one snapshot as a network",
+      "area": "engine",
+      "priority": 2,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "Every result table equals that of n.pf(), with one slack generator and with a distributed slack",
+        "CI runs the comparison"
+      ],
+      "notes": "Done 2026-12-22: openflux.pypsa (pf, from_pypsa), tested against n.pf() of PyPSA 1.4.0; 1.0.7 checked by hand. Not supported: DC sub-networks, processes, stochastic networks, custom slack weight tables."
+    },
+    {
       "id": "difficult-corpus",
       "title": "Known-difficult case collection (tier 'difficult')",
       "area": "validation",

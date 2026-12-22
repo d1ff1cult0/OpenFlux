@@ -84,6 +84,10 @@ See [`validation/README.md`](validation/README.md) for method and tolerances.
 
 ## Speed
 
+PyPSA users can replace `n.pf()` by `openflux.pypsa.pf(n)`: a month of hourly AC power
+flows on PyPSA's German example network (585 buses) takes 0.7 s instead of 12.5 s, with
+the same result tables ([how and what](crates/openflux-python/README.md#with-pypsa)).
+
 Time per outage in an N-1 analysis from Python, every outage a full AC solution:
 
 | | IEEE 118 buses | PEGASE 1,354 buses |

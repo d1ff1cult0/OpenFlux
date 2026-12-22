@@ -290,7 +290,7 @@ export default function Home() {
             <div>
               <dt>openflux for Python</dt>
               <dd>
-                Results as NumPy arrays, exchange with pandapower. <a href={GH("examples/python-tour.ipynb")}>Tour with results</a>
+                Results as NumPy arrays, exchange with pandapower and PyPSA. <a href={GH("examples/python-tour.ipynb")}>Tour with results</a>
               </dd>
             </div>
             <div>

@@ -74,6 +74,20 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 PyPSA
+
+- `openflux.pypsa.pf(n)` takes the place of `n.pf()`: PyPSA's own methods prepare the
+  network (types, T model, controls, sub-networks), OpenFlux solves all snapshots in one
+  batch, and the same tables are filled. A distributed slack is an outer loop of a few
+  batches. `from_pypsa(n, snapshot)` gives a network for screening and the like.
+- SciGRID-DE, 744 hours: 0.66 s against 12.5 s, and 1.15 s against 47.5 s with a
+  distributed slack; largest difference in voltage 2.2e-11 pu
+  (`crates/openflux-python/benchmarks/pypsa_series.py`).
+- Two things in PyPSA 1.4.0 differ on purpose and are covered by tests: an inactive
+  generator gets a share of a distributed slack there, and generators of single-bus
+  sub-networks are NaN with weights by `p_nom`.
+- Choosing another network in the workbench or the lab clears an old link from the address.
+
 ### 2026-12-22 Load profiles in Python, and measured load in the lab
 
 - `openflux.solve_profile` takes a CSV file, a `DataFrame` or a mapping of columns;

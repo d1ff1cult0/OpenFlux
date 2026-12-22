@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 authors = [{ name = "OpenFlux contributors" }]
-keywords = ["power flow", "power systems", "electricity grid", "MATPOWER", "continuation power flow"]
+keywords = ["power flow", "power systems", "electricity grid", "MATPOWER", "PyPSA", "pandapower", "continuation power flow"]
 classifiers = [
   # Keeps PyPI from accepting an upload until the maintainer decides to publish.
   "Private :: Do Not Upload",
@@ -25,6 +25,7 @@ dynamic = ["version"]
 [project.optional-dependencies]
 test = ["pytest>=8"]
 pandapower = ["pandapower>=3.5,<4"]
+pypsa = ["pypsa>=1,<2"]
 
 [project.urls]
 Repository = "https://github.com/d1ff1cult0/OpenFlux"

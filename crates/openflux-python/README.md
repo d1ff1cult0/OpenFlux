@@ -148,6 +148,38 @@ directions raise `UnsupportedElementsError`. Voltage-dependent loads are treated
 as constant power, which is noted. Element names other than bus names, and
 costs, are not converted.
 
+## With PyPSA
+
+```python
+from openflux.pypsa import from_pypsa, pf
+
+info = pf(n)                           # instead of n.pf(); also distribute_slack=True
+info["converged"]                      # per snapshot and sub-network
+n.buses_t.v_mag_pu, n.lines_t.p0       # the same tables as after n.pf()
+
+case = from_pypsa(n, n.snapshots[0])   # one snapshot as a network, for the other studies
+openflux.screen(case.network).summary
+```
+
+`pf` reads the same set points and controls as `n.pf()` and fills the same tables,
+but solves all snapshots together. After `n.optimize()`, call
+`n.optimize.fix_optimal_dispatch()` first, as for `n.pf()`. On the German
+transmission grid of PyPSA's examples (585 buses), in seconds:
+
+| | 168 hours | 744 hours |
+|---|---:|---:|
+| `openflux.pypsa.pf(n)` | 0.29 | 0.66 |
+| `n.pf()` | 3.1 | 12.5 |
+| `openflux.pypsa.pf(n, distribute_slack=True)` | 0.43 | 1.15 |
+| `n.pf(distribute_slack=True)` | 11.8 | 47.5 |
+
+Intel i5-8400, 6 cores, PyPSA 1.4.0; the time includes PyPSA's own preparation of the
+network. Measure it with [`benchmarks/pypsa_series.py`](benchmarks/pypsa_series.py).
+The tests compare every result table with `n.pf()` on a network with line and
+transformer types, both transformer models, taps on either side, shunts, storage,
+links and several sub-networks. Not supported: DC sub-networks, processes,
+stochastic networks and custom tables of slack weights; these raise `ValueError`.
+
 ## Installing
 
 The package is not on PyPI. **`pip install openflux` installs an unrelated

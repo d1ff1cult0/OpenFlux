@@ -2,6 +2,7 @@
 
 import json
 import re
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,12 @@ def test_examples_run(tmp_path, monkeypatch):
         if "pandapower" in block:
             networks = pytest.importorskip("pandapower.networks")
             names["net"] = networks.case14()
+        if "openflux.pypsa" in block:
+            if find_spec("pypsa") is None:
+                continue
+            import test_pypsa
+
+            names["n"] = test_pypsa.build()
         if "matplotlib" in block:
             matplotlib = pytest.importorskip("matplotlib")
             matplotlib.use("Agg")

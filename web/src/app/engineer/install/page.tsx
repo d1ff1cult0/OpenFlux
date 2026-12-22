@@ -47,6 +47,15 @@ const SPEED = [
   ["pandapower runpp in a loop", "19.5", "32.4"],
 ];
 
+const pypsa = `import openflux
+from openflux.pypsa import from_pypsa, pf
+
+pf(n)                                  # n: your pypsa.Network
+print(n.buses_t.v_mag_pu)
+
+case = from_pypsa(n, n.snapshots[0])   # one snapshot, for the other studies
+print(openflux.screen(case.network).summary)`;
+
 const pandapower = `import pandapower.networks as pn
 from openflux.pandapower import runpp
 
@@ -118,6 +127,14 @@ export default async function Page() {
         <h2 id="pandapower">With pandapower</h2>
         <p>OpenFlux solves pandapower networks and returns the results under the names you know. Elements it has no model for raise an error.</p>
         <CopyCode label="pandapower example">{pandapower}</CopyCode>
+
+        <h2 id="pypsa">With PyPSA</h2>
+        <p>
+          <code>pf(n)</code> solves all snapshots together and fills the same tables as <code>n.pf()</code>. A month of hours on PyPSA&apos;s German example network, 585 buses, takes
+          0.7 s instead of 12.5 s, and 1.2 s instead of 47.5 s with a distributed slack (Intel i5-8400, PyPSA 1.4.0;{" "}
+          <a href={`${REPO_URL}/blob/main/crates/openflux-python/benchmarks/pypsa_series.py`}>the script</a>).
+        </p>
+        <CopyCode label="PyPSA example">{pypsa}</CopyCode>
 
         <h2 id="platform">The whole platform</h2>
         <p>This website with its own engine, on your computer or server, with Docker. It opens at http://localhost:3000.</p>
