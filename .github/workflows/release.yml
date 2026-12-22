@@ -1,0 +1,111 @@
+name: Release
+
+# A tag v<version> builds the programs and the Python wheels and puts them in a
+# DRAFT release; a person checks and publishes it. Started by hand, it only
+# builds (the files are attached to the run).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Version and licences
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: The tag must be the workspace version, and the changelog must have it
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "openflux-cli").version')"
+          test "$GITHUB_REF_NAME" = "v$version"
+          grep -q "^## \[$version\]" CHANGELOG.md
+      - run: python3 scripts/third_party_licenses.py openflux-cli openflux-server openflux-python > THIRD-PARTY-LICENSES.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: licenses
+          path: THIRD-PARTY-LICENSES.txt
+
+  programs:
+    name: Programs (${{ matrix.name }})
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # musl: one static binary for every Linux distribution.
+          - { name: linux-x86_64, runner: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { name: linux-aarch64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { name: macos-aarch64, runner: macos-latest, target: aarch64-apple-darwin }
+          - { name: macos-x86_64, runner: macos-latest, target: x86_64-apple-darwin }
+          - { name: windows-x86_64, runner: windows-latest, target: x86_64-pc-windows-msvc }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: licenses
+      - run: cargo build --profile dist --locked --target ${{ matrix.target }} -p openflux-cli -p openflux-server
+      # macOS runs x86_64 programs through Rosetta.
+      - name: Solve and screen a case
+        run: |
+          openflux=target/${{ matrix.target }}/dist/openflux
+          "$openflux" --version
+          "$openflux" solve validation/cases/pglib/pglib_opf_case118_ieee.m
+          "$openflux" screen validation/cases/pglib/pglib_opf_case118_ieee.m --top 3
+      - name: Pack
+        run: |
+          folder="openflux-$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "openflux-cli").version')-${{ matrix.name }}"
+          mkdir -p "dist/$folder"
+          for program in openflux openflux-server; do
+            file="target/${{ matrix.target }}/dist/$program"
+            if [ -f "$file.exe" ]; then file="$file.exe"; fi
+            cp "$file" "dist/$folder/"
+          done
+          cp LICENSE NOTICE THIRD-PARTY-LICENSES.txt CHANGELOG.md "dist/$folder/"
+          cd dist
+          if [ "$RUNNER_OS" = Windows ]; then 7z a "$folder.zip" "$folder" > /dev/null; else tar -czf "$folder.tar.gz" "$folder"; fi
+          rm -r "$folder"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  wheels:
+    name: Wheels
+    needs: check
+    uses: ./.github/workflows/python.yml
+
+  draft:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: [check, programs, wheels]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the draft with checksums and the changelog section
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v head="## [$version]" 'index($0, "## [") == 1 { on = index($0, head) == 1; next } on' CHANGELOG.md > notes.md
+          cd dist
+          sha256sum -- * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "OpenFlux $version" --notes-file ../notes.md -- *

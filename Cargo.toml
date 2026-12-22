@@ -27,6 +27,12 @@ inherits = "release"
 lto = "thin"
 codegen-units = 1
 
+# The programs of a release (.github/workflows/release.yml).
+[profile.dist]
+inherits = "bench-release"
+debug = 0
+strip = true
+
 [workspace.lints.clippy]
 # `!(x < tol)` is used deliberately so that NaN counts as "not converged".
 neg_cmp_op_on_partial_ord = "allow"

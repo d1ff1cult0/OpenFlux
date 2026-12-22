@@ -135,6 +135,19 @@ when protected validation files change without the `reference-update` label.
   use a colon, comma, parentheses or a hyphen. CI checks this.
 - British or American spelling is fine; be consistent within a file.
 
+## Releasing
+
+Maintainers only. The *Release* workflow can be started by hand at any time to see
+whether everything builds. For a release:
+
+1. Set `version` in `Cargo.toml` (`[workspace.package]`), run `cargo check` to
+   update `Cargo.lock`, and turn `## [Unreleased]` of `CHANGELOG.md` into
+   `## [x.y.z] - date`.
+2. Commit, wait for CI, then `git tag vx.y.z && git push origin vx.y.z`.
+3. The workflow puts programs for Linux, macOS and Windows, Python wheels,
+   licence texts and checksums in a **draft** release. Check it and publish it.
+   Nothing is uploaded to PyPI or crates.io.
+
 ## Good first issues
 
 Look for issues labelled `good first issue`. Suitable starting points:
