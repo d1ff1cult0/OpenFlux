@@ -141,7 +141,7 @@ Maintainers only. The *Release* workflow can be started by hand at any time to s
 whether everything builds. For a release:
 
 1. Set `version` in `Cargo.toml` (`[workspace.package]`), run `cargo check` to
-   update `Cargo.lock`, and turn `## [Unreleased]` of `CHANGELOG.md` into
+   update `Cargo.lock`, set `version` and `date-released` in `CITATION.cff`, and turn `## [Unreleased]` of `CHANGELOG.md` into
    `## [x.y.z] - date`.
 2. Commit, wait for CI, then `git tag vx.y.z && git push origin vx.y.z`.
 3. The workflow puts programs for Linux, macOS and Windows, Python wheels,

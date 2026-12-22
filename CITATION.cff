@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: If you use OpenFlux in your research, please cite it, with the version or commit you used.
+title: OpenFlux
+type: software
+abstract: >-
+  Open-source power-system analysis: AC and DC power flow, outage screening and
+  continuation power flow in Rust, with a command, a Python package, an HTTP API
+  and a web application, validated against PYPOWER.
+authors:
+  - name: The OpenFlux contributors
+license: Apache-2.0
+repository-code: https://github.com/d1ff1cult0/OpenFlux
+url: https://openflux.eu
+keywords:
+  - power flow
+  - power systems
+  - contingency analysis
+  - continuation power flow

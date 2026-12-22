@@ -272,6 +272,14 @@ or agent can continue the work without conversation history.
 - pandapower disagrees with PYPOWER on six corpus cases by up to 0.21 pu in
   voltage magnitude; the cause is under investigation. OpenFlux agrees with PYPOWER.
 
+## Citing
+
+[`CITATION.cff`](CITATION.cff) has the details, and GitHub turns it into BibTeX or
+APA under "Cite this repository". There is no release yet, so name the commit too.
+To let others repeat a result, publish the result document with it: its
+`reproducibility` record holds the engine version, the solver settings and a hash of
+the network. When you use a library case, cite its source as well.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md) and
