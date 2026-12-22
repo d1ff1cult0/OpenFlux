@@ -20,6 +20,7 @@ import { handOver, readHandoff } from "@/engine/handoff";
 import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import { busNames, endNames } from "@/engine/names";
+import { applyOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 
@@ -844,6 +845,14 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
             {info?.tags.includes("pglib") && (
               <div style={{ color: "var(--text-3)", fontSize: 11, marginTop: 2 }}>
                 PGLib cases are optimal-power-flow benchmarks; the stored dispatch is not an OPF solution, so overloads at base case are expected.
+              </div>
+            )}
+            {ORIGINAL_CASES[caseId] && !edits && (
+              <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }}>
+                The set points are not those of the original IEEE case.{" "}
+                <button onClick={() => edit((n) => applyOriginal(n, caseId))} title="Generator voltages and outputs as published, to compare with a textbook">
+                  Use the original set points
+                </button>
               </div>
             )}
             {solveInfo && result?.convergence && (

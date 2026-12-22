@@ -291,3 +291,18 @@ test("writes the flows in the diagram, and leaves them out on request", async ({
   await page.getByLabel("Values").uncheck();
   expect(await svg()).not.toContain(" MW ");
 });
+
+test("solves the IEEE 14-bus case with the set points of textbooks", async ({ page }) => {
+  await page.goto("/engineer/networks/pglib_case14_ieee");
+  await expect(page.getByText("losses of 13.39 MW")).toBeVisible();
+  await page.getByRole("link", { name: "with the original set points" }).click();
+  await expect(inspector(page)).toContainText("Losses13.4MW");
+  // The published solution, as in every table of this case.
+  const published = [1.06, 1.045, 1.01, 1.018, 1.02, 1.07, 1.062, 1.09, 1.056, 1.051, 1.057, 1.055, 1.05, 1.036];
+  await page.getByRole("tab", { name: "Buses" }).click();
+  for (const [i, v] of published.entries()) expect(Math.abs(Number(await voltage(page, i + 1).textContent()) - v)).toBeLessThan(6e-4);
+
+  await open(page, "pglib_case118_ieee");
+  await page.getByRole("button", { name: "Use the original set points" }).click();
+  await expect(inspector(page)).toContainText("Losses132.9MW");
+});

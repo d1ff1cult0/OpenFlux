@@ -6,6 +6,7 @@ import { NetworkSketch } from "@/components/NetworkSketch";
 import { PageHead } from "@/components/Shell";
 import { StructuredData } from "@/components/StructuredData";
 import { fmt } from "@/components/format";
+import { ORIGINAL_CASES, originalPath } from "@/engine/originalCases";
 import { PLAY_BUSES, placeNetwork } from "@/engine/placing";
 import type { NetworkDoc } from "@/engine/types";
 import { caseIndex, caseLicence, caseNetwork, caseSolution, caseTitle, type CaseMeta } from "@/platform/caseLibrary";
@@ -133,6 +134,12 @@ export default async function NetworkPage({ params }: Params) {
               <p>
                 This is the version of the Power Grid Library, made for optimal power flow, with its own generator set points, limits and branch ratings. Voltages and flows
                 therefore differ from solutions published for the original data.
+                {ORIGINAL_CASES[id] && (
+                  <>
+                    {" "}
+                    To compare with a textbook, open it <Link href={originalPath(id)}>with the original set points</Link>: losses of {fmt(ORIGINAL_CASES[id].losses, 2)} MW.
+                  </>
+                )}
               </p>
             )}
             <h2>Try it</h2>

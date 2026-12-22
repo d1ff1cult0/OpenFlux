@@ -17,6 +17,9 @@ Numerical-behaviour changes must state before/after validation numbers
   above" in the Simulation lab.
 - The Simulation lab lists the branches and buses that an outage violates, with their
   values before it and their limits, and tells parallel branches apart by number.
+- The IEEE 14, 30, 57 and 118-bus networks with the original set points of the published
+  cases, in one click in the Grid workbench and as a link on the page of the network. The
+  solutions equal those of the cases PYPOWER ships.
 - "Screen outages" in the Grid workbench takes the network as shown, also an imported or
   changed one, to the Simulation lab; outages of an imported network open in the workbench.
 
