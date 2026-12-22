@@ -74,6 +74,8 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+- **2026-12-22**: Release v0.1.0 published on GitHub (programs, wheels, source distribution, checksums); `pip install openflux-engine --find-links …` checked in a new environment. The PyPI job failed with `invalid-publisher`: the owner of the account has to add the trusted publisher, then `gh workflow run publish.yml -f tag=v0.1.0`. Submitted to best-of-ps (pull request 296) and Scientific Computing in Rust Monthly (132); issues 1 to 6 opened for feedback and first contributions. PyPSA times measured again with the released wheel, median of three: 744 hours in 0.73 s against 12.2 s, and 1.16 s against 46.2 s with a distributed slack; all texts now use these.
+
 - **2026-12-22**: Original set points for IEEE 14, 30, 57 and 118 (`engine/originalCases.ts`): with them the PGLib networks give PYPOWER's solutions of the original cases (voltages within 3e-12 pu on 14, 57 and 118; the 30-bus case checked against pandapower's copy). `scripts/indexnow.mjs` sends the public sitemap to search engines after a deployment.
 
 - **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 246 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.

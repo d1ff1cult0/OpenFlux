@@ -202,12 +202,12 @@ transmission grid of PyPSA's examples (585 buses), in seconds:
 
 | | 168 hours | 744 hours |
 |---|---:|---:|
-| `openflux.pypsa.pf(n)` | 0.29 | 0.66 |
-| `n.pf()` | 3.1 | 12.5 |
-| `openflux.pypsa.pf(n, distribute_slack=True)` | 0.43 | 1.15 |
-| `n.pf(distribute_slack=True)` | 11.8 | 47.5 |
+| `openflux.pypsa.pf(n)` | 0.30 | 0.73 |
+| `n.pf()` | 3.1 | 12.2 |
+| `openflux.pypsa.pf(n, distribute_slack=True)` | 0.45 | 1.16 |
+| `n.pf(distribute_slack=True)` | 11.9 | 46.2 |
 
-Intel i5-8400, 6 cores, PyPSA 1.4.0; the time includes PyPSA's own preparation of the
+Median of three runs with version 0.1.0 on an Intel i5-8400, 6 cores, PyPSA 1.4.0; the time includes PyPSA's own preparation of the
 network. Measure it with [`benchmarks/pypsa_series.py`](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/pypsa_series.py).
 The tests compare every result table with `n.pf()` on a network with line and
 transformer types, both transformer models, taps on either side, shunts, storage,

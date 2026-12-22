@@ -99,8 +99,8 @@ Time per outage in an N-1 analysis from Python, every outage a full AC solution:
 | pandapower `run_contingency_ls2g` (lightsim2grid), 1 thread | 0.37 ms | 2.08 ms |
 | pandapower `runpp` in a loop, numba | 19.5 ms | 32.0 ms |
 
-A month of hours on PyPSA's German example network (585 buses): 0.56 s with
-`openflux.pypsa.pf(n)` instead of 12.1 s with `n.pf()`, with the same result tables.
+A month of hours on PyPSA's German example network (585 buses): 0.73 s with
+`openflux.pypsa.pf(n)` instead of 12.2 s with `n.pf()`, with the same result tables.
 
 Intel i5-8400 (2017), pandapower 3.5.6, lightsim2grid 0.13.1, PyPSA 1.4.0, tolerance 1e-8 pu,
 outages that do not split the network. The time of `runpp` includes building its model and

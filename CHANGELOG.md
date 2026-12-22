@@ -70,8 +70,8 @@ The first release.
   pages that other sites may frame.
 - `openflux.pypsa`: `pf(n)` solves the AC power flow of all snapshots of a PyPSA network
   and fills the same tables as `n.pf()`, also with a distributed slack. A month of hours
-  on the German example network (585 buses) takes 0.7 s instead of 12.5 s, or 1.2 s
-  instead of 47.5 s with a distributed slack; voltages agree within 1e-10 pu.
+  on the German example network (585 buses) takes 0.7 s instead of 12 s, or 1.2 s
+  instead of 46 s with a distributed slack; voltages agree within 1e-10 pu.
   `from_pypsa` gives one snapshot for outage screening and the other studies.
 - Large networks in the Grid workbench: the diagram is arranged in a Web Worker and the
   tables list 500 rows. Results of a 9,241-bus network show after 0.8 s instead of 9 s,

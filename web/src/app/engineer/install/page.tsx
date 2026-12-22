@@ -153,7 +153,7 @@ export default async function Page() {
         <h2 id="pypsa">With PyPSA</h2>
         <p>
           <code>pf(n)</code> solves all snapshots together and fills the same tables as <code>n.pf()</code>. A month of hours on PyPSA&apos;s German example network, 585 buses, takes
-          0.6 s instead of 12 s, and 1.2 s instead of 47.5 s with a distributed slack (Intel i5-8400, PyPSA 1.4.0;{" "}
+          0.7 s instead of 12 s, and 1.2 s instead of 46 s with a distributed slack (Intel i5-8400, PyPSA 1.4.0;{" "}
           <a href={`${REPO_URL}/blob/main/crates/openflux-python/benchmarks/pypsa_series.py`}>the script</a>).
         </p>
         <CopyCode label="PyPSA example">{pypsa}</CopyCode>
