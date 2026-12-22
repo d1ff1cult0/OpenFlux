@@ -3,7 +3,7 @@ import path from "node:path";
 import katex from "katex";
 import { describe, expect, it } from "vitest";
 import { INTERACTIVE_NAMES } from "./interactive/names";
-import type { Block, Inline } from "./model";
+import { type Block, type Inline, partsOf } from "./model";
 import { assetPath, listCourses, loadChapter, openDir, subjects } from "./store";
 
 /**
@@ -86,6 +86,11 @@ describe("shipped learning content", () => {
         const ids = course.meta.chapters.map((c) => c.id);
         expect(new Set(ids).size).toBe(ids.length);
         expect(course.meta.chapters.map((c) => c.number)).toEqual(course.meta.chapters.map((_, i) => i + 1));
+      });
+
+      it("keeps the chapters of a part together", () => {
+        const titles = partsOf(course.meta.chapters).map((p) => p.title);
+        expect(new Set(titles).size).toBe(titles.length);
       });
 
       it("has the notebooks that its chapters name", () => {

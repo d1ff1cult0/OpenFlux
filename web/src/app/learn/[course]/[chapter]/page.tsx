@@ -46,8 +46,9 @@ export default async function ChapterPage({ params }: Params) {
         <Link href={`/learn/${m.id}`}>{m.title}</Link>
       </p>
       <ol className="toc-chapters">
-        {m.chapters.map((c) => (
+        {m.chapters.map((c, k) => (
           <li key={c.id}>
+            {c.part && c.part !== m.chapters[k - 1]?.part && <span className="toc-part">{c.part}</span>}
             <Link href={`/learn/${m.id}/${c.id}`} aria-current={c.id === chapter.id ? "page" : undefined}>
               <span className="toc-num">{c.number ?? ""}</span>
               <span>{c.title}</span>

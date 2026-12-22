@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Fragment } from "react";
 import { StructuredData } from "@/components/StructuredData";
+import { partsOf } from "@/learn/model";
 import { CourseProgress, ReadMark } from "@/learn/reader";
 import { chapterMinutes, findCourse, subjects } from "@/learn/store";
 import { SITE_URL } from "@/site";
@@ -61,27 +63,34 @@ export default async function CoursePage({ params }: Params) {
 
       <div className="course-body">
         <section aria-labelledby="chapters-h">
-          <h2 id="chapters-h">Chapters</h2>
-          <ol className="chapter-list">
-            {m.chapters.map((c) => (
-              <li key={c.id}>
-                <span className="chapter-num" aria-hidden="true">
-                  {c.number ?? ""}
-                </span>
-                <div>
-                  <h3>
-                    <Link href={`/learn/${m.id}/${c.id}`}>{c.title}</Link>
-                    <ReadMark course={m.id} chapter={c.id} />
-                  </h3>
-                  {c.summary && <p>{c.summary}</p>}
-                  <p className="chapter-meta">
-                    {minutes[c.id] ? `${minutes[c.id]} min read` : "Not yet available"}
-                    {c.status === "in-progress" && ", unfinished"}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <h2 id="chapters-h" className={m.chapters.some((c) => c.part) ? "sr-only" : undefined}>
+            Chapters
+          </h2>
+          {partsOf(m.chapters).map((part) => (
+            <Fragment key={part.chapters[0].id}>
+              {part.title && <h2 className="chapter-part">{part.title}</h2>}
+              <ol className="chapter-list" aria-label={part.title}>
+                {part.chapters.map((c) => (
+                  <li key={c.id}>
+                    <span className="chapter-num" aria-hidden="true">
+                      {c.number ?? ""}
+                    </span>
+                    <div>
+                      <h3>
+                        <Link href={`/learn/${m.id}/${c.id}`}>{c.title}</Link>
+                        <ReadMark course={m.id} chapter={c.id} />
+                      </h3>
+                      {c.summary && <p>{c.summary}</p>}
+                      <p className="chapter-meta">
+                        {minutes[c.id] ? `${minutes[c.id]} min read` : "Not yet available"}
+                        {c.status === "in-progress" && ", unfinished"}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </Fragment>
+          ))}
         </section>
         <aside className="course-aside" aria-label="About this course">
           <dl>

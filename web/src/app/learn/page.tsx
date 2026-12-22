@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Bookmarks } from "@/learn/reader";
 import { pageMetadata, REPO_URL } from "@/site";
+import { partsOf } from "@/learn/model";
 import { chapterMinutes, listCourses, subjects } from "@/learn/store";
 
 export const metadata: Metadata = {
@@ -52,14 +53,31 @@ export default async function LearnPage() {
                     <p className="course-meta">
                       {c.meta.chapters.length} chapters, about {mins} minutes of reading. {c.meta.level} {c.meta.licence.name}.
                     </p>
-                    <ol className="course-chapters">
-                      {c.meta.chapters.map((ch) => (
-                        <li key={ch.id}>
-                          <Link href={`/learn/${c.meta.id}/${ch.id}`}>{ch.title}</Link>
-                          {ch.summary && <p>{ch.summary}</p>}
-                        </li>
-                      ))}
-                    </ol>
+                    {c.meta.chapters.some((ch) => ch.part) ? (
+                      <div className="course-parts">
+                        {partsOf(c.meta.chapters).map((part) => (
+                          <section key={part.chapters[0].id}>
+                            <h4>{part.title}</h4>
+                            <ul>
+                              {part.chapters.map((ch) => (
+                                <li key={ch.id}>
+                                  <Link href={`/learn/${c.meta.id}/${ch.id}`}>{ch.title}</Link>
+                                </li>
+                              ))}
+                            </ul>
+                          </section>
+                        ))}
+                      </div>
+                    ) : (
+                      <ol className="course-chapters">
+                        {c.meta.chapters.map((ch) => (
+                          <li key={ch.id}>
+                            <Link href={`/learn/${c.meta.id}/${ch.id}`}>{ch.title}</Link>
+                            {ch.summary && <p>{ch.summary}</p>}
+                          </li>
+                        ))}
+                      </ol>
+                    )}
                   </li>
                 );
               })}
@@ -93,7 +111,7 @@ export default async function LearnPage() {
       <section className="learn-contribute" aria-labelledby="contribute-h">
         <h2 id="contribute-h">More courses</h2>
         <p>
-          This is the first course. Courses are Markdown files with equations and interactive figures, kept in the repository under <code>content/learn</code> and
+          Courses are Markdown files with equations and interactive figures, kept in the repository under <code>content/learn</code> and
           licensed CC BY 4.0, so anyone can correct or extend them.{" "}
           <a href={`${REPO_URL}/tree/main/content/learn`}>See how a course is written</a>.
         </p>

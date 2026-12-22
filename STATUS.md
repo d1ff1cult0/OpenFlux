@@ -74,6 +74,8 @@ Last updated: 2026-12-22. Version: 0.6.0.
 
 ## Log
 
+- 2026-12-22: The 16 guides are in four groups (`part` in `course.json`), on the Learn page, on their own page and in the side menu.
+
 - 2026-12-22: Interactive figure `shared-connection` in the guide on flexible connections: choose the wind and solar power at one bus and
   see what is curtailed in the year and in one week. The accessibility audit now covers a guide too, and found that
   wide code blocks could not be scrolled with the keyboard; they can now.

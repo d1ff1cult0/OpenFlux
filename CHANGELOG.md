@@ -14,6 +14,11 @@ Numerical-behaviour changes must state before/after validation numbers
 - Guide on flexible connections: wind and solar that share one connection, with an interactive figure of
   the year.
 
+### Changed
+
+- The guides are grouped by what they are for: outages and limits, how much fits on the grid, files and programs, and how
+  power flow works.
+
 ### Fixed
 
 - Wide code blocks in the lessons and guides can be scrolled with the keyboard.

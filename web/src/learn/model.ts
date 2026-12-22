@@ -73,11 +73,24 @@ export interface ChapterMeta {
   number: number | null;
   title: string;
   summary?: string;
+  /** Heading above this chapter and those after it with the same part, in lists of chapters. */
+  part?: string;
   status?: "complete" | "in-progress";
   /** Path in the repository of a notebook with the same content; opened in Google Colab. */
   notebook?: string;
   /** Estimated reading time in minutes, computed when the chapter is loaded. */
   minutes?: number;
+}
+
+/** The chapters in their order, divided where the part changes. */
+export function partsOf(chapters: ChapterMeta[]): { title?: string; chapters: ChapterMeta[] }[] {
+  const parts: { title?: string; chapters: ChapterMeta[] }[] = [];
+  for (const c of chapters) {
+    const last = parts.at(-1);
+    if (last && last.title === c.part) last.chapters.push(c);
+    else parts.push({ title: c.part, chapters: [c] });
+  }
+  return parts;
 }
 
 export interface CourseMeta {

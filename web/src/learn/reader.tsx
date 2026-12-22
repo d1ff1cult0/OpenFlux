@@ -137,7 +137,7 @@ export function CourseProgress({ course, chapters }: { course: string; chapters:
   return (
     <div className="course-progress">
       <Link className="btn primary" href={`/learn/${course}/${next.id}`}>
-        {last ? `Continue: ${last.title}` : done ? `Continue with ${next.title}` : "Start the course"}
+        {last ? `Continue: ${last.title}` : done ? `Continue with ${next.title}` : "Start reading"}
       </Link>
       <span className="course-progress-count">
         {done} of {chapters.length} chapters read
