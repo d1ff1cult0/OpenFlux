@@ -463,3 +463,14 @@ test("a network of your own is never sent to the server, also not when the brows
   await page.waitForTimeout(500);
   expect(sent).toHaveLength(1);
 });
+
+test("the results come as tables for LaTeX", async ({ page }) => {
+  await open(page, "pglib_case14_ieee");
+  await page.locator(".export-menu > summary").click();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByText("Results for LaTeX (.tex)").click()]);
+  expect(file.suggestedFilename()).toMatch(/case14_ieee-results\.tex$/);
+  const text = readFileSync(await file.path(), "utf8");
+  const { bus } = readJson(ROOT, "validation/references/pglib_case14_ieee.json").ac;
+  for (const [i, id] of bus.id.entries()) expect(text).toContain(`    ${id} & ${bus.vm_pu[i].toFixed(4)} & `);
+  expect(text).toContain("AC power flow, solved with OpenFlux");
+});

@@ -22,6 +22,7 @@ import { addGenerator, addLoad, applyChanges, changesOf, gridQuery, parseGridQue
 import { current, DEFAULT_CASE, isChanged, keep, kept, LOAD_SCALE, MAX_LINK, refQuery, remember, type NetworkRef } from "@/engine/current";
 import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
+import { latexTables } from "@/engine/latex";
 import { branchNames, busNames, endNames } from "@/engine/names";
 import { applyOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
 import { packNetwork, packPlaces, placesIn, SHARED, unpackNetwork, unpackPlaces } from "@/engine/sharedNetwork";
@@ -1069,10 +1070,10 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     });
   };
 
+  const source = info ? `${info.name}, ${info.source} (${info.license})${edits || loadScale !== 1 ? ", changed" : ""}` : undefined;
   const saveDiagram = async (format: "svg" | "png") => {
     const figure = drawFigure.current?.();
     if (!figure || !net) return;
-    const source = info ? `${info.name}, ${info.source} (${info.license})${edits || loadScale !== 1 ? ", changed" : ""}` : undefined;
     const { svg, height } = finishSvg(`<svg>${figure.drawing}</svg>`, figure.width, figure.height, `Network diagram of ${net.name || "a network"}`, creditText(source));
     const name = `${net.name || "network"}-diagram`;
     if (format === "svg") download(`${name}.svg`, svg, "image/svg+xml");
@@ -1212,6 +1213,12 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
               { label: "Experiment (.json)", detail: "Network, settings and results in one reproducible file", run: exportExperiment, disabled: !result },
               { label: "MATPOWER case (.m)", detail: "The network as shown, for MATPOWER, pandapower and others", run: () => void exportMatpower(), disabled: !effective },
               { label: "OpenFlux network (.json)", detail: "The network as shown, for the openflux command and Python", run: () => effective && download(`${effective.name || "network"}.json`, effective), disabled: !effective },
+              {
+                label: "Results for LaTeX (.tex)",
+                detail: "Tables of the buses and branches; their tabs have CSV files",
+                run: () => net && result && download(`${net.name || "network"}-results.tex`, latexTables(net, result, method, source), "text/plain"),
+                disabled: busy || result?.status !== "converged",
+              },
               { label: "Diagram (.svg)", detail: "What is in view, as a vector drawing for a paper or report", run: () => void saveDiagram("svg"), disabled: !layout.size },
               { label: "Diagram (.png)", detail: "The same as an image, for slides", run: () => void saveDiagram("png"), disabled: !layout.size },
             ]}

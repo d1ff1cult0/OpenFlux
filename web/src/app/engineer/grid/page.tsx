@@ -66,7 +66,7 @@ function About() {
           Select a line to enter its resistance, reactance and charging in per unit. The <Link href="/engineer/per-unit">per-unit calculator</Link> converts values in ohm or
           from a datasheet.
         </li>
-        <li>Every change is solved at once. Drag buses to where you want them, and share the network with Copy link or save it with Export.</li>
+        <li>Every change is solved at once. Drag buses to where you want them, and share the network with Copy link or save it with Export. Export also has the diagram, and the results as tables for LaTeX.</li>
       </ol>
       <p>
         You can also import a MATPOWER case (<code>.m</code>), a PSS/E file (<code>.raw</code>) or an OpenFlux file (<code>.json</code>), or start from one of the{" "}

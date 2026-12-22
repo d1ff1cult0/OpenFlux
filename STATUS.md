@@ -74,6 +74,9 @@ Last updated: 2026-12-22. Version: 0.6.1.
 
 ## Log
 
+- 2026-12-23: The workbench exports its results as LaTeX tables (`web/src/engine/latex.ts`); compiled with pdflatex for the
+  118-bus case and for bus names with every special character.
+
 - 2026-12-23: `solve` in the browser uses the engine server only for library networks. An imported one went there too without
   WebAssembly, against the privacy notice and ARCHITECTURE.md. The workbench has a heading, structured data and text below the
   tool, as nothing that ranks for "online load flow calculator" is one.
@@ -145,7 +148,7 @@ Last updated: 2026-12-22. Version: 0.6.1.
 
 - **2026-12-22**: Original set points for IEEE 14, 30, 57 and 118 (`engine/originalCases.ts`): with them the PGLib networks give PYPOWER's solutions of the original cases (voltages within 3e-12 pu on 14, 57 and 118; the 30-bus case checked against pandapower's copy). `scripts/indexnow.mjs` sends the public sitemap to search engines after a deployment.
 
-- **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 248 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.
+- **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 252 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.
 
 - **2026-12-22**: Page /teach (embed code, studies as links, an assignment with another case for every student; student links checked against the key on 7 networks). Grid workbench: values and flow directions in the diagram, a button to take a branch out of service beside the diagram and above the branch table, totals and largest changes against the baseline, the selection visible on a phone. Tables sort missing values last. Unit tests passed, end-to-end 42 passed, no serious accessibility violations.
 
