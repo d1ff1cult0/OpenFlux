@@ -31,6 +31,13 @@ pub fn solve_continuation_json(request: &str) -> String {
     openflux_io::continuation::handle_continuation_json(request)
 }
 
+/// Runs an `openflux.screening-request` given as JSON text and returns an
+/// `openflux.screening-result` document as JSON text. Never panics on bad
+/// input; errors are reported in the result document.
+pub fn screen_outages_json(request: &str) -> String {
+    openflux_io::screening::handle_screening_json(request, 1)
+}
+
 /// Converts a MATPOWER case file (text) into an `openflux.network` JSON
 /// document. Returns `{"ok":true,"network":{...}}` or
 /// `{"ok":false,"error":"..."}`; never panics on bad input. This lets the
@@ -70,6 +77,12 @@ mod bindings {
         super::solve_continuation_json(request)
     }
 
+    /// JavaScript: `screenOutages(requestJson: string): string`.
+    #[wasm_bindgen(js_name = screenOutages)]
+    pub fn screen_outages(request: &str) -> String {
+        super::screen_outages_json(request)
+    }
+
     /// JavaScript: `matpowerToNetwork(text: string, name: string): string`.
     #[wasm_bindgen(js_name = matpowerToNetwork)]
     pub fn matpower_to_network(text: &str, name: &str) -> String {
@@ -88,6 +101,8 @@ mod tests {
     #[test]
     fn bad_input_is_reported_not_panicking() {
         let out = super::solve_powerflow_json("not json");
+        assert!(out.contains("bad_request"));
+        let out = super::screen_outages_json("not json");
         assert!(out.contains("bad_request"));
         let out = super::solve_continuation_json("not json");
         assert!(out.contains("bad_request"));

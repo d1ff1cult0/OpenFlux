@@ -311,8 +311,9 @@ silent editing.
   matrix as before.
 - **Consequences:** On Linux x86_64 (i5-8400) an AC solve of the PGLib cases
   from start to end takes 0.35 to 0.5 of the time it did, and large synthetic
-  meshes, which stay with `faer`, are within measurement noise except for a few
-  milliseconds of extra ordering. About 300 lines of numerical code to maintain,
+  meshes, which stay with `faer`, need about the same time as before. The
+  exception is the DC preparation of the 10,000-bus mesh, just below the
+  limit, which went from 29 to 45 ms. About 300 lines of numerical code to maintain,
   tested on random matrices that need pivoting. The convergence test of
   Newton's method uses the full mismatch, so a poor pivot can cost an iteration
   but not accuracy.

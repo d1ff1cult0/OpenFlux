@@ -69,6 +69,10 @@ starts from the solution of the base network, never from another variant.
   the pattern keeps explicit zeros. Otherwise the variant is prepared anew,
   and is an `InvalidNetwork` error if a part with load has no source left.
 
+- `screen_outages`: the same for AC or DC, with parts that are left without
+  supply set aside instead of failing the outage (`openflux screen`,
+  `openflux.screening-result`).
+
 A variant that does not converge from the base solution is tried again from the
 initial point of the options. The base network need not have a solution itself.
 

@@ -88,6 +88,28 @@ pub fn run_powerflow(
     (doc, result)
 }
 
+/// The effective solver options of a request.
+pub(crate) fn ac_options(req: &RequestOptions) -> Result<AcOptions, String> {
+    let defaults = AcOptions::default();
+    let tolerance_pu = req.tolerance_pu.unwrap_or(defaults.tolerance_pu);
+    if !(tolerance_pu > 0.0 && tolerance_pu.is_finite()) {
+        return Err(format!("tolerance_pu must be positive, got {tolerance_pu}"));
+    }
+    Ok(AcOptions {
+        tolerance_pu,
+        max_iterations: req
+            .max_iterations
+            .unwrap_or(defaults.max_iterations)
+            .min(100),
+        initialization: if req.flat_start.unwrap_or(false) {
+            Initialization::Flat
+        } else {
+            Initialization::CaseData
+        },
+        enforce_q_limits: req.enforce_q_limits.unwrap_or(false),
+    })
+}
+
 /// Handles a parsed request.
 pub fn handle_powerflow(req: &PowerFlowRequest) -> Value {
     let net = match from_doc(&req.network) {
@@ -95,27 +117,10 @@ pub fn handle_powerflow(req: &PowerFlowRequest) -> Value {
         Err(e) => return bad_request(e.to_string()),
     };
     let method = req.method.as_deref().unwrap_or("ac");
-    let defaults = AcOptions::default();
-    let options = AcOptions {
-        tolerance_pu: req.options.tolerance_pu.unwrap_or(defaults.tolerance_pu),
-        max_iterations: req
-            .options
-            .max_iterations
-            .unwrap_or(defaults.max_iterations)
-            .min(100),
-        initialization: if req.options.flat_start.unwrap_or(false) {
-            Initialization::Flat
-        } else {
-            Initialization::CaseData
-        },
-        enforce_q_limits: req.options.enforce_q_limits.unwrap_or(false),
+    let options = match ac_options(&req.options) {
+        Ok(options) => options,
+        Err(message) => return bad_request(message),
     };
-    if !(options.tolerance_pu > 0.0 && options.tolerance_pu.is_finite()) {
-        return bad_request(format!(
-            "tolerance_pu must be positive, got {}",
-            options.tolerance_pu
-        ));
-    }
     match parse_method(method) {
         Some(m) => run_powerflow(&net, m, &options).0,
         None => bad_request(format!(
@@ -166,7 +171,7 @@ pub(crate) fn reproducibility_record(
 }
 
 /// 64-bit FNV-1a; identifies inputs, not a security measure.
-fn fnv1a64(bytes: &[u8]) -> u64 {
+pub(crate) fn fnv1a64(bytes: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in bytes {
         h ^= u64::from(*b);

@@ -212,6 +212,54 @@ Only `converged` documents carry values:
 The web worker adds `wall_ms` (browser wall time) to each result of a
 `solveMany` batch; it is not produced by the engine.
 
+## `openflux.screening-request` v0
+
+Defined in `crates/openflux-io/src/screening.rs`. Accepted by the WebAssembly
+function `screenOutages` and the web worker (`op: "screen"`). Strict.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `network` | required | An `openflux.network` v0 document, the base case |
+| `method` | `"ac"` | `"ac"` or `"dc"` |
+| `outages` | every in-service branch in turn (N-1) | List of outages, each a list of branches taken out together, by 1-based position in the network |
+| `options` | | As in `openflux.powerflow-request` |
+
+## `openflux.screening-result` v0
+
+Written by the screening request and by `openflux screen --format json`
+(`--pairs` for N-2). Every document has `format`, `version` (0) and `status`, and
+except for `bad_request` also `case`, `method` and `reproducibility` (with
+`request_format: "openflux.screening-request/v0"`; `options.outages` names the
+default sets or holds a hash of the list). `status` is that of the base case. If
+it is not `converged`, the document has `error` and no rows.
+
+Every outage is a full power flow. Where an outage cuts a part of the network
+off from every slack and PV bus, that part is left out and the rest is solved.
+A part that keeps a PV bus is solved with that bus as its slack.
+
+- `base`: the limit fields below for the base case
+- `summary`: `outages`, `secure`, `with_new_violations`, `with_lost_load`,
+  `without_solution` (counts; one outage can be in the two middle ones)
+- `outages[]`, in the order asked for:
+  - `branches[]`, `status` (a power-flow status), `iterations`
+  - limit fields: `max_loading_percent`, `max_loading_branch`, `overloads`
+    (branches above 100 % of `rate_a_mva`), `vm_min_pu`, `vm_min_bus`,
+    `vm_max_pu`, `vm_max_bus`, `voltage_violations` (buses outside their
+    limits by more than 1e-9 pu). `null` without a solution; the voltage
+    fields also for DC, the loading fields also if no branch has a rating
+  - `new_overloads`: overloads that the base case does not have, or whose
+    loading is more than 5 percentage points higher
+  - `new_voltage_violations`: violations at buses that are within their limits
+    in the base case
+  - `islands`: separate parts that are still supplied; `lost_buses[]`: numbers
+    of the buses that are not; `lost_load_mw`: their load
+  - `secure`: converged, no new violation of either kind, and no load lost
+- `validation[]`: warnings, as in power-flow results
+
+`openflux screen --format csv` writes `outages[]` as a table, with an extra column
+`from_to` for the end buses of the branches. No remedial actions, protection or
+frequency response are modelled.
+
 ## `openflux.check-report` v0
 
 Written by `openflux check --format json` and returned by the Python

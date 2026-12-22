@@ -18,8 +18,9 @@ see the consequences.
   fast repeated simulation;
 - continuation power flow: maximum loading, critical bus and PV curve;
 - outage screening (N-1, N-2) and load profiles as full AC solutions on all
-  processors: all 2,896 single outages of a 2,383-bus network in about 2 seconds
-  on a 6-core desktop from 2017;
+  processors: all 2,896 single outages of a 2,383-bus network in under 3 seconds,
+  all 17,205 double outages of the IEEE 118-bus network in under 1, on a 6-core
+  desktop from 2017;
 - MATPOWER case import and a native JSON format (`openflux-io`);
 - command-line interface `openflux`, HTTP server `openflux-server`, a Python
   package ([`crates/openflux-python`](crates/openflux-python/)) with results as
@@ -82,6 +83,9 @@ cargo run --release -p openflux-cli -- solve validation/cases/pglib/pglib_opf_ca
 
 # Maximum loading and PV curve (continuation power flow); --format json or csv for the curve
 cargo run --release -p openflux-cli -- cpf validation/cases/pglib/pglib_opf_case118_ieee.m
+
+# Every single-branch outage (N-1; --pairs for N-2): overloads, voltages, load cut off
+cargo run --release -p openflux-cli -- screen validation/cases/pglib/pglib_opf_case118_ieee.m
 
 # Check a case for structural and physical problems
 cargo run --release -p openflux-cli -- check validation/cases/openflux/of_5bus_edge.m

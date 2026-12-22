@@ -27,6 +27,11 @@ Content of the first release, 0.1.0.
 - `openflux.pandapower`: solve a pandapower net with OpenFlux (`runpp`), and
   convert in both directions (`from_pandapower`, `to_pandapower`). Unsupported
   elements raise an error; differences in representation are listed.
+- Outage screening: `openflux screen` (N-1, or N-2 with `--pairs`; summary, CSV or
+  JSON) and WebAssembly `screenOutages`; documents `openflux.screening-request`
+  and `openflux.screening-result` v0. Every outage is a full AC or DC power flow
+  compared with the base case, on all processors. Parts that an outage leaves
+  without supply are reported with their load, and the rest is solved.
 - Batches: `openflux_solver::batch` and, in Python, `solve_outages` (N-1, N-2)
   and `solve_scenarios` (load and generation profiles) solve many variants of a
   network on all processors, with results as NumPy arrays.
@@ -101,7 +106,8 @@ Content of the first release, 0.1.0.
 - Sparse LU for power networks (ADR-011): minimum degree ordering, and reuse of
   the pivots between Newton iterations. An AC solve of the PGLib cases with 1,354
   and 2,383 buses is 2.6 and 2.8 times faster from start to end (Linux x86_64);
-  large synthetic meshes keep faer's factorization and their speed. Validation
+  AC solves of large synthetic meshes, which stay with faer, are unchanged; DC
+  preparation of the 10,000-bus mesh is 1.5 times slower. Validation
   before and after: 100.0 % (99/99), no regressions.
 
 - `npm run audit:a11y` audits four pages at a time (`A11Y_JOBS`, `A11Y_ONLY`)

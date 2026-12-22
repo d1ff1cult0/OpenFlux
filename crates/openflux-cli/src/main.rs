@@ -9,6 +9,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use openflux_core::{Network, validate};
+use openflux_io::screening::{self, OutageRow, OutageSet, Screening};
 use openflux_io::{api, continuation, json, load_network, results};
 use openflux_solver::{
     AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError, PowerFlowSolution,
@@ -27,6 +28,28 @@ enum Method {
     Ac,
     /// Linearized DC power flow.
     Dc,
+}
+
+impl From<Method> for openflux_solver::Method {
+    fn from(method: Method) -> Self {
+        match method {
+            Method::Ac => Self::AcNewtonRaphson,
+            Method::Dc => Self::Dc,
+        }
+    }
+}
+
+fn ac_options(tol: f64, max_iter: usize, flat_start: bool, enforce_q_limits: bool) -> AcOptions {
+    AcOptions {
+        tolerance_pu: tol,
+        max_iterations: max_iter,
+        initialization: if flat_start {
+            Initialization::Flat
+        } else {
+            Initialization::CaseData
+        },
+        enforce_q_limits,
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -60,6 +83,16 @@ enum CurveFormat {
     /// The PV curve as CSV: lambda, load and the voltage of every bus.
     Csv,
     /// Human-readable summary.
+    Summary,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum ScreenFormat {
+    /// Machine-readable JSON (openflux.screening-result v0).
+    Json,
+    /// One line per outage.
+    Csv,
+    /// Totals and the most severe outages.
     Summary,
 }
 
@@ -112,6 +145,42 @@ enum Command {
         /// Output format.
         #[arg(long, value_enum, default_value = "summary")]
         format: CurveFormat,
+        /// Write output to this file instead of standard output.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Take branches out of service in turn (N-1) and report what each outage
+    /// overloads, which voltages it breaks and how much load it cuts off.
+    Screen {
+        /// Case file.
+        case: PathBuf,
+        /// Take out every pair of branches instead (N-2).
+        #[arg(long)]
+        pairs: bool,
+        /// Formulation.
+        #[arg(long, value_enum, default_value = "ac")]
+        method: Method,
+        /// Convergence tolerance on the largest power mismatch, per unit.
+        #[arg(long, default_value_t = 1e-8)]
+        tol: f64,
+        /// Maximum Newton iterations.
+        #[arg(long, default_value_t = 10)]
+        max_iter: usize,
+        /// Start from |V| = 1 pu and zero angles instead of the case data.
+        #[arg(long)]
+        flat_start: bool,
+        /// Enforce generator reactive limits. AC only.
+        #[arg(long)]
+        enforce_q_limits: bool,
+        /// Processor threads; 0 uses all. Results do not depend on it.
+        #[arg(long, default_value_t = 0)]
+        threads: usize,
+        /// Number of outages in the summary.
+        #[arg(long, default_value_t = 15)]
+        top: usize,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "summary")]
+        format: ScreenFormat,
         /// Write output to this file instead of standard output.
         #[arg(short, long)]
         output: Option<PathBuf>,
@@ -232,6 +301,102 @@ fn curve_summary(doc: &serde_json::Value) -> String {
     out
 }
 
+fn screening_summary(net: &Network, doc: &serde_json::Value, s: &Screening, top: usize) -> String {
+    let t = &doc["summary"];
+    let mut out = String::new();
+    out += &format!("case            {}\n", net.name);
+    out += &format!("method          {}\n", doc["method"].as_str().unwrap_or(""));
+    out += &format!(
+        "base case       {} overload(s), highest loading {}\n",
+        s.base.overloads,
+        percent(s.base.max_loading_percent)
+    );
+    out += &format!(
+        "outages         {}: {} secure, {} with new violations, {} cutting off load, {} without solution\n",
+        t["outages"],
+        t["secure"],
+        t["with_new_violations"],
+        t["with_lost_load"],
+        t["without_solution"]
+    );
+    let worst: Vec<&OutageRow> = s
+        .by_severity()
+        .into_iter()
+        .map(|i| &s.outages[i])
+        .filter(|r| !r.secure)
+        .take(top)
+        .collect();
+    if worst.is_empty() {
+        return out;
+    }
+    let ends = |k: usize| screening::ends(net, k);
+    let table: Vec<[String; 7]> = worst
+        .iter()
+        .map(|r| {
+            let l = &r.limits;
+            [
+                r.branches
+                    .iter()
+                    .map(|&k| ends(k))
+                    .collect::<Vec<_>>()
+                    .join(" + "),
+                r.status.replace('_', " "),
+                match l.max_loading_percent {
+                    None if r.status != "converged" => String::new(),
+                    loading => percent(loading),
+                },
+                l.max_loading_branch.map_or(String::new(), ends),
+                if r.status == "converged" {
+                    r.new_overloads.to_string()
+                } else {
+                    String::new()
+                },
+                l.vm_min_pu.map_or(String::new(), |v| {
+                    format!("{v:.3} at {}", l.vm_min_bus.unwrap_or_default())
+                }),
+                if r.lost_load_mw == 0.0 {
+                    String::new()
+                } else {
+                    format!("{:.1} MW", r.lost_load_mw)
+                },
+            ]
+        })
+        .collect();
+    let head = [
+        "outage",
+        "status",
+        "max loading",
+        "on branch",
+        "new overloads",
+        "lowest voltage",
+        "load lost",
+    ]
+    .map(String::from);
+    let width = |c: usize| {
+        std::iter::once(&head)
+            .chain(&table)
+            .map(|r| r[c].len())
+            .max()
+            .unwrap_or(0)
+    };
+    let widths: Vec<usize> = (0..head.len()).map(width).collect();
+    out.push('\n');
+    for r in std::iter::once(&head).chain(&table) {
+        let line: Vec<String> = r
+            .iter()
+            .zip(&widths)
+            .map(|(cell, w)| format!("{cell:<w$}"))
+            .collect();
+        out += line.join("  ").trim_end();
+        out.push('\n');
+    }
+    out
+}
+
+fn percent(v: Option<f64>) -> String {
+    v.map_or(String::from("no ratings"), |v| format!("{v:.1} %"))
+}
+
 /// Reports a solver error on standard error and returns its exit code.
 fn report_failure(err: &PowerFlowError) -> ExitCode {
     let code = match err {
@@ -342,6 +507,49 @@ fn main() -> ExitCode {
             }
             code
         }
+        Command::Screen {
+            case,
+            pairs,
+            method,
+            tol,
+            max_iter,
+            flat_start,
+            enforce_q_limits,
+            threads,
+            top,
+            format,
+            output,
+        } => {
+            let net = match load(&case) {
+                Ok(n) => n,
+                Err(c) => return c,
+            };
+            let options = ac_options(tol, max_iter, flat_start, enforce_q_limits);
+            let outages = if pairs {
+                OutageSet::Pairs
+            } else {
+                OutageSet::Single
+            };
+            let (doc, result) =
+                screening::run_screening(&net, &outages, method.into(), &options, threads);
+            let code = match &result {
+                Ok(_) => ExitCode::SUCCESS,
+                Err(err) => report_failure(err),
+            };
+            let text = match (format, &result) {
+                (ScreenFormat::Json, _) => {
+                    serde_json::to_string_pretty(&doc).expect("serializable") + "\n"
+                }
+                (ScreenFormat::Csv, Ok(s)) => screening::outages_csv(&net, s),
+                (ScreenFormat::Summary, Ok(s)) => screening_summary(&net, &doc, s, top),
+                (_, Err(_)) => String::new(),
+            };
+            if let Err(e) = write_out(output.as_deref(), &text) {
+                eprintln!("error: {e}");
+                return ExitCode::from(1);
+            }
+            code
+        }
         Command::Solve {
             case,
             method,
@@ -356,21 +564,8 @@ fn main() -> ExitCode {
                 Ok(n) => n,
                 Err(c) => return c,
             };
-            let options = AcOptions {
-                tolerance_pu: tol,
-                max_iterations: max_iter,
-                initialization: if flat_start {
-                    Initialization::Flat
-                } else {
-                    Initialization::CaseData
-                },
-                enforce_q_limits,
-            };
-            let method = match method {
-                Method::Ac => openflux_solver::Method::AcNewtonRaphson,
-                Method::Dc => openflux_solver::Method::Dc,
-            };
-            let (doc, result) = api::run_powerflow(&net, method, &options);
+            let options = ac_options(tol, max_iter, flat_start, enforce_q_limits);
+            let (doc, result) = api::run_powerflow(&net, method.into(), &options);
             let code = match &result {
                 Ok(_) => ExitCode::SUCCESS,
                 Err(err) => report_failure(err),

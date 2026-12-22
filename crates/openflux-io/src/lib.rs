@@ -9,6 +9,7 @@
 //! * [`results`]: machine-readable power-flow results (`openflux.powerflow-result`).
 //! * [`continuation`]: continuation power-flow requests and results
 //!   (`openflux.continuation-result`).
+//! * [`screening`]: N-1 and N-2 outage screening (`openflux.screening-result`).
 //!
 //! [`load_network`] picks the reader from the file extension.
 
@@ -17,6 +18,7 @@ pub mod continuation;
 pub mod json;
 pub mod matpower;
 pub mod results;
+pub mod screening;
 
 use std::path::Path;
 

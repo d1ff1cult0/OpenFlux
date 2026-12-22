@@ -6,6 +6,8 @@
 //! * [`solve_outages`]: branches out of service (N-1, N-2 screening). An
 //!   outage that does not split the network keeps the sparsity pattern of the
 //!   base network and changes a few admittances; others are prepared anew.
+//! * [`screen_outages`]: the same, for AC or DC, with the parts that an outage
+//!   leaves without supply set aside.
 //!
 //! The base network is solved first and its voltages are the starting point of
 //! every variant. A variant that does not converge from there is tried once
@@ -17,12 +19,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 
 use num_complex::Complex64;
-use openflux_core::{BranchId, GenId, LoadId, Network};
+use openflux_core::topology::{classify_buses, islands};
+use openflux_core::{BranchId, Bus, BusId, BusKind, GenId, LoadId, Network};
 
 use crate::ac::{AcOptions, AcPowerFlow};
+use crate::dc::solve_dc;
 use crate::error::PowerFlowError;
 use crate::lu::LuFactors;
-use crate::solution::PowerFlowSolution;
+use crate::solution::{Method, PowerFlowSolution};
 
 /// Set points of many scenarios, in per unit. Each table is row-major with one
 /// row per scenario and one column per load or generator in network order;
@@ -182,12 +186,77 @@ pub fn solve_scenarios(
     Ok(())
 }
 
+/// Everything the outages of one network share.
+struct Outages<'a> {
+    outages: &'a [Vec<BranchId>],
+    options: &'a AcOptions,
+    /// The prepared base network; `None` if it is invalid, and for DC.
+    base: Option<AcPowerFlow>,
+    start: Option<Start>,
+}
+
+impl<'a> Outages<'a> {
+    fn new(net: &Network, outages: &'a [Vec<BranchId>], options: &'a AcOptions) -> Self {
+        let base = AcPowerFlow::new(net).ok();
+        let start = base.as_ref().and_then(|b| Start::new(b, net, options));
+        Self {
+            outages,
+            options,
+            base,
+            start,
+        }
+    }
+
+    /// The prepared solver of an outage that leaves the network in one piece.
+    fn reused(&self, net: &Network, index: usize) -> Option<AcPowerFlow> {
+        self.base
+            .as_ref()
+            .and_then(|base| base.without_branches(net, &self.outages[index]))
+    }
+
+    fn solve(
+        &self,
+        net: &Network,
+        reused: Option<AcPowerFlow>,
+    ) -> Result<PowerFlowSolution, PowerFlowError> {
+        let start = self.start.as_ref();
+        match reused {
+            Some(solver) => solve_from(&solver, net, self.options, start, true),
+            None => AcPowerFlow::new(net)
+                .and_then(|solver| solve_from(&solver, net, self.options, start, false)),
+        }
+    }
+}
+
+/// Takes branches out of service and returns what they were before.
+fn switch_off(
+    net: &mut Network,
+    branches: impl Iterator<Item = BranchId>,
+) -> Vec<(BranchId, bool)> {
+    branches
+        .map(|b| {
+            (
+                b,
+                std::mem::replace(&mut net.branch_mut(b).in_service, false),
+            )
+        })
+        .collect()
+}
+
+fn switch_back(net: &mut Network, before: &[(BranchId, bool)]) {
+    // In reverse, so a branch listed twice gets its first value back.
+    for &(b, on) in before.iter().rev() {
+        net.branch_mut(b).in_service = on;
+    }
+}
+
 /// Solves the network once per entry of `outages` (branches taken out of
 /// service together) and calls `sink(index, result)` on the calling thread, in
 /// no particular order. `threads = 0` uses all processors.
 ///
 /// An outage that cuts off a part of the network without a slack or PV bus is
-/// [`PowerFlowError::InvalidNetwork`], as for [`crate::solve_ac`].
+/// [`PowerFlowError::InvalidNetwork`], as for [`crate::solve_ac`];
+/// [`screen_outages`] solves the rest of the network instead.
 pub fn solve_outages(
     net: &Network,
     outages: &[Vec<BranchId>],
@@ -195,31 +264,118 @@ pub fn solve_outages(
     threads: usize,
     sink: impl FnMut(usize, Result<PowerFlowSolution, PowerFlowError>),
 ) {
-    let base = AcPowerFlow::new(net).ok();
-    let start = base.as_ref().and_then(|b| Start::new(b, net, options));
+    let shared = Outages::new(net, outages, options);
     run(
         outages.len(),
         threads,
         || net.clone(),
         |net, s| {
-            let before: Vec<bool> = outages[s]
-                .iter()
-                .map(|&b| std::mem::replace(&mut net.branch_mut(b).in_service, false))
-                .collect();
-            let reused = base
-                .as_ref()
-                .and_then(|base| base.without_branches(net, &outages[s]));
-            let result = match reused {
-                Some(solver) => solve_from(&solver, net, options, start.as_ref(), true),
-                None => AcPowerFlow::new(net)
-                    .and_then(|solver| solve_from(&solver, net, options, start.as_ref(), false)),
-            };
-            // In reverse, so a branch listed twice gets its first value back.
-            for (&b, &on) in outages[s].iter().zip(&before).rev() {
-                net.branch_mut(b).in_service = on;
-            }
+            let before = switch_off(net, outages[s].iter().copied());
+            let result = shared.solve(net, shared.reused(net, s));
+            switch_back(net, &before);
             result
         },
         sink,
     );
+}
+
+/// One outage, as [`screen_outages`] hands it to its callback.
+#[derive(Debug)]
+pub struct OutageCase<'a> {
+    /// Position in the list of outages.
+    pub index: usize,
+    /// The network that was solved: branches out of service, and the buses of
+    /// [`Self::unsupplied`] isolated.
+    pub network: &'a Network,
+    /// Buses cut off from every slack and PV bus, in network order.
+    pub unsupplied: &'a [BusId],
+    /// Number of separate parts that are still supplied.
+    pub islands: usize,
+    /// Outcome for the supplied parts.
+    pub result: Result<PowerFlowSolution, PowerFlowError>,
+}
+
+/// Solves the network once per entry of `outages` and returns what `map` makes
+/// of each, in the order of `outages`. `threads = 0` uses all processors;
+/// `map` runs on these threads.
+///
+/// Parts of the network that an outage cuts off from every slack and PV bus are
+/// taken out of the calculation with everything connected to them, and
+/// reported in [`OutageCase::unsupplied`]. A part that keeps a PV bus is solved
+/// with that bus as its slack.
+pub fn screen_outages<T: Send>(
+    net: &Network,
+    outages: &[Vec<BranchId>],
+    method: Method,
+    options: &AcOptions,
+    threads: usize,
+    map: impl Fn(OutageCase<'_>) -> T + Sync,
+) -> Vec<T> {
+    let shared = match method {
+        Method::AcNewtonRaphson => Outages::new(net, outages, options),
+        Method::Dc => Outages {
+            outages,
+            options,
+            base: None,
+            start: None,
+        },
+    };
+    let whole = islands(net).islands.len();
+    let mut out: Vec<Option<T>> = (0..outages.len()).map(|_| None).collect();
+    run(
+        outages.len(),
+        threads,
+        || net.clone(),
+        |net, s| {
+            let mut before = switch_off(net, outages[s].iter().copied());
+            let reused = shared.reused(net, s);
+            let mut parts = whole;
+            let mut unsupplied = Vec::new();
+            if reused.is_none() {
+                let found = islands(net);
+                let dead = classify_buses(net, &found).islands_without_slack;
+                parts = found.islands.len() - dead.len();
+                unsupplied = dead
+                    .iter()
+                    .flat_map(|&k| found.islands[k].clone())
+                    .collect();
+                unsupplied.sort_unstable();
+            }
+            let mut kinds = Vec::with_capacity(unsupplied.len());
+            if !unsupplied.is_empty() {
+                for &b in &unsupplied {
+                    let kind = |bus: &mut Bus| std::mem::replace(&mut bus.kind, BusKind::Isolated);
+                    kinds.push(net.update_bus(b, kind));
+                }
+                let dead: Vec<BranchId> = net
+                    .branches()
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, b)| b.in_service && unsupplied.binary_search(&b.from).is_ok())
+                    .map(|(k, _)| BranchId::new(k))
+                    .collect();
+                before.extend(switch_off(net, dead.into_iter()));
+            }
+            let result = match method {
+                Method::AcNewtonRaphson => shared.solve(net, reused),
+                Method::Dc => solve_dc(net),
+            };
+            let mapped = map(OutageCase {
+                index: s,
+                network: net,
+                unsupplied: &unsupplied,
+                islands: parts,
+                result,
+            });
+            for (&b, &kind) in unsupplied.iter().zip(&kinds) {
+                net.update_bus(b, |bus| bus.kind = kind);
+            }
+            switch_back(net, &before);
+            mapped
+        },
+        |s, mapped| out[s] = Some(mapped),
+    );
+    out.into_iter()
+        .map(|t| t.expect("every outage is mapped"))
+        .collect()
 }
