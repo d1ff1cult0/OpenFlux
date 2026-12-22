@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 README = Path(__file__).parents[1] / "README.md"
-CASES = Path(__file__).parents[3] / "validation" / "cases" / "pglib"
 
 
 def test_examples_run(tmp_path, monkeypatch):
@@ -17,7 +16,6 @@ def test_examples_run(tmp_path, monkeypatch):
     text = README.read_text(encoding="utf-8")
     blocks = re.findall(r"^```python\n(.*?)^```", text, re.M | re.S)
     assert len(blocks) >= 5
-    (tmp_path / "case118.m").write_bytes((CASES / "pglib_opf_case118_ieee.m").read_bytes())
     monkeypatch.chdir(tmp_path)
     names: dict = {}
     for block in blocks:

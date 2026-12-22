@@ -127,9 +127,12 @@ const AUDIENCES = [
 
 const PYTHON = `import openflux
 
-net = openflux.load("case118.m")          # or PSS/E .raw
+net = openflux.load("example:ieee118")    # or your own file
 result = openflux.solve(net)
-result.summary["branch_losses_mw"]        # 244.148
+print(result)
+# generation  4486.1 MW, losses 244.1 MW
+# loading     at most 196.7 %, branch 69-77; 10 overloaded
+# ...
 
 limit = openflux.maximum_loading(net)
 limit.lambda_max, limit.critical_bus      # 1.043, 38
@@ -142,7 +145,7 @@ const BIBTEX = `@software{openflux,
   author = {{The OpenFlux contributors}},
   year   = {2026},
   url    = {${REPO_URL}},
-  note   = {Apache-2.0. Version 0.6.0}
+  note   = {Apache-2.0. Version 0.6.1}
 }`;
 
 const YEAR = `import simbench

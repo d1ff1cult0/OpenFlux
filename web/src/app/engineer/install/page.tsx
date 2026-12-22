@@ -1,36 +1,31 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { CopyCode } from "@/components/CopyCode";
 import { PageHead } from "@/components/Shell";
 import { pageMetadata, REPO_URL } from "@/site";
 
 export const metadata = pageMetadata("/engineer/install");
 
-const CASE = "pglib_case118_ieee";
-
 const install = `cargo install --locked --git ${REPO_URL} openflux-cli`;
-const commands = (base: string) => `# A network from the case library of this site
-curl -O ${base}/cases/${CASE}.json
-
-# AC power flow
-openflux solve ${CASE}.json
+const commands = `# AC power flow; replace the built-in example by your own file
+openflux solve example:ieee118
 
 # Every outage of one branch; add --pairs for two at a time
-openflux screen ${CASE}.json
+openflux screen example:ieee118
 
 # How much generation every bus can take, also after every outage
-openflux capacity ${CASE}.json --n-1
+openflux capacity example:ieee118 --n-1
 
 # Maximum loading, and the bus that limits it
-openflux cpf ${CASE}.json`;
+openflux cpf example:ieee118`;
 
 const COLAB = (name: string) => `${REPO_URL.replace("https://github.com", "https://colab.research.google.com/github")}/blob/main/examples/${name}.ipynb`;
-const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.6.0`;
+const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.6.1`;
 const python = `import openflux
 
-net = openflux.load("${CASE}.json")
+net = openflux.load("example:ieee118")   # or your own file, such as "grid.raw"
 
 result = openflux.solve(net)
+print(result)
 print(result.buses["vm_pu"].min())
 
 n1 = openflux.screen(net)
@@ -75,10 +70,7 @@ const docker = `git clone ${REPO_URL}
 cd OpenFlux
 docker compose up --build`;
 
-export default async function Page() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+export default function Page() {
   return (
     <>
       <PageHead
@@ -99,7 +91,7 @@ export default async function Page() {
         <p>
           It reads MATPOWER <code>.m</code>, PSS/E <code>.raw</code> and OpenFlux <code>.json</code> files; <code>openflux help</code> lists everything it can do. To turn a RAW file into a MATPOWER case: <code>openflux convert grid.raw -o grid.m</code>.
         </p>
-        <CopyCode label="first commands">{commands(`${proto}://${host}`)}</CopyCode>
+        <CopyCode label="first commands">{commands}</CopyCode>
 
         <h2 id="assistant">With an AI assistant</h2>
         <p>

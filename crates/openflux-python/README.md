@@ -8,8 +8,14 @@ the command line, the server and the browser, and returns the same documents.
 ```python
 import openflux
 
-net = openflux.load("case118.m")            # MATPOWER, PSS/E RAW or openflux.network JSON
+net = openflux.load("example:ieee118")       # or a MATPOWER, PSS/E RAW or openflux.network JSON file
 result = openflux.solve(net)                 # Newton-Raphson; "dc" for the linear model
+print(result)                                # the main values
+# pglib_opf_case118_ieee: 118 buses, 186 branches, AC power flow, 4 iterations
+# load        4242.0 MW
+# generation  4486.1 MW, losses 244.1 MW
+# voltage     0.954 pu at bus 38 to 1.016 pu at bus 9
+# loading     at most 196.7 %, branch 69-77; 10 overloaded
 result.converged, result.iterations
 result.buses["vm_pu"]                        # NumPy arrays in network order
 result.branches["loading_percent"].max()
@@ -19,9 +25,9 @@ limit.lambda_max, limit.critical_bus
 limit.curve_load_mw, limit.curve_vm_pu       # the PV curve: (points,), (points, buses)
 ```
 
-Numbers in this text are for
-[`pglib_opf_case118_ieee.m`](https://github.com/d1ff1cult0/OpenFlux/blob/main/validation/cases/pglib/pglib_opf_case118_ieee.m),
-saved as `case118.m`.
+Numbers in this text are for this network, the IEEE 118-bus system of
+[PGLib-OPF](https://github.com/power-grid-lib/pglib-opf). `example:ieee14` and
+`example:epri39` are part of the package too.
 
 [`examples/python-tour.ipynb`](https://github.com/d1ff1cult0/OpenFlux/blob/main/examples/python-tour.ipynb)
 shows outage screening, a year of hourly power flows and a PV curve, with results. It also
@@ -48,7 +54,7 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
 
 | Function | Returns |
 |---|---|
-| `load(path)` | `Network` from a MATPOWER `.m`, PSS/E `.raw` or `.json` file |
+| `load(path)` | `Network` from a MATPOWER `.m`, PSS/E `.raw` or `.json` file, or an example |
 | `Network.from_dict`, `from_json`, `from_matpower`, `from_psse` | `Network` from data in memory |
 | `net.save(path)`, `net.to_matpower()` | The network as a MATPOWER `.m` or `openflux.network` `.json` file, or as MATPOWER text |
 | `convert(source, target=None)` | The `openflux.network` document, optionally written to a file (a MATPOWER case if it ends in `.m`) |
@@ -200,7 +206,7 @@ n_1.summary                            # in how many steps each line is overload
 room = capacity_timeseries(net, profiles, buses=[0], outages="branches")
 room.max_mw                            # the largest plant at bus 0 in every time step, with N-1
 
-net = to_pandapower(openflux.load("case118.m"))
+net = to_pandapower(openflux.load("example:ieee118"))
 ```
 
 `run_timeseries` solves a year of quarter-hours on a 97-bus SimBench network in 1.4 s, where
@@ -260,7 +266,7 @@ openflux` installs an unrelated project.** The wheels are part of each
 Windows on Python 3.10 and later (not the free-threaded builds):
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.1
 ```
 
 From a checkout of the repository, with a Rust toolchain:

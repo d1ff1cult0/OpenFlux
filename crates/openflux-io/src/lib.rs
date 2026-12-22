@@ -12,6 +12,7 @@
 //!   (`openflux.continuation-result`).
 //! * [`screening`]: N-1 and N-2 outage screening (`openflux.screening-result`).
 //! * [`series`]: a power flow for every step of a load profile (`openflux.series-result`).
+//! * [`examples`]: a few networks that are part of the program.
 //!
 //! [`import_network`] and [`import_text`] pick the reader from the file extension
 //! and report what a network could not represent; [`load_network`] returns the
@@ -21,6 +22,7 @@ pub mod api;
 pub mod balance;
 pub mod capacity;
 pub mod continuation;
+pub mod examples;
 pub mod json;
 pub mod matpower;
 mod matpower_expr;
@@ -62,6 +64,9 @@ pub enum IoError {
     /// Unknown or unsupported format.
     #[error("unsupported format: {0}")]
     Unsupported(String),
+    /// A built-in example that does not exist: its name, and those that do.
+    #[error("no example {0:?}; the examples are {1}")]
+    UnknownExample(String, String),
 }
 
 /// A network read from another format.

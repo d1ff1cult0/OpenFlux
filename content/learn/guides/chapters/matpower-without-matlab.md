@@ -43,7 +43,7 @@ notice[reactive_limit_violation]: generator 3 at bus 3: Q = 0.671199 pu outside 
 ## In Python
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.1
 ```
 
 ```python

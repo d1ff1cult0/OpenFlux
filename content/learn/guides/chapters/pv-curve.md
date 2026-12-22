@@ -19,9 +19,8 @@ MATPOWER, PSS/E or OpenFlux file of your own; it stays in your browser.
 ## In Python
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.1
 pip install matplotlib
-curl -O https://openflux.eu/cases/pglib_case14_ieee.m
 ```
 
 The package is called `openflux-engine` and imported as `openflux`.
@@ -29,7 +28,7 @@ The package is called `openflux-engine` and imported as `openflux`.
 ```python
 import openflux
 
-net = openflux.load("pglib_case14_ieee.m")
+net = openflux.load("example:ieee14")      # or your own file
 limit = openflux.maximum_loading(net)
 
 print(f"{limit.curve_load_mw[0]:.0f} MW now, {limit.curve_load_mw[-1]:.0f} MW at the nose")
@@ -69,7 +68,7 @@ print(f"{weaker.curve_load_mw[-1]:.0f} MW at the nose without branch 1-2")
 296 MW at the nose without branch 1-2
 ```
 
-The command does the same without Python: `openflux cpf pglib_case14_ieee.m`, and
+The command does the same without Python: `openflux cpf example:ieee14`, and
 with `--format csv` it writes the curve as a table.
 
 ## What grows?

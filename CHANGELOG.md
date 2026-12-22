@@ -9,10 +9,17 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-22
+
+The solvers and their results are those of 0.6.0.
+
 ### Added
 
 - Guide on flexible connections: wind and solar that share one connection, with an interactive figure of
   the year.
+- Built-in networks in Python too, for a first try without a file: `openflux.load("example:ieee118")`, `example:ieee14` and
+  `example:epri39`.
+- `print(result)` shows the load, losses, lowest and highest voltage and highest loading of a power flow.
 
 ### Changed
 

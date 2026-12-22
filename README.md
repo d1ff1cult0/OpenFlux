@@ -32,7 +32,7 @@ flows](https://openflux.eu/explore/overview), and an [HTTP API](https://openflux
 **Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.1
 ```
 
 `pip install openflux` is an unrelated project. To try it without installing anything, open
@@ -48,16 +48,20 @@ cargo install --locked --git https://github.com/d1ff1cult0/OpenFlux openflux-cli
 
 ## A first look
 
-The numbers are those of
-[`pglib_opf_case118_ieee.m`](validation/cases/pglib/pglib_opf_case118_ieee.m), saved as
-`case118.m`.
+The IEEE 118-bus system is part of the package. For your own network, give the name of a
+MATPOWER `.m`, PSS/E `.raw` or OpenFlux `.json` file.
 
 ```python
 import openflux
 
-net = openflux.load("case118.m")          # MATPOWER, PSS/E .raw or OpenFlux .json
+net = openflux.load("example:ieee118")    # or a file, such as "grid.raw"
 result = openflux.solve(net)
-result.summary["branch_losses_mw"]        # 244.148
+print(result)
+# pglib_opf_case118_ieee: 118 buses, 186 branches, AC power flow, 4 iterations
+# load        4242.0 MW
+# generation  4486.1 MW, losses 244.1 MW
+# voltage     0.954 pu at bus 38 to 1.016 pu at bus 9
+# loading     at most 196.7 %, branch 69-77; 10 overloaded
 result.buses["vm_pu"]                     # NumPy arrays
 
 limit = openflux.maximum_loading(net)

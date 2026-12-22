@@ -7,8 +7,7 @@ of a branch that moves to another branch when it trips. Both come from the linea
 (DC) power flow.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.0
-curl -O https://openflux.eu/cases/pglib_case118_ieee.m
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.1
 ```
 
 ```python
@@ -16,7 +15,7 @@ import numpy as np
 import openflux
 from openflux.matrices import lodf, ptdf
 
-net = openflux.load("pglib_case118_ieee.m")
+net = openflux.load("example:ieee118")  # or your own file
 net = openflux.balance(net)            # the set points in this file do not cover the load
 
 transfer = ptdf(net)                   # branches x buses

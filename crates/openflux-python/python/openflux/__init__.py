@@ -80,6 +80,9 @@ class Network:
     def from_file(cls, path: str | os.PathLike[str]) -> Network:
         """Read a ``.m`` (MATPOWER), ``.raw`` (PSS/E) or ``.json`` (openflux.network) file.
 
+        ``"example:ieee14"``, ``"example:epri39"`` and ``"example:ieee118"`` are networks of
+        PGLib-OPF that are part of the package.
+
         Warns if the file holds something the network cannot represent; see ``notes``.
         """
         return cls(NativeNetwork.from_file(os.fspath(path)))._with_warnings()
@@ -247,6 +250,33 @@ class PowerFlowResult(_Result):
 
     def __repr__(self) -> str:
         return f"<openflux.PowerFlowResult {self.document.get('case')!r}: {self.status}>"
+
+    def __str__(self) -> str:
+        """The main results in a few lines, for ``print(result)``."""
+        case = self.document.get("case") or "network"
+        if not self.converged:
+            return f"{case}: {self.status}, {self.document['error']['message']}"
+        s = self.summary
+        dc = self.document["method"] == "dc"
+        solved = "DC power flow" if dc else f"AC power flow, {self.iterations} iterations"
+        lines = [
+            f"{case}: {s['buses']} buses, {s['branches']} branches, {solved}",
+            f"load        {s['load_mw']:.1f} MW",
+            f"generation  {s['generation_mw']:.1f} MW" + ("" if dc else f", losses {s['branch_losses_mw']:.1f} MW"),
+        ]
+        if not dc:
+            ends = []
+            for value in (s["vm_min_pu"], s["vm_max_pu"]):
+                bus = self.buses["id"][np.argmin(np.abs(self.buses["vm_pu"] - value))]
+                ends.append(f"{value:.3f} pu at bus {bus}")
+            lines.append(f"voltage     {ends[0]} to {ends[1]}")
+        loading = self.branches["loading_percent"]
+        if not np.isnan(loading).all():
+            k = np.nanargmax(loading)
+            name = f"{self.branches['from'][k]}-{self.branches['to'][k]}"
+            over = s["overloaded_branches"]
+            lines.append(f"loading     at most {loading[k]:.1f} %, branch {name}; {over} overloaded")
+        return "\n".join(lines)
 
 
 class ScreeningResult(_Result):
@@ -635,6 +665,9 @@ _OUTPUTS = (
 
 def load(path: str | os.PathLike[str]) -> Network:
     """Read a ``.m`` (MATPOWER), ``.raw`` (PSS/E) or ``.json`` (openflux.network) file.
+
+    ``"example:ieee14"``, ``"example:epri39"`` and ``"example:ieee118"`` are networks of
+    PGLib-OPF that are part of the package.
 
     Warns if the file holds something the network cannot represent; see ``Network.notes``.
     """

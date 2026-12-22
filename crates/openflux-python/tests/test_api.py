@@ -123,6 +123,28 @@ def test_solves_run_in_threads(net):
         assert all(r.document == expected for r in pool.map(openflux.solve, [net] * 64))
 
 
+def test_examples_are_part_of_the_package():
+    net = openflux.load("example:ieee118")
+    assert net.to_dict() == openflux.load(PGLIB / "pglib_opf_case118_ieee.m").to_dict()
+    with pytest.raises(ValueError, match="example:ieee14"):
+        openflux.load("example:mars")
+
+
+def test_a_printed_result_shows_the_main_values():
+    net = openflux.load("example:ieee118")
+    result = openflux.solve(net)
+    assert str(result).splitlines() == [
+        "pglib_opf_case118_ieee: 118 buses, 186 branches, AC power flow, 4 iterations",
+        "load        4242.0 MW",
+        "generation  4486.1 MW, losses 244.1 MW",
+        f"voltage     0.954 pu at bus 38 to 1.016 pu at bus {result.buses['id'][result.buses['vm_pu'].argmax()]}",
+        "loading     at most 196.7 %, branch 69-77; 10 overloaded",
+    ]
+    assert "voltage" not in str(openflux.solve(net, "dc"))
+    assert "loading" not in str(openflux.solve(openflux.Network.from_dict(DOCUMENT)))
+    assert "iteration" in str(openflux.solve(net, max_iterations=1))
+
+
 def test_a_psse_file_says_what_it_leaves_out():
     path = RAW_FILES / "three_winding_mag_test.raw"
     with pytest.warns(UserWarning, match="magnetizing admittances"):

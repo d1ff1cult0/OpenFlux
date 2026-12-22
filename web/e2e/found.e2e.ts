@@ -33,6 +33,6 @@ test("code of a guide can be copied, its output cannot", async ({ page, context 
   await page.goto("/learn/guides/pv-curve");
   await page.getByRole("button", { name: "Copy: import openflux", exact: true }).first().click();
   await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('openflux.load("pglib_case14_ieee.m")');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('openflux.load("example:ieee14")');
   await expect(page.locator(".copy-code").filter({ hasText: "259 MW now" })).toHaveCount(0);
 });

@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-22. Version: 0.6.0.
+Last updated: 2026-12-22. Version: 0.6.1.
 
 ## What works
 
@@ -73,6 +73,10 @@ Last updated: 2026-12-22. Version: 0.6.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+- 2026-12-22: Version 0.6.1: the README's first Python example needed a file that a new user does not have. The three examples of
+  the command are now in `openflux-io` (`examples::open`, copies in `crates/openflux-io/cases/`), so `openflux.load("example:ieee118")`
+  works; `print(result)` shows the main values. Found by following the README in an empty environment.
 
 - 2026-12-22: The home page has cards for the connection capacity and for wind and solar on one connection, with pictures from
   `npm run screenshots`.

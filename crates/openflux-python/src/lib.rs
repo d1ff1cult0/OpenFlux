@@ -23,9 +23,7 @@ use openflux_io::screening::{
     check_overload_percent, run_screening, screen_scenarios,
 };
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, network_at, run_series};
-use openflux_io::{
-    Import, IoError, api, continuation, import_network, json, matpower, psse, results,
-};
+use openflux_io::{Import, IoError, api, continuation, examples, json, matpower, psse, results};
 use openflux_solver::batch::{Outage, Scenarios, screen_outages, solve_scenarios};
 use openflux_solver::problem::checked_partition;
 use openflux_solver::ybus::Ybus;
@@ -453,10 +451,11 @@ impl From<Import> for NativeNetwork {
 
 #[pymethods]
 impl NativeNetwork {
-    /// Reads a `.m` (MATPOWER), `.raw` (PSS/E) or `.json` (`openflux.network`) file.
+    /// Reads a `.m` (MATPOWER), `.raw` (PSS/E) or `.json` (`openflux.network`) file, or an
+    /// example such as `example:ieee14`.
     #[staticmethod]
     fn from_file(py: Python<'_>, path: PathBuf) -> PyResult<Self> {
-        let import = py.detach(|| import_network(&path)).map_err(to_py)?;
+        let import = py.detach(|| examples::open(&path)).map_err(to_py)?;
         Ok(import.into())
     }
 
