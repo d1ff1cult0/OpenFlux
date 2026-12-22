@@ -567,11 +567,18 @@ export function GridWorkbenchView({ initialCase, fromLesson, lesson }: { initial
         .catch(() => setCaseId(initialCase ?? "pglib_case118_ieee"));
       return;
     }
-    if (!caseId.includes(":"))
-      fetch(`/cases/${encodeURIComponent(caseId)}.json`)
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`no case named ${caseId} in the library`))))
-        .then(loadNetwork)
-        .catch((e) => setError(`case ${caseId}: ${e.message}`));
+    if (caseId.includes(":")) return;
+    // A slow answer for a case that is no longer selected must not replace the network.
+    const stale = new AbortController();
+    fetch(`/cases/${encodeURIComponent(caseId)}.json`, { signal: stale.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`no case named ${caseId} in the library`))))
+      .then((doc) => {
+        if (!stale.signal.aborted) loadNetwork(doc);
+      })
+      .catch((e) => {
+        if (!stale.signal.aborted) setError(`case ${caseId}: ${e.message}`);
+      });
+    return () => stale.abort();
   }, [caseId, loadNetwork, initialCase]);
 
   /** Effective network = edited network with load scaling applied. */
