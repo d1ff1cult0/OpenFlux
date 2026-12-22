@@ -6,6 +6,25 @@ application that presents energy data and runs the engine in the browser. They
 communicate only through versioned JSON documents (see
 [spec/formats.md](spec/formats.md)).
 
+## Principles
+
+1. **Scientific correctness over feature count.** Every numerical capability is
+   validated against an independent reference before it is advertised.
+2. **Open formats and interoperability over lock-in.** MATPOWER and pandapower
+   are partners, not competitors; data goes in and out in documented formats.
+3. **Reproducibility over opaque results.** Every result from the JSON API
+   carries a `reproducibility` record: engine version, method, effective solver
+   options and an `fnv1a64` hash of the input network.
+4. **Good UX over exposing internals.** The UI works with documented JSON
+   documents, never with solver internals.
+5. **Modular architecture over one enormous application.** Crates and platform
+   modules have narrow responsibilities and stable interfaces.
+
+Coding agents are replaceable contributors, not part of the architecture. The
+documentation ([AGENTS.md](AGENTS.md), [STATUS.md](STATUS.md),
+[backlog/backlog.json](backlog/backlog.json)) is written so that any developer
+or agent can continue the work without conversation history.
+
 ## Layers
 
 ```
@@ -284,17 +303,21 @@ silent editing.
 ### ADR-010: Visual identity
 
 - **Context:** The first interface (beige ground, uppercase labels, identical
-  square panels) looked generic and worked poorly on phones.
-- **Decision:** Cool neutral surfaces (paper #FFFFFF, ground #F2F4F6, rule
-  #D9DFE5, ink #16202A), one accent (verdigris #0B6E69, the patina of copper
-  conductors) and a signal yellow (#E8B100) used only as a fill behind ink.
-  Archivo (variable width) for interface and headings, Source Serif 4 for
-  reading text in Learn, IBM Plex Mono only for code and records. Sentence
-  case labels. Each pillar has its own template: a reading column for Learn,
-  data-first full-width figures for Explore, a dense application layout with
-  a dark toolbar and side or bottom panels for Engineer.
+  square panels) looked generic and worked poorly on phones. The second had a
+  dark header for Engineer only and heavy black rules, which made the site look
+  like several.
+- **Decision:** Minimal and the same everywhere: one light header, one centred
+  column of 1240 px (`--page-width`; the workbench alone uses the whole window),
+  thin rules, and pictures of real results instead of decoration. Cool neutral
+  surfaces (paper #FFFFFF, ground #F6F7F9, rule #DFE4E9, ink #16202A), one accent
+  (verdigris #0B6E69, the patina of copper conductors) and a signal yellow
+  (#E8B100) used only as a fill. Archivo (variable width) for interface and
+  headings, Source Serif 4 for reading text in Learn, IBM Plex Mono only for code
+  and records. Sentence case labels.
 - **Consequences:** Colour tokens live in `globals.css` and every status
-  colour is checked for 4.5:1 contrast (`npm run audit:a11y`).
+  colour is checked for 4.5:1 contrast (`npm run audit:a11y`). The pictures in
+  `web/public/screens/` are taken from the running site (`npm run screenshots`)
+  and have to be renewed when a page changes visibly.
 
 ### ADR-011: Column LU for power networks, supernodal LU for dense fill
 

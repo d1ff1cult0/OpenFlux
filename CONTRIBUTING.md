@@ -26,7 +26,7 @@ cargo build --release
 cp .env.example .env            # optional; never commit .env
 ```
 
-Web app: see the README quick start (`cargo build --release -p openflux-cli`,
+Web app: see [web/README.md](web/README.md) (`cargo build --release -p openflux-cli`,
 then in `web/`: `npm ci`, `npm run build:wasm`, `npm run build:cases`,
 `npm run dev`).
 
@@ -36,6 +36,32 @@ Oracle (only when adding or regenerating reference solutions):
 python3 -m venv .venv-oracle
 .venv-oracle/bin/pip install -r validation/oracle/requirements.txt
 ```
+
+## Repository map
+
+| Path | Contents |
+|---|---|
+| `crates/openflux-core` | Network model, units, ids, topology, validation (no numerics, no I/O) |
+| `crates/openflux-solver` | Ybus, AC Newton–Raphson, DC power flow, sparse LU wrapper |
+| `crates/openflux-io` | MATPOWER and PSS/E RAW readers, MATPOWER writer, `openflux.network` JSON, result documents, JSON request API |
+| `crates/openflux-cli` | `openflux` binary |
+| `crates/openflux-server` | `openflux-server` HTTP API |
+| `crates/openflux-wasm` | WebAssembly binding of the JSON API |
+| `crates/openflux-python` | Python package (import name `openflux`; not on PyPI, where that name is an unrelated project) |
+| `crates/openflux-validate` | Validation harness, `openflux-validate` binary |
+| `crates/openflux-bench` | Phase benchmarks, `openflux-bench` binary |
+| `validation/` | Corpus manifest, cases, oracle script, protected reference solutions, baseline |
+| `benchmarks/` | Committed benchmark baseline(s) |
+| `web/` | Next.js platform: views, data connectors, licence enforcement, engine client |
+| `docker/`, `compose.yaml` | Container builds and compose deployment |
+| `deploy/` | Guide and reverse-proxy configuration for public instances |
+| `.github/` | CI workflow, issue and pull-request templates, CODEOWNERS |
+| `spec/` | Mathematics, formats, incremental solving |
+| `backlog/` | Machine-readable backlog |
+
+Further reading: [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md),
+[STATUS.md](STATUS.md), [spec/power-flow.md](spec/power-flow.md),
+[spec/formats.md](spec/formats.md), [COMPLIANCE.md](COMPLIANCE.md).
 
 ## Commands
 

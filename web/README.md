@@ -16,6 +16,26 @@ npm run build:cases     # validation corpus → public/cases (static case librar
 npm run dev             # http://localhost:3000
 ```
 
+Requires Node.js 22.13 or later (the response cache uses `node:sqlite`; CI and the
+Docker image use Node 24).
+
+Without Docker, the WebAssembly step is (needs `rustup target add
+wasm32-unknown-unknown` and `wasm-bindgen-cli` 0.2.130, the version pinned in
+`docker/wasm.Dockerfile`), from the repository root:
+
+```sh
+cargo build -p openflux-wasm --release --target wasm32-unknown-unknown
+wasm-bindgen --target web --no-typescript --out-dir web/public/engine \
+  target/wasm32-unknown-unknown/release/openflux_wasm.wasm
+```
+
+The generated files in `public/engine/` (all except `worker.js`) and `public/cases/` are not
+committed.
+
+If WebAssembly is unavailable, the browser client falls back to the engine
+server through `/api/engine` (`OPENFLUX_ENGINE_URL`, default
+`http://127.0.0.1:8650`; start it with `cargo run --release -p openflux-server`).
+
 Optional environment (read from the process environment; keep secrets in the
 repository-root `.env`, never in `web/`, because standalone builds copy
 `web/.env*` into the output):

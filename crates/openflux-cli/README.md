@@ -1,0 +1,64 @@
+# The openflux command
+
+```sh
+cargo install --locked --git https://github.com/d1ff1cult0/OpenFlux openflux-cli
+```
+
+A case is a MATPOWER case (`.m`), a PSS/E file (`.raw`), an OpenFlux network (`.json`) or a
+built-in example: `example:ieee14`, `example:epri39`, `example:ieee118`. `openflux help
+<command>` lists the options. The paths below are those of the repository.
+
+```sh
+# Solve a case (AC by default) and print a summary
+openflux solve validation/cases/pglib/pglib_opf_case14_ieee.m --format summary
+
+# DC power flow, machine-readable result (openflux.powerflow-result v0)
+openflux solve validation/cases/pglib/pglib_opf_case118_ieee.m --method dc --format json
+
+# Maximum loading and PV curve (continuation power flow); --format json or csv for the curve
+openflux cpf validation/cases/pglib/pglib_opf_case118_ieee.m
+
+# Share the difference between generation and load over all generators, for cases whose set points do not cover it
+openflux balance validation/cases/pglib/pglib_opf_case300_ieee.m -o case300.json
+
+# Every single-branch outage (N-1; --pairs for N-2): overloads, voltages, load cut off
+openflux screen validation/cases/pglib/pglib_opf_case118_ieee.m
+
+# A power flow for every step of a load profile (CSV: time,load or time,load_mw,generation_mw@12, ...);
+# 8,760 hours of this case take about 0.3 s on six cores
+openflux series validation/cases/pglib/pglib_opf_case118_ieee.m profile.csv
+
+# Check a case for structural and physical problems
+openflux check validation/cases/openflux/of_5bus_edge.m
+
+# Convert a PSS/E RAW file to a MATPOWER case, or either of them to the native JSON format
+openflux convert crates/openflux-io/tests/data/powermodels/case30.raw -o case30.m
+```
+
+`openflux solve` options: `--method ac|dc`, `--tol <pu>` (default 1e-8),
+`--max-iter <n>` (default 10), `--flat-start`, `--enforce-q-limits`, `--format summary|json|csv`
+(`--table buses|branches|generators` for CSV),
+`-o <file>`. Exit codes: 0 success, 1 usage or I/O error, 2 not converged or
+numerical failure, 3 invalid network.
+
+## With an AI assistant
+
+`openflux mcp` offers the studies as tools to assistants that support the
+[Model Context Protocol](https://modelcontextprotocol.io). In Claude Code:
+
+```sh
+claude mcp add openflux -- openflux mcp
+```
+
+Other programs take the same in their settings:
+
+```json
+{ "mcpServers": { "openflux": { "command": "openflux", "args": ["mcp"] } } }
+```
+
+Then ask, for example: *"Take the line between buses 38 and 65 of grid.m out of service.
+What is overloaded, and does it help to run generator 4 at 150 MW?"* The assistant can
+describe a network, solve it with changes, screen outages, find the maximum loading and
+run a load profile. The numbers come from the engine, on your computer; the tools read the
+case files they are given and write none. What a tool returns is read by the assistant,
+so it reaches the company that runs the model.
