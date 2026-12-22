@@ -41,10 +41,10 @@ print(limit.critical_bus)`;
 
 /** From crates/openflux-python/README.md, measured with benchmarks/n_minus_1.py. */
 const SPEED = [
-  ["OpenFlux, 1 thread", "0.13", "1.99"],
-  ["OpenFlux, 6 cores", "0.04", "0.40"],
-  ["pandapower with lightsim2grid, 1 thread", "0.36", "2.15"],
-  ["pandapower runpp in a loop", "19.5", "32.4"],
+  ["OpenFlux, 6 cores", "0.03", "0.42"],
+  ["OpenFlux, 1 thread", "0.13", "2.00"],
+  ["pandapower with lightsim2grid, 1 thread", "0.37", "2.08"],
+  ["pandapower runpp in a loop", "19.5", "32.0"],
 ];
 
 const pypsa = `import openflux
