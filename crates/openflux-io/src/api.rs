@@ -111,21 +111,34 @@ pub fn handle_powerflow(req: &PowerFlowRequest) -> Value {
 /// so both write the same record for the same network and options. `method`
 /// is the result's method name (`"ac-newton-raphson"` or `"dc"`).
 pub fn reproducibility(net: &openflux_core::Network, method: &str, options: &AcOptions) -> Value {
+    reproducibility_record(
+        net,
+        "openflux.powerflow-request/v0",
+        method,
+        json!({
+            "tolerance_pu": options.tolerance_pu,
+            "max_iterations": options.max_iterations,
+            "initialization": options.initialization.as_str(),
+            "enforce_q_limits": options.enforce_q_limits,
+        }),
+    )
+}
+
+/// The record with its engine version and network hash, shared by every
+/// request format.
+pub(crate) fn reproducibility_record(
+    net: &openflux_core::Network,
+    request_format: &str,
+    method: &str,
+    options: Value,
+) -> Value {
     let canonical = crate::json::to_json_string(net);
     json!({
         "engine": "openflux",
         "engine_version": env!("CARGO_PKG_VERSION"),
-        "request_format": "openflux.powerflow-request/v0",
+        "request_format": request_format,
         "method": method,
-        "options": {
-            "tolerance_pu": options.tolerance_pu,
-            "max_iterations": options.max_iterations,
-            "initialization": match options.initialization {
-                Initialization::Flat => "flat",
-                Initialization::CaseData => "case_data",
-            },
-            "enforce_q_limits": options.enforce_q_limits,
-        },
+        "options": options,
         "network_hash": format!("fnv1a64:{:016x}", fnv1a64(canonical.as_bytes())),
     })
 }

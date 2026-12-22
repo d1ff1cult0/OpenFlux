@@ -66,7 +66,7 @@ pub fn kind_str(kind: BusKind) -> &'static str {
     }
 }
 
-fn issues_json(issues: &[Issue]) -> Value {
+pub(crate) fn issues_json(issues: &[Issue]) -> Value {
     Value::Array(
         issues
             .iter()
@@ -194,9 +194,9 @@ pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issu
     })
 }
 
-/// Builds the result document of a failed solve.
-pub fn error_to_json(case: &str, method: &str, err: &PowerFlowError) -> Value {
-    let (status, details) = match err {
+/// Stable status name of a solver error and its machine-readable details.
+pub(crate) fn error_parts(err: &PowerFlowError) -> (&'static str, Value) {
+    match err {
         PowerFlowError::InvalidNetwork { errors } => {
             ("invalid_network", json!({"issues": issues_json(errors)}))
         }
@@ -223,8 +223,14 @@ pub fn error_to_json(case: &str, method: &str, err: &PowerFlowError) -> Value {
         PowerFlowError::ReactiveLimitsInfeasible { .. } => {
             ("reactive_limits_infeasible", json!({}))
         }
+        PowerFlowError::Continuation { .. } => ("continuation_failed", json!({})),
         _ => ("error", json!({})),
-    };
+    }
+}
+
+/// Builds the result document of a failed solve.
+pub fn error_to_json(case: &str, method: &str, err: &PowerFlowError) -> Value {
+    let (status, details) = error_parts(err);
     json!({
         "format": FORMAT,
         "version": VERSION,

@@ -110,6 +110,16 @@ pub enum Initialization {
     Flat,
 }
 
+impl Initialization {
+    /// Stable name used in machine-readable output.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Initialization::CaseData => "case_data",
+            Initialization::Flat => "flat",
+        }
+    }
+}
+
 /// Initial complex voltages. Isolated buses get `0`.
 pub fn initial_voltages(net: &Network, kinds: &[BusKind], init: Initialization) -> Vec<Complex64> {
     let vset = voltage_setpoints(net, kinds);

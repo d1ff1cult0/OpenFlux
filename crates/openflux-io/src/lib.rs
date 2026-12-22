@@ -7,10 +7,13 @@
 //! * [`matpower`]: MATPOWER case files (`.m`, case format version 2).
 //! * [`json`]: the native OpenFlux network format (`openflux.network`, JSON).
 //! * [`results`]: machine-readable power-flow results (`openflux.powerflow-result`).
+//! * [`continuation`]: continuation power-flow requests and results
+//!   (`openflux.continuation-result`).
 //!
 //! [`load_network`] picks the reader from the file extension.
 
 pub mod api;
+pub mod continuation;
 pub mod json;
 pub mod matpower;
 pub mod results;

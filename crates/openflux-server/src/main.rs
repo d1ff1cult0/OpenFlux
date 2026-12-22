@@ -6,6 +6,7 @@
 //! | GET    | `/v0/cases`               | corpus case list (id, size, source, license)       |
 //! | GET    | `/v0/cases/{id}`          | the case as an `openflux.network` document         |
 //! | POST   | `/v0/powerflow`           | `openflux.powerflow-request` → result document     |
+//! | POST   | `/v0/continuation`        | `openflux.continuation-request` → result document  |
 //! | POST   | `/v0/validation/run`      | runs the validation corpus, returns the report     |
 //! | GET    | `/v0/benchmarks/baseline` | stored benchmark baseline                          |
 //!
@@ -120,6 +121,14 @@ fn handle(root: &Path, mut req: Request) {
         }
         (Method::Post, "/v0/powerflow") => match read_body(&mut req) {
             Ok(body) => respond(req, 200, openflux_io::api::handle_powerflow_json(&body)),
+            Err(e) => error(req, 413, &e),
+        },
+        (Method::Post, "/v0/continuation") => match read_body(&mut req) {
+            Ok(body) => respond(
+                req,
+                200,
+                openflux_io::continuation::handle_continuation_json(&body),
+            ),
             Err(e) => error(req, 413, &e),
         },
         (Method::Post, "/v0/validation/run") => match run_validation(root) {

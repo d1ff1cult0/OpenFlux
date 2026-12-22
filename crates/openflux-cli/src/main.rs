@@ -9,9 +9,10 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use openflux_core::{Network, validate};
-use openflux_io::{api, json, load_network, results};
+use openflux_io::{api, continuation, json, load_network, results};
 use openflux_solver::{
-    AcOptions, Initialization, PowerFlowError, PowerFlowSolution, solve_ac, solve_dc,
+    AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError, PowerFlowSolution,
+    solve_ac, solve_dc,
 };
 
 #[derive(Parser)]
@@ -33,6 +34,24 @@ enum Method {
 enum Format {
     /// Machine-readable JSON (openflux.powerflow-result v0).
     Json,
+    /// Human-readable summary.
+    Summary,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Direction {
+    /// Loads and generator active power grow together.
+    LoadAndGeneration,
+    /// Only the loads grow; the slack supplies the increase.
+    LoadOnly,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum CurveFormat {
+    /// Machine-readable JSON (openflux.continuation-result v0).
+    Json,
+    /// The PV curve as CSV: lambda, load and the voltage of every bus.
+    Csv,
     /// Human-readable summary.
     Summary,
 }
@@ -62,6 +81,30 @@ enum Command {
         /// Output format.
         #[arg(long, value_enum, default_value = "summary")]
         format: Format,
+        /// Write output to this file instead of standard output.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Find the maximum loading of a case and its PV curve (continuation
+    /// power flow; generator reactive limits are not enforced).
+    Cpf {
+        /// Case file.
+        case: PathBuf,
+        /// What grows with the loading.
+        #[arg(long, value_enum, default_value = "load-and-generation")]
+        direction: Direction,
+        /// Convergence tolerance on the largest power mismatch, per unit.
+        #[arg(long, default_value_t = 1e-8)]
+        tol: f64,
+        /// Maximum Newton iterations of the base case and of each corrector.
+        #[arg(long, default_value_t = 20)]
+        max_iter: usize,
+        /// Start the base case from |V| = 1 pu and zero angles.
+        #[arg(long)]
+        flat_start: bool,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "summary")]
+        format: CurveFormat,
         /// Write output to this file instead of standard output.
         #[arg(short, long)]
         output: Option<PathBuf>,
@@ -138,6 +181,62 @@ fn summary(net: &Network, sol: &PowerFlowSolution, doc: &serde_json::Value) -> S
     out
 }
 
+fn curve_summary(doc: &serde_json::Value) -> String {
+    let s = &doc["summary"];
+    let num = |v: &serde_json::Value| v.as_f64().unwrap_or(f64::NAN);
+    let mut out = String::new();
+    out += &format!("case            {}\n", doc["case"].as_str().unwrap_or(""));
+    out += &format!("method          {}\n", doc["method"].as_str().unwrap_or(""));
+    out += &format!(
+        "direction       {}\n",
+        doc["direction"].as_str().unwrap_or("")
+    );
+    out += &format!(
+        "maximum loading lambda = {:.6} ({:.4} times the base load)\n",
+        num(&s["lambda_max"]),
+        1.0 + num(&s["lambda_max"])
+    );
+    out += &format!(
+        "load            {:.3} MW base, {:.3} MW at the limit, margin {:.3} MW\n",
+        num(&s["base_load_mw"]),
+        num(&s["max_load_mw"]),
+        num(&s["margin_mw"])
+    );
+    let critical = &s["critical_bus"];
+    let bus = doc["buses"]
+        .as_array()
+        .and_then(|b| b.iter().find(|b| b["id"] == *critical));
+    if let Some(b) = bus {
+        out += &format!(
+            "critical bus    {critical} ({:.4} pu base, {:.4} pu at the limit)\n",
+            num(&b["vm_base_pu"]),
+            num(&b["vm_nose_pu"])
+        );
+    }
+    out += &format!(
+        "curve           {} points, {} corrector iterations\n",
+        doc["curve"].as_array().map_or(0, Vec::len),
+        s["corrector_iterations"]
+    );
+    out += "note            generator reactive limits are not enforced along the curve\n";
+    out
+}
+
+/// Reports a solver error on standard error and returns its exit code.
+fn report_failure(err: &PowerFlowError) -> ExitCode {
+    let code = match err {
+        PowerFlowError::InvalidNetwork { errors } => {
+            for e in errors {
+                eprintln!("{e}");
+            }
+            3
+        }
+        _ => 2,
+    };
+    eprintln!("error: {err}");
+    ExitCode::from(code)
+}
+
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Check { case } => {
@@ -178,6 +277,52 @@ fn main() -> ExitCode {
                     ExitCode::from(1)
                 }
             }
+        }
+        Command::Cpf {
+            case,
+            direction,
+            tol,
+            max_iter,
+            flat_start,
+            format,
+            output,
+        } => {
+            let net = match load(&case) {
+                Ok(n) => n,
+                Err(c) => return c,
+            };
+            let options = CpfOptions {
+                direction: match direction {
+                    Direction::LoadAndGeneration => CpfDirection::LoadAndGeneration,
+                    Direction::LoadOnly => CpfDirection::LoadOnly,
+                },
+                tolerance_pu: tol,
+                max_iterations: max_iter,
+                initialization: if flat_start {
+                    Initialization::Flat
+                } else {
+                    Initialization::CaseData
+                },
+                ..CpfOptions::default()
+            };
+            let (doc, result) = continuation::run_continuation(&net, &options);
+            let code = match &result {
+                Ok(_) => ExitCode::SUCCESS,
+                Err(err) => report_failure(err),
+            };
+            let text = match (format, result.is_ok()) {
+                (CurveFormat::Json, _) => {
+                    serde_json::to_string_pretty(&doc).expect("serializable") + "\n"
+                }
+                (CurveFormat::Csv, true) => continuation::curve_csv(&doc),
+                (CurveFormat::Summary, true) => curve_summary(&doc),
+                (_, false) => String::new(),
+            };
+            if let Err(e) = write_out(output.as_deref(), &text) {
+                eprintln!("error: {e}");
+                return ExitCode::from(1);
+            }
+            code
         }
         Command::Solve {
             case,
@@ -221,16 +366,7 @@ fn main() -> ExitCode {
                     (text, ExitCode::SUCCESS)
                 }
                 Err(err) => {
-                    let code = match err {
-                        PowerFlowError::InvalidNetwork { errors } => {
-                            for e in errors {
-                                eprintln!("{e}");
-                            }
-                            3
-                        }
-                        _ => 2,
-                    };
-                    eprintln!("error: {err}");
+                    let code = report_failure(err);
                     let text = match format {
                         Format::Json => {
                             let mut doc = results::error_to_json(&net.name, method_name, err);
@@ -240,7 +376,7 @@ fn main() -> ExitCode {
                         }
                         Format::Summary => String::new(),
                     };
-                    (text, ExitCode::from(code))
+                    (text, code)
                 }
             };
             if let Err(e) = write_out(output.as_deref(), &text) {
