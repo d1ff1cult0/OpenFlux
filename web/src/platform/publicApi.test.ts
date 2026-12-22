@@ -110,6 +110,7 @@ describe("public API", () => {
     const doc = openApiDocument();
     expect(doc.openapi).toBe("3.1.0");
     for (const e of ENDPOINTS) expect(doc.paths[e.path]?.[e.method.toLowerCase()]).toBeDefined();
+    for (const e of ENDPOINTS) expect(!!e.body).toBe(e.method === "POST");
     const zone = (doc.paths["/api/v1/prices/day-ahead"].get as { parameters: { name: string; schema: { enum?: string[] } }[] }).parameters.find((p) => p.name === "zone");
     expect(zone?.schema.enum).toContain("BE");
     expect(zone?.schema.enum).not.toContain("ES"); // Energy-Charts marks ES prices private and internal

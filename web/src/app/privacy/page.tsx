@@ -27,7 +27,7 @@ export default async function Page() {
         <p>
           The <a href="/engineer/api">API</a> limits how often one client may call it. For that it keeps a hash of the IP address, salted with a random value that changes
           whenever the server restarts and is never stored, in memory for at most ten minutes after the last request (GDPR art. 6(1)(f), protecting the service and the
-          data providers from overload). Networks sent to the power-flow endpoint are solved in memory and not stored.
+          data providers from overload). Networks sent to the power-flow and balancing endpoints are solved in memory and not stored.
         </p>
         <h2>Controller and contact</h2>
         {op.name ? (

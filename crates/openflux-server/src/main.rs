@@ -7,6 +7,7 @@
 //! | GET    | `/v0/cases/{id}`          | the case as an `openflux.network` document         |
 //! | POST   | `/v0/powerflow`           | `openflux.powerflow-request` → result document     |
 //! | POST   | `/v0/continuation`        | `openflux.continuation-request` → result document  |
+//! | POST   | `/v0/balance`             | `openflux.balance-request` → result document       |
 //! | POST   | `/v0/validation/run`      | runs the validation corpus, returns the report     |
 //! | GET    | `/v0/benchmarks/baseline` | stored benchmark baseline                          |
 //!
@@ -165,7 +166,38 @@ fn setting(value: Option<String>, default: &str) -> String {
     }
 }
 
+const HELP: &str = "\
+OpenFlux engine over HTTP: power flow, maximum loading, balancing and the
+case library, as JSON.
+
+Usage: openflux-server [--help | --version]
+
+It takes its settings from the environment:
+  OPENFLUX_BIND  address and port to listen on [default: 127.0.0.1:8650]
+  OPENFLUX_ROOT  directory with validation/ and benchmarks/ [default: .]
+
+Try it: curl http://127.0.0.1:8650/health
+";
+
+/// What the arguments ask for instead of serving: text for standard output, or
+/// a message about an argument that does not exist.
+fn answer(mut args: impl Iterator<Item = String>) -> Option<Result<String, String>> {
+    Some(match args.next()?.as_str() {
+        "-h" | "--help" => Ok(HELP.into()),
+        "-V" | "--version" => Ok(format!("openflux-server {}\n", env!("CARGO_PKG_VERSION"))),
+        other => Err(format!("unexpected argument '{other}'\n\n{HELP}")),
+    })
+}
+
 fn main() {
+    match answer(std::env::args().skip(1)) {
+        None => {}
+        Some(Ok(text)) => return print!("{text}"),
+        Some(Err(message)) => {
+            eprint!("error: {message}");
+            std::process::exit(2);
+        }
+    }
     let bind = setting(std::env::var("OPENFLUX_BIND").ok(), "127.0.0.1:8650");
     let root = Arc::new(PathBuf::from(setting(
         std::env::var("OPENFLUX_ROOT").ok(),
@@ -203,7 +235,16 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::setting;
+    use super::{answer, setting};
+
+    #[test]
+    fn arguments_get_an_answer_instead_of_a_server() {
+        let ask = |args: &[&str]| answer(args.iter().map(|a| (*a).to_string()));
+        assert!(ask(&[]).is_none());
+        assert!(ask(&["--help"]).unwrap().unwrap().contains("OPENFLUX_BIND"));
+        assert!(ask(&["--version"]).unwrap().is_ok());
+        assert!(ask(&["--port"]).unwrap().unwrap_err().contains("'--port'"));
+    }
 
     #[test]
     fn blank_settings_count_as_unset() {

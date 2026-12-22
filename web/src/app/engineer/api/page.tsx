@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { CopyCode } from "@/components/CopyCode";
 import { PageHead } from "@/components/Shell";
 import { DATASETS, ENDPOINTS } from "@/platform/apiCatalog";
 import { RULES } from "@/platform/openapi";
@@ -32,6 +33,26 @@ const powerflowExample = (base: string) => `BASE=${base}
 curl -X POST $BASE/api/v1/powerflow \\
   -H 'Content-Type: application/json' \\
   -d "{\\"network\\": $(curl -s $BASE/api/v1/cases/pglib_case14_ieee | jq .network), \\"method\\": \\"ac\\"}"`;
+
+const pythonExample = (base: string) => `import json
+from urllib.request import Request, urlopen
+
+BASE = "${base}"
+
+with urlopen(f"{BASE}/api/v1/cases/pglib_case118_ieee") as r:
+    network = json.load(r)["network"]
+
+
+def engine(what, **body):
+    data = json.dumps(body).encode()
+    headers = {"Content-Type": "application/json"}
+    with urlopen(Request(f"{BASE}/api/v1/{what}", data, headers)) as r:
+        return json.load(r)["result"]
+
+
+balanced = engine("balance", network=network)
+result = engine("powerflow", network=balanced["network"], method="ac")
+print(result["status"], result["summary"]["branch_losses_mw"], "MW of losses")`;
 
 export default async function Page() {
   const h = await headers();
@@ -120,9 +141,12 @@ export default async function Page() {
           A power flow on a library case, with <code>curl</code> and <code>jq</code>. The request format is <code>openflux.powerflow-request</code> v0; the answer
           wraps an <code>openflux.powerflow-result</code> v0 document whose <code>status</code> says whether it converged.
         </p>
-        <pre className="mono api-pre">
-          {powerflowExample(`${proto}://${host}`)}
-        </pre>
+        <CopyCode label="power flow with curl">{powerflowExample(`${proto}://${host}`)}</CopyCode>
+        <p>
+          The same in Python without extra packages, after balancing the generation of the case. To compute more than a few cases, or without sending your network
+          anywhere, <Link href="/engineer/install">run OpenFlux yourself</Link>.
+        </p>
+        <CopyCode label="balancing and power flow with Python">{pythonExample(`${proto}://${host}`)}</CopyCode>
 
         <h2>Errors</h2>
         <ul>
@@ -143,7 +167,7 @@ export default async function Page() {
         <h2>Privacy</h2>
         <p>
           The API sets no cookies and needs no key. Rate limiting keeps a salted hash of your IP address in memory for at most ten minutes; it is never written to disk.
-          Networks sent to the power-flow endpoint are solved in memory and not stored. See the <Link href="/privacy">privacy notice</Link>.
+          Networks sent to the power-flow and balancing endpoints are solved in memory and not stored. See the <Link href="/privacy">privacy notice</Link>.
         </p>
       </div>
     </>

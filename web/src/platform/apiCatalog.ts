@@ -18,6 +18,8 @@ export interface ApiEndpoint {
   params?: { name: string; description: string; values?: string[]; required?: boolean }[];
   dataset?: DatasetInfo & { source: string; licence: string; attribution: string };
   example?: string;
+  /** What a POST request carries: a format of spec/formats.md. */
+  body?: string;
 }
 
 export const ZONE_CODES = OPEN_PRICE_ZONES.map((z) => z.code);
@@ -117,5 +119,13 @@ export const ENDPOINTS: ApiEndpoint[] = [
     method: "POST",
     path: "/api/v1/powerflow",
     summary: "Solve an AC or DC power flow with the OpenFlux engine. Body: an openflux.powerflow-request v0 document (at most 2 MB).",
+    body: "openflux.powerflow-request v0",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/balance",
+    summary:
+      "Set the generators so that together they cover the load and the losses, each in proportion to the room it has left, and return the network with the new set points. Body: an openflux.balance-request v0 document (at most 2 MB).",
+    body: "openflux.balance-request v0",
   },
 ];

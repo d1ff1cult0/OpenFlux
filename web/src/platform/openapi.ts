@@ -9,7 +9,7 @@ export const RULES = [
   `One zone or country per request, at most ${MAX_DAYS} days, no data before ${EARLIEST}. Data comes from OpenFlux's archive, which fetches each month from the provider once; please cache on your side too.`,
   "ENTSO-E day-ahead prices and other market data whose owners do not allow redistribution are not available.",
   "Weather data comes from Open-Meteo.com (CC BY 4.0): wherever you show it, credit Open-Meteo.com with a link to https://open-meteo.com/ (licence.attribution_url). Open-Meteo's free service is for non-commercial use; for commercial use of large amounts, use Open-Meteo directly under its own terms.",
-  "Rate limits per client: data and cases 60 requests per minute (bursts of 30); power flow 10 per minute (bursts of 5). Exceeding them returns HTTP 429 with Retry-After.",
+  "Rate limits per client: data and cases 60 requests per minute (bursts of 30); power flow and balancing together 10 per minute (bursts of 5). Exceeding them returns HTTP 429 with Retry-After.",
 ];
 
 const DATA_SCHEMA = {
@@ -67,7 +67,7 @@ export function openApiDocument() {
     };
     if (e.path.includes("{id}")) (op.parameters as unknown[]).push({ name: "id", in: "path", required: true, schema: { type: "string", pattern: "^[a-z0-9_]+$" } });
     if (e.method === "POST")
-      op.requestBody = { required: true, description: "openflux.powerflow-request v0 (see spec/formats.md in the repository).", content: { "application/json": { schema: { type: "object", required: ["network"] } } } };
+      op.requestBody = { required: true, description: `${e.body} (see spec/formats.md in the repository).`, content: { "application/json": { schema: { type: "object", required: ["network"] } } } };
     paths[e.path] = { ...(paths[e.path] ?? {}), [e.method.toLowerCase()]: op };
   }
   return {

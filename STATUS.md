@@ -73,6 +73,16 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Balancing in the public API
+
+- `POST /api/v1/balance` passes an `openflux.balance-request` to the engine. It
+  shares the per-client and overall limits with `/api/v1/powerflow`, and both
+  routes use one helper (`web/src/platform/engineApi.ts`).
+- The API page has copy buttons and a Python example without extra packages; both
+  examples were run as printed against a local instance.
+- `openflux-server` answers `--help` and `--version`. Before, it ignored its
+  arguments and started serving.
+
 ### 2026-12-22 PSS/E reader hardened with damaged files
 
 - Ran about 280,000 randomly damaged RAW files through import, JSON round trip,
