@@ -1,10 +1,12 @@
-"""Draws the figure of the guide on flexible connections; takes about three minutes.
+"""Draws the figure of the guide on flexible connections, and writes the hours that its interactive
+figure uses; takes about three minutes.
 
     python crates/openflux-python/benchmarks/flexible_connection.py
 
 The numbers come from the Python blocks of the guide itself. Needs simbench and matplotlib.
 """
 
+import json
 import logging
 import re
 import warnings
@@ -40,3 +42,18 @@ for size, where in ((30, (22, -3)), (60, (8, -14)), (100, (6, -16))):
 ax.set(xlim=(0, 120), ylim=(0, 32), xlabel="size of the wind farm (MW)", ylabel="energy lost (%)")
 ax.spines[["top", "right"]].set_visible(False)
 fig.savefig(GUIDES / "figures/flexible-connection.svg", metadata={"Date": None})
+
+# The hours of the year for the interactive figure on the website.
+hours = {
+    "about": "Room for generation at bus 53 of the SimBench network 1-HV-urban--0-sw in every hour of "
+    "a year, also after every outage (N-1), computed with OpenFlux; with the SimBench profiles WP5 (wind) and PV5 (sun).",
+    "source": "https://simbench.de/en/",
+    "licence": "ODbL-1.0",
+    "start": "2016-01-01",
+    "room_mw": [round(x, 2) for x in names["limit"].tolist()],
+    "wind": [round(x, 4) for x in names["wind"].tolist()],
+    "sun": [round(x, 4) for x in names["sun"].tolist()],
+}
+target = GUIDES.parents[2] / "web/public/data/flexible-connection.json"
+target.parent.mkdir(exist_ok=True)
+target.write_text(json.dumps(hours, separators=(",", ":")) + "\n", encoding="utf-8")

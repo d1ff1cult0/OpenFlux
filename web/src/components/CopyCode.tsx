@@ -17,7 +17,10 @@ export function CopyCode({ children, label, className = "mono api-pre" }: { chil
   };
   return (
     <div className="copy-code">
-      <pre className={className}>{children}</pre>
+      {/* Focusable, so that long lines can be scrolled with the arrow keys. */}
+      <pre className={className} tabIndex={0} role="region" aria-label={`Code: ${label}`}>
+        {children}
+      </pre>
       <div className="copy-code-bar">
         <span role="status">{note}</span>
         <button onClick={copy} aria-label={`Copy: ${label}`}>

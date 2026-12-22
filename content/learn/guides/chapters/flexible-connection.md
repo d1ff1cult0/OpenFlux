@@ -155,6 +155,8 @@ for solar_mw in [30, 60]:
 The bus that has room for 16 MW in every hour can take 90 MW of wind and solar together, if both may be curtailed, and
 the solar plant still delivers 91 % of its energy.
 
+::interactive[Choose the size of both plants. Red is the energy that does not fit under the black line, the room at bus 53 in each hour, also after any outage. Where the line leaves the chart there is more room than the axis shows.]{component="shared-connection" wind=30 solar=60}
+
 ## Before you use such numbers
 
 - **The new plant takes all of the curtailment.** Who reduces first, and who pays, is a matter of rules and contracts.
@@ -167,4 +169,5 @@ the solar plant still delivers 91 % of its energy.
 - **One year.** Another year has other wind, and other plants will be connected.
 
 The network and the profiles are from [SimBench](https://simbench.de/en/), licensed under the
-[Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+[Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). The hours behind the
+interactive figure are [a file of 160 kB](https://openflux.eu/data/flexible-connection.json) under the same licence.

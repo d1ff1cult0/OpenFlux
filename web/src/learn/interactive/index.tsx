@@ -8,7 +8,8 @@ import type { InteractiveName } from "./names";
  * Registry of interactive lesson components. A lesson refers to one by name
  * (`::interactive{component="per-unit" ...}`); the component receives the
  * directive's attributes as props. Every component computes from the real
- * equations or the real engine; none shows canned results (ADR-009).
+ * equations or the real engine; none shows canned results (ADR-009). Only the
+ * limits of `shared-connection` are computed beforehand, by the engine and a script.
  */
 export type InteractiveProps = Record<string, string | number | boolean>;
 
@@ -20,6 +21,7 @@ const REGISTRY: Record<InteractiveName, ComponentType<InteractiveProps>> = {
   "power-flow": dynamic(() => import("./PowerFlow").then((m) => m.PowerFlow), { loading, ssr: false }),
   "pv-curve": dynamic(() => import("./PvCurve").then((m) => m.PvCurve), { loading }),
   "newton-map": dynamic(() => import("./NewtonMap").then((m) => m.NewtonMap), { loading }),
+  "shared-connection": dynamic(() => import("./SharedConnection").then((m) => m.SharedConnection), { loading, ssr: false }),
 };
 
 export function Interactive({ name, props, caption }: { name: string; props: InteractiveProps; caption?: ReactNode }) {

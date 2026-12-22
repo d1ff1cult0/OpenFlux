@@ -11,7 +11,12 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
-- Guide on flexible connections: wind and solar that share one connection.
+- Guide on flexible connections: wind and solar that share one connection, with an interactive figure of
+  the year.
+
+### Fixed
+
+- Wide code blocks in the lessons and guides can be scrolled with the keyboard.
 
 ## [0.6.0] - 2026-12-22
 

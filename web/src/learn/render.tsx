@@ -259,7 +259,7 @@ function BlockView({ b, ctx }: { b: Block; ctx: RenderCtx }): ReactNode {
           </CopyCode>
         );
       return (
-        <pre className="lesson-code">
+        <pre className="lesson-code" tabIndex={0} role="region" aria-label={`Output: ${b.v.trim().split("\n", 1)[0].trim()}`}>
           <code>{b.v}</code>
         </pre>
       );

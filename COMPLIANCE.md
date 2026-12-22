@@ -143,6 +143,10 @@ Checked against the providers' terms on 2026-12-09:
 - **Open courses** in `content/learn/` are written for OpenFlux and licensed
   CC BY 4.0, separately from the software licence. Their figures are drawn
   for OpenFlux; no third-party figure is included.
+- `web/public/data/flexible-connection.json`, the hours behind the interactive
+  figure on flexible connections, is derived from the SimBench data set and
+  offered under its licence, the Open Database License (ODbL 1.0). The file
+  names its source and licence, and so does the guide.
 - **Private courses** (ADR-009) are personal study notes derived from
   university lecture slides, recordings and course literature, including
   figures taken from the slides. OpenFlux does not hold the rights to

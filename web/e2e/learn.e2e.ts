@@ -54,3 +54,19 @@ test("the load-flow fractal shows where a start ends, and zooms", async ({ page 
   await map.getByRole("slider", { name: "Load P" }).fill("3");
   await expect(map.getByText("no convergence")).toBeVisible();
 });
+
+test("mixes wind and solar on one connection", async ({ page }) => {
+  await page.goto("/learn/guides/flexible-connection");
+  const figure = page.locator("figure.interactive");
+  // As in the text of the guide: 30 MW of wind alone loses 1.1 %.
+  await figure.getByRole("slider", { name: "Solar plant" }).fill("0");
+  await expect(figure).toContainText("75.9 of 76.7 GWh");
+  await expect(figure).toContainText("1.1 %");
+  const week = figure.getByRole("img", { name: /^The week of/ });
+  await expect(week).toHaveAccessibleName(/Production is curtailed in \d+ hours/);
+  await figure.getByRole("slider", { name: "Wind farm" }).fill("15");
+  await expect(figure).toContainText("0.0 %");
+  await expect(week).toHaveAccessibleName(/Nothing is curtailed/);
+  await figure.getByRole("slider", { name: /^Week of/ }).fill("2");
+  await expect(week).toHaveAccessibleName(/^The week of 8 Jan to 14 Jan/);
+});
