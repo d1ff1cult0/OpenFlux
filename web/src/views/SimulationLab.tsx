@@ -81,6 +81,8 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   };
   const chooseCase = (id: string, doc: NetworkDoc | null = null) => {
     if (id === caseId && !doc) return;
+    // The address may hold a link to an experiment on the other network.
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
     setError(null);
     setImportNotes([]);
     setLinkNote(null);

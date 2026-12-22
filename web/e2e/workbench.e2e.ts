@@ -170,6 +170,14 @@ test("a link says when its edits do not fit, and imports have no link", async ({
   await expect(page.getByText("1 change(s) of this link do not fit this network")).toBeVisible();
   await page.getByLabel("Import a network file").setInputFiles(path.join(ROOT, "validation/cases/openflux/of_2bus.m"));
   await expect(page.getByRole("button", { name: "Copy link" })).toBeDisabled();
+  await expect(page).toHaveURL(/\/engineer\/grid$/);
+});
+
+test("the address no longer names a case after choosing another", async ({ page }) => {
+  await open(page, "pglib_case14_ieee");
+  await page.locator("#case").selectOption("pglib_case39_epri");
+  await expect(page.locator(".inspector")).toContainText("pglib_opf_case39_epri");
+  await expect(page).toHaveURL(/\/engineer\/grid$/);
 });
 
 test("a large network is solved before its diagram is arranged, in a worker", async ({ page }) => {

@@ -675,12 +675,18 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
     }
   };
 
+  /** The address may hold a link to another network. */
+  const forgetLink = () => {
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+  };
+
   const onUpload = async (file: File) => {
     try {
       const { network, notes } = await readNetworkFile(file);
       setCaseId(`upload:${file.name}`);
       loadNetwork(network);
       setImportNotes(notes);
+      forgetLink();
     } catch (e) {
       setError(`import ${file.name}: ${(e as Error).message}`);
     }
@@ -761,7 +767,15 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
       <div className="toolbar" style={{ borderTop: 0, gap: 12 }}>
         <div className="tool-group">
           <label htmlFor="case">Network</label>
-          <select id="case" value={caseId} onChange={(e) => setCaseId(e.target.value)} style={{ maxWidth: 250 }}>
+          <select
+            id="case"
+            value={caseId}
+            style={{ maxWidth: 250 }}
+            onChange={(e) => {
+              setCaseId(e.target.value);
+              forgetLink();
+            }}
+          >
             {caseId.startsWith("upload:") && <option value={caseId}>{caseId.slice(7)} (imported)</option>}
             {caseId === "handoff:network" && <option value={caseId}>{net?.name ?? "Network"}</option>}
             {cases.map((c) => (
