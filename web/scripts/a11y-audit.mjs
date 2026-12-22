@@ -12,7 +12,9 @@
  *
  * Exit status 1 if any page has a violation of impact "serious" or
  * "critical"; minor and moderate violations are reported but do not fail.
- * `--json <file>` also writes the full axe results.
+ * `--json <file>` also writes the full axe results. Pages are audited four at
+ * a time (A11Y_JOBS); A11Y_ONLY=/engineer limits the run to paths that start
+ * with one of its comma-separated prefixes.
  *
  * Browser: Playwright's bundled Chromium if installed
  * (`npx playwright install chromium`), otherwise the local Google Chrome.
@@ -29,6 +31,8 @@ const BASE = (process.env.A11Y_BASE_URL || "http://localhost:3000").replace(/\/$
 const PAGES = ["/", "/learn", "/learn/power-flow-fundamentals", "/learn/power-flow-fundamentals/per-unit", "/learn/power-flow-fundamentals/three-phase", "/learn/power-flow-fundamentals/network-model", "/learn/power-flow-fundamentals/power-flow", "/explore", "/explore/overview", "/explore/markets", "/engineer", "/engineer/grid", "/engineer/lab", "/engineer/forecasting", "/engineer/api", "/trust", "/trust/validation", "/trust/sources", "/about", "/privacy", "/legal"];
 // Extra paths for one run, e.g. a private course on a deployment that serves one: A11Y_EXTRA="/learn/x/y,/learn/x/z".
 PAGES.push(...(process.env.A11Y_EXTRA ?? "").split(",").filter(Boolean));
+const ONLY = (process.env.A11Y_ONLY ?? "").split(",").filter(Boolean);
+const JOBS = Math.max(1, Number(process.env.A11Y_JOBS) || 4);
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const FAILING = new Set(["serious", "critical"]);
 
@@ -70,6 +74,12 @@ const STATES = {
       await p.getByRole("button", { name: "Run experiment" }).click();
       await p.waitForFunction(() => /Experiment finished/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 120_000 });
     }],
+    ["maximum loading on IEEE 14 finished", async (p) => {
+      await p.getByRole("button", { name: "Maximum loading" }).click();
+      await p.getByRole("button", { name: "Run experiment" }).click();
+      await p.getByText("Critical bus").waitFor();
+      await openChartTables(p);
+    }],
   ],
 };
 
@@ -89,16 +99,16 @@ async function launch() {
   }
 }
 
-/** Waits until the page has settled: network idle, then no "Loading" text for a while. */
+/** Waits until the page has settled: network idle, then no loading bar and no "Loading…" text. */
 async function settle(page) {
   await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
   await page
-    .waitForFunction(() => !/\bLoading\b/i.test(document.body.innerText), null, { timeout: 60_000 })
+    .waitForFunction(() => !document.querySelector(".loading-bar") && !/Loading[^\n]*…/.test(document.body.innerText), null, { timeout: 60_000 })
     .catch(() => {});
   await page.waitForTimeout(500);
 }
 
-async function audit(page, label) {
+async function audit(page, label, log) {
   const r = await page.evaluate(
     (tags) => window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] }),
     TAGS,
@@ -106,30 +116,43 @@ async function audit(page, label) {
   results.push({ page: label, violations: r.violations, incomplete: r.incomplete.length });
   const bad = r.violations.filter((v) => FAILING.has(v.impact));
   failing += bad.length;
-  console.log(`${label}: ${r.violations.length} violation(s), ${bad.length} serious/critical`);
+  log(`${label}: ${r.violations.length} violation(s), ${bad.length} serious/critical`);
   for (const v of r.violations) {
-    console.log(`  [${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} node(s))`);
-    for (const n of v.nodes.slice(0, 5)) console.log(`      ${n.target.join(" ")}  ${n.failureSummary?.split("\n")[1]?.trim() ?? ""}`);
+    log(`  [${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} node(s))`);
+    for (const n of v.nodes.slice(0, 5)) log(`      ${n.target.join(" ")}  ${n.failureSummary?.split("\n")[1]?.trim() ?? ""}`);
   }
 }
 
 const browser = await launch();
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
-  for (const path of PAGES) {
+  const queue = PAGES.filter((p) => !ONLY.length || ONLY.some((o) => p.startsWith(o)));
+  const auditPage = async (path) => {
+    // Printed per page once it is done, so that concurrent pages do not mix.
+    const lines = [];
+    const log = (line) => lines.push(line);
     const page = await context.newPage();
-    const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 60_000 });
-    if (!res || !res.ok()) throw new Error(`${path}: HTTP ${res?.status() ?? "no response"}`);
-    await settle(page);
-    await page.addScriptTag({ content: AXE_SOURCE });
-    await audit(page, path);
-    for (const [label, action] of STATES[path] ?? []) {
-      await action(page);
-      await page.waitForTimeout(300);
-      await audit(page, `${path} (${label})`);
+    try {
+      const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 60_000 });
+      if (!res || !res.ok()) throw new Error(`${path}: HTTP ${res?.status() ?? "no response"}`);
+      await settle(page);
+      await page.addScriptTag({ content: AXE_SOURCE });
+      await audit(page, path, log);
+      for (const [label, action] of STATES[path] ?? []) {
+        await action(page);
+        await page.waitForTimeout(300);
+        await audit(page, `${path} (${label})`, log);
+      }
+    } finally {
+      if (lines.length) console.log(lines.join("\n"));
+      await page.close();
     }
-    await page.close();
-  }
+  };
+  await Promise.all(
+    Array.from({ length: JOBS }, async () => {
+      for (let path = queue.shift(); path; path = queue.shift()) await auditPage(path);
+    }),
+  );
 } finally {
   await browser.close();
 }

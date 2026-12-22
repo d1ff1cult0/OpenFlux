@@ -17,7 +17,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
   for (const s of SHOTS) {
     await page.goto(BASE + s.path, { waitUntil: "load", timeout: 90_000 });
-    await page.waitForFunction(() => !/\bLoading\b/i.test(document.body.innerText), null, { timeout: 90_000 }).catch(() => {});
+    await page.waitForFunction(() => !document.querySelector(".loading-bar") && !/Loading[^\n]*…/.test(document.body.innerText), null, { timeout: 90_000 }).catch(() => {});
     await page.waitForTimeout(4000);
     await page.screenshot({ path: new URL(`../public/screens/${s.file}`, import.meta.url).pathname });
     console.log(`public/screens/${s.file}`);
