@@ -16,6 +16,8 @@ Content of the first release, 0.1.0.
 - Large networks in the Grid workbench: the diagram is arranged in a Web Worker and the
   tables list 500 rows. Results of a 9,241-bus network show after 0.8 s instead of 9 s,
   and the page no longer freezes meanwhile.
+- Bus names in the Grid workbench, the outage table and the maximum loading: shown,
+  found by the filters and part of the CSV files. MATPOWER cases keep `mpc.bus_name`.
 - `CITATION.cff`, for citing OpenFlux.
 - "Copy link" in the Grid workbench: a link that opens a library case with every edit,
   the load scale and the solver settings, compared against the intact case.

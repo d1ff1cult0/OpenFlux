@@ -9,11 +9,13 @@ import { recordsTable } from "@/components/chartTable";
 import { DataTable, fmt } from "@/components/DataTable";
 import { DispatchNotice } from "@/components/DispatchNotice";
 import { ExportMenu } from "@/components/ExportMenu";
+import { Ends } from "@/components/Ends";
 import { ImportNotes } from "@/components/ImportNotes";
 import { addGenerator, addLoad, applyChanges, gridQuery, LOAD_SCALE, type GridLink } from "@/engine/gridLink";
 import { readHandoff } from "@/engine/handoff";
 import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
+import { busNames, endNames } from "@/engine/names";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 /* ───────────── colour scales ───────────── */
@@ -73,6 +75,7 @@ function NetworkCanvas({
 
   const busRes = useMemo(() => new Map((result?.buses ?? []).map((b) => [b.id, b])), [result]);
   const baseRes = useMemo(() => new Map((baseline?.buses ?? []).map((b) => [b.id, b])), [baseline]);
+  const names = useMemo(() => busNames(net), [net]);
   const genBuses = useMemo(() => new Set(net.generators.filter((g) => g.in_service !== false).map((g) => g.bus)), [net]);
   const loadBuses = useMemo(() => new Set(net.loads.filter((l) => l.in_service !== false && l.p_mw > 0).map((l) => l.bus)), [net]);
 
@@ -236,11 +239,12 @@ function NetworkCanvas({
     if (!s) return null;
     if (s.type === "bus") {
       const r = busRes.get(s.id);
-      return `Bus ${s.id}${r ? ` · ${r.vm_pu.toFixed(4)} pu ∠ ${r.va_deg.toFixed(2)}°` : ""}`;
+      return `Bus ${s.id}${names.has(s.id) ? ` ${names.get(s.id)}` : ""}${r ? ` · ${r.vm_pu.toFixed(4)} pu ∠ ${r.va_deg.toFixed(2)}°` : ""}`;
     }
     const b = net.branches[s.index];
     const r = result?.branches?.[s.index];
-    return `Branch ${s.index + 1} (${b.from}–${b.to})${r ? ` · ${fmt(r.p_from_mw, 1)} MW${r.loading_percent != null ? ` · ${fmt(r.loading_percent, 0)}%` : ""}` : ""}`;
+    const ends = endNames(names, b.from, b.to);
+    return `Branch ${s.index + 1} (${b.from}–${b.to})${ends ? ` ${ends}` : ""}${r ? ` · ${fmt(r.p_from_mw, 1)} MW${r.loading_percent != null ? ` · ${fmt(r.loading_percent, 0)}%` : ""}` : ""}`;
   };
 
   return (
@@ -445,11 +449,13 @@ function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index:
   const b = net.branches[index];
   if (!b) return null;
   const r = result?.branches?.[index];
+  const ends = endNames(busNames({ buses: net.buses.filter((x) => x.id === b.from || x.id === b.to) }), b.from, b.to);
   return (
     <section>
       <h3>
         Branch {index + 1} · {b.kind === "transformer" ? "transformer" : "line"} {b.from} → {b.to}
       </h3>
+      {ends && <p style={{ margin: "0 0 6px", color: "var(--text-2)" }}>{ends}</p>}
       <dl className="props">
         <dt>In service</dt>
         <dd>
@@ -677,6 +683,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
     [result, limits],
   );
   const violated = useMemo(() => new Set(vViol), [vViol]);
+  const names = useMemo(() => busNames(net), [net]);
 
   const exportExperiment = () => {
     if (!net || !result) return;
@@ -890,7 +897,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                       <h3 style={{ marginTop: 12 }}>Overloaded branches</h3>
                       {overloaded.slice(0, 12).map((b) => (
                         <button key={b.index} className="ghost" style={{ display: "block" }} onClick={() => setSelection({ type: "branch", index: b.index - 1 })}>
-                          {b.from}–{b.to}: <span style={{ color: "var(--bad)" }}>{fmt(b.loading_percent, 0)}%</span>
+                          {b.from}–{b.to}{endNames(names, b.from, b.to) && ` (${endNames(names, b.from, b.to)})`}: <span style={{ color: "var(--bad)" }}>{fmt(b.loading_percent, 0)}%</span>
                         </button>
                       ))}
                     </>
@@ -900,7 +907,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                       <h3 style={{ marginTop: 12 }}>Voltage violations</h3>
                       {vViol.slice(0, 12).map((b) => (
                         <button key={b.id} className="ghost" style={{ display: "block" }} onClick={() => setSelection({ type: "bus", id: b.id })}>
-                          bus {b.id}: <span style={{ color: "var(--bad)" }}>{b.vm_pu.toFixed(4)} pu</span>
+                          bus {b.id}{names.has(b.id) && ` (${names.get(b.id)})`}: <span style={{ color: "var(--bad)" }}>{b.vm_pu.toFixed(4)} pu</span>
                         </button>
                       ))}
                     </>
@@ -917,7 +924,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                 rows={result.buses}
                 rowKey={(r) => String(r.id)}
                 filterPlaceholder="Filter buses"
-                csv={{ file: `${net?.name || "network"}-buses.csv`, table: () => recordsTable(result.buses ?? []) }}
+                csv={{ file: `${net?.name || "network"}-buses.csv`, table: () => recordsTable((result.buses ?? []).map((b) => (names.size ? { ...b, name: names.get(b.id) ?? null } : b))) }}
                 maxHeight={9999}
                 maxRows={ROWS}
                 selectedKey={selection?.type === "bus" ? String(selection.id) : null}
@@ -925,6 +932,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                 rowLabel={(r) => `Select bus ${r.id}`}
                 columns={[
                   { key: "id", label: "Bus", value: (r) => r.id, align: "r" },
+                  ...(names.size ? [{ key: "name", label: "Name", value: (r: BusResult) => names.get(r.id) ?? null }] : []),
                   { key: "kind", label: "Type", value: (r) => r.kind },
                   { key: "vm", label: "V pu", value: (r) => r.vm_pu, align: "r", format: (v) => (v as number).toFixed(4), className: (r) => (violated.has(r) ? "bad" : undefined) },
                   { key: "va", label: "θ °", value: (r) => r.va_deg, align: "r", format: (v) => (v as number).toFixed(2) },
@@ -939,7 +947,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                 rows={result.branches}
                 rowKey={(r) => String(r.index)}
                 filterPlaceholder="Filter branches"
-                csv={{ file: `${net?.name || "network"}-branches.csv`, table: () => recordsTable(result.branches ?? []) }}
+                csv={{ file: `${net?.name || "network"}-branches.csv`, table: () => recordsTable((result.branches ?? []).map((b) => (names.size ? { ...b, from_name: names.get(b.from) ?? null, to_name: names.get(b.to) ?? null } : b))) }}
                 initialSort={{ key: "load", dir: "desc" }}
                 maxHeight={9999}
                 maxRows={ROWS}
@@ -948,7 +956,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                 rowLabel={(r) => `Select branch ${r.index} (${r.from}–${r.to})`}
                 columns={[
                   { key: "idx", label: "#", value: (r) => r.index, align: "r" },
-                  { key: "ft", label: "From–to", value: (r) => `${r.from}–${r.to}` },
+                  { key: "ft", label: "From–to", value: (r) => [`${r.from}–${r.to}`, endNames(names, r.from, r.to)].filter(Boolean).join(" "), format: (_, r) => <Ends short={`${r.from}–${r.to}`} names={endNames(names, r.from, r.to)} /> },
                   { key: "p", label: "P MW", value: (r) => r.p_from_mw, align: "r", format: (v) => fmt(v as number, 1) },
                   { key: "load", label: "Load %", value: (r) => r.loading_percent, align: "r", format: (v) => fmt(v as number | null, 0), className: (r) => ((r.loading_percent ?? 0) > 100 ? "bad" : (r.loading_percent ?? 0) > 90 ? "warn" : undefined) },
                 ]}

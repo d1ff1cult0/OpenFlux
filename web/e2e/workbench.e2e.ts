@@ -13,9 +13,9 @@ async function open(page: Page, id: string) {
   await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
 }
 
-/** Voltage of a bus as the Buses tab shows it. */
-const voltage = (page: Page, bus: number) =>
-  page.getByRole("tabpanel").getByRole("row").filter({ has: page.getByRole("button", { name: `Select bus ${bus}`, exact: true }) }).getByRole("cell").nth(2);
+/** Voltage of a bus as the Buses tab shows it; a network with bus names has a column more. */
+const voltage = (page: Page, bus: number, named = false) =>
+  page.getByRole("tabpanel").getByRole("row").filter({ has: page.getByRole("button", { name: `Select bus ${bus}`, exact: true }) }).getByRole("cell").nth(named ? 3 : 2);
 
 test("solves a case in the browser with the reference voltages", async ({ page }) => {
   const calls: string[] = [];
@@ -90,7 +90,7 @@ test("imports a PSS/E file and says what it approximates", async ({ page }) => {
   await page.getByText("The file holds more than OpenFlux can represent (2 notes)").click();
   await expect(page.getByText(/three-winding transformers become three branches/)).toBeVisible();
   await page.getByRole("tab", { name: "Buses" }).click();
-  await expect(voltage(page, 1001)).toHaveText("1.0965");
+  await expect(voltage(page, 1001, true)).toHaveText("1.0965");
   // A case from the library has no notes.
   await page.selectOption("#case", "pglib_case14_ieee");
   await expect(page.getByText("The file holds more than")).toHaveCount(0);
@@ -181,4 +181,23 @@ test("a large network is solved before its diagram is arranged, in a worker", as
   expect(new Set(workers).size).toBe(2);
   await page.getByRole("tab", { name: "Branches" }).click();
   await expect(page.getByText("1991 of 1991 rows, first 500 listed")).toBeVisible();
+});
+
+test("shows and finds buses by name", async ({ page }) => {
+  await open(page, "pglib_case14_ieee");
+  const net = readJson(ROOT, "web/public/cases/pglib_case14_ieee.json");
+  Object.assign(net.buses[1], { name: "WEST 400" });
+  Object.assign(net.buses[2], { name: "EAST 400" });
+  await page.getByLabel("Import a network file").setInputFiles({ name: "named.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(net)) });
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await page.getByRole("searchbox", { name: "Filter buses" }).fill("west");
+  await expect(page.getByText("1 of 14 rows")).toBeVisible();
+  await page.getByRole("tab", { name: "Branches" }).click();
+  await page.getByRole("searchbox", { name: "Filter branches" }).fill("west 400 – east");
+  await page.getByRole("button", { name: "Select branch 3 (2–3)" }).click();
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "CSV" }).click();
+  expect(await readFile(await (await waiting).path(), "utf8")).toContain(",WEST 400,EAST 400\r\n");
+  await page.getByRole("tab", { name: "Selection" }).click();
+  await expect(page.getByRole("tabpanel")).toContainText("WEST 400 – EAST 400");
 });

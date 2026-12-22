@@ -5,6 +5,7 @@ import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, Placeholder } from "@/components/Figure";
 import { firstVoltageViolation, rankBuses, violatedAtBase, type CurveBus } from "@/engine/pvcurve";
+import { busNames } from "@/engine/names";
 import type { ContinuationResult, NetworkDoc } from "@/engine/types";
 
 /** Buses drawn in the PV curve; the table lists all of them. */
@@ -15,6 +16,7 @@ const pu = (v: number | string | null) => (v === null ? "–" : (v as number).to
 /** Result of the "Maximum loading" experiment: PV curve, margins and bus ranking. */
 export function MaximumLoading({ net, result }: { net: NetworkDoc | null; result: ContinuationResult | null }) {
   const ranked = useMemo(() => (result ? rankBuses(result) : []), [result]);
+  const names = useMemo(() => busNames(net), [net]);
   const violation = useMemo(() => (net && result ? firstVoltageViolation(net, result) : null), [net, result]);
   const outside = useMemo(() => (net && result ? violatedAtBase(net, result) : 0), [net, result]);
   const s = result?.summary;
@@ -82,6 +84,7 @@ export function MaximumLoading({ net, result }: { net: NetworkDoc | null; result
             maxHeight={480}
             columns={[
               { key: "id", label: "Bus", align: "r", value: (b) => b.id },
+              ...(names.size ? [{ key: "name", label: "Name", value: (b: CurveBus) => names.get(b.id) ?? null }] : []),
               { key: "b", label: "V base", align: "r", value: (b) => b.vmBase, format: pu, title: "voltage at the base loading (pu)" },
               { key: "n", label: "V at limit", align: "r", value: (b) => b.vmNose, format: pu, title: "voltage at the maximum loading (pu)" },
               { key: "c", label: "Change", align: "r", value: (b) => b.vmNose - b.vmBase, format: pu },

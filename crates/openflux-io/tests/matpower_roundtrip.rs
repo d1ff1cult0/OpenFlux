@@ -35,6 +35,8 @@ fn a_psse_file_becomes_a_case_with_the_same_power_flow() {
         let net = load_network(&path).unwrap();
         let (text, _) = to_matpower(&net, "");
         let back = import_text(&text, "x.m").unwrap().network;
+        assert!(net.buses().iter().any(|b| b.name.is_some()));
+        assert_eq!(net.buses(), back.buses(), "{}", path.display());
         let solve = |net| openflux_solver::solve_ac(net, &Default::default());
         match (solve(&net), solve(&back)) {
             (Ok(a), Ok(b)) => {

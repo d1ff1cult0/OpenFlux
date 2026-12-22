@@ -1624,6 +1624,13 @@ table.data td.ok {
 .api-licences dd {
   margin: 2px 0 0;
 }
+.ends-names {
+  display: block;
+  min-width: 130px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  white-space: normal;
+}
 .drop-zone {
   display: flex;
   flex-wrap: wrap;

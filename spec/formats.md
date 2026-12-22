@@ -132,7 +132,8 @@ format version 2: `openflux convert grid.raw -o grid.m` (or `--to matpower`),
   B and C, areas, zones, angle limits and costs are not in the network model: they
   are written as 0, 0, 1, 1, ±360 degrees and not at all. The files therefore serve
   power flow and not optimal power flow.
-- The case name is turned into a MATLAB identifier.
+- The case name is turned into a MATLAB identifier. Bus names go to `mpc.bus_name`,
+  which the reader takes over if it has one name for every bus.
 
 Written files were also read with matpowercaseframes 2.1.1 and solved with PYPOWER
 5.1.21: voltages agree with OpenFlux on the original file within 2e-13 pu (nine

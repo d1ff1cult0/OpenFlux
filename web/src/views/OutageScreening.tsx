@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
+import { Ends } from "@/components/Ends";
 import { Figure, Placeholder } from "@/components/Figure";
+import { busNames, endNames } from "@/engine/names";
 import { bySeverity, outcome, summarize, type OutageDepth, type Outcome } from "@/engine/screening";
 import type { NetworkDoc, NetworkLimits, OutageRow } from "@/engine/types";
 
@@ -31,6 +33,14 @@ export function OutageScreening({ net, depth, base, rows, caseId, balance }: { n
     return (k: number | null) => (k === null ? null : (names[k - 1] ?? `#${k}`));
   }, [net]);
   const name = (r: OutageRow) => r.branches.map(ends).join(" + ");
+  const buses = useMemo(() => busNames(net), [net]);
+  const named = (r: OutageRow) =>
+    r.branches
+      .map((k) => net?.branches[k - 1])
+      .map((b) => b && endNames(buses, b.from, b.to))
+      .filter(Boolean)
+      .join(" + ") || null;
+  const full = (r: OutageRow) => [name(r), named(r)].filter(Boolean).join(" ");
 
   const option = useMemo(() => {
     const top = ranked.filter((r) => r.status === "converged" && !r.secure).slice(0, DRAWN);
@@ -92,7 +102,7 @@ export function OutageScreening({ net, depth, base, rows, caseId, balance }: { n
             <div role="status" style={{ minHeight: 40, fontSize: "var(--fs-sm)" }}>
               {selected && (
                 <>
-                  <strong>{name(selected)}</strong>: {describe(selected, ends)}{" "}
+                  <strong>{full(selected)}</strong>: {describe(selected, ends)}{" "}
                   {caseId && <Link href={`/engineer/grid?case=${caseId}&out=${selected.branches.join(",")}${balance ? "&balance=1" : ""}`}>Open in the workbench</Link>}
                 </>
               )}
@@ -106,10 +116,10 @@ export function OutageScreening({ net, depth, base, rows, caseId, balance }: { n
               maxHeight={560}
               maxRows={LISTED}
               onRowClick={(r) => setChosen(key(r))}
-              rowLabel={(r) => `Outage ${name(r)}`}
+              rowLabel={(r) => `Outage ${full(r)}`}
               selectedKey={chosen}
               columns={[
-                { key: "br", label: "Outage", value: name, title: "branches taken out of service" },
+                { key: "br", label: "Outage", value: full, format: (_, r) => <Ends short={name(r)} names={named(r)} />, title: "branches taken out of service" },
                 { key: "out", label: "Outcome", value: outcome, format: (v) => <span className="status" style={{ color: COLOR[v as Outcome] }}>{v}</span> },
                 { key: "ml", label: "Max load %", align: "r", value: (r) => r.max_loading_percent, format: (v) => fmt(v as number | null, 0), className: (r) => ((r.max_loading_percent ?? 0) > 100 ? "bad" : undefined) },
                 { key: "wb", label: "on branch", value: (r) => ends(r.max_loading_branch) },

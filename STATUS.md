@@ -74,12 +74,19 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Bus names
+
+- The workbench, the outage table and the maximum loading show bus names and their
+  filters find them; a name that only repeats the bus number is left out. The MATPOWER
+  reader takes over `mpc.bus_name`, so names survive a conversion from PSS/E. No corpus
+  case has names, so no network hash changes.
+
 ### 2026-12-22 Citing, and limitations that were out of date
 
 - `CITATION.cff` (valid according to cffconvert), named after the contributors as in
   NOTICE, and a README section on citing and on repeating a result.
 - The README said that reactive limits are never enforced and that the difference with
-  pandapower was not understood. Both were solved on 2026-12-09 and later; the README,
+  pandapower was not understood. Both were settled on 2026-12-09; the README,
   this file, the changelog and the validation page now say what is true.
 
 ### 2026-12-22 Large networks in the workbench

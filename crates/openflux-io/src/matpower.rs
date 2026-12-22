@@ -4,8 +4,8 @@
 //! use: assignments `mpc.<field> = <value>;` where the value is a number, a
 //! quoted string, a numeric matrix `[ ... ]` (rows separated by `;` or line
 //! breaks, columns by whitespace or commas, `Inf`/`NaN` allowed) or a cell
-//! array `{ ... }` (skipped). `%` starts a comment. Fields other than
-//! `baseMVA`, `bus`, `gen` and `branch` are ignored, so OPF-only data such as
+//! array `{ ... }` (skipped, except `bus_name`). `%` starts a comment. Fields other than
+//! `baseMVA`, `bus`, `gen`, `branch` and `bus_name` are ignored, so OPF-only data such as
 //! `gencost` does not prevent loading.
 //!
 //! Column semantics follow the MATPOWER manual, appendix B ("caseformat").
@@ -47,6 +47,8 @@ pub struct MatpowerCase {
     pub gen_data: Matrix,
     /// `mpc.branch`.
     pub branch: Matrix,
+    /// `mpc.bus_name`, one name per row of `bus`.
+    pub bus_name: Vec<String>,
 }
 
 struct Scanner<'a> {
@@ -120,16 +122,19 @@ impl<'a> Scanner<'a> {
 
     fn string(&mut self) -> Result<String, IoError> {
         let quote = self.bump().expect("caller checked the quote");
-        let start = self.pos;
+        let mut text = Vec::new();
         while let Some(c) = self.peek() {
             if c == quote {
-                let s = String::from_utf8_lossy(&self.src[start..self.pos]).into_owned();
                 self.bump();
-                return Ok(s);
+                // A doubled quote stands for the quote itself.
+                if self.peek() != Some(quote) {
+                    return Ok(String::from_utf8_lossy(&text).into_owned());
+                }
             }
             if c == b'\n' {
                 break;
             }
+            text.push(c);
             self.pos += 1;
         }
         Err(self.err("unterminated string"))
@@ -186,7 +191,9 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    fn skip_cell(&mut self) -> Result<(), IoError> {
+    /// Reads a cell array and returns the strings in it.
+    fn cell_strings(&mut self) -> Result<Vec<String>, IoError> {
+        let mut strings = Vec::new();
         let start_line = self.line;
         let mut depth = 0usize;
         while let Some(c) = self.peek() {
@@ -199,11 +206,11 @@ impl<'a> Scanner<'a> {
                     depth -= 1;
                     self.bump();
                     if depth == 0 {
-                        return Ok(());
+                        return Ok(strings);
                     }
                 }
                 b'\'' | b'"' => {
-                    self.string()?;
+                    strings.push(self.string()?);
                 }
                 b'%' => self.skip_comment(),
                 _ => {
@@ -297,7 +304,12 @@ pub fn parse(text: &str) -> Result<MatpowerCase, IoError> {
                     _ => {}
                 }
             }
-            Some(b'{') => s.skip_cell()?,
+            Some(b'{') => {
+                let strings = s.cell_strings()?;
+                if field == "bus_name" {
+                    case.bus_name = strings;
+                }
+            }
             Some(b'\'') | Some(b'"') => {
                 let v = s.string()?;
                 if field == "version" {
@@ -380,7 +392,9 @@ impl MatpowerCase {
         let mut net = Network::new(name, base);
         let pu = |mw: f64| mw / base;
 
-        for (row, &line) in self.bus.rows.iter().zip(&self.bus.lines) {
+        // Names that do not match the buses one to one could end up at the wrong bus.
+        let named = self.bus_name.len() == self.bus.rows.len();
+        for (i, (row, &line)) in self.bus.rows.iter().zip(&self.bus.lines).enumerate() {
             let kind = match row[1] as i64 {
                 1 => BusKind::Pq,
                 2 => BusKind::Pv,
@@ -395,7 +409,10 @@ impl MatpowerCase {
             };
             let id = net.add_bus(Bus {
                 external_id: bus_number(row[0], line)?,
-                name: None,
+                name: named
+                    .then(|| self.bus_name[i].trim())
+                    .filter(|name| !name.is_empty())
+                    .map(String::from),
                 kind,
                 base_kv: row[9],
                 vm_init_pu: row[7],
@@ -463,6 +480,23 @@ impl MatpowerCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bus_names_are_read_if_there_is_one_for_every_bus() {
+        let case = |names: &str| {
+            let text = format!(
+                "mpc.baseMVA = 100;\nmpc.bus = [\n1 3 0 0 0 0 1 1 0 230 1 1.1 0.9;\n2 1 0 0 0 0 1 1 0 230 1 1.1 0.9];\nmpc.bus_name = {names};\nmpc.gen = [];\nmpc.branch = [];"
+            );
+            let net = parse(&text).unwrap().to_network("x").unwrap();
+            let names: Vec<_> = net.buses().iter().map(|b| b.name.clone()).collect();
+            names
+        };
+        assert_eq!(
+            case("{\n\t'O''Brien; 1  '; % first\n\t'';\n}"),
+            [Some("O'Brien; 1".to_string()), None]
+        );
+        assert_eq!(case("{'only one'}"), [None, None]);
+    }
 
     const CASE: &str = r#"
 function mpc = tiny % comment
