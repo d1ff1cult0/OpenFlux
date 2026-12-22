@@ -27,6 +27,7 @@ export default function Page() {
           <li>Constant-current loads, line shunts and magnetizing admittances become constant-power loads and bus shunts.</li>
           <li>A two-terminal DC line becomes a fixed load at both ends, at its scheduled power.</li>
           <li>VSC and multi-terminal DC lines, FACTS devices and induction machines are left out.</li>
+          <li>Only the first rating of a branch, A, is kept.</li>
         </ul>
         <p>
           Whatever is approximated or left out in your file is listed after the conversion and in the comment at the top of the MATPOWER case. Costs and angle limits

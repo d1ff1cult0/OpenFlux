@@ -87,7 +87,7 @@ test("imports a PSS/E file and says what it approximates", async ({ page }) => {
   await page.getByLabel("Import a network file").setInputFiles(path.join(ROOT, "crates/openflux-io/tests/data/powermodels/three_winding_mag_test.raw"));
   await expect(page.locator("#case")).toHaveValue("upload:three_winding_mag_test.raw");
   await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
-  await page.getByText("The file holds more than OpenFlux can represent (2 notes)").click();
+  await page.getByText("The file holds more than OpenFlux can represent (3 notes)").click();
   await expect(page.getByText(/three-winding transformers become three branches/)).toBeVisible();
   await page.getByRole("tab", { name: "Buses" }).click();
   await expect(voltage(page, 1001, true)).toHaveText("1.0965");

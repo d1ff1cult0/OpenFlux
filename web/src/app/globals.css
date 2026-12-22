@@ -1537,6 +1537,11 @@ table.data td.ok {
   gap: 32px;
   margin-top: 28px;
 }
+.landing .scope {
+  max-width: 46rem;
+  margin: 32px 0 0;
+  color: var(--ink-2);
+}
 .audiences > li {
   display: flex;
   flex-direction: column;

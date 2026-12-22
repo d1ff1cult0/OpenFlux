@@ -10,7 +10,7 @@ test("converts a PSS/E file without sending it, and opens it in the workbench", 
   page.on("request", (r) => r.method() !== "GET" && uploads.push(r.url()));
   await page.getByLabel("Network file to convert").setInputFiles(RAW);
   await expect(page.locator(".converter")).toContainText("three_winding_mag_test.raw is converted.");
-  await expect(page.locator(".converter")).toContainText("(2 notes)");
+  await expect(page.locator(".converter")).toContainText("(3 notes)");
   const waiting = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download MATPOWER case" }).click();
   const file = await waiting;
@@ -21,7 +21,7 @@ test("converts a PSS/E file without sending it, and opens it in the workbench", 
 
   await page.getByRole("button", { name: "Solve it in the Grid workbench" }).click();
   await expect(page.locator(".inspector")).toContainText("converged");
-  await expect(page.locator(".inspector")).toContainText("(2 notes)");
+  await expect(page.locator(".inspector")).toContainText("(3 notes)");
 });
 
 test("says what the MATPOWER case leaves out", async ({ page }) => {
@@ -39,4 +39,12 @@ test("says why a file cannot be converted", async ({ page }) => {
   await page.goto("/engineer/convert");
   await page.getByLabel("Network file to convert").setInputFiles({ name: "old.raw", mimeType: "text/plain", buffer: Buffer.from("0,100,30\n\n\n1,'A',400,3\n0\n") });
   await expect(page.locator(".converter .notice.bad")).toContainText("version 30");
+});
+
+test("says that a PSS/E file is cut off", async ({ page }) => {
+  await page.goto("/engineer/convert");
+  const whole = await readFile(RAW, "utf8");
+  await page.getByLabel("Network file to convert").setInputFiles({ name: "cut.raw", mimeType: "text/plain", buffer: Buffer.from(whole.slice(0, whole.search(/0 ?\/ ?END OF TRANSFORMER/i))) });
+  await expect(page.getByText("The file may be cut off")).toBeVisible();
+  await expect(page.getByText(/it stops in: the TRANSFORMER data/)).toBeVisible();
 });

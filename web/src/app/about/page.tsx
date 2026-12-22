@@ -36,6 +36,11 @@ export default function Page() {
           <li><Link href="/trust/validation">Validation &amp; benchmarks</Link>: how far the engine can be trusted, failures included.</li>
           <li><Link href="/explore/overview">Energy overview</Link> and <Link href="/explore/markets">Market explorer</Link>: open European electricity data.</li>
         </ul>
+        <h2>What it does not do</h2>
+        <p>
+          OpenFlux computes power flows in steady state, for balanced three-phase networks. There is no optimal power flow or unit commitment, and there are no short circuits,
+          dynamics or unbalanced phases. <Link href="/engineer/install#limits">The page on installing it</Link> says when pandapower, PyPSA or MATPOWER is the better choice.
+        </p>
         <h2>Licence</h2>
         <p>Software: Apache License 2.0. Data: see <Link href="/trust/sources">Data sources &amp; licences</Link>.</p>
       </div>
