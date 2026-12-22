@@ -304,6 +304,39 @@ Of the 23 PGLib cases in the corpus, neither OpenFlux nor PYPOWER solves seven
 with the set points in the file. Once balanced, OpenFlux solves all 23, and
 PYPOWER solves those seven to the same voltages within 1e-13 pu.
 
+## 6d. Connection capacity
+
+How much generation or load can be connected at a bus? `openflux capacity`
+(`crates/openflux-io/src/capacity.rs`) adds a power `P`, with `Q` in a fixed proportion
+to it, at one bus at a time, and looks for the largest `P` with which the AC power flow
+
+- has a solution,
+- overloads no branch that is not overloaded without the addition, and adds at most 5
+  percentage points to the loading of one that is,
+- takes no voltage out of its range that is inside it without the addition, and
+- leaves the generators of every island together within their active limits, as far as they
+  are without it.
+
+`P` starts at 1/128 of the largest power considered and doubles until one of these fails. The
+last step is then halved until its ends differ by less than 0.1 % (or 1e-5 of the largest power
+considered). The lower end is the answer, so it is always a power that was solved and keeps the
+limits. The voltage of generator buses is held as in any power flow; reactive limits count only
+if they are enforced (section 6a).
+
+With outages, the same conditions must hold after each of them, compared with that outage without
+the addition. The answer is the smallest over all of them. An outage that separates the bus from its
+slack bus sets no limit, nor does one without a solution as the network is.
+
+The search assumes that a power above a violating one violates a limit too. That is not a theorem: a plant
+can relieve a line at first and overload it later, and in a loop the opposite can happen over a
+small range. The buses are also independent questions: the capacities of two buses cannot be added.
+
+The answers for the 14-, 24- and 30-bus PGLib cases, with and without outages, were compared with
+7,911 power flows of PYPOWER: none of the 340 answers violates a limit there, and each named limit is
+violated by 0.11 % more. The same holds in 120 power flows of pandapower for its Oberrhein network with the
+iron losses of the transformers set to zero. OpenFlux puts those at the bus instead of in the loading of the
+transformer; with them, capacities that a transformer limits came out up to 0.4 % higher than in pandapower.
+
 ## 7. DC power flow
 
 Assumptions: $|V| = 1$ pu, $r \ll x$ (lossless), small angle differences

@@ -36,6 +36,7 @@ from . import (
     NotConvergedError,
     PowerFlowResult,
     _columns,
+    connection_capacity,
     screen,
     screen_scenarios,
     solve,
@@ -170,6 +171,47 @@ class PandapowerCase:
             "missing_generation_mw": t["missing_generation_mw"],
         }
         frame = pd.DataFrame(columns)
+        frame.attrs["result"] = result
+        return frame
+
+    def capacity(self, direction: str = "generation", *, outages: Any = None, **options: Any) -> pd.DataFrame:
+        """How much generation or ``"load"`` can be connected at every bus of the net.
+
+        A table with the index of ``net.bus``: ``max_mw``, the ``limit`` that a little more would
+        violate, such as ``line 7 (North)`` or ``voltage at bus 3``, and the ``outage`` in which that
+        happens. ``options`` are those of :func:`openflux.connection_capacity`, with ``buses`` as
+        indices of ``net.bus``, and ``outages`` are those of :meth:`screen`: ``"branches"`` for N-1. Buses
+        that are out of service or without supply are left out. ``attrs["result"]`` has the
+        :class:`openflux.CapacityResult`. Loadings are those of the current unless ``loading="power"``.
+
+        The iron losses of a transformer are at its bus here and not part of its loading, which
+        pandapower does count. That is about 0.1 % of its rating, so where a transformer sets the limit,
+        ``max_mw`` can be a few tenths of a percent higher than with ``pandapower.runpp``.
+        """
+        import pandas as pd
+
+        options = {"loading": "current"} | _options(self._net, options)
+        wanted = self.buses if options.get("buses") is None else self.buses.loc[list(options["buses"])]
+        alive = {b["id"] for b in self._document["buses"] if b["kind"] != "isolated"}
+        wanted = wanted[wanted.isin(alive)]
+        options["buses"] = list(dict.fromkeys(wanted))
+        if outages is not None:
+            options["outages"] = self._outages(outages)
+        result = connection_capacity(self.network, direction, **options)
+        t = result.buses
+        index = {number: at for at, number in reversed(list(self.buses.items()))}
+        texts = {"": "", "generation": "limits of the generators", "no_solution": "no solution"}
+        limit = [
+            self._label(self.branches[k])
+            if kind == "loading"
+            else f"voltage at bus {index.get(b, '(auxiliary)')}"
+            if kind == "voltage"
+            else texts[kind]
+            for kind, k, b in zip(t["limit"], t["branch"], t["limit_bus"], strict=True)
+        ]
+        names = [self._name(o["branches"], o["generators"]) for o in result.outages]
+        columns = {"max_mw": t["max_mw"], "limit": limit, "outage": [names[k] if k >= 0 else "" for k in t["outage"]]}
+        frame = pd.DataFrame(columns, index=t["bus"]).loc[wanted.to_numpy()].set_index(wanted.index)
         frame.attrs["result"] = result
         return frame
 

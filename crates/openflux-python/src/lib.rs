@@ -16,6 +16,7 @@ use pyo3::types::{PyByteArray, PyDict};
 use num_complex::Complex64;
 use openflux_core::{BranchId, BusKind, GenId, Network};
 use openflux_io::balance::run_balance;
+use openflux_io::capacity;
 use openflux_io::matpower_writer::to_matpower;
 use openflux_io::screening::{
     Loading, LostGeneration, NamedOutage, OutageRow, OutageSet, Rules, ScenarioScreening,
@@ -629,6 +630,55 @@ impl NativeNetwork {
             let (doc, result) = run_screening(&self.net, &set, rules, method, &options, threads);
             let order = result.map_or(Vec::new(), |s| s.by_severity());
             (doc.to_string(), order)
+        }))
+    }
+
+    /// `openflux.capacity-result` document as JSON text.
+    #[allow(clippy::too_many_arguments)]
+    fn capacity(
+        &self,
+        py: Python<'_>,
+        direction: &str,
+        buses: Option<Vec<u64>>,
+        q_per_p: f64,
+        max_mw: Option<f64>,
+        balance: &str,
+        outages: &str,
+        list: Option<Vec<OutageEntry>>,
+        overload_percent: f64,
+        loading: &str,
+        threads: usize,
+        tolerance_pu: f64,
+        max_iterations: usize,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> PyResult<String> {
+        check_tolerance(tolerance_pu)?;
+        let none = list.is_none() && outages == "none";
+        let study = capacity::Study {
+            direction: capacity::Direction::from_name(direction).map_err(PyValueError::new_err)?,
+            q_per_p,
+            max_mw,
+            buses,
+            balance: capacity::Balance::from_name(balance).map_err(PyValueError::new_err)?,
+            outages: if none {
+                None
+            } else {
+                Some(outage_set(&self.net, outages, list)?)
+            },
+            overload_percent,
+            loading: Loading::from_name(loading).map_err(PyValueError::new_err)?,
+        };
+        capacity::check(&study, &self.net).map_err(PyValueError::new_err)?;
+        let options = AcOptions {
+            tolerance_pu,
+            max_iterations,
+            initialization: initialization(flat_start),
+            enforce_q_limits,
+        };
+        Ok(py.detach(|| {
+            let (doc, _) = capacity::run_capacity(&self.net, &study, &options, threads);
+            doc.to_string()
         }))
     }
 

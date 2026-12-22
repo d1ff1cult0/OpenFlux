@@ -56,6 +56,7 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
 | `solve(net, method="ac", tolerance_pu=1e-8, max_iterations=10, flat_start=False, enforce_q_limits=False)` | `PowerFlowResult` |
 | `balance(net, ...)` | `Network` whose generators share the load and losses, for files whose set points do not |
 | `screen(net, outages=None, pairs=False, method="ac", threads=0, ...)` | `ScreeningResult`: every outage of a branch, a generator or both against the limits; `overload_percent=120` allows branches 120 % of rating A |
+| `connection_capacity(net, direction="generation", outages=None, q_per_p=0, ...)` | `CapacityResult`: the largest generation or `"load"` at every bus without a new violation, optionally after every outage too, and what limits it |
 | `solve_outages(net, outages=None, outputs=("vm_pu", "va_deg", "loading_percent"), threads=0, ...)` | `BatchResult`, one row per outage |
 | `solve_scenarios(net, load_p_mw=None, load_q_mvar=None, generator_p_mw=None, outputs=..., threads=0, ...)` | `BatchResult`, one row per scenario |
 | `screen_scenarios(net, outages=None, load_p_mw=None, load_q_mvar=None, generator_p_mw=None, ...)` | `ScenarioScreening`: the same outages in every scenario, such as N-1 for every hour of a year |
@@ -180,6 +181,8 @@ result.res_bus.vm_pu                   # same index as net.res_bus; also res_lin
 case = from_pandapower(net)            # or keep the converted network
 case.screen()                          # N-1 as a DataFrame that names lines and transformers
 case.screen([("line", 3), ("trafo", 0)])
+case.capacity()                        # the largest plant at every bus; "load" for consumption
+case.capacity(outages="branches")      # and with the limits kept after every outage
 openflux.maximum_loading(case.network)
 case.notes                             # what is represented differently, if anything
 

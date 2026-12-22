@@ -13,12 +13,13 @@ mod report;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use openflux_core::{Network, missing_ratings, validate};
+use openflux_io::capacity;
 use openflux_io::matpower_writer::to_matpower;
 use openflux_io::screening::{self, Loading, LostGeneration, OutageSet, Rules};
 use openflux_io::series::{self, Profile, SeriesError, SeriesOptions};
 use openflux_io::{api, balance, continuation, json, results};
 use openflux_solver::{AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError};
-use report::{curve_summary, screening_summary, series_summary, summary};
+use report::{capacity_summary, curve_summary, screening_summary, series_summary, summary};
 
 #[derive(Parser)]
 #[command(
@@ -184,6 +185,16 @@ enum ScreenFormat {
     Summary,
 }
 
+#[derive(Copy, Clone, Debug, ValueEnum)]
+enum CapacityFormat {
+    /// Machine-readable JSON (openflux.capacity-result v0).
+    Json,
+    /// One line per bus.
+    Csv,
+    /// Totals and the buses with the least room.
+    Summary,
+}
+
 #[derive(Clone, Copy, ValueEnum)]
 enum SeriesFormat {
     /// Machine-readable JSON (openflux.series-result v0).
@@ -315,6 +326,60 @@ enum Command {
         /// Output format.
         #[arg(long, value_enum, default_value = "summary")]
         format: ScreenFormat,
+        /// Write output to this file instead of standard output.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Find how much generation or load can be connected at every bus, one at a
+    /// time, before it overloads a branch or a voltage leaves its range.
+    Capacity {
+        /// Case file.
+        case: PathBuf,
+        /// Connect a load instead of generation.
+        #[arg(long)]
+        load: bool,
+        /// The limits must hold after the outage of any branch too (N-1).
+        #[arg(long)]
+        n_1: bool,
+        /// Only these buses, by number; separated by commas.
+        #[arg(long, value_delimiter = ',')]
+        buses: Option<Vec<u64>>,
+        /// Largest power considered, in MW. Default: the load of the whole network.
+        #[arg(long)]
+        max_mw: Option<f64>,
+        /// Mvar per MW: produced by generation, consumed by a load.
+        #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
+        q_per_p: f64,
+        /// What compensates the addition: the slack bus, or all generators in
+        /// proportion to the room each has up to its limit.
+        #[arg(long, value_enum, default_value = "slack")]
+        balance: LostGenerationArg,
+        /// Loading, in percent of rating A, above which a branch counts as
+        /// overloaded.
+        #[arg(long, default_value_t = screening::OVERLOAD_PERCENT)]
+        overload_percent: f64,
+        /// What the loading of a branch compares with its rating: the apparent
+        /// power, or the current (the power divided by the voltage in per unit).
+        #[arg(long, value_enum, default_value = "power")]
+        loading: LoadingArg,
+        /// Convergence tolerance on the largest power mismatch, per unit.
+        #[arg(long, default_value_t = 1e-8)]
+        tol: f64,
+        /// Maximum Newton iterations.
+        #[arg(long, default_value_t = 10)]
+        max_iter: usize,
+        /// Enforce generator reactive limits.
+        #[arg(long)]
+        enforce_q_limits: bool,
+        /// Processor threads; 0 uses all. Results do not depend on it.
+        #[arg(long, default_value_t = 0)]
+        threads: usize,
+        /// Number of buses in the summary.
+        #[arg(long, default_value_t = 15)]
+        top: usize,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "summary")]
+        format: CapacityFormat,
         /// Write output to this file instead of standard output.
         #[arg(short, long)]
         output: Option<PathBuf>,
@@ -653,6 +718,69 @@ fn main() -> ExitCode {
                 }
                 (ScreenFormat::Csv, Ok(s)) => screening::outages_csv(&net, s),
                 (ScreenFormat::Summary, Ok(s)) => screening_summary(&net, &doc, s, top),
+                (_, Err(_)) => String::new(),
+            };
+            if let Err(e) = write_out(output.as_deref(), &text) {
+                eprintln!("error: {e}");
+                return ExitCode::from(1);
+            }
+            code
+        }
+        Command::Capacity {
+            case,
+            load: consumer,
+            n_1,
+            buses,
+            max_mw,
+            q_per_p,
+            balance,
+            overload_percent,
+            loading,
+            tol,
+            max_iter,
+            enforce_q_limits,
+            threads,
+            top,
+            format,
+            output,
+        } => {
+            let net = match load(&case) {
+                Ok(n) => n,
+                Err(c) => return c,
+            };
+            let study = capacity::Study {
+                direction: if consumer {
+                    capacity::Direction::Load
+                } else {
+                    capacity::Direction::Generation
+                },
+                q_per_p,
+                max_mw,
+                buses,
+                balance: match balance {
+                    LostGenerationArg::Slack => capacity::Balance::Slack,
+                    LostGenerationArg::Share => capacity::Balance::Share,
+                },
+                outages: n_1.then_some(OutageSet::Single),
+                overload_percent,
+                loading: loading.into(),
+            };
+            if let Err(e) = capacity::check(&study, &net) {
+                eprintln!("error: {e}");
+                return ExitCode::from(2);
+            }
+            let options = ac_options(tol, max_iter, false, enforce_q_limits);
+            let (doc, result) = capacity::run_capacity(&net, &study, &options, threads);
+            let code = match &result {
+                Ok(_) => ExitCode::SUCCESS,
+                Err(err) => report_failure(&net, err),
+            };
+            let text = match (format, &result) {
+                (CapacityFormat::Json, _) => {
+                    serde_json::to_string_pretty(&doc).expect("serializable") + "\n"
+                }
+                (CapacityFormat::Csv, Ok(c)) => capacity::capacities_csv(&net, c),
+                (CapacityFormat::Summary, Ok(c)) => capacity_summary(&net, &study, c, top),
                 (_, Err(_)) => String::new(),
             };
             if let Err(e) = write_out(output.as_deref(), &text) {

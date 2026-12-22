@@ -30,6 +30,10 @@ openflux screen validation/cases/pglib/pglib_opf_case118_ieee.m
 # [[3], {"name": "Unit 2 and a line", "branches": [7], "generators": [2]}]
 openflux screen validation/cases/pglib/pglib_opf_case118_ieee.m --outages generators
 
+# How much generation (--load: consumption) can be connected at every bus, one at a time;
+# --n-1 asks that the limits hold after every single-branch outage too
+openflux capacity validation/cases/pglib/pglib_opf_case118_ieee.m --n-1
+
 # A power flow for every step of a load profile (CSV: time,load or time,load_mw,generation_mw@12, ...);
 # 8,760 hours of this case take about 0.3 s on six cores
 openflux series validation/cases/pglib/pglib_opf_case118_ieee.m profile.csv

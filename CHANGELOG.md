@@ -11,6 +11,11 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Connection capacity: the largest generation or load at every bus that violates no limit the network
+  keeps without it, optionally after every outage too (N-1), and what sets that limit. `openflux capacity`,
+  `openflux.connection_capacity`, `openflux.pandapower.from_pandapower(net).capacity()` and the WebAssembly
+  function `connectionCapacity`. Compared with 7,911 PYPOWER power flows
+  ([spec](spec/power-flow.md#6d-connection-capacity)).
 - Eleven guides open as a notebook in Google Colab; nine of them are made from the text of the guide
   (`content/learn/notebooks.py`).
 - Guide: PV hosting capacity of a pandapower net with 10,000 random build-outs, and the largest plant at every bus.

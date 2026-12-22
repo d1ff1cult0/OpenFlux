@@ -19,6 +19,7 @@
 
 pub mod api;
 pub mod balance;
+pub mod capacity;
 pub mod continuation;
 pub mod json;
 pub mod matpower;

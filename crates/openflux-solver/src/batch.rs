@@ -6,6 +6,8 @@
 //! * [`solve_outages`]: branches out of service (N-1, N-2 screening). An
 //!   outage that does not split the network keeps the sparsity pattern of the
 //!   base network and changes a few admittances; others are prepared anew.
+//! * [`Prepared`]: one network again and again, where the next set points depend
+//!   on the last result.
 //! * [`map_scenarios`]: any study on the network of every scenario.
 //! * [`screen_outages`]: outages of branches and generators, for AC or DC, with
 //!   the parts that an outage leaves without supply set aside.
@@ -132,6 +134,71 @@ fn solve_from(
         }
     }
     solver.solve(net, options, None)
+}
+
+/// `task(index)` for every index below `count`, in the order of the indices.
+/// `threads = 0` uses all processors.
+pub fn parallel_map<T: Send>(
+    count: usize,
+    threads: usize,
+    task: impl Fn(usize) -> T + Sync,
+) -> Vec<T> {
+    let mut out: Vec<Option<T>> = (0..count).map(|_| None).collect();
+    run(
+        count,
+        threads,
+        || (),
+        |(), i| task(i),
+        |i, result| out[i] = Some(result),
+    );
+    out.into_iter()
+        .map(|t| t.expect("every index has a result"))
+        .collect()
+}
+
+/// A solved network, prepared to be solved again with other loads and
+/// generation. Every solution starts from the one it was made with, so results do
+/// not depend on what was solved before.
+pub struct Prepared {
+    solver: AcPowerFlow,
+    start: Start,
+}
+
+impl Prepared {
+    /// Prepares `net`, starting from a `solution` of it.
+    ///
+    /// # Errors
+    /// The network is invalid.
+    pub fn new(
+        net: &Network,
+        solution: &PowerFlowSolution,
+        options: &AcOptions,
+    ) -> Result<Self, PowerFlowError> {
+        let solver = AcPowerFlow::new(net)?;
+        // Only for the factors, whose pivots are tried first later on.
+        let mut factors = None;
+        let _ = solver.solve_with(net, options, None, &mut factors);
+        Ok(Self {
+            solver,
+            start: Start {
+                voltages: solution.voltages(),
+                factors,
+            },
+        })
+    }
+
+    /// Solves `net`, which differs from the prepared network in the set points of
+    /// loads and generators only.
+    ///
+    /// # Errors
+    /// There is no solution.
+    pub fn solve(
+        &self,
+        net: &Network,
+        options: &AcOptions,
+    ) -> Result<PowerFlowSolution, PowerFlowError> {
+        solve_from(&self.solver, net, options, Some(&self.start), true)
+    }
 }
 
 impl Scenarios {

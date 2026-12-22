@@ -46,7 +46,7 @@ pub const OVERLOAD_PERCENT: f64 = 100.0;
 /// Margin on voltage limits (pu), for buses held exactly at a limit.
 const VOLTAGE_MARGIN: f64 = 1e-9;
 /// Generation beyond the limits (pu) that rounding can explain.
-const MISSING_MARGIN: f64 = 1e-6;
+pub(crate) const MISSING_MARGIN: f64 = 1e-6;
 
 /// A screening request.
 #[derive(Deserialize, Debug)]
@@ -289,7 +289,7 @@ impl OutageSet {
         }
     }
 
-    fn name(&self, index: usize) -> Option<String> {
+    pub(crate) fn name(&self, index: usize) -> Option<String> {
         match self {
             Self::List(list) => list[index].name.clone(),
             _ => None,
@@ -297,7 +297,7 @@ impl OutageSet {
     }
 
     /// Identifies the set in the reproducibility record.
-    fn record(&self) -> String {
+    pub(crate) fn record(&self) -> String {
         match self {
             Self::Single => "each_in_service_branch".into(),
             Self::Pairs => "each_pair_of_in_service_branches".into(),
@@ -486,7 +486,7 @@ pub(crate) fn measure(
 
 /// Generation (pu) that lacks in parts of the network where the generators have
 /// to produce more than their limits allow together. Losses count too.
-fn missing_generation(net: &Network, sol: &PowerFlowSolution) -> f64 {
+pub(crate) fn missing_generation(net: &Network, sol: &PowerFlowSolution) -> f64 {
     let islands = islands(net);
     let mut beyond = vec![0.0; islands.islands.len()];
     for (g, p) in net.generators().iter().zip(&sol.gen_p_pu) {
@@ -503,7 +503,7 @@ fn missing_generation(net: &Network, sol: &PowerFlowSolution) -> f64 {
 impl State {
     /// Branches overloaded here and not in `base`, and those overloaded in both
     /// and clearly more so here.
-    fn overloads(&self, base: &Self, overload_percent: f64) -> (Vec<usize>, Vec<usize>) {
+    pub(crate) fn overloads(&self, base: &Self, overload_percent: f64) -> (Vec<usize>, Vec<usize>) {
         let loading = |s: &Self, k: usize| s.loading[k].unwrap_or(0.0);
         (0..self.loading.len())
             .filter(|&k| {
@@ -845,7 +845,7 @@ pub fn outages_csv(net: &Network, screening: &Screening) -> String {
 }
 
 /// Text for a CSV field.
-fn quoted(text: &str) -> String {
+pub(crate) fn quoted(text: &str) -> String {
     if text.contains([',', '"', '\n', '\r']) {
         format!("\"{}\"", text.replace('"', "\"\""))
     } else {

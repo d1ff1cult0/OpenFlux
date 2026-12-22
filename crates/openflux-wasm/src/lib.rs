@@ -45,6 +45,13 @@ pub fn screen_outages_json(request: &str) -> String {
     openflux_io::screening::handle_screening_json(request, 1)
 }
 
+/// Runs an `openflux.capacity-request` given as JSON text and returns an
+/// `openflux.capacity-result` document as JSON text. Never panics on bad input;
+/// errors are reported in the result document.
+pub fn connection_capacity_json(request: &str) -> String {
+    openflux_io::capacity::handle_capacity_json(request, 1)
+}
+
 /// Runs an `openflux.series-request` given as JSON text and returns an
 /// `openflux.series-result` document as JSON text. Never panics on bad input;
 /// errors are reported in the result document.
@@ -124,6 +131,12 @@ mod bindings {
     #[wasm_bindgen(js_name = screenOutages)]
     pub fn screen_outages(request: &str) -> String {
         super::screen_outages_json(request)
+    }
+
+    /// JavaScript: `connectionCapacity(requestJson: string): string`.
+    #[wasm_bindgen(js_name = connectionCapacity)]
+    pub fn connection_capacity(request: &str) -> String {
+        super::connection_capacity_json(request)
     }
 
     /// JavaScript: `solveSeries(requestJson: string): string`.

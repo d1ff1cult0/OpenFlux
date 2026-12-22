@@ -2,6 +2,7 @@
 
 use openflux_core::Network;
 use openflux_io::balance;
+use openflux_io::capacity::{self, BusCapacity, Capacities, Study};
 use openflux_io::screening::{self, OutageRow, Screening};
 use openflux_io::series::{self, Series};
 use openflux_solver::{PowerFlowError, PowerFlowSolution};
@@ -178,6 +179,50 @@ pub fn screening_summary(
         "supply",
     ]
     .map(String::from);
+    out + &aligned(&head, &table)
+}
+
+pub fn capacity_summary(net: &Network, study: &Study, c: &Capacities, top: usize) -> String {
+    let mut out = format!("case            {}\n", net.name);
+    let direction = study.direction.as_str();
+    let outages = match (c.outages.len(), c.unsolved.len()) {
+        (0, _) => String::new(),
+        (n, 0) => format!(", with everything in service and after {n} outages"),
+        (n, k) => {
+            format!(", with everything in service and after {n} outages ({k} without a solution)")
+        }
+    };
+    out += &format!("connecting      {direction} at one bus at a time{outages}\n");
+    let mut order: Vec<&BusCapacity> = c.buses.iter().collect();
+    order.sort_by(|a, b| a.max_mw.total_cmp(&b.max_mw));
+    let limited = order.iter().filter(|r| r.limit.is_some()).count();
+    out += &format!(
+        "buses           {}: {} with a limit, {} without one up to {:.1} MW\n",
+        order.len(),
+        limited,
+        order.len() - limited,
+        c.max_mw
+    );
+    if let (Some(low), Some(high)) = (order.first(), order.last()) {
+        let middle = order[order.len() / 2];
+        out += &format!(
+            "room            {:.1} to {:.1} MW, median {:.1} MW\n",
+            low.max_mw, high.max_mw, middle.max_mw
+        );
+    }
+    let table: Vec<[String; 4]> = order
+        .iter()
+        .take(top)
+        .map(|r| {
+            [
+                r.bus.to_string(),
+                format!("{:.1} MW", r.max_mw),
+                capacity::limit_text(net, r),
+                capacity::outage_text(net, c, r),
+            ]
+        })
+        .collect();
+    let head = ["bus", "room", "limited by", "after the outage of"].map(String::from);
     out + &aligned(&head, &table)
 }
 

@@ -527,3 +527,34 @@ def test_a_time_series_does_not_need_a_solution_for_the_net_itself():
     expected = run_timeseries(net, profiles)["res_bus.vm_pu"]
     net.load.loc[load, "p_mw"] = 1e5
     assert np.allclose(run_timeseries(net, profiles)["res_bus.vm_pu"], expected, atol=1e-8, equal_nan=True)
+
+
+def test_capacity_holds_in_pandapower():
+    def net_with(mw=0.0, bus=None):
+        net = nw.mv_oberrhein()
+        net.trafo.pfe_kw = 0.0  # not part of the loading of a transformer in OpenFlux
+        if bus is not None:
+            pp.create_load(net, bus, p_mw=mw, q_mvar=0.2 * mw)
+        return net
+
+    def within_limits(net):
+        pp.runpp(net, tolerance_mva=1e-8, numba=False)
+        loading = max(net.res_line.loading_percent.max(), net.res_trafo.loading_percent.max())
+        return loading <= 100 and net.res_bus.vm_pu.between(0.9, 1.1).all()
+
+    table = from_pandapower(net_with()).capacity("load", q_per_p=0.2)
+    assert within_limits(net_with())
+    assert set(table.index) == set(net_with().bus.index)
+    for bus in table.index[::30]:
+        mw = table.max_mw[bus]
+        assert within_limits(net_with(mw, bus)), bus
+        assert not table.limit[bus] or not within_limits(net_with(1.0012 * mw, bus)), bus
+
+
+def test_capacity_names_the_elements_of_the_net():
+    case = from_pandapower(nw.mv_oberrhein())
+    table = case.capacity(buses=[143, 147], outages=[("line", 193)])
+    assert list(table.index) == [143, 147]
+    assert table.limit[147] == "voltage at bus 147"
+    assert table.outage[147].startswith("line 193")
+    assert case.capacity(buses=[143]).limit[143].startswith("line 177")

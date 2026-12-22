@@ -379,6 +379,44 @@ A part that keeps a PV bus is solved with that bus as its slack.
 frequency response are modelled, and the limits of the generator at the slack bus
 are not checked.
 
+## `openflux.capacity-request` v0
+
+Defined in `crates/openflux-io/src/capacity.rs`; the method is in
+[power-flow.md](power-flow.md#6d-connection-capacity). Accepted by the WebAssembly function
+`connectionCapacity`. Strict.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `network` | required | An `openflux.network` v0 document, the network as it is |
+| `direction` | `"generation"` | What is connected: `"generation"` or `"load"` |
+| `q_per_p` | 0 | Mvar per MW, produced by generation or consumed by a load |
+| `max_mw` | the load of the network, or `base_mva` without load | Largest power considered |
+| `buses` | all that are not isolated | Numbers of the buses to answer for |
+| `balance` | `"slack"` | What compensates the addition: `"slack"`, the slack bus, or `"share"`, all generators in the same part of the network in proportion to the room each has up to its limit, while the slack bus covers the change in losses |
+| `outages` | `"none"` | `"none"`, or the outages that must be survived too, as in `openflux.screening-request` |
+| `overload_percent`, `loading` | 100, `"power"` | As in `openflux.screening-request` |
+| `options` | | As in `openflux.powerflow-request` |
+
+## `openflux.capacity-result` v0
+
+| Field | Meaning |
+|---|---|
+| `status`, `error` | As in `openflux.powerflow-result`; an error is about the network without an addition |
+| `case`, `method`, `direction` | Name of the network, `"ac_newton_raphson"`, and the direction asked for |
+| `max_considered_mw` | Largest power considered |
+| `buses` | One object per bus: `bus`, `max_mw` (the largest power found without a new violation), `limit` and `outage` |
+| `outages` | The outages considered, each with `branches` and `generators` (1-based positions) and `name` if it has one |
+| `outages_without_solution` | 1-based positions in `outages` of those without a solution as the network is; they set no limit |
+| `validation` | Warnings about the network, among them missing ratings |
+| `reproducibility` | As in `openflux.powerflow-result`, with the options of the study |
+
+`limit` is what a little more power violates, or null if nothing is violated up to
+`max_considered_mw`: `{"kind": "loading", "branch"}` (1-based position),
+`{"kind": "voltage", "bus", "vm_pu"}` with the voltage just beyond the capacity,
+`{"kind": "generation"}` if the generators would go beyond their limits, or
+`{"kind": "no_solution"}`. `outage` is the 1-based position in `outages` of the one in which
+that happens, or null with everything in service.
+
 ## `openflux.series-request` v0
 
 A power flow for every step of a load profile. Defined in

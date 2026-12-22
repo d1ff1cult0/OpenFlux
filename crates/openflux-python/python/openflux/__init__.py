@@ -28,6 +28,7 @@ from ._openflux import NativeNetwork, __version__
 
 __all__ = [
     "BatchResult",
+    "CapacityResult",
     "ContinuationResult",
     "Network",
     "NotConvergedError",
@@ -38,6 +39,7 @@ __all__ = [
     "__version__",
     "balance",
     "check",
+    "connection_capacity",
     "convert",
     "load",
     "matrices",
@@ -296,6 +298,55 @@ class ScreeningResult(_Result):
         if not self.converged:
             return f"{head}{self.status}>"
         return f"{head}{self.summary['secure']} of {self.summary['outages']} outages secure>"
+
+
+class CapacityResult(_Result):
+    """An openflux.capacity-result document: the power that can be connected at every bus."""
+
+    __slots__ = ()
+
+    @property
+    def buses(self) -> dict[str, np.ndarray]:
+        """One row per bus, ready for ``pandas.DataFrame(result.buses)``.
+
+        ``max_mw`` is the largest power without a new violation. ``limit`` says what a little more
+        would violate: ``"loading"`` of ``branch``, ``"voltage"`` at ``limit_bus``, ``"generation"``
+        (the generators have no room left), ``"no_solution"``, or ``""`` if nothing does up to
+        ``max_considered_mw``. ``outage`` is the position in ``outages`` of the outage in which
+        that happens, or -1 with everything in service. Branches and outages count from 0 here, with
+        -1 where there is none; in ``document`` they count from 1.
+        """
+        if "buses" not in self._tables:
+            rows = self._get("buses")
+            limits = [r["limit"] or {} for r in rows]
+            self._tables["buses"] = {
+                "bus": np.array([r["bus"] for r in rows], dtype=np.int64),
+                "max_mw": np.array([r["max_mw"] for r in rows], dtype=float),
+                "limit": _objects(x.get("kind", "") for x in limits),
+                "branch": np.array([x.get("branch", 0) - 1 for x in limits], dtype=np.int64),
+                "limit_bus": np.array([x.get("bus", -1) for x in limits], dtype=np.int64),
+                "outage": np.array([(r["outage"] or 0) - 1 for r in rows], dtype=np.int64),
+            }
+        return self._tables["buses"]
+
+    @property
+    def outages(self) -> list[dict[str, Any]]:
+        """The outages that had to be survived: ``branches`` and ``generators``, counted from 0."""
+        minus = lambda numbers: [n - 1 for n in numbers]  # noqa: E731
+        return [o | {k: minus(o[k]) for k in ("branches", "generators")} for o in self._get("outages")]
+
+    @property
+    def max_considered_mw(self) -> float:
+        """The largest power that was tried."""
+        return self._get("max_considered_mw")
+
+    def __repr__(self) -> str:
+        head = f"<openflux.CapacityResult {self.document.get('case')!r}: "
+        if not self.converged:
+            return f"{head}{self.status}>"
+        mw = self.buses["max_mw"]
+        room = f", {mw.min():.4g} to {mw.max():.4g} MW" if len(mw) else ""
+        return f"{head}{self.document['direction']} at {len(mw)} buses{room}>"
 
 
 class ProfileResult(_Result):
@@ -772,6 +823,61 @@ def screen(
         loading,
     )
     result = ScreeningResult(json.loads(text), order)
+    _warn_without_ratings(result)
+    return result
+
+
+def connection_capacity(
+    network: Network,
+    direction: str = "generation",
+    *,
+    buses: Iterable[int] | None = None,
+    q_per_p: float = 0.0,
+    max_mw: float | None = None,
+    balance: str = "slack",
+    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,
+    overload_percent: float = 100.0,
+    loading: str = "power",
+    threads: int = 0,
+    tolerance_pu: float = 1e-8,
+    max_iterations: int = 10,
+    flat_start: bool = False,
+    enforce_q_limits: bool = False,
+) -> CapacityResult:
+    """How much generation (or ``"load"``) can be connected at every bus, one bus at a time.
+
+    The answer is the largest power, within 0.1 %, with which no limit is violated that the
+    network keeps without it: loadings, voltages, and the limits of the generators together. An
+    overload that is there already may grow by up to 5 percentage points, as in :func:`screen`. Every
+    answer is found with full AC power flows, on the assumption that what a small power
+    violates, a larger one violates too.
+
+    With ``outages="branches"`` the same must hold after the outage of any branch (N-1), compared
+    with that outage without the addition; other choices are those of :func:`screen`. An outage
+    that separates the bus from the slack bus sets no limit.
+
+    ``q_per_p`` is the reactive power in Mvar per MW, produced by generation or consumed by a load:
+    ``-0.33`` for a plant that takes in reactive power at a power factor of 0.95. The slack bus
+    compensates the addition, or with ``balance="share"`` all generators, in proportion to the room each
+    has up to its limit. Powers up to ``max_mw`` are tried, by default the load of the
+    whole network. ``overload_percent`` and ``loading`` are those of :func:`screen`.
+    """
+    text = _native(network).capacity(
+        direction,
+        None if buses is None else [int(b) for b in buses],
+        q_per_p,
+        max_mw,
+        balance,
+        *(("none", None) if outages is None else _outage_choice(outages)),
+        overload_percent,
+        loading,
+        threads,
+        tolerance_pu,
+        max_iterations,
+        flat_start,
+        enforce_q_limits,
+    )
+    result = CapacityResult(json.loads(text))
     _warn_without_ratings(result)
     return result
 

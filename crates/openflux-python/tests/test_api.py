@@ -10,6 +10,7 @@ import numpy as np
 import openflux
 import pytest
 
+PGLIB = Path(__file__).parents[3] / "validation/cases/pglib"
 RAW_FILES = Path(__file__).parents[2] / "openflux-io/tests/data/powermodels"
 DOCUMENT = {
     "format": "openflux.network",
@@ -172,3 +173,32 @@ def test_balance_makes_an_unsolvable_dispatch_solvable():
         for g in doc["generators"]:
             g["p_max_mw"] = min(g["p_max_mw"], g["p_mw"])
         openflux.balance(openflux.Network.from_dict(doc))
+
+
+def test_connection_capacity_matches_the_closed_form():
+    # Without reactive load on a lossless line, V2 = cos d and P = V2 sin d / x.
+    network = openflux.Network.from_dict(DOCUMENT | {"loads": []})
+    with pytest.warns(UserWarning):
+        result = openflux.connection_capacity(network, "load", max_mw=1000)
+    exact = 100 * 0.9 * math.sqrt(1 - 0.9**2) / 0.1
+    assert result.buses["bus"].tolist() == [10, 20]
+    assert exact * 0.9985 < result.buses["max_mw"][1] <= exact
+    assert result.buses["limit"].tolist() == ["", "voltage"]
+    assert result.buses["limit_bus"].tolist() == [-1, 20]
+    assert result.max_considered_mw == 1000
+    assert "load at 2 buses" in repr(result)
+
+
+def test_connection_capacity_after_outages():
+    network = openflux.load(PGLIB / "pglib_opf_case14_ieee.m")
+    base = openflux.connection_capacity(network, "load")
+    secure = openflux.connection_capacity(network, "load", outages="branches")
+    assert np.all(secure.buses["max_mw"] <= base.buses["max_mw"])
+    assert np.all(base.buses["outage"] == -1) and base.outages == []
+    worst = secure.outages[secure.buses["outage"][3]]
+    assert worst == {"branches": [0], "generators": []}
+    one = openflux.connection_capacity(network, "load", outages=[0], buses=[4])
+    assert one.buses["max_mw"][0] == secure.buses["max_mw"][3]
+    for wrong in ({"direction": "both"}, {"buses": [99]}, {"max_mw": -1}, {"balance": "x"}):
+        with pytest.raises(ValueError):
+            openflux.connection_capacity(network, **wrong)
