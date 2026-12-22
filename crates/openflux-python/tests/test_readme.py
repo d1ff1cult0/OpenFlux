@@ -1,5 +1,6 @@
-"""The examples of the README, run in order in one namespace."""
+"""The examples of the README and the notebook, each run in order in one namespace."""
 
+import json
 import re
 from pathlib import Path
 
@@ -27,3 +28,18 @@ def test_examples_run(tmp_path, monkeypatch):
         exec(compile(block, str(README), "exec"), names)
     assert names["year"].converged.all()
     assert names["n1"].summary["outages"] == 186
+
+
+def test_notebook_runs(monkeypatch):
+    matplotlib = pytest.importorskip("matplotlib")
+    pytest.importorskip("pandas")
+    matplotlib.use("Agg")
+    folder = Path(__file__).parents[3] / "examples"
+    monkeypatch.chdir(folder)
+    notebook = json.loads((folder / "python-tour.ipynb").read_text(encoding="utf-8"))
+    names: dict = {}
+    for cell in notebook["cells"]:
+        if cell["cell_type"] == "code":
+            exec(compile("".join(cell["source"]), cell["id"], "exec"), names)
+    assert names["n2"].summary["outages"] == 17205
+    assert names["year"].converged.all()

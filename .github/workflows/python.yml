@@ -3,9 +3,9 @@ name: Python package
 on:
   push:
     branches: [main]
-    paths: ["crates/**", "Cargo.*", ".cargo/**", "validation/**", ".github/workflows/python.yml"]
+    paths: ["crates/**", "examples/**", "Cargo.*", ".cargo/**", "validation/**", ".github/workflows/python.yml"]
   pull_request:
-    paths: ["crates/**", "Cargo.*", ".cargo/**", "validation/**", ".github/workflows/python.yml"]
+    paths: ["crates/**", "examples/**", "Cargo.*", ".cargo/**", "validation/**", ".github/workflows/python.yml"]
   workflow_dispatch:
 
 permissions:

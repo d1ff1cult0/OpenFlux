@@ -24,7 +24,8 @@ see the consequences.
 - MATPOWER case import and a native JSON format (`openflux-io`);
 - command-line interface `openflux`, HTTP server `openflux-server`, a Python
   package ([`crates/openflux-python`](crates/openflux-python/)) with results as
-  NumPy arrays, and a WebAssembly build that runs the same code in the browser;
+  NumPy arrays ([tour](examples/python-tour.ipynb)), and a WebAssembly build that
+  runs the same code in the browser;
 - validated against PYPOWER 5.1.21 (a Python port of MATPOWER) on a 26-case
   corpus, with pandapower 3.5.6 as an informational cross-check.
 

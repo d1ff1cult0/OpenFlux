@@ -19,6 +19,9 @@ limit.lambda_max, limit.critical_bus
 limit.curve_load_mw, limit.curve_vm_pu       # the PV curve: (points,), (points, buses)
 ```
 
+[`examples/python-tour.ipynb`](https://github.com/d1ff1cult0/OpenFlux/blob/main/examples/python-tour.ipynb)
+shows outage screening, a year of hourly power flows and a PV curve, with results.
+
 With pandas or Matplotlib:
 
 ```python

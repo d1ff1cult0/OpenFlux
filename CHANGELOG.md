@@ -39,6 +39,8 @@ Content of the first release, 0.1.0.
   2,896 outages of the 2,383-bus network in 4 seconds on a 6-core desktop,
   17,205 double outages of the IEEE 118-bus network in 1.4. The exported N-1 record
   now holds the engine's `openflux.screening-result` rows.
+- Python: `openflux.screen` (outage screening against the limits) and a tour
+  notebook, `examples/python-tour.ipynb`, that runs as a test.
 - Batches: `openflux_solver::batch` and, in Python, `solve_outages` (N-1, N-2)
   and `solve_scenarios` (load and generation profiles) solve many variants of a
   network on all processors, with results as NumPy arrays.
