@@ -67,7 +67,8 @@
 //!
 //! solves `[J  −s_x; tᵀ] z = [f; g]`: one factorization and two solves. The
 //! symbolic analysis is redone only when `k` changes, which happens when its
-//! share of the tangent has dropped below a tenth of the largest one.
+//! share of the tangent has dropped below a tenth of the largest one. While
+//! the nose is located, `k` is a voltage, because `t_λ` is zero there.
 //!
 //! # Assumptions and limitations
 //!
@@ -390,6 +391,18 @@ impl<'a> Continuation<'a> {
         Ok(())
     }
 
+    /// Makes a voltage the continuation unknown for the points between `lo`
+    /// and `hi`, which lie on either side of the nose. The tangent has no `λ`
+    /// component at the nose, so with `λ` as the unknown `M` is singular there.
+    fn choose_unknown_at_nose(&mut self, lo: &State, hi: &State) -> Result<(), PowerFlowError> {
+        let share = |i: usize| (lo.t[i] + hi.t[i]).abs();
+        let best = (0..self.dim()).fold(0, |m, i| if share(i) > share(m) { i } else { m });
+        if self.system.k != best {
+            self.system = BorderedSystem::new(self.ac, &self.b_rows, best)?;
+        }
+        Ok(())
+    }
+
     /// Factors `M(y)` and solves for `q`.
     fn factor(&self, y: &[f64], context: &str) -> Result<Factored, PowerFlowError> {
         let dim = self.dim();
@@ -434,7 +447,8 @@ impl<'a> Continuation<'a> {
 
     /// Corrected point at arc length `sigma` from `from` along its tangent,
     /// with its tangent, the predictor error and the Newton iterations.
-    /// `None` if the corrector does not converge.
+    /// `None` if the corrector does not converge or the point has no tangent in
+    /// the current continuation unknown.
     fn step(
         &self,
         from: &State,
@@ -490,7 +504,9 @@ impl<'a> Continuation<'a> {
                 return Ok(None);
             }
         }
-        let t = self.tangent(&y, &from.t)?;
+        let Ok(t) = self.tangent(&y, &from.t) else {
+            return Ok(None);
+        };
         let error = y
             .iter()
             .zip(&pred)
@@ -605,6 +621,7 @@ pub fn solve_cpf(net: &Network, options: &CpfOptions) -> Result<CpfSolution, Pow
         corrector_iterations += its;
         if next.t[dim] < 0.0 {
             // The nose lies on this step: find the zero of dλ/ds.
+            cont.choose_unknown_at_nose(&here, &next)?;
             let (nose, its) = refine_nose(&cont, &here, &next, sigma, options)?;
             corrector_iterations += its;
             break nose;

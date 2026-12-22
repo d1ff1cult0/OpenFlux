@@ -464,3 +464,27 @@ fn continuation_without_load_is_an_error() {
         Err(PowerFlowError::Continuation { .. })
     ));
 }
+
+/// Light loads take large steps, so that `λ` still dominates the tangent on the
+/// step that crosses the nose. With `λ` as the continuation unknown there, a
+/// zero pivot made some of these networks fail.
+#[test]
+fn cpf_finds_the_nose_of_every_two_bus_network() {
+    for r in [0.01, 0.02, 0.05, 0.1] {
+        for x in [0.05, 0.1, 0.2] {
+            for p in [0.1, 0.2, 0.5, 1.0] {
+                for q in [0.0, 0.05, 0.1, 0.2] {
+                    let sol = openflux_solver::solve_cpf(
+                        &two_bus(r, x, p, q),
+                        &openflux_solver::CpfOptions::default(),
+                    )
+                    .unwrap_or_else(|e| panic!("r = {r}, x = {x}, p = {p}, q = {q}: {e}"));
+                    // Where the two roots of the closed form for v² meet.
+                    let exact = 0.5 / (p * r + q * x + r.hypot(x) * p.hypot(q));
+                    let found = 1.0 + sol.lambda_max;
+                    assert!((found / exact - 1.0).abs() < 1e-8, "{found} vs {exact}");
+                }
+            }
+        }
+    }
+}
