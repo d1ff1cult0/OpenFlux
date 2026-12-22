@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand, ValueEnum};
 use openflux_core::{Network, validate};
 use openflux_io::screening::{self, OutageRow, OutageSet, Screening};
-use openflux_io::{api, continuation, json, load_network, results};
+use openflux_io::{api, continuation, import_network, json, results};
 use openflux_solver::{
     AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError, PowerFlowSolution,
 };
@@ -98,7 +98,7 @@ enum ScreenFormat {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Solve a power flow (.m MATPOWER case or .json OpenFlux network).
+    /// Solve a power flow (.m MATPOWER case, .raw PSS/E file or .json OpenFlux network).
     Solve {
         /// Case file.
         case: PathBuf,
@@ -216,10 +216,14 @@ fn write_out(output: Option<&Path>, text: &str) -> Result<(), String> {
 }
 
 fn load(path: &Path) -> Result<Network, ExitCode> {
-    load_network(path).map_err(|e| {
+    let import = import_network(path).map_err(|e| {
         eprintln!("error: {}: {e}", path.display());
         ExitCode::from(1)
-    })
+    })?;
+    for note in &import.notes {
+        eprintln!("note: {}: {note}", path.display());
+    }
+    Ok(import.network)
 }
 
 fn summary(net: &Network, sol: &PowerFlowSolution, doc: &serde_json::Value) -> String {

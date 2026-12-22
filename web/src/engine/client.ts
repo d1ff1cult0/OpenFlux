@@ -122,19 +122,29 @@ export async function solveContinuation(request: ContinuationRequest): Promise<{
   return call<ContinuationResult>({ op: "continuation", request });
 }
 
-async function importMatpower(text: string, name: string): Promise<NetworkDoc> {
-  const { result } = await call<{ ok: boolean; network?: NetworkDoc; error?: string }>({ op: "importMatpower", text, name });
-  if (!result.ok || !result.network) throw new Error(result.error ?? "import failed");
-  return result.network;
+/** File types of `readNetworkFile`, for the `accept` attribute of a file input. */
+export const NETWORK_FILES = ".m,.raw,.json";
+
+/** Text of a file in UTF-8, or in Latin-1 as many older MATPOWER and PSS/E files are. */
+async function readText(file: File): Promise<string> {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("latin1").decode(bytes);
+  }
 }
 
-/** Reads a network the user picked: a MATPOWER `.m` file or an `openflux.network` document. */
-export async function readNetworkFile(file: File): Promise<NetworkDoc> {
-  const text = await file.text();
-  if (file.name.endsWith(".m")) return importMatpower(text, file.name.replace(/\.m$/, ""));
-  const doc = JSON.parse(text) as NetworkDoc;
-  if (doc.format !== "openflux.network") throw new Error("expected an openflux.network JSON document or a MATPOWER .m file");
-  return doc;
+/**
+ * Reads a network the user picked: a MATPOWER `.m` case, a PSS/E `.raw` file or an
+ * `openflux.network` document. `notes` say what the file holds and the network does not;
+ * they can change the results, so show them.
+ */
+export async function readNetworkFile(file: File): Promise<{ network: NetworkDoc; notes: string[] }> {
+  const text = await readText(file);
+  const { result } = await call<{ ok: boolean; network?: NetworkDoc; notes?: string[]; error?: string }>({ op: "import", text, fileName: file.name });
+  if (!result.ok || !result.network) throw new Error(result.error ?? "import failed");
+  return { network: result.network, notes: result.notes ?? [] };
 }
 
 export async function engineVersion(): Promise<string> {

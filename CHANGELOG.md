@@ -13,6 +13,11 @@ Content of the first release, 0.1.0.
 
 ### Added
 
+- PSS/E RAW import, versions 32 to 35: `openflux convert grid.raw` and every other
+  command, `openflux.load` and `Network.from_psse` in Python, and Import in the
+  web app. Three-winding transformers become a star, two-terminal DC lines fixed
+  loads. Whatever is approximated or left out is listed as a note
+  (spec/formats.md, "PSS/E RAW import"). Names in Latin-1 are read in both formats.
 - Continuation power flow: maximum loading, critical bus and PV curve when
   loads, or loads and generation, grow together (spec/power-flow.md section
   6b). `openflux_solver::solve_cpf`, `openflux cpf` (JSON, CSV or summary),

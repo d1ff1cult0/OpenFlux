@@ -4,11 +4,13 @@ import json
 import math
 import pickle
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import numpy as np
 import openflux
 import pytest
 
+RAW_FILES = Path(__file__).parents[2] / "openflux-io/tests/data/powermodels"
 DOCUMENT = {
     "format": "openflux.network",
     "version": 0,
@@ -118,3 +120,18 @@ def test_solves_run_in_threads(net):
     expected = openflux.solve(net).document
     with ThreadPoolExecutor(4) as pool:
         assert all(r.document == expected for r in pool.map(openflux.solve, [net] * 64))
+
+
+def test_a_psse_file_says_what_it_leaves_out():
+    path = RAW_FILES / "three_winding_mag_test.raw"
+    with pytest.warns(UserWarning, match="magnetizing admittances"):
+        net = openflux.load(path)
+    assert net.name == "three_winding_mag_test" and len(net.notes) == 2
+    assert openflux.solve(net).buses["vm_pu"][0] == pytest.approx(1.0965, abs=5e-4)
+    with pytest.warns(UserWarning):
+        same = openflux.Network.from_psse(path.read_text(), net.name)
+    assert same.to_dict() == net.to_dict()
+    # The notes belong to the import, not to the document.
+    assert openflux.Network.from_dict(net.to_dict()).notes == []
+    with pytest.raises(ValueError, match="version 30"):
+        openflux.Network.from_psse("0,100,30\n\n\n1,'A',400,3\n0\n")

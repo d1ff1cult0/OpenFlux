@@ -21,7 +21,8 @@ see the consequences.
   processors: all 2,896 single outages of a 2,383-bus network in under 3 seconds,
   all 17,205 double outages of the IEEE 118-bus network in under 1, on a 6-core
   desktop from 2017;
-- MATPOWER case import and a native JSON format (`openflux-io`);
+- import of MATPOWER cases and PSS/E RAW files (versions 32 to 35), and a native
+  JSON format (`openflux-io`);
 - command-line interface `openflux`, HTTP server `openflux-server`, a Python
   package ([`crates/openflux-python`](crates/openflux-python/)) with results as
   NumPy arrays ([tour](examples/python-tour.ipynb)), and a WebAssembly build that
@@ -38,7 +39,7 @@ in three pillars (Learn, Explore, Engineer) plus Trust:
 | Learn | Courses with typeset maths, worked examples, self-tests, progress and bookmarks; interactive figures compute from the same equations as the text or run the engine. First open course: *Power flow fundamentals* (CC BY 4.0, in [`content/learn`](content/learn/)) |
 | Energy overview | Generation mix, prices and cross-border flows from openly licensed sources |
 | Market explorer | Day-ahead prices for bidding zones whose data may be redistributed |
-| Grid workbench | Load a case or import your own (MATPOWER `.m` or `openflux.network` JSON), edit it, solve it in the browser (engine compiled to WebAssembly, running in a Web Worker); networks built in a lesson open here with a link back |
+| Grid workbench | Load a case or import your own (MATPOWER `.m`, PSS/E `.raw` or `openflux.network` JSON), edit it, solve it in the browser (engine compiled to WebAssembly, running in a Web Worker); networks built in a lesson open here with a link back |
 | Simulation lab | N-1 and N-2 outage screening, load-scaling sweeps and maximum loading (PV curves), on library or imported networks; an experiment is a link that others can open and run, and results export as `openflux.experiment/v0` JSON |
 | Forecasting lab | Transparent baseline forecasts (seasonal naive, profile mean, ridge regression) with rolling-origin backtests and empirical prediction intervals |
 | API | `/api/v1`: open energy data (day-ahead prices, generation, cross-border flows), the case library and the power-flow engine over HTTP; licence, attribution and changes in every response, restricted data never served; OpenAPI 3.1 at `/api/v1/openapi.json` |
@@ -94,7 +95,7 @@ cargo run --release -p openflux-cli -- screen validation/cases/pglib/pglib_opf_c
 # Check a case for structural and physical problems
 cargo run --release -p openflux-cli -- check validation/cases/openflux/of_5bus_edge.m
 
-# Convert a MATPOWER case to the native JSON network format
+# Convert a MATPOWER case or a PSS/E RAW file to the native JSON network format
 cargo run --release -p openflux-cli -- convert validation/cases/openflux/of_2bus.m -o of_2bus.json
 
 # Run the validation corpus and compare with the committed baseline
@@ -178,7 +179,7 @@ logs and backups.
 |---|---|
 | `crates/openflux-core` | Network model, units, ids, topology, validation (no numerics, no I/O) |
 | `crates/openflux-solver` | Ybus, AC Newton–Raphson, DC power flow, sparse LU wrapper |
-| `crates/openflux-io` | MATPOWER reader, `openflux.network` JSON, result documents, JSON request API |
+| `crates/openflux-io` | MATPOWER and PSS/E RAW readers, `openflux.network` JSON, result documents, JSON request API |
 | `crates/openflux-cli` | `openflux` binary |
 | `crates/openflux-server` | `openflux-server` HTTP API |
 | `crates/openflux-wasm` | WebAssembly binding of the JSON API |
@@ -238,7 +239,7 @@ The software is licensed under the [Apache License 2.0](LICENSE); see also
 [NOTICE](NOTICE).
 
 Data keeps its own licence. The PGLib-OPF cases in `validation/cases/pglib/`
-are CC BY 4.0. Data fetched at runtime (Energy-Charts, SMARD, ENTSO-E,
+and `validation/cases/difficult/` are CC BY 4.0. Data fetched at runtime (Energy-Charts, SMARD, ENTSO-E,
 Open-Meteo) is subject to its providers' terms; the web app withholds data that
 may not be redistributed unless it runs in private data mode. The registry of
 sources and licences is [`web/src/platform/registry.ts`](web/src/platform/registry.ts)

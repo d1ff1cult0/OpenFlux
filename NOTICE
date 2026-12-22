@@ -7,7 +7,12 @@ Third-party material distributed with this repository keeps its own licence:
 
 - validation/cases/pglib/: IEEE PES Power Grid Library (PGLib-OPF v23.07),
   Creative Commons Attribution 4.0 International (see
-  validation/cases/pglib/LICENSE.pglib-opf).
+  validation/cases/pglib/LICENSE.pglib-opf). The PGLib-OPF files in
+  validation/cases/difficult/ have the same licence; one of them is modified, as
+  its header says.
+- crates/openflux-io/tests/data/powermodels/: test files of PowerModels.jl,
+  Copyright (c) 2016, Los Alamos National Security, LLC (BSD licence, see
+  LICENSE.md in that directory).
 - web/public/geo/europe.json: derived from Natural Earth (public domain) via
   the world-atlas package (ISC licence).
 - Fonts: IBM Plex Sans and IBM Plex Mono (SIL Open Font License 1.1), bundled

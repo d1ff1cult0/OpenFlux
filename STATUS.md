@@ -8,7 +8,7 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 ## What works
 
 - **Engine.** AC Newton–Raphson (polar, own sparse LU with reused ordering and
-  pivots, faer for dense fill; batches of outages and scenarios) and DC power flow; MATPOWER import; `openflux.network` JSON;
+  pivots, faer for dense fill; batches of outages and scenarios) and DC power flow; import of MATPOWER cases and PSS/E RAW files; `openflux.network` JSON;
   result documents; reproducibility record in the JSON API and CLI JSON
   output; optional
   generator reactive-limit enforcement (PV-to-PQ switching, MATPOWER
@@ -72,6 +72,25 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
   PQ-to-PV back-switching, and not along the PV curve; no distributed slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+### 2026-12-22 PSS/E RAW import
+
+- `openflux-io` reads PSS/E RAW files, versions 32 to 35 (`psse.rs`). It is
+  connected to the CLI, Python (`load`, `Network.from_psse`, `Network.notes`),
+  WebAssembly (`importNetwork`, replaces `matpowerToNetwork`) and Import in the
+  Grid workbench and the Simulation lab.
+- Everything the network approximates or leaves out comes back as a note for the
+  user (spec/formats.md, "PSS/E RAW import").
+- Checked against PowerModels.jl: its RAW and MATPOWER files of two networks give
+  the same voltages, and three-winding transformers its published solutions
+  (`crates/openflux-io/tests/psse.rs`). Files that are not in the repository, for
+  lack of a clear licence, hold a solved state that the import reproduces: IEEE 14
+  and WSCC 9 within 6e-6 pu. The IEEE 300-bus file keeps its DC line within
+  0.11 MVAr. It splits magnetizing admittances over both ends of a transformer,
+  where the import puts them at winding 1, so its other voltages differ.
+- Not done: a writer, remote voltage regulation, tap control, VSC and
+  multi-terminal DC. Switching devices in version 34 are refused, because no
+  sample shows their layout.
 
 - **2026-12-22** `difficult-corpus` done: eight hard cases (four synthetic, four
   from PGLib-OPF, one of those rescaled) with a written reason, references from the pinned

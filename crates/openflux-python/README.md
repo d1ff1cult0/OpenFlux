@@ -8,7 +8,7 @@ the command line, the server and the browser, and returns the same documents.
 ```python
 import openflux
 
-net = openflux.load("case118.m")            # MATPOWER case, or openflux.network JSON
+net = openflux.load("case118.m")            # MATPOWER, PSS/E RAW or openflux.network JSON
 result = openflux.solve(net)                 # Newton-Raphson; "dc" for the linear model
 result.converged, result.iterations
 result.buses["vm_pu"]                        # NumPy arrays in network order
@@ -43,8 +43,8 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
 
 | Function | Returns |
 |---|---|
-| `load(path)` | `Network` from a `.m` or `.json` file |
-| `Network.from_dict`, `from_json`, `from_matpower` | `Network` from data in memory |
+| `load(path)` | `Network` from a MATPOWER `.m`, PSS/E `.raw` or `.json` file |
+| `Network.from_dict`, `from_json`, `from_matpower`, `from_psse` | `Network` from data in memory |
 | `convert(source, target=None)` | The `openflux.network` document, optionally written to a file |
 | `check(net)` | Validation findings (`openflux.check-report`) |
 | `solve(net, method="ac", tolerance_pu=1e-8, max_iterations=10, flat_start=False, enforce_q_limits=False)` | `PowerFlowResult` |
@@ -57,6 +57,8 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
   `result.status` says why. Reading values from it raises `NotConvergedError`,
   so a failure cannot be mistaken for a solution. Unreadable input raises
   `ValueError` or `FileNotFoundError`.
+- A PSS/E file can hold equipment that OpenFlux has no model for. `load` then
+  warns, and `net.notes` lists what was left out or approximated.
 - `result.document` is the engine's JSON document as a dictionary, with a
   reproducibility record. Fields and units: `spec/formats.md` in the
   repository; equations: `spec/power-flow.md`.

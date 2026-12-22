@@ -69,6 +69,53 @@ injected at 1 pu, positive = capacitive, default 0), `in_service` (default true)
 `openflux convert` writes this format from a MATPOWER case; MATPOWER bus
 demand becomes one load per bus, and bus `GS`/`BS` one shunt per bus.
 
+## PSS/E RAW import
+
+`crates/openflux-io/src/psse.rs` reads PSS/E power-flow raw data files (`.raw`),
+versions 32 to 35. It is available as `openflux convert grid.raw`, for every
+other command that takes a case file, as `openflux.load("grid.raw")` in Python
+and with Import in the web app. There is no writer.
+
+The import never drops equipment silently: it returns notes on everything that
+is approximated or left out. The CLI prints them on standard error, Python warns
+and keeps them in `Network.notes`, and the web app shows them with the result.
+
+With `S` the system base (`SBASE`), `Vb` the base voltage of the winding's bus,
+and `n = NOMV/Vb` (1 if `NOMV` is 0):
+
+| In the file | In the network |
+|---|---|
+| Load `PL`, `QL` | Load |
+| Load `YP`, `YQ` | Shunt `g = YP`, `b = YQ` (exact) |
+| Load `IP`, `IQ` | Added to the load, at the voltage in the file; note |
+| Fixed shunt | Shunt |
+| Switched shunt | Shunt at `BINIT`; note if it is not locked |
+| Generator | Generator that holds its own bus at `VS`; note if it regulates another bus |
+| Branch `GI`, `BI`, `GJ`, `BJ` | Shunts at its two buses; note |
+| Branch with `R = X = 0` | `x = 1e-5` pu; note |
+| Winding ratio `t` | `CW` 1: `WINDV`; 2: `WINDV/Vb`; 3: `WINDV n` |
+| Impedance between two windings | `CZ` 1: as given; 2: times `n1² S/SBASE1-2`; 3: `r = 1e-6 R/SBASE1-2`, `x = sqrt(X² - r²)`, then as 2 |
+| Two-winding transformer | One branch with `tap = t1/t2`, `shift = ANG1` and the impedance times `t2²` |
+| Three-winding transformer | An added star bus, numbered above the highest bus number, and three branches with `z1 = (z12 + z31 - z23)/2` and so on; note |
+| Magnetizing admittance | Shunt at the bus of winding 1. `CM` 1: as given; 2: from no-load loss and exciting current; note |
+| `COD`, `TAB` | Ratio and angle stay as in the file, impedance corrections are not applied; note |
+| Two-terminal DC line | Fixed loads at both ends (below); note |
+| Switching device (version 35) | Branch with its reactance, or `1e-5` pu if that is 0 |
+| VSC and multi-terminal DC, FACTS, GNE, induction machines, distributed generation of loads | Left out; note |
+
+A two-terminal DC line runs at its scheduled power or current. The inverter's DC
+voltage is `VSCHD - I RCOMP`, the rectifier's is higher by `I RDC`, and `I`
+follows from the schedule. The converters' reactive power is `P tan(phi)` with
+`cos(phi) = Vdc / (NB 3 sqrt(2)/pi EBAS TR/TAP |V|)`, at the AC voltage in the
+file.
+
+Older versions, change files (`IC = 1`) and version 34 files with switching
+devices are refused. PSS/E is a product of Siemens, which has no part in OpenFlux.
+
+The reader is tested against PowerModels.jl: RAW and MATPOWER files of the same
+networks give the same voltages (within 1e-6 pu), and three-winding
+transformers give PowerModels' published solutions.
+
 ## `openflux.powerflow-request` v0
 
 Defined in `crates/openflux-io/src/api.rs`. Accepted by `POST /v0/powerflow`

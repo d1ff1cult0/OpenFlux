@@ -7,8 +7,9 @@ import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
+import { ImportNotes } from "@/components/ImportNotes";
 import { HANDOFF_KEY } from "@/engine/handoff";
-import { download, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
+import { download, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 /* ───────────── layout ───────────── */
@@ -532,6 +533,7 @@ export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: 
   const [tab, setTab] = useState<InspectorTab>("inspect");
   const [solveInfo, setSolveInfo] = useState<{ ms: number; where: EngineLocation } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [importNotes, setImportNotes] = useState<string[]>([]);
   const [solvedFor, setSolvedFor] = useState<{ net: NetworkDoc; method: string } | null>(null);
   const [edits, setEdits] = useState(0);
   const [loadScale, setLoadScale] = useState(1);
@@ -553,6 +555,8 @@ export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: 
     setResult(null);
     setEdits(0);
     setLoadScale(1);
+    setImportNotes([]);
+    setError(null);
   }, []);
 
   useEffect(() => {
@@ -639,9 +643,10 @@ export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: 
 
   const onUpload = async (file: File) => {
     try {
-      const doc = await readNetworkFile(file);
+      const { network, notes } = await readNetworkFile(file);
       setCaseId(`upload:${file.name}`);
-      loadNetwork(doc);
+      loadNetwork(network);
+      setImportNotes(notes);
     } catch (e) {
       setError(`import ${file.name}: ${(e as Error).message}`);
     }
@@ -662,7 +667,7 @@ export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: 
       format: "openflux.experiment/v0",
       created_at: new Date().toISOString(),
       description: `Power flow on ${net.name ?? caseId} with ${edits} edit(s), load scale ${loadScale}`,
-      case: info ? { id: info.id, source: info.source, license: info.license } : { id: caseId },
+      case: info ? { id: info.id, source: info.source, license: info.license } : { id: caseId, import_notes: importNotes },
       request: { network: effective, method },
       result,
     });
@@ -702,10 +707,16 @@ export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: 
               </option>
             ))}
           </select>
-          <button onClick={() => fileInput.current?.click()} title="Import a MATPOWER .m case or an openflux.network JSON file. Files stay in your browser.">
+          <button onClick={() => fileInput.current?.click()} title="Import a MATPOWER .m case, a PSS/E .raw file or an openflux.network JSON file. Files stay in your browser.">
             Import…
           </button>
-          <input ref={fileInput} type="file" accept=".m,.json" hidden onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
+          <input ref={fileInput} type="file" accept={NETWORK_FILES} hidden aria-label="Import a network file"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void onUpload(f);
+              e.target.value = "";
+            }}
+          />
         </div>
         <div className="sep" />
         <div className="tool-group">
@@ -774,6 +785,7 @@ export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: 
               </div>
             )}
             {error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{error}</div>}
+            <ImportNotes notes={importNotes} />
             {result && result.status !== "converged" && result.error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{String(result.error.message)}</div>}
             {s && (
               <div className="readings" style={{ gap: "2px 18px" }}>

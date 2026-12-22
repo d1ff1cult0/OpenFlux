@@ -1,0 +1,2 @@
+# Third-party files stay byte for byte as published.
+crates/openflux-io/tests/data/powermodels/* -text

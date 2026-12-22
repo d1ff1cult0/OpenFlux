@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { Page } from "playwright/test";
 import { expect, readJson, ROOT, test } from "./fixtures";
 
@@ -78,4 +79,18 @@ test("a slow answer for the previous case does not replace the chosen one", asyn
   await expect(inspector(page).locator("strong").first()).toHaveText("of_2bus");
   await page.getByRole("tab", { name: "Buses" }).click();
   await expect(page.getByRole("tabpanel")).toContainText("2 of 2 rows");
+});
+
+test("imports a PSS/E file and says what it approximates", async ({ page }) => {
+  await page.goto("/engineer/grid");
+  await page.getByLabel("Import a network file").setInputFiles(path.join(ROOT, "crates/openflux-io/tests/data/powermodels/three_winding_mag_test.raw"));
+  await expect(page.locator("#case")).toHaveValue("upload:three_winding_mag_test.raw");
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+  await page.getByText("The file holds more than OpenFlux can represent (2 notes)").click();
+  await expect(page.getByText(/three-winding transformers become three branches/)).toBeVisible();
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await expect(voltage(page, 1001)).toHaveText("1.0965");
+  // A case from the library has no notes.
+  await page.selectOption("#case", "pglib_case14_ieee");
+  await expect(page.getByText("The file holds more than")).toHaveCount(0);
 });

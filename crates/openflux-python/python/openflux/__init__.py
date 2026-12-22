@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import warnings
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
@@ -60,8 +61,11 @@ class Network:
 
     @classmethod
     def from_file(cls, path: str | os.PathLike[str]) -> Network:
-        """Read a ``.m`` (MATPOWER) or ``.json`` (openflux.network) file."""
-        return cls(NativeNetwork.from_file(os.fspath(path)))
+        """Read a ``.m`` (MATPOWER), ``.raw`` (PSS/E) or ``.json`` (openflux.network) file.
+
+        Warns if the file holds something the network cannot represent; see ``notes``.
+        """
+        return cls(NativeNetwork.from_file(os.fspath(path)))._with_warnings()
 
     @classmethod
     def from_json(cls, text: str) -> Network:
@@ -77,6 +81,24 @@ class Network:
     def from_matpower(cls, text: str, name: str = "") -> Network:
         """Parse the text of a MATPOWER case; ``name`` is used if it has none."""
         return cls(NativeNetwork.from_matpower(text, name))
+
+    @classmethod
+    def from_psse(cls, text: str, name: str = "") -> Network:
+        """Parse the text of a PSS/E RAW file (versions 32 to 35). Warns like ``from_file``."""
+        return cls(NativeNetwork.from_psse(text, name))._with_warnings()
+
+    def _with_warnings(self) -> Network:
+        for note in self.notes:
+            warnings.warn(f"{self.name}: {note}", stacklevel=3)
+        return self
+
+    @property
+    def notes(self) -> list[str]:
+        """What the file held and this network leaves out or approximates.
+
+        The notes belong to the import: they are not part of the document.
+        """
+        return self._native.notes
 
     @property
     def name(self) -> str:
@@ -340,7 +362,10 @@ _OUTPUTS = (
 
 
 def load(path: str | os.PathLike[str]) -> Network:
-    """Read a ``.m`` (MATPOWER) or ``.json`` (openflux.network) file."""
+    """Read a ``.m`` (MATPOWER), ``.raw`` (PSS/E) or ``.json`` (openflux.network) file.
+
+    Warns if the file holds something the network cannot represent; see ``Network.notes``.
+    """
     return Network.from_file(path)
 
 

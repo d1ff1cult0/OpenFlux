@@ -5,18 +5,22 @@
 //! here.
 //!
 //! * [`matpower`]: MATPOWER case files (`.m`, case format version 2).
+//! * [`psse`]: PSS/E power-flow raw data files (`.raw`, versions 32 to 35).
 //! * [`json`]: the native OpenFlux network format (`openflux.network`, JSON).
 //! * [`results`]: machine-readable power-flow results (`openflux.powerflow-result`).
 //! * [`continuation`]: continuation power-flow requests and results
 //!   (`openflux.continuation-result`).
 //! * [`screening`]: N-1 and N-2 outage screening (`openflux.screening-result`).
 //!
-//! [`load_network`] picks the reader from the file extension.
+//! [`import_network`] and [`import_text`] pick the reader from the file extension
+//! and report what a network could not represent; [`load_network`] returns the
+//! network alone.
 
 pub mod api;
 pub mod continuation;
 pub mod json;
 pub mod matpower;
+pub mod psse;
 pub mod results;
 pub mod screening;
 
@@ -54,23 +58,56 @@ pub enum IoError {
     Unsupported(String),
 }
 
-/// Reads a network from a file: `.m` as MATPOWER, `.json` as the native format.
-pub fn load_network(path: &Path) -> Result<openflux_core::Network, IoError> {
-    let text = std::fs::read_to_string(path).map_err(|source| IoError::File {
-        path: path.display().to_string(),
-        source,
-    })?;
-    let fallback_name = path
+/// A network read from another format.
+#[derive(Debug, Clone)]
+pub struct Import {
+    /// The network.
+    pub network: openflux_core::Network,
+    /// What the file holds and the network does not, or only approximately, in
+    /// sentences for the user. Show them: they can change the results.
+    pub notes: Vec<String>,
+}
+
+/// Reads a network from the text of a file. The extension of `file_name` picks
+/// the format: `.m` for MATPOWER, `.raw` for PSS/E, `.json` for the native one.
+pub fn import_text(text: &str, file_name: &str) -> Result<Import, IoError> {
+    let path = Path::new(file_name);
+    let stem = path
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
-    match path.extension().and_then(|e| e.to_str()) {
-        Some("m") => matpower::parse(&text)?.to_network(&fallback_name),
-        Some("json") => json::from_json_str(&text),
+    let extension = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase());
+    let exact = |network| Import {
+        network,
+        notes: Vec::new(),
+    };
+    match extension.as_deref() {
+        Some("m") => matpower::parse(text)?.to_network(&stem).map(exact),
+        Some("raw") => psse::parse(text)?.to_import(&stem),
+        Some("json") => json::from_json_str(text).map(exact),
         other => Err(IoError::Unsupported(format!(
-            "cannot infer the format of {} from extension {:?} (expected .m or .json)",
-            path.display(),
+            "cannot infer the format of {file_name} from extension {:?} (expected .m, .raw or .json)",
             other.unwrap_or("")
         ))),
     }
+}
+
+/// Reads a network from a file; see [`import_text`].
+pub fn import_network(path: &Path) -> Result<Import, IoError> {
+    let bytes = std::fs::read(path).map_err(|source| IoError::File {
+        path: path.display().to_string(),
+        source,
+    })?;
+    // Names in PSS/E and MATPOWER files are often in Latin-1, where every byte
+    // is the character of the same number.
+    let text = String::from_utf8(bytes)
+        .unwrap_or_else(|e| e.into_bytes().iter().map(|&b| char::from(b)).collect());
+    import_text(&text, &path.to_string_lossy())
+}
+
+/// Reads a network from a file and drops the notes of [`import_network`].
+pub fn load_network(path: &Path) -> Result<openflux_core::Network, IoError> {
+    Ok(import_network(path)?.network)
 }

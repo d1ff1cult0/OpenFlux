@@ -15,7 +15,9 @@ use pyo3::types::{PyByteArray, PyDict};
 
 use openflux_core::{BranchId, Network};
 use openflux_io::screening::{OutageSet, run_screening};
-use openflux_io::{IoError, api, continuation, json, load_network, matpower, results};
+use openflux_io::{
+    Import, IoError, api, continuation, import_network, json, matpower, psse, results,
+};
 use openflux_solver::batch::{Scenarios, solve_outages, solve_scenarios};
 use openflux_solver::{
     AcOptions, CpfOptions, Initialization, Method, PowerFlowError, PowerFlowSolution,
@@ -180,22 +182,40 @@ type BatchTables<'py> = (Vec<&'static str>, Vec<usize>, Bound<'py, PyDict>);
 #[pyclass(frozen, module = "openflux._openflux")]
 struct NativeNetwork {
     net: Network,
+    /// What the file it was read from holds and `net` does not.
+    #[pyo3(get)]
+    notes: Vec<String>,
+}
+
+impl From<Network> for NativeNetwork {
+    fn from(net: Network) -> Self {
+        let notes = Vec::new();
+        Self { net, notes }
+    }
+}
+
+impl From<Import> for NativeNetwork {
+    fn from(import: Import) -> Self {
+        Self {
+            net: import.network,
+            notes: import.notes,
+        }
+    }
 }
 
 #[pymethods]
 impl NativeNetwork {
-    /// Reads a `.m` (MATPOWER) or `.json` (`openflux.network`) file.
+    /// Reads a `.m` (MATPOWER), `.raw` (PSS/E) or `.json` (`openflux.network`) file.
     #[staticmethod]
     fn from_file(py: Python<'_>, path: PathBuf) -> PyResult<Self> {
-        let net = py.detach(|| load_network(&path)).map_err(to_py)?;
-        Ok(Self { net })
+        let import = py.detach(|| import_network(&path)).map_err(to_py)?;
+        Ok(import.into())
     }
 
     /// Parses an `openflux.network` document.
     #[staticmethod]
     fn from_json(text: &str) -> PyResult<Self> {
-        let net = json::from_json_str(text).map_err(to_py)?;
-        Ok(Self { net })
+        Ok(json::from_json_str(text).map_err(to_py)?.into())
     }
 
     /// Parses the text of a MATPOWER case.
@@ -204,7 +224,16 @@ impl NativeNetwork {
         let net = matpower::parse(text)
             .and_then(|case| case.to_network(name))
             .map_err(to_py)?;
-        Ok(Self { net })
+        Ok(net.into())
+    }
+
+    /// Parses the text of a PSS/E RAW file.
+    #[staticmethod]
+    fn from_psse(text: &str, name: &str) -> PyResult<Self> {
+        let import = psse::parse(text)
+            .and_then(|case| case.to_import(name))
+            .map_err(to_py)?;
+        Ok(import.into())
     }
 
     #[getter]

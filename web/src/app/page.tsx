@@ -48,7 +48,7 @@ const EXPERIMENTS = [
   {
     href: "/engineer/lab",
     title: "Bring your own network",
-    text: "Import a MATPOWER case and screen its outages. The file stays in your browser.",
+    text: "Import a MATPOWER or PSS/E case and screen its outages. The file stays in your browser.",
   },
 ];
 
@@ -269,7 +269,7 @@ export default function Home() {
             </div>
             <div>
               <dt>openflux-io</dt>
-              <dd>MATPOWER import, the openflux.network JSON format and result documents</dd>
+              <dd>MATPOWER and PSS/E import, the openflux.network JSON format and result documents</dd>
             </div>
             <div>
               <dt>openflux-cli, -server, -wasm</dt>

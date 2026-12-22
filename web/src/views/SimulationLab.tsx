@@ -5,8 +5,9 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, Placeholder } from "@/components/Figure";
+import { ImportNotes } from "@/components/ImportNotes";
 import { PageHead } from "@/components/Shell";
-import { download, engineVersion, readNetworkFile, screenOutages, solve, solveContinuation } from "@/engine/client";
+import { download, engineVersion, NETWORK_FILES, readNetworkFile, screenOutages, solve, solveContinuation } from "@/engine/client";
 import { EXPERIMENTS, labQuery, type Experiment, type LabSettings } from "@/engine/lab";
 import { bySeverity, outageCount, outageList, summarize } from "@/engine/screening";
 import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility } from "@/engine/types";
@@ -47,6 +48,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   const [direction, setDirection] = useState<LoadingDirection>(initial.direction ?? "load_and_generation");
   const [curve, setCurve] = useState<ContinuationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [importNotes, setImportNotes] = useState<string[]>([]);
   const [runMeta, setRunMeta] = useState<{ started: string; ms: number; engine: string } | null>(null);
   const [linkNote, setLinkNote] = useState<string | null>(null);
   const cancel = useRef<AbortController | null>(null);
@@ -59,6 +61,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   const chooseCase = (id: string, doc: NetworkDoc | null = null) => {
     if (id === caseId && !doc) return;
     setError(null);
+    setImportNotes([]);
     setLinkNote(null);
     setCaseId(id);
     setNet(doc);
@@ -83,7 +86,9 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
 
   const onUpload = async (file: File) => {
     try {
-      chooseCase(`upload:${file.name}`, await readNetworkFile(file));
+      const { network, notes } = await readNetworkFile(file);
+      chooseCase(`upload:${file.name}`, network);
+      setImportNotes(notes);
     } catch (e) {
       setError(`import ${file.name}: ${(e as Error).message}`);
     }
@@ -194,13 +199,13 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
     const reproducibility = (kind === "maximum-loading" ? curve : (screened ?? base))?.reproducibility;
     // The record of a part names the outages of that part; the experiment lists all of them.
     const options = { ...reproducibility?.options, outages: undefined };
-    const name = uploaded ? caseId.slice("upload:".length).replace(/\.(m|json)$/, "") : caseId;
+    const name = uploaded ? caseId.slice("upload:".length).replace(/\.(m|raw|json)$/i, "") : caseId;
     download(`openflux-${kind}-${name}.json`, {
       format: "openflux.experiment/v0",
       experiment: EXPERIMENTS[kind].id,
       created_at: runMeta?.started,
       engine: { name: "openflux", version: runMeta?.engine, runtime: "wasm32 (browser)" },
-      case: info ? { id: info.id, name: info.name, source: info.source, license: info.license } : { id: caseId },
+      case: info ? { id: info.id, name: info.name, source: info.source, license: info.license } : { id: caseId, import_notes: importNotes },
       network_hash: reproducibility?.network_hash,
       parameters:
         kind === "maximum-loading"
@@ -264,11 +269,11 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
               </option>
             ))}
           </select>
-          <button onClick={() => fileInput.current?.click()} disabled={running} title="MATPOWER .m or openflux.network .json; the file stays in your browser">Import…</button>
+          <button onClick={() => fileInput.current?.click()} disabled={running} title="MATPOWER .m, PSS/E .raw or openflux.network .json; the file stays in your browser">Import…</button>
           <input
             ref={fileInput}
             type="file"
-            accept=".m,.json"
+            accept={NETWORK_FILES}
             hidden
             aria-label="Import a network file"
             onChange={(e) => {
@@ -331,6 +336,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
       </div>
       <div className="content">
         {error && <div className="notice bad" role="alert">{error}</div>}
+        <ImportNotes notes={importNotes} />
         <span className="sr-only" role="status">
           {running ? "Running experiment" : progress && runMeta ? `Experiment finished: ${progress.done} of ${progress.total} runs completed.` : ""}
         </span>

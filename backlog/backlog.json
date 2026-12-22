@@ -409,6 +409,20 @@
       "notes": "2026-12-22: tier 'difficult' with eight cases, see validation/README.md. 36/36 scored checks pass; core score unchanged."
     },
     {
+      "id": "psse-import",
+      "title": "PSS/E RAW import (versions 32 to 35)",
+      "area": "engine",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "same solution as an independent description of the same network",
+        "everything approximated or left out is reported to the user",
+        "available in the CLI, Python and the browser"
+      ],
+      "notes": "2026-12-22: crates/openflux-io/src/psse.rs, tested with PowerModels.jl's RAW/MATPOWER pairs. Not done: a writer, remote voltage regulation, tap control, VSC and multi-terminal DC."
+    },
+    {
       "id": "ordering-improvements",
       "title": "Fill-reducing ordering improvements for the Jacobian LU",
       "area": "performance",

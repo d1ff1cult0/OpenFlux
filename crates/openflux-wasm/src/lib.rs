@@ -38,21 +38,20 @@ pub fn screen_outages_json(request: &str) -> String {
     openflux_io::screening::handle_screening_json(request, 1)
 }
 
-/// Converts a MATPOWER case file (text) into an `openflux.network` JSON
-/// document. Returns `{"ok":true,"network":{...}}` or
+/// Converts the text of a network file into an `openflux.network` JSON
+/// document. The extension of `file_name` picks the format: `.m` (MATPOWER),
+/// `.raw` (PSS/E) or `.json`. Returns `{"ok":true,"network":{...},"notes":[...]}`,
+/// where the notes say what the network could not represent, or
 /// `{"ok":false,"error":"..."}`; never panics on bad input. This lets the
-/// browser import user networks with the same parser the CLI uses.
-pub fn matpower_to_network_json(text: &str, fallback_name: &str) -> String {
-    let result = openflux_io::matpower::parse(text).and_then(|case| case.to_network(fallback_name));
-    match result {
-        Ok(net) => format!(
-            "{{\"ok\":true,\"network\":{}}}",
-            openflux_io::json::to_json_string(&net)
+/// browser import user networks with the same parsers the CLI uses.
+pub fn import_network_json(text: &str, file_name: &str) -> String {
+    match openflux_io::import_text(text, file_name) {
+        Ok(import) => format!(
+            "{{\"ok\":true,\"network\":{},\"notes\":{}}}",
+            openflux_io::json::to_json_string(&import.network),
+            serde_json::json!(import.notes)
         ),
-        Err(e) => {
-            let msg = serde_json::to_string(&e.to_string()).unwrap_or_else(|_| "\"error\"".into());
-            format!("{{\"ok\":false,\"error\":{msg}}}")
-        }
+        Err(e) => serde_json::json!({ "ok": false, "error": e.to_string() }).to_string(),
     }
 }
 
@@ -83,10 +82,10 @@ mod bindings {
         super::screen_outages_json(request)
     }
 
-    /// JavaScript: `matpowerToNetwork(text: string, name: string): string`.
-    #[wasm_bindgen(js_name = matpowerToNetwork)]
-    pub fn matpower_to_network(text: &str, name: &str) -> String {
-        super::matpower_to_network_json(text, name)
+    /// JavaScript: `importNetwork(text: string, fileName: string): string`.
+    #[wasm_bindgen(js_name = importNetwork)]
+    pub fn import_network(text: &str, file_name: &str) -> String {
+        super::import_network_json(text, file_name)
     }
 
     /// JavaScript: `engineVersion(): string`.
@@ -109,18 +108,23 @@ mod tests {
     }
 
     #[test]
-    fn matpower_import_round_trips() {
+    fn network_files_are_imported_by_extension() {
         let text = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../validation/cases/openflux/of_2bus.m"
         ))
         .unwrap();
         let out: serde_json::Value =
-            serde_json::from_str(&super::matpower_to_network_json(&text, "x")).unwrap();
+            serde_json::from_str(&super::import_network_json(&text, "of_2bus.m")).unwrap();
         assert_eq!(out["ok"], true);
         assert_eq!(out["network"]["buses"].as_array().unwrap().len(), 2);
         let bad: serde_json::Value =
-            serde_json::from_str(&super::matpower_to_network_json("mpc = [", "x")).unwrap();
+            serde_json::from_str(&super::import_network_json("mpc = [", "x.m")).unwrap();
         assert_eq!(bad["ok"], false);
+        let raw = "0,100,33\n\n\n1,'A',400,3\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n'S',1,0,1\n0\n";
+        let raw: serde_json::Value =
+            serde_json::from_str(&super::import_network_json(raw, "Grid.RAW")).unwrap();
+        assert_eq!(raw["network"]["name"], "Grid");
+        assert_eq!(raw["notes"].as_array().unwrap().len(), 1, "{raw}");
     }
 }
