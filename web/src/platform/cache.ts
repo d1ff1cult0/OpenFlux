@@ -14,8 +14,14 @@
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
+import { envString } from "./env";
 
-const CACHE_DIR = process.env.OPENFLUX_CACHE_DIR || path.join(process.cwd(), "data", "cache");
+/** Directory of the response cache (OPENFLUX_CACHE_DIR). */
+export function cacheDir(): string {
+  return envString("OPENFLUX_CACHE_DIR", path.join(process.cwd(), "data", "cache"));
+}
+
+const CACHE_DIR = cacheDir();
 
 let db: DatabaseSync | null = null;
 

@@ -1,7 +1,8 @@
+import { engineUrl } from "@/platform/env";
 import { API_VERSION, ApiError, apiHandle, apiJson, engineLimiter, preflight } from "@/platform/publicApi";
 import { RateLimiter } from "@/platform/ratelimit";
 
-const ENGINE = process.env.OPENFLUX_ENGINE_URL || "http://127.0.0.1:8650";
+const ENGINE = engineUrl();
 const MAX_BODY = 2 * 1024 * 1024;
 /** All clients together: the engine is one shared process. */
 const shared = new RateLimiter({ capacity: 20, perMinute: 60 });

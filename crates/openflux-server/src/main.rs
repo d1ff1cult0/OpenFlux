@@ -12,7 +12,7 @@
 //!
 //! Configuration (environment): `OPENFLUX_BIND` (default `127.0.0.1:8650`),
 //! `OPENFLUX_ROOT` (repository root holding `validation/` and `benchmarks/`,
-//! default `.`). Requests are handled by a fixed pool of worker threads; the
+//! default `.`); empty values count as unset. Requests are handled by a fixed pool of worker threads; the
 //! solver itself is single-threaded per request. Bodies above 32 MiB are
 //! rejected.
 
@@ -152,11 +152,21 @@ fn handle(root: &Path, mut req: Request) {
     }
 }
 
+/// A configuration value, or its default when unset or blank (as in a copied
+/// `.env` file).
+fn setting(value: Option<String>, default: &str) -> String {
+    match value.as_deref().map(str::trim) {
+        None | Some("") => default.to_string(),
+        Some(v) => v.to_string(),
+    }
+}
+
 fn main() {
-    let bind = std::env::var("OPENFLUX_BIND").unwrap_or_else(|_| "127.0.0.1:8650".into());
-    let root = Arc::new(PathBuf::from(
-        std::env::var("OPENFLUX_ROOT").unwrap_or_else(|_| ".".into()),
-    ));
+    let bind = setting(std::env::var("OPENFLUX_BIND").ok(), "127.0.0.1:8650");
+    let root = Arc::new(PathBuf::from(setting(
+        std::env::var("OPENFLUX_ROOT").ok(),
+        ".",
+    )));
     let server = match Server::http(&bind) {
         Ok(s) => Arc::new(s),
         Err(e) => {
@@ -184,5 +194,18 @@ fn main() {
         .collect();
     for h in handles {
         let _ = h.join();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::setting;
+
+    #[test]
+    fn blank_settings_count_as_unset() {
+        for unset in [None, Some(""), Some("  ")] {
+            assert_eq!(setting(unset.map(String::from), "x"), "x");
+        }
+        assert_eq!(setting(Some(" 0.0.0.0:80 ".into()), "x"), "0.0.0.0:80");
     }
 }

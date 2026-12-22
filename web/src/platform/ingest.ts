@@ -1,3 +1,4 @@
+import { envNumber } from "./env";
 import { MIX_COUNTRIES, OPEN_PRICE_ZONES } from "./catalog";
 import { crossBorderFlows, dayAheadPrice, publicPower } from "./sources/energyCharts";
 import { DAY, calendarMonths, monthLabel, startOfDayUtc, type Range } from "./time";
@@ -17,9 +18,13 @@ import type { Frame } from "./types";
  *    also picks up revisions of provisional data. Months already in the
  *    archive are skipped without any network request.
  */
-// Empty or invalid values fall back to the default; never loop faster than once a minute.
-const INTERVAL_MS = Math.max(60_000, Number(process.env.OPENFLUX_INGEST_INTERVAL_MS) || 15 * 60_000);
-const BACKFILL_MONTHS = Math.max(0, Math.min(120, Number(process.env.OPENFLUX_BACKFILL_MONTHS ?? "24") || 0));
+/** Refresh interval (OPENFLUX_INGEST_INTERVAL_MS): 15 minutes by default, never below one minute. */
+export const refreshIntervalMs = () => envNumber("OPENFLUX_INGEST_INTERVAL_MS", 15 * 60_000, 60_000);
+/** Months of history to archive (OPENFLUX_BACKFILL_MONTHS): 24 by default, 0 disables. */
+export const archiveMonths = () => envNumber("OPENFLUX_BACKFILL_MONTHS", 24, 0, 120);
+
+const INTERVAL_MS = refreshIntervalMs();
+const BACKFILL_MONTHS = archiveMonths();
 const BACKFILL_EVERY_MS = DAY;
 /** Extra pause after each month actually downloaded during backfill (politeness). */
 const BACKFILL_PAUSE_MS = 1_500;

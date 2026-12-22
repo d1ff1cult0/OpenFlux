@@ -10,6 +10,7 @@
  * and are labelled accordingly.
  */
 
+import { envString } from "../env";
 import { cachedFetch } from "../cache";
 import { alignToGrid, assess } from "../quality";
 import { type Range, HOUR, MINUTE } from "../time";
@@ -52,6 +53,11 @@ const VARIABLES: { key: string; label: string; unit: string }[] = [
  * History from the forecast endpoint reaches back about 73 days; older hours
  * come back empty and show up as gaps in the quality report.
  */
+/** Forecast endpoint (OPEN_METEO_BASE_URL); commercial deployments set their own. */
+export function forecastUrl(): string {
+  return envString("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast");
+}
+
 export async function hourlyWeather(loc: Location, range: Range): Promise<Frame> {
   const now = Date.now();
   const q = new URLSearchParams({
@@ -62,9 +68,8 @@ export async function hourlyWeather(loc: Location, range: Range): Promise<Frame>
     forecast_days: String(FORECAST_DAYS),
     timezone: "UTC",
   });
-  const base = process.env.OPEN_METEO_BASE_URL || "https://api.open-meteo.com/v1/forecast";
-  const key = process.env.OPEN_METEO_API_KEY;
-  const url = `${base}?${q}${key ? `&apikey=${encodeURIComponent(key)}` : ""}`;
+  const key = envString("OPEN_METEO_API_KEY", "");
+  const url = `${forecastUrl()}?${q}${key ? `&apikey=${encodeURIComponent(key)}` : ""}`;
   // Analyses and forecasts change with every model run: refresh after an hour. One key per
   // location, so the row is replaced in place and stays available as a fallback when the
   // service cannot be reached.
@@ -92,7 +97,7 @@ export async function hourlyWeather(loc: Location, range: Range): Promise<Frame>
       {
         source: "Open-Meteo",
         dataset: `Hourly weather, ${loc.name} (${loc.latitude}, ${loc.longitude})`,
-        endpoint: base,
+        endpoint: forecastUrl(),
         retrievedAt: new Date(res.fetchedAt).toISOString(),
         status: "forecast",
         note: "Model analyses and short-range forecasts, not station observations.",
