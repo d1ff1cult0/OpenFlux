@@ -44,6 +44,11 @@ class PypsaCase:
     branches: pd.MultiIndex
     notes: list[str]
 
+    def __repr__(self) -> str:
+        text = repr(self.network).replace("openflux.Network", "PypsaCase", 1)
+        count = len(self.notes)
+        return text if not count else f"{text[:-1]}; {count} {'note' if count == 1 else 'notes'}>"
+
 
 def pf(
     n: Any,

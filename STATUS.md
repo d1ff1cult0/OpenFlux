@@ -74,6 +74,8 @@ Last updated: 2026-12-22. Version: 0.6.1.
 
 ## Log
 
+- 2026-12-22: Results of the pandapower and PyPSA modules print a few lines instead of all their tables.
+
 - 2026-12-22: Version 0.6.1: the README's first Python example needed a file that a new user does not have. The three examples of
   the command are now in `openflux-io` (`examples::open`, copies in `crates/openflux-io/cases/`), so `openflux.load("example:ieee118")`
   works; `print(result)` shows the main values. Found by following the README in an empty environment.

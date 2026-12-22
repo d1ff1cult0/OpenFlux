@@ -212,3 +212,10 @@ def test_what_is_not_supported_says_so():
         empty = pypsa.Network()
         empty.add("Bus", "alone")
         from_pypsa(empty)
+
+
+def test_a_snapshot_prints_in_one_line():
+    n = build()
+    text = repr(from_pypsa(n, n.snapshots[0]))
+    assert text.startswith("<PypsaCase ") and text.endswith(" notes>")
+    assert "\n" not in text

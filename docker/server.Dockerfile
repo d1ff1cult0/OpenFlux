@@ -4,8 +4,6 @@ FROM rust:1.97-slim-trixie AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
-# The example cases built into the command.
-COPY validation/cases/pglib ./validation/cases/pglib
 RUN cargo build --release --locked -p openflux-server -p openflux-cli
 
 FROM debian:trixie-slim

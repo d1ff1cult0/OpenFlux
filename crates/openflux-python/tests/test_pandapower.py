@@ -123,6 +123,19 @@ def test_areas_without_supply_have_no_result(make):
     assert dead
 
 
+@pytest.mark.parametrize("name", ["case118", "mv_oberrhein", "example_multivoltage"])
+def test_printed_results_are_short_and_use_the_numbers_of_the_net(name):
+    net = getattr(nw, name)()
+    result = runpp(net)
+    lines = str(result).splitlines()
+    vm = result.res_bus.vm_pu
+    assert f"{vm.min():.3f} pu at bus {vm.idxmin()} to" in lines[3]
+    tables = [t for t in (result.res_line, result.res_trafo, result.res_trafo3w) if len(t)]
+    assert f"at most {max(t.loading_percent.max() for t in tables):.1f} %" in lines[4]
+    assert ("shunts" in lines[2]) == (name != "case118")
+    assert len(repr(result)) < 200 and len(repr(result.case)) < 200
+
+
 def test_screening_names_the_elements_of_the_net():
     net = nw.example_multivoltage()
     case = from_pandapower(net)

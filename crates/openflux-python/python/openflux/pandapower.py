@@ -37,6 +37,7 @@ from . import (
     NotConvergedError,
     PowerFlowResult,
     _columns,
+    _shunts,
     capacity_scenarios,
     connection_capacity,
     screen,
@@ -129,6 +130,11 @@ class PandapowerCase:
     generators: list[tuple[str, int]] = field(repr=False)
     _net: Any = field(repr=False)
     _model: dict[str, Any] = field(repr=False)
+
+    def __repr__(self) -> str:
+        text = repr(self.network).replace("openflux.Network", "PandapowerCase", 1)
+        count = len(self.notes)
+        return text if not count else f"{text[:-1]}; {count} {'note' if count == 1 else 'notes'}>"
 
     @cached_property
     def _document(self) -> dict[str, Any]:
@@ -394,6 +400,30 @@ class PandapowerResult:
     res_gen: pd.DataFrame
     result: PowerFlowResult
     case: PandapowerCase
+
+    def __repr__(self) -> str:
+        names = ("res_bus", "res_line", "res_trafo", "res_trafo3w", "res_ext_grid", "res_gen")
+        tables = ", ".join(f"{name} ({len(getattr(self, name))})" for name in names if len(getattr(self, name)))
+        return f"<PandapowerResult: {self.result.status} in {self.result.iterations} iterations; {tables}>"
+
+    def __str__(self) -> str:
+        """The main results in a few lines, with the numbers of the net's own elements."""
+        s, vm = self.result.summary, self.res_bus["vm_pu"]
+        lines = [
+            f"{self.case.network.name or 'net'}: {len(vm)} buses, AC power flow, {self.result.iterations} iterations",
+            f"load        {s['load_mw']:.4g} MW",
+            f"generation  {s['generation_mw']:.4g} MW, losses {s['branch_losses_mw']:.4g} MW{_shunts(s, '.4g')}",
+            f"voltage     {vm.min():.3f} pu at bus {vm.idxmin()} to {vm.max():.3f} pu at bus {vm.idxmax()}",
+        ]
+        worst = [
+            (table["loading_percent"].max(), name, table["loading_percent"].idxmax())
+            for name, table in (("line", self.res_line), ("trafo", self.res_trafo), ("trafo3w", self.res_trafo3w))
+            if len(table) and table["loading_percent"].notna().any()
+        ]
+        if worst:
+            loading, name, index = max(worst)
+            lines.append(f"loading     at most {loading:.1f} %, {name} {index}")
+        return "\n".join(lines)
 
 
 def runpp(net: Any, *, ignore_unsupported: bool = False, **options: Any) -> PandapowerResult:

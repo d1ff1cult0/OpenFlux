@@ -214,6 +214,12 @@ class _Result:
         return self._tables[key]
 
 
+def _shunts(summary: Mapping[str, Any], digits: str = ".1f") -> str:
+    """The part of the generation that is neither load nor branch losses, if there is any."""
+    rest = summary["generation_mw"] - summary["load_mw"] - summary["branch_losses_mw"]
+    return f", shunts {rest:{digits}} MW" if abs(rest) > 1e-5 * abs(summary["generation_mw"]) else ""
+
+
 class PowerFlowResult(_Result):
     """An openflux.powerflow-result document with its element tables as arrays.
 
@@ -262,7 +268,7 @@ class PowerFlowResult(_Result):
         lines = [
             f"{case}: {s['buses']} buses, {s['branches']} branches, {solved}",
             f"load        {s['load_mw']:.1f} MW",
-            f"generation  {s['generation_mw']:.1f} MW" + ("" if dc else f", losses {s['branch_losses_mw']:.1f} MW"),
+            f"generation  {s['generation_mw']:.1f} MW" + ("" if dc else f", losses {s['branch_losses_mw']:.1f} MW{_shunts(s)}"),
         ]
         if not dc:
             ends = []

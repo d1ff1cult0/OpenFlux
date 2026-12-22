@@ -9,6 +9,12 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Results of `openflux.pandapower.runpp` print their main values with the numbers of the net's own buses and lines. In a
+  notebook they, and networks from pandapower and PyPSA, show one line instead of all their tables.
+- A printed power-flow result names the power of shunts, where there is any.
+
 ## [0.6.1] - 2026-12-22
 
 The solvers and their results are those of 0.6.0.
