@@ -76,7 +76,7 @@ fn a_session_with_a_handshake() {
     assert!(answers[0]["result"]["capabilities"]["tools"].is_object());
     assert_eq!(answers[1], json!({"jsonrpc": "2.0", "id": 2, "result": {}}));
     let tools = answers[2]["result"]["tools"].as_array().expect("tools");
-    assert_eq!(tools.len(), 5);
+    assert_eq!(tools.len(), 6);
     for tool in tools {
         assert_eq!(tool["inputSchema"]["type"], "object");
         assert_eq!(tool["annotations"]["readOnlyHint"], true);
@@ -199,6 +199,12 @@ fn every_study_answers() {
         json!({"case": case, "pairs": true, "top": 3}),
     );
     assert!(text.contains("outages         190:"), "{text}");
+    let text = ok(
+        "connection_capacity",
+        json!({"case": case, "direction": "load", "n_1": true, "buses": [14, 3]}),
+    );
+    assert!(text.contains("buses           2: 2 with a limit"), "{text}");
+    assert!(text.contains("voltage at 14 (0.9"), "{text}");
     let text = ok("maximum_loading", json!({"case": case, "load_only": true}));
     assert!(text.contains("critical bus"), "{text}");
     let text = ok(

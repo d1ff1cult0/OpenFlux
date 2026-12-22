@@ -59,7 +59,7 @@ export function explain(net: NetworkDoc, result: CapacityResult, row: CapacityRo
     limit.kind === "loading"
       ? `overloads ${names[limit.branch - 1]}`
       : limit.kind === "voltage"
-        ? `takes the voltage at bus ${limit.bus} out of its range (${limit.vm_pu.toFixed(3)} pu)`
+        ? `brings the voltage at bus ${limit.bus} to ${limit.vm_pu.toFixed(3)} pu, outside its range`
         : limit.kind === "generation"
           ? "takes the generators beyond their limits"
           : "leaves the power flow without a solution";

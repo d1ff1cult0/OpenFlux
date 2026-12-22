@@ -13,7 +13,7 @@ use openflux_core::{Network, missing_ratings, validate};
 use openflux_io::json::LoadDoc;
 use openflux_io::screening::{self, LostGeneration, OutageSet, Rules};
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, run_series};
-use openflux_io::{api, balance, continuation, json as network_json};
+use openflux_io::{api, balance, capacity, continuation, json as network_json};
 use openflux_solver::{AcOptions, CpfDirection, CpfOptions, Method};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -30,6 +30,8 @@ const CAPABILITIES_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
 
 /// More pairs than this take minutes, in which no other request is answered.
 const MAX_PAIRS: usize = 500_000;
+/// More than this (power flows times buses) takes minutes too.
+const MAX_CAPACITY_WORK: u64 = 100_000_000;
 
 const INSTRUCTIONS: &str = "Power-flow studies on electricity networks, computed by the OpenFlux \
 engine. Start with describe_case. A case is the path of a MATPOWER (.m), PSS/E (.raw) or OpenFlux \
@@ -250,6 +252,28 @@ struct ScreenArgs {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CapacityArgs {
+    case: PathBuf,
+    #[serde(default)]
+    changes: Changes,
+    #[serde(default)]
+    direction: Option<String>,
+    #[serde(default)]
+    n_1: bool,
+    #[serde(default)]
+    buses: Option<Vec<u64>>,
+    #[serde(default)]
+    q_per_p: f64,
+    #[serde(default)]
+    max_mw: Option<f64>,
+    #[serde(default)]
+    balance: Option<String>,
+    #[serde(default = "ten")]
+    top: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LoadingArgs {
     case: PathBuf,
     #[serde(default)]
@@ -403,6 +427,21 @@ fn tools() -> Value {
             }),
         ),
         tool(
+            "connection_capacity",
+            "Find the connection capacity",
+            "How much generation or load can be connected at every bus, one bus at a time, before it overloads a branch or takes a voltage out of its range that the network keeps without it, and what sets that limit. Least room first. Capacities of different buses cannot be added.",
+            json!({
+                "case": case, "changes": changes,
+                "direction": {"enum": ["generation", "load"], "default": "generation"},
+                "n_1": {"type": "boolean", "default": false, "description": "The limits must also hold after the outage of any single branch"},
+                "buses": {"type": "array", "items": {"type": "integer", "minimum": 0}, "description": "Only these buses, by number; default all"},
+                "q_per_p": {"type": "number", "default": 0, "description": "Mvar per MW, produced by generation or consumed by a load"},
+                "max_mw": {"type": "number", "exclusiveMinimum": 0, "description": "Largest power considered; default the load of the whole network"},
+                "balance": {"enum": ["slack", "share"], "default": "slack", "description": "What compensates the addition: the slack bus, or all generators in proportion to their room"},
+                "top": top("buses"),
+            }),
+        ),
+        tool(
             "maximum_loading",
             "Find the maximum loading",
             "How far the load can grow before the power flow has no solution any more (voltage collapse), with the bus that limits it. Generator reactive limits are not enforced, so the true limit can be lower.",
@@ -440,6 +479,7 @@ fn call(params: &Value) -> Result<Value, RpcError> {
         "describe_case" => with(arguments, describe),
         "solve_power_flow" => with(arguments, solve),
         "screen_outages" => with(arguments, screen),
+        "connection_capacity" => with(arguments, connection_capacity),
         "maximum_loading" => with(arguments, loading),
         "run_load_profile" => with(arguments, profile),
         _ => return Err(rpc_error(-32602, format!("Unknown tool: {name}"))),
@@ -767,6 +807,42 @@ fn screen(args: ScreenArgs) -> Result<String, String> {
     );
     match result {
         Ok(s) => Ok(said + &report::screening_summary(&net, &doc, &s, args.top)),
+        Err(e) => Err(said + &report::failure(&net, &e)),
+    }
+}
+
+fn connection_capacity(args: CapacityArgs) -> Result<String, String> {
+    let (net, said) = altered(&args.case, &args.changes)?;
+    let study = capacity::Study {
+        direction: match &args.direction {
+            Some(name) => capacity::Direction::from_name(name)?,
+            None => capacity::Direction::default(),
+        },
+        q_per_p: args.q_per_p,
+        max_mw: args.max_mw,
+        balance: match &args.balance {
+            Some(name) => capacity::Balance::from_name(name)?,
+            None => capacity::Balance::default(),
+        },
+        outages: args.n_1.then_some(OutageSet::Single),
+        buses: args.buses,
+        ..capacity::Study::default()
+    };
+    capacity::check(&study, &net)?;
+    // Roughly the power flows of the study, times their size.
+    let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
+    let buses = count(study.buses.as_ref().map_or(net.buses().len(), Vec::len));
+    let outages = if args.n_1 { net.branches().len() } else { 0 };
+    let work = buses * (10 + count(outages)) * count(net.buses().len());
+    if work > MAX_CAPACITY_WORK {
+        return Err(
+            "this study would take minutes; name fewer buses, or run `openflux capacity CASE --n-1` in a terminal"
+                .into(),
+        );
+    }
+    let (_, result) = capacity::run_capacity(&net, &study, &options(20, false), 0);
+    match result {
+        Ok(c) => Ok(said + &report::capacity_summary(&net, &study, &c, args.top)),
         Err(e) => Err(said + &report::failure(&net, &e)),
     }
 }

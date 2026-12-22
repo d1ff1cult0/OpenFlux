@@ -45,7 +45,7 @@ describe("words", () => {
     expect(limitText(["1–2 #1", "1–2 #2"], row())).toBe("loading of 1–2 #2");
     expect(explain(net, result(), row())).toBe("Bus 2 takes 12.5 MW of load. More overloads 1–2 #2 when 1–2 #1 is out of service.");
     expect(explain(net, result({ direction: "generation" }), row({ limit: null, outage: null }))).toContain("the most that was tried");
-    expect(explain(net, result(), row({ limit: { kind: "voltage", bus: 2, vm_pu: 0.89999 }, outage: null }))).toBe("Bus 2 takes 12.5 MW of load. More takes the voltage at bus 2 out of its range (0.900 pu).");
+    expect(explain(net, result(), row({ limit: { kind: "voltage", bus: 2, vm_pu: 0.89999 }, outage: null }))).toBe("Bus 2 takes 12.5 MW of load. More brings the voltage at bus 2 to 0.900 pu, outside its range.");
   });
   it("leave out isolated buses", () => expect(connectable(net)).toEqual([1, 2]));
 });

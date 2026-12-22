@@ -82,11 +82,13 @@ def check(net):
         net.sgen.loc[plant, ["bus", "p_mw"]] = bus, mw
         pp.runpp(net, tolerance_mva=1e-7)
         loading = pd.concat([net.res_line.loading_percent, net.res_trafo.loading_percent]).fillna(0).to_numpy()
-        return loading, ~net.res_bus.vm_pu.between(0.9 - 1e-9, 1.1 + 1e-9).to_numpy()
+        return loading, net.res_bus.vm_pu.to_numpy()
 
     def violated(now, was):
         loading = (now[0] > 100) & ((was[0] <= 100) | (now[0] > was[0] + 5))
-        return loading.any() or (now[1] & ~was[1]).any()
+        sides = [(0.9 - now[1], 0.9 - was[1]), (now[1] - 1.1, was[1] - 1.1)]
+        voltage = [(beyond > np.where(before > 1e-9, before + 0.005, 1e-9)).any() for beyond, before in sides]
+        return loading.any() or any(voltage)
 
     flows, wrong, above = 0, [], {}
     elements = [None, *(("line", i) for i in net.line.index), *(("trafo", i) for i in net.trafo.index)]

@@ -848,7 +848,8 @@ def connection_capacity(
 
     The answer is the largest power, within 0.1 %, with which no limit is violated that the
     network keeps without it: loadings, voltages, and the limits of the generators together. An
-    overload that is there already may grow by up to 5 percentage points, as in :func:`screen`. Every
+    overload that is there already may grow by up to 5 percentage points, as in :func:`screen`, and a
+    voltage that is outside its range already may move 0.005 pu further away. Every
     answer is found with full AC power flows, on the assumption that what a small power
     violates, a larger one violates too.
 

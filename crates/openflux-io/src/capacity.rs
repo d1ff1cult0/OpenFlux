@@ -22,7 +22,7 @@
 //! limits.
 //!
 //! With outages, the same must hold after each of them, compared with that outage
-//! without the addition. What an outage violates by itself is not held against the
+//! without the addition, and the power reported was solved in all of them. What an outage violates by itself is not held against the
 //! bus. An outage that separates the bus from its slack bus is not counted either:
 //! whatever is connected there is lost with it, or left with an island of its own.
 
@@ -42,7 +42,7 @@ use crate::json::{NetworkDoc, from_doc};
 use crate::results::{error_parts, issues_json};
 use crate::screening::{
     Loading, LostGeneration, MISSING_MARGIN, NamedOutage, OVERLOAD_PERCENT, OutageSet, State,
-    check_overload_percent, ends, measure, missing_generation, quoted,
+    VOLTAGE_MARGIN, check_overload_percent, ends, measure, missing_generation, quoted,
 };
 
 /// Format identifier of the result document.
@@ -53,6 +53,9 @@ pub const VERSION: u32 = 0;
 /// Largest relative difference between the power reported and one that violates a
 /// limit.
 pub const RELATIVE_TOLERANCE: f64 = 1e-3;
+/// A voltage that is outside its range without the addition may move this much
+/// further away (pu), as an overload may grow by a few percentage points.
+pub const WORSE_VOLTAGE: f64 = 0.005;
 /// Powers below this part of the largest one considered are not told apart from 0.
 const SMALLEST_PART: f64 = 1e-5;
 /// The first power tried is the largest one divided by 2 to this power.
@@ -207,7 +210,7 @@ pub enum Reason {
         /// The branch.
         branch: usize,
     },
-    /// The voltage of a bus would leave its range.
+    /// The voltage of a bus would leave its range, or move clearly further outside.
     Voltage {
         /// Number of the bus.
         bus: u64,
@@ -376,9 +379,26 @@ impl<'a> Trial<'a> {
         if let Some(k) = heaviest {
             return Some(Reason::Loading { branch: k + 1 });
         }
+        // Of several buses, the one furthest beyond what it may have.
         (0..net.buses().len())
-            .find(|&i| state.voltage_violated[i] && !self.before.voltage_violated[i])
-            .map(|i| Reason::Voltage {
+            .filter(|&i| state.voltage_violated[i])
+            .filter_map(|i| {
+                let bus = &net.buses()[i];
+                let (now, was) = (solution.vm_pu[i], self.before_solution.vm_pu[i]);
+                let beyond = |outside: f64, before: f64| {
+                    let allowed = if before > VOLTAGE_MARGIN {
+                        before + WORSE_VOLTAGE
+                    } else {
+                        VOLTAGE_MARGIN
+                    };
+                    outside - allowed
+                };
+                let low = beyond(bus.vm_min_pu - now, bus.vm_min_pu - was);
+                let high = beyond(now - bus.vm_max_pu, was - bus.vm_max_pu);
+                Some((i, low.max(high))).filter(|x| x.1 > 0.0)
+            })
+            .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+            .map(|(i, _)| Reason::Voltage {
                 bus: net.buses()[i].external_id,
                 vm_pu: solution.vm_pu[i],
             })
@@ -490,39 +510,65 @@ pub fn capacities(
     let mut unsolved = Vec::new();
     if let Some(set) = &study.outages {
         let outages: Vec<Outage> = set.outages(&net);
-        let rows = screen_outages(
-            &net,
-            &outages,
-            Some(&solution),
-            Method::AcNewtonRaphson,
-            options,
-            threads,
-            |case| {
-                let solution = case.result.as_ref().ok()?;
-                let trial = Trial::new(case.network, solution, study, options, first_load).ok()?;
-                let mut net = case.network.clone();
-                let lower = |(i, &bus): (usize, &BusId)| {
-                    let upper = found[i].0;
-                    let part = trial.island_of[bus.index()];
-                    if upper == 0.0 || part.is_none() || part != trial.island_of[source[i]?] {
-                        return None;
-                    }
-                    let reason = trial.violation(&mut net, i, bus, upper)?;
-                    Some(trial.narrow(&mut net, i, bus, 0.0..upper, reason, smallest))
-                };
-                Some(buses.iter().enumerate().map(lower).collect::<Vec<_>>())
-            },
-        );
-        for (k, row) in rows.into_iter().enumerate() {
-            let Some(row) = row else {
-                unsolved.push(k + 1);
-                continue;
+        // Every answer is tried in every outage. One that is lowered is a power that the
+        // other outages have not seen, so it goes round again until nothing changes.
+        let mut open: Vec<usize> = (0..buses.len()).filter(|&i| found[i].0 > 0.0).collect();
+        let mut first = true;
+        while first || !open.is_empty() {
+            let lower = |trial: &Trial<'_>, net: &mut Network, i: usize| {
+                let (bus, upper) = (buses[i], found[i].0);
+                let reason = trial.violation(net, i, bus, upper)?;
+                Some(trial.narrow(net, i, bus, 0.0..upper, reason, smallest))
             };
-            for (now, lower) in found.iter_mut().zip(row) {
-                if let Some((fits, reason)) = lower.filter(|l| l.0 < now.0) {
-                    *now = (fits, Some(reason), Some(k + 1));
+            let base: Vec<Option<(f64, Reason)>> = if first {
+                vec![None; open.len()]
+            } else {
+                parallel_map(open.len(), threads, |at| {
+                    lower(&trial, &mut net.clone(), open[at])
+                })
+            };
+            let rows = screen_outages(
+                &net,
+                &outages,
+                Some(&solution),
+                Method::AcNewtonRaphson,
+                options,
+                threads,
+                |case| {
+                    let solution = case.result.as_ref().ok()?;
+                    let trial =
+                        Trial::new(case.network, solution, study, options, first_load).ok()?;
+                    let mut net = case.network.clone();
+                    let connected = |i: usize| {
+                        let part = trial.island_of[buses[i].index()];
+                        part.is_some() && source[i].is_some_and(|s| part == trial.island_of[s])
+                    };
+                    let row = open.iter().map(|&i| {
+                        if connected(i) {
+                            lower(&trial, &mut net, i)
+                        } else {
+                            None
+                        }
+                    });
+                    Some(row.collect::<Vec<_>>())
+                },
+            );
+            let before: Vec<f64> = found.iter().map(|f| f.0).collect();
+            if first {
+                let none = |(k, row): (usize, &Option<_>)| row.is_none().then_some(k + 1);
+                unsolved = rows.iter().enumerate().filter_map(none).collect();
+            }
+            let rows = rows.into_iter().enumerate();
+            let rows = rows.filter_map(|(k, row)| Some((Some(k + 1), row?)));
+            for (outage, row) in std::iter::once((None, base)).chain(rows) {
+                for (&i, lower) in open.iter().zip(row) {
+                    if let Some((fits, reason)) = lower.filter(|l| l.0 < found[i].0) {
+                        found[i] = (fits, Some(reason), outage);
+                    }
                 }
             }
+            open.retain(|&i| found[i].0 < before[i] && found[i].0 > 0.0);
+            first = false;
         }
         let name = |(k, outage)| NamedOutage {
             name: set.name(k),
@@ -614,6 +660,7 @@ pub fn run_capacity(
             "overload_percent": study.overload_percent,
             "loading": study.loading.as_str(),
             "relative_tolerance": RELATIVE_TOLERANCE,
+            "worse_voltage_pu": WORSE_VOLTAGE,
             "tolerance_pu": options.tolerance_pu,
             "max_iterations": options.max_iterations,
             "initialization": options.initialization.as_str(),

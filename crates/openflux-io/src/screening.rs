@@ -44,7 +44,7 @@ const WORSE_LOADING: f64 = 5.0;
 /// Loading in percent of rating A above which a branch counts as overloaded.
 pub const OVERLOAD_PERCENT: f64 = 100.0;
 /// Margin on voltage limits (pu), for buses held exactly at a limit.
-const VOLTAGE_MARGIN: f64 = 1e-9;
+pub(crate) const VOLTAGE_MARGIN: f64 = 1e-9;
 /// Generation beyond the limits (pu) that rounding can explain.
 pub(crate) const MISSING_MARGIN: f64 = 1e-6;
 

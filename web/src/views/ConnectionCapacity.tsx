@@ -47,7 +47,7 @@ export function ConnectionCapacity({ net, result, network, balance, running }: {
         foot={
           <span>
             Power is added at one bus until the AC power flow overloads a branch or takes a voltage out of its range that the network keeps without it. The slack bus compensates it, and it brings no reactive power.{" "}
-            {secure && "An outage that overloads a branch by itself is not held against the bus; the N-1 experiment lists those. "}The buses are
+            {secure && "What an outage violates by itself is not held against the bus, unless the addition makes it clearly worse; the N-1 experiment lists those outages. "}The buses are
             separate questions: two capacities cannot be added. The drawing is arranged by a computer and is not a map.
           </span>
         }

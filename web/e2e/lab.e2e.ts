@@ -265,11 +265,11 @@ test("finds the connection capacity of every bus, and shows it in the workbench"
     expect(b.limit.kind).toBe(n.limit.kind);
   }
 
-  const mw: number = doc.results.buses.find((b: { bus: number }) => b.bus === 14).max_mw;
-  await page.getByRole("button", { name: "Show bus 14" }).click();
-  await expect(page.locator(".capacity-text")).toContainText(`Bus 14 takes ${mw.toFixed(2)} MW of load.`);
+  const mw: number = doc.results.buses.find((b: { bus: number }) => b.bus === 9).max_mw;
+  await page.getByRole("button", { name: "Show bus 9" }).click();
+  await expect(page.locator(".capacity-text")).toContainText(`Bus 9 takes ${mw.toFixed(2)} MW of load.`);
   await page.getByRole("link", { name: "See it in the workbench" }).click();
-  await expect(page).toHaveURL(new RegExp(`add=l14&set=l12p:${Number(mw.toFixed(4))}&out=1`));
+  await expect(page).toHaveURL(new RegExp(`add=l9&set=l12p:${Number(mw.toFixed(4))}&out=1`));
   // Bus 4 sets the limit, and is just above its lowest voltage of 0.94 there.
   await page.getByRole("tab", { name: "Buses" }).click();
   await expect(page.getByRole("row").filter({ has: page.getByRole("button", { name: /\b4$/ }) }).first()).toContainText(/0\.940/);

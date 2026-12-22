@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- `openflux mcp`: AI assistants can ask for the connection capacity (`connection_capacity`).
+
 ## [0.5.0] - 2026-12-22
 
 Validation is unchanged: 99 of 99 scored checks, with the same largest errors as 0.4.0.

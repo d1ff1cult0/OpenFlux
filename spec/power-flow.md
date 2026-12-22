@@ -313,7 +313,8 @@ to it, at one bus at a time, and looks for the largest `P` with which the AC pow
 - has a solution,
 - overloads no branch that is not overloaded without the addition, and adds at most 5
   percentage points to the loading of one that is,
-- takes no voltage out of its range that is inside it without the addition, and
+- takes no voltage out of its range that is inside it without the addition, and moves none that is outside
+  more than 0.005 pu further away, and
 - leaves the generators of every island together within their active limits, as far as they
   are without it.
 
@@ -329,7 +330,9 @@ slack bus sets no limit, nor does one without a solution as the network is.
 
 The search assumes that a power above a violating one violates a limit too. That is not a theorem: a plant
 can relieve a line at first and overload it later, and in a loop the opposite can happen over a
-small range. The buses are also independent questions: the capacities of two buses cannot be added.
+small range. With outages, an answer is tried in all of them, again whenever one of them lowers it, so that the power
+reported was solved in each. Close to voltage collapse the equations can have more than one solution; the search starts
+from the solution without the addition, and may stop where it meets another one. The buses are also independent questions: the capacities of two buses cannot be added.
 
 The answers for the 14-, 24- and 30-bus PGLib cases, with and without outages, were compared with
 power flows of PYPOWER: none of the 340 answers violates a limit there, each named limit is

@@ -162,7 +162,8 @@ limit named in the table is violated.
   to the network and calculate again. For many plants at once there is the
   [Monte Carlo method](/learn/guides/hosting-capacity).
 - The search assumes that a power above a violating one violates a limit too.
-- What an outage violates by itself is not held against a bus.
+- What an outage violates by itself is not held against a bus, as long as the plant does not make it
+  clearly worse: 5 percentage points for a loading, 0.005 pu for a voltage.
   [N-1 analysis](/learn/guides/n-1-python) finds those outages.
 - The plant brings no reactive power, unless you ask for it: `q_per_p=-0.33` is a plant that takes in reactive
   power at a power factor of 0.95.

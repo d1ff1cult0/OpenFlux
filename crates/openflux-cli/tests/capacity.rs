@@ -32,19 +32,24 @@ fn api(net: &Network, rest: &str) -> Value {
     serde_json::from_str(&handle_capacity_json(&request, 1)).unwrap()
 }
 
-/// Overloaded branches and buses with a voltage outside their limits, both from 0.
-fn violations(net: &Network) -> Option<(Vec<usize>, Vec<usize>)> {
-    let sol = solve_ac(net, &AcOptions::default()).ok()?;
-    let overloads = (0..net.branches().len())
-        .filter(|&k| branch_loading_percent(net, &sol, k).is_some_and(|p| p > 100.0))
-        .collect();
-    let voltages = (0..net.buses().len())
-        .filter(|&i| {
-            let (b, v) = (&net.buses()[i], sol.vm_pu[i]);
-            v > b.vm_max_pu + 1e-9 || v < b.vm_min_pu - 1e-9
-        })
-        .collect();
-    Some((overloads, voltages))
+/// The loading of every branch beyond 100 %, and the voltage of every bus (pu) below and above its
+/// range, each with a margin for rounding and the growth allowed where it is positive already.
+fn state(net: &Network) -> Vec<(f64, f64, f64)> {
+    let sol = solve_ac(net, &AcOptions::default()).expect("a solution");
+    let loading = |k| branch_loading_percent(net, &sol, k).unwrap_or(0.0) - 100.0;
+    let buses = net.buses().iter().zip(&sol.vm_pu);
+    let voltages = buses.flat_map(|(b, v)| [b.vm_min_pu - v, v - b.vm_max_pu]);
+    (0..net.branches().len())
+        .map(|k| (loading(k), 1e-6, 5.0))
+        .chain(voltages.map(|v| (v, 2e-9, 0.005)))
+        .collect()
+}
+
+fn violated(now: &[(f64, f64, f64)], was: &[(f64, f64, f64)]) -> bool {
+    now.iter().zip(was).any(|(now, was)| {
+        let allowed = if was.0 > was.1 { was.0 + was.2 } else { 0.0 };
+        now.0 > allowed + now.1
+    })
 }
 
 #[test]
@@ -99,16 +104,11 @@ fn answers_hold_in_separate_power_flows() {
                 let mut net = without.clone();
                 let p = sign * mw / net.base_mva();
                 net.add_load(Load::new(bus, p, 0.3 * p)).unwrap();
-                violations(&net).expect("a solution")
+                state(&net)
             };
-            let before = violations(&without).unwrap();
-            let (fits, more) = (with(mw), with(mw * 1.0011 + 0.003));
-            let new = |now: &[usize], was: &[usize]| now.iter().any(|k| !was.contains(k));
-            assert!(
-                !new(&fits.0, &before.0) && !new(&fits.1, &before.1),
-                "{row}"
-            );
-            assert!(new(&more.0, &before.0) || new(&more.1, &before.1), "{row}");
+            let before = state(&without);
+            assert!(!violated(&with(mw), &before), "{row}");
+            assert!(violated(&with(mw * 1.0011 + 0.003), &before), "{row}");
         }
         assert!(limited >= 9, "{direction}: {limited}");
     }
@@ -160,6 +160,33 @@ fn two_buses_match_the_closed_form() {
     assert_eq!(&doc[1]["buses"][0], row);
 }
 
+/// A voltage that is too low already may get a little lower, not any lower.
+#[test]
+fn a_voltage_outside_its_range_does_not_lift_the_limit() {
+    let line = |load: f64| {
+        json!({
+            "direction": "load", "buses": [2], "max_mw": 1000,
+            "network": {
+                "format": "openflux.network", "version": 0, "name": "low", "base_mva": 100,
+                "buses": [
+                    {"id": 1, "kind": "slack", "base_kv": 110, "vm_min_pu": 0.9, "vm_max_pu": 1.1},
+                    {"id": 2, "kind": "pq", "base_kv": 110, "vm_min_pu": 0.99, "vm_max_pu": 1.1},
+                ],
+                "branches": [{"from": 1, "to": 2, "r_pu": 0.0, "x_pu": 0.1}],
+                "generators": [{"bus": 1, "p_mw": 0, "p_min_mw": -9999, "p_max_mw": 9999}],
+                "loads": [{"bus": 2, "p_mw": load, "q_mvar": 0}], "shunts": [],
+            },
+        })
+    };
+    // P = V2 sqrt(1 - V2^2) / x, as in the closed form above.
+    let load = |vm: f64| 100.0 * vm * (1.0 - vm * vm).sqrt() / 0.1;
+    let doc = handle_capacity_json(&line(load(0.98)).to_string(), 1);
+    let row = &serde_json::from_str::<Value>(&doc).unwrap()["buses"][0];
+    let (mw, exact) = (row["max_mw"].as_f64().unwrap(), load(0.975) - load(0.98));
+    assert!(mw <= exact + 1e-6 && mw > exact - 0.2, "{mw} for {exact}");
+    assert_eq!(row["limit"]["kind"], "voltage");
+}
+
 #[test]
 fn bad_requests_are_refused() {
     let net = openflux_io::load_network(&case("pglib_opf_case14_ieee.m")).unwrap();
@@ -192,8 +219,9 @@ fn csv_and_summary_name_the_limits() {
     assert!(lines[1].starts_with("14,") && lines[1].contains("voltage at 14"));
     assert!(lines[2].starts_with("12,"));
     assert_eq!(lines.len(), 3);
-    let out = capacity(&path, &["--load", "--n-1", "--top", "2"]);
+    let out = capacity(&path, &["--load", "--n-1", "--top", "3"]);
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(text.contains("after 20 outages"), "{text}");
-    assert!(text.contains("voltage at 4 (0.940 pu)  1-2"), "{text}");
+    let row = |l: &str| l.contains("voltage at 4 (0.940 pu)") && l.ends_with("  1-2");
+    assert!(text.lines().any(row), "{text}");
 }
