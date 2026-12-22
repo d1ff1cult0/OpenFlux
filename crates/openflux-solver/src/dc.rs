@@ -49,9 +49,10 @@
 use openflux_core::{BusKind, Network};
 
 use crate::error::PowerFlowError;
+use crate::lu::{LuFactors, SparseLu};
 use crate::problem::{BusPartition, checked_partition, specified_injections};
 use crate::solution::{BranchFlow, Convergence, Method, PowerFlowSolution, dispatch_generators};
-use crate::sparse::{CscPattern, Csr, LuFactors, SparseLu};
+use crate::sparse::{CscPattern, Csr};
 
 /// A DC power flow prepared for one network structure.
 pub struct DcPowerFlow {

@@ -10,7 +10,7 @@ for the current set points, and lets a solve start from a previous solution.
 | Step | AC (`AcPowerFlow`) | DC (`DcPowerFlow`) |
 |---|---|---|
 | `new(&net)` (prepare) | validation; effective bus kinds; Ybus; per-branch admittances; Jacobian sparsity pattern and the map from Ybus entries to Jacobian entries; symbolic LU analysis | validation; effective bus kinds; B matrix; phase-shift and shunt-conductance injections; **numeric** LU of $B_{rr}$ |
-| `solve(&net, …)` | specified injections from current set points; initial point (or warm start); Newton loop with one numeric LU per iteration; dispatch and flows | right-hand side from current set points; one forward/backward substitution; flows |
+| `solve(&net, …)` | specified injections from current set points; initial point (or warm start); Newton loop with one numeric LU per iteration, with the pivots of the previous one where they serve; dispatch and flows | right-hand side from current set points; one forward/backward substitution; flows |
 
 `solve_ac` and `solve_dc` are convenience functions that prepare and solve in
 one call.
@@ -55,6 +55,23 @@ more reuse than the implementation does, the column "Minimum necessary" says so.
 | Bus or branch added/removed | yes | re-prepare | re-prepare | re-prepare | only if the bus count is unchanged (warm-start length must equal the number of buses) | - |
 | `base_mva` | yes | re-prepare | re-prepare | re-prepare | yes | all per-unit values change |
 
+## Batches
+
+`openflux_solver::batch` solves many variants of one network and spreads them
+over threads. Results do not depend on the number of threads: every variant
+starts from the solution of the base network, never from another variant.
+
+- `solve_scenarios`: other load and generator powers. One preparation serves
+  all; each solve starts with the voltages and the pivots of the base solution.
+- `solve_outages`: branches taken out of service, one or more at a time. If the
+  ends of each branch are still connected without it, bus kinds and ordering
+  cannot change: the entries of Ybus at those buses are summed again, and
+  the pattern keeps explicit zeros. Otherwise the variant is prepared anew,
+  and is an `InvalidNetwork` error if a part with load has no source left.
+
+A variant that does not converge from the base solution is tried again from the
+initial point of the options. The base network need not have a solution itself.
+
 Warm-start rules (`AcPowerFlow::solve`): the vector must have one finite
 complex voltage per bus. PQ buses take the warm-start voltage; PV buses take
 the warm-start angle and their set-point magnitude; slack and isolated buses
@@ -68,7 +85,8 @@ callers and the benchmarks. Using it in the browser is part of backlog item
 ## Measured benefit
 
 From `benchmarks/baseline-macos-aarch64.json` (macOS aarch64, release build,
-medians). "Warm re-solve" is `AcPowerFlow::solve` on a prepared solver after a
+medians), recorded on 2026-12-09 with the factorization used before ADR-011.
+"Warm re-solve" is `AcPowerFlow::solve` on a prepared solver after a
 +5 % change of the first load, warm-started from the previous solution.
 "From scratch" is `solve_ac` on the same changed network (prepare + solve from
 case data). The ratio combines two effects: skipping prepare and needing fewer
@@ -86,6 +104,21 @@ Newton iterations from a good starting point.
 DC: prepare (including the numeric factorization) versus a prepared solve:
 PEGASE 1354: 1.78 ms vs 0.216 ms; Polish 2383wp: 3.15 ms vs 0.299 ms;
 synthetic 30 000 buses: 62.5 ms vs 6.15 ms.
+
+With the present factorization, on Linux x86_64 (i5-8400, 2026-12-22, before
+and after on the same machine):
+
+| Case | AC end to end, before | after | Warm re-solve, before | after |
+|---|---:|---:|---:|---:|
+| pglib_opf_case118_ieee | 0.784 ms | 0.397 ms | 0.261 ms | 0.139 ms |
+| pglib_opf_case1354_pegase | 14.3 ms | 5.45 ms | 4.21 ms | 1.84 ms |
+| pglib_opf_case2383wp_k | 29.0 ms | 10.2 ms | 9.04 ms | 3.43 ms |
+| synthetic_grid_32x32 (synthetic) | 36.5 ms | 11.7 ms | 22.5 ms | 7.46 ms |
+| synthetic_grid_100x100 (synthetic) | 307 ms | 318 ms | 66.9 ms | 66.9 ms |
+| synthetic_grid_200x150 (synthetic) | 1765 ms | 1793 ms | 276 ms | 280 ms |
+
+All 2,896 single outages of the Polish 2,383-bus case take 7.8 s on one thread
+and 1.8 s on six.
 
 On the large synthetic grids the Newton solve dominates end-to-end time (781 of
 829 ms on the 30 000-bus grid, 6 iterations from case data), so needing fewer

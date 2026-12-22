@@ -24,7 +24,7 @@
 //! in-service branch touches them).
 
 use num_complex::Complex64;
-use openflux_core::{BusKind, Network};
+use openflux_core::{BranchId, BusKind, Network};
 
 use crate::sparse::Csr;
 
@@ -66,6 +66,12 @@ pub struct Ybus {
     pub diag_pos: Vec<usize>,
     /// Admittances of every branch, in network order.
     pub branches: Vec<BranchAdmittance>,
+    /// Shunt admittance at each bus.
+    shunts: Vec<Complex64>,
+    /// Branches at each bus, in service or not: bus `i` has those at
+    /// `incident[incident_ptr[i]..incident_ptr[i + 1]]`.
+    incident_ptr: Vec<u32>,
+    incident: Vec<u32>,
 }
 
 /// Computes the π-model admittances of a branch.
@@ -115,10 +121,29 @@ impl Ybus {
             triplets.push((b.to, b.from, b.ytf));
             triplets.push((b.to, b.to, b.ytt));
         }
+        let mut shunts = vec![Complex64::new(0.0, 0.0); n];
         for sh in net.shunts() {
             if sh.in_service && net.bus(sh.bus).kind != BusKind::Isolated {
                 let i = sh.bus.index();
-                triplets.push((i, i, Complex64::new(sh.g_pu, sh.b_pu)));
+                let y = Complex64::new(sh.g_pu, sh.b_pu);
+                shunts[i] += y;
+                triplets.push((i, i, y));
+            }
+        }
+        let mut incident_ptr = vec![0u32; n + 1];
+        for b in &branches {
+            incident_ptr[b.from + 1] += 1;
+            incident_ptr[b.to + 1] += 1;
+        }
+        for i in 0..n {
+            incident_ptr[i + 1] += incident_ptr[i];
+        }
+        let mut next = incident_ptr.clone();
+        let mut incident = vec![0u32; 2 * branches.len()];
+        for (k, b) in branches.iter().enumerate() {
+            for i in [b.from, b.to] {
+                incident[next[i] as usize] = k as u32;
+                next[i] += 1;
             }
         }
         let matrix = Csr::from_triplets(n, n, triplets);
@@ -129,6 +154,51 @@ impl Ybus {
             matrix,
             diag_pos,
             branches,
+            shunts,
+            incident_ptr,
+            incident,
+        }
+    }
+
+    /// The branches at bus `i`, in service or not, by index.
+    pub(crate) fn branches_at(&self, i: usize) -> &[u32] {
+        &self.incident[self.incident_ptr[i] as usize..self.incident_ptr[i + 1] as usize]
+    }
+
+    /// Takes over the present parameters and status of the branches `changed`,
+    /// which must have been in service when the matrix was built. The pattern
+    /// stays; affected entries are summed again, so no rounding error of the
+    /// old value remains.
+    pub(crate) fn refresh(&mut self, net: &Network, changed: &[BranchId]) {
+        for &id in changed {
+            self.branches[id.index()] = branch_admittance(&net.branches()[id.index()]);
+        }
+        for &id in changed {
+            let BranchAdmittance { from, to, .. } = self.branches[id.index()];
+            for i in [from, to] {
+                let other = from + to - i;
+                let mut own = self.shunts[i];
+                let mut mutual = Complex64::new(0.0, 0.0);
+                for &k in self.branches_at(i) {
+                    let b = &self.branches[k as usize];
+                    let (y_ii, y_ij, j) = if b.from == i {
+                        (b.yff, b.yft, b.to)
+                    } else {
+                        (b.ytt, b.ytf, b.from)
+                    };
+                    own += y_ii;
+                    if j == other {
+                        mutual += y_ij;
+                    }
+                }
+                let p = self.diag_pos[i];
+                *self.matrix.value_mut(p) = own;
+                let p = self
+                    .matrix
+                    .position(i, other)
+                    .expect("in-service branches are in the pattern");
+                *self.matrix.value_mut(p) = mutual;
+            }
         }
     }
 

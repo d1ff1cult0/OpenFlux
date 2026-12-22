@@ -5,8 +5,10 @@
 //! * [`ybus`]: bus admittance matrix assembly (π-model branches, shunts).
 //! * [`dc`]: linearized DC power flow ([`solve_dc`], [`DcPowerFlow`]).
 //! * [`ac`]: AC power flow by Newton–Raphson ([`solve_ac`], [`AcPowerFlow`]).
+//! * [`batch`]: many scenarios or outages of one network, in parallel.
 //! * [`cpf`]: continuation power flow, maximum loading ([`solve_cpf`]).
-//! * [`sparse`]: compressed sparse storage and the sparse LU wrapper.
+//! * [`lu`]: sparse LU factorization and refactorization.
+//! * [`sparse`]: compressed sparse storage.
 //!
 //! Every solver validates its input, refuses ill-posed problems with a
 //! [`PowerFlowError`], and never returns an unconverged state as a solution.
@@ -18,9 +20,11 @@
 //! *solve* step for the current set points; see `spec/incremental.md`.
 
 pub mod ac;
+pub mod batch;
 pub mod cpf;
 pub mod dc;
 pub mod error;
+pub mod lu;
 pub mod problem;
 pub mod solution;
 pub mod sparse;

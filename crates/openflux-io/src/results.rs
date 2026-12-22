@@ -128,25 +128,18 @@ pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issu
         .iter()
         .zip(&sol.branch_flows)
         .enumerate()
-        .map(|(k, (br, f))| {
-            let sf = (f.p_from_pu.hypot(f.q_from_pu)) * base;
-            let st = (f.p_to_pu.hypot(f.q_to_pu)) * base;
-            BranchOut {
-                index: k + 1,
-                from: net.bus(br.from).external_id,
-                to: net.bus(br.to).external_id,
-                in_service: br.in_service,
-                p_from_mw: f.p_from_pu * base,
-                q_from_mvar: f.q_from_pu * base,
-                p_to_mw: f.p_to_pu * base,
-                q_to_mvar: f.q_to_pu * base,
-                p_loss_mw: (f.p_from_pu + f.p_to_pu) * base,
-                q_loss_mvar: (f.q_from_pu + f.q_to_pu) * base,
-                loading_percent: br
-                    .rate_a_mva
-                    .filter(|_| br.in_service)
-                    .map(|r| 100.0 * sf.max(st) / r),
-            }
+        .map(|(k, (br, f))| BranchOut {
+            index: k + 1,
+            from: net.bus(br.from).external_id,
+            to: net.bus(br.to).external_id,
+            in_service: br.in_service,
+            p_from_mw: f.p_from_pu * base,
+            q_from_mvar: f.q_from_pu * base,
+            p_to_mw: f.p_to_pu * base,
+            q_to_mvar: f.q_to_pu * base,
+            p_loss_mw: (f.p_from_pu + f.p_to_pu) * base,
+            q_loss_mvar: (f.q_from_pu + f.q_to_pu) * base,
+            loading_percent: branch_loading_percent(net, sol, k),
         })
         .collect();
 
@@ -245,6 +238,23 @@ pub(crate) fn error_parts(err: &PowerFlowError) -> (&'static str, Value) {
         PowerFlowError::Continuation { .. } => ("continuation_failed", json!({})),
         _ => ("error", json!({})),
     }
+}
+
+/// The status name of a failed solve, as in the result documents.
+pub fn error_status(err: &PowerFlowError) -> &'static str {
+    error_parts(err).0
+}
+
+/// Loading of branch `k` in percent of its rating, `max(|S_from|, |S_to|) / rate_a`;
+/// `None` without a rating or out of service.
+pub fn branch_loading_percent(net: &Network, sol: &PowerFlowSolution, k: usize) -> Option<f64> {
+    let (br, f) = (&net.branches()[k], &sol.branch_flows[k]);
+    let base = net.base_mva();
+    let sf = f.p_from_pu.hypot(f.q_from_pu) * base;
+    let st = f.p_to_pu.hypot(f.q_to_pu) * base;
+    br.rate_a_mva
+        .filter(|_| br.in_service)
+        .map(|r| 100.0 * sf.max(st) / r)
 }
 
 /// Builds the result document of a failed solve.

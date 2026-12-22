@@ -1,21 +1,8 @@
-//! Sparse matrix storage and the sparse LU wrapper.
-//!
-//! OpenFlux keeps its own small compressed-row type ([`Csr`]) for the complex
-//! bus admittance matrix (only matrix–vector products and per-entry access are
-//! needed) and delegates factorization of real matrices to `faer`'s sparse LU
-//! with partial pivoting.
-//!
-//! The factorization is split into a *symbolic* phase (fill-reducing ordering
-//! and elimination structure, which depend only on the sparsity pattern) and a
-//! *numeric* phase. [`SparseLu`] computes the symbolic phase once and reuses it
-//! for every numeric factorization with the same pattern: across Newton
-//! iterations and across repeated solves after set-point changes.
+//! Sparse matrix storage: compressed rows ([`Csr`]) for the complex bus
+//! admittance matrix, and the compressed-column pattern ([`CscPattern`]) of the
+//! real matrices that [`crate::lu`] factorizes.
 
 use core::ops::AddAssign;
-
-use faer::linalg::solvers::Solve;
-use faer::sparse::linalg::solvers::{Lu, SymbolicLu};
-use faer::sparse::{SparseColMatRef, SymbolicSparseColMat};
 
 /// Errors of the sparse linear algebra layer.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
@@ -111,6 +98,11 @@ impl<T> Csr<T> {
     pub fn col(&self, p: usize) -> usize {
         self.col_idx[p]
     }
+    /// Mutable value at storage position `p`.
+    #[inline]
+    pub(crate) fn value_mut(&mut self, p: usize) -> &mut T {
+        &mut self.values[p]
+    }
     /// Value at storage position `p`.
     #[inline]
     pub fn value(&self, p: usize) -> &T {
@@ -135,7 +127,7 @@ impl<T> Csr<T> {
 }
 
 /// Sparsity pattern of a square matrix in compressed sparse *column* format,
-/// the layout `faer` factorizes.
+/// the layout [`crate::lu`] factorizes.
 #[derive(Clone, Debug)]
 pub struct CscPattern {
     n: usize,
@@ -190,75 +182,20 @@ impl CscPattern {
     pub fn nnz(&self) -> usize {
         self.row_idx.len()
     }
-}
-
-/// Sparse LU factorization `P A Q = L U` with a reusable symbolic analysis.
-#[derive(Clone, Debug)]
-pub struct SparseLu {
-    pattern: SymbolicSparseColMat<usize>,
-    symbolic: SymbolicLu<usize>,
-}
-
-/// A numeric LU factorization produced by [`SparseLu::factor`].
-pub struct LuFactors {
-    lu: Lu<usize, f64>,
-    n: usize,
-}
-
-impl SparseLu {
-    /// Performs the symbolic analysis of `pattern`.
-    pub fn analyze(pattern: &CscPattern) -> Result<Self, LinearError> {
-        let sym = SymbolicSparseColMat::new_checked(
-            pattern.n,
-            pattern.n,
-            pattern.col_ptr.clone(),
-            None,
-            pattern.row_idx.clone(),
-        );
-        let symbolic = SymbolicLu::try_new(sym.as_ref())
-            .map_err(|e| LinearError::Backend(format!("{e:?}")))?;
-        Ok(Self {
-            pattern: sym,
-            symbolic,
-        })
+    /// Start of each column in [`Self::row_idx`], and the end of the last.
+    pub fn col_ptr(&self) -> &[usize] {
+        &self.col_ptr
     }
-
-    /// Numerically factorizes a matrix with the analyzed pattern; `values` are
-    /// in CSC storage order.
-    pub fn factor(&self, values: &[f64]) -> Result<LuFactors, LinearError> {
-        let mat = SparseColMatRef::new(self.pattern.as_ref(), values);
-        let lu = Lu::try_new_with_symbolic(self.symbolic.clone(), mat).map_err(|e| match e {
-            faer::sparse::linalg::LuError::SymbolicSingular { index } => {
-                LinearError::StructurallySingular { index }
-            }
-            other => LinearError::Backend(format!("{other:?}")),
-        })?;
-        Ok(LuFactors {
-            lu,
-            n: self.pattern.nrows(),
-        })
-    }
-}
-
-impl LuFactors {
-    /// Solves `A x = b` in place (`rhs` holds `b` on entry and `x` on exit).
-    /// Fails if the result is not finite, which signals a (numerically)
-    /// singular matrix: faer's sparse LU does not report zero pivots itself.
-    pub fn solve_in_place(&self, rhs: &mut [f64]) -> Result<(), LinearError> {
-        assert_eq!(rhs.len(), self.n, "right-hand side has wrong length");
-        let mat = faer::MatMut::from_column_major_slice_mut(rhs, self.n, 1);
-        self.lu.solve_in_place(mat);
-        if rhs.iter().all(|v| v.is_finite()) {
-            Ok(())
-        } else {
-            Err(LinearError::NumericallySingular)
-        }
+    /// Row of every entry, ascending in each column.
+    pub fn row_idx(&self) -> &[usize] {
+        &self.row_idx
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lu::SparseLu;
 
     #[test]
     fn csr_sums_duplicates_and_sorts() {

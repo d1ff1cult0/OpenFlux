@@ -34,7 +34,7 @@ Dependencies point downwards only. No crate depends on a crate above it.
 | Crate | Responsibility | Depends on |
 |---|---|---|
 | `openflux-core` | Network model (buses, branches, generators, loads, shunts), per-unit conventions, typed ids, island detection, MATPOWER bus-type rules, validation with stable issue codes, structural fingerprint. No numerics, no formats, no I/O. | `thiserror` |
-| `openflux-solver` | Ybus assembly, AC Newton–Raphson, DC power flow, sparse LU wrapper (faer), generator dispatch post-processing, solver errors. No file formats. | core, `faer`, `num-complex` |
+| `openflux-solver` | Ybus assembly, AC Newton–Raphson, DC power flow, sparse LU (`lu.rs`; `faer` for dense fill), batches of outages and scenarios (`batch.rs`), generator dispatch post-processing, solver errors. No file formats. | core, `faer`, `num-complex` |
 | `openflux-io` | MATPOWER reader, `openflux.network` JSON, `openflux.powerflow-result` documents, the transport-independent request API (`api.rs`). | core, solver, `serde` |
 | `openflux-cli` | `openflux` binary: `solve`, `check`, `convert`. | core, solver, io |
 | `openflux-server` | `openflux-server` binary: synchronous HTTP API (`tiny_http`), fixed worker pool. | io, validate |
@@ -295,3 +295,24 @@ silent editing.
   a dark toolbar and side or bottom panels for Engineer.
 - **Consequences:** Colour tokens live in `globals.css` and every status
   colour is checked for 4.5:1 contrast (`npm run audit:a11y`).
+
+### ADR-011: Column LU for power networks, supernodal LU for dense fill
+
+- **Context:** The factors of a transmission-network Jacobian stay very sparse
+  (4 to 8 multiplications per entry of L in the PGLib cases), and a Newton
+  solve or an outage screening factorizes the same pattern many times. The
+  general-purpose LU of `faer` (ADR-002) chooses its ordering for unsymmetric
+  matrices and searches for pivots every time.
+- **Decision:** `openflux-solver` has its own left-looking LU in the manner of
+  KLU: minimum degree ordering of A + A^T, preference for the diagonal pivot,
+  and refactorization with the pivots of the previous matrix, checked against a
+  pivot threshold and repeated with pivoting if that fails. If the ordering
+  predicts more than 60 multiplications per entry of L, `faer` factorizes the
+  matrix as before.
+- **Consequences:** On Linux x86_64 (i5-8400) an AC solve of the PGLib cases
+  from start to end takes 0.35 to 0.5 of the time it did, and large synthetic
+  meshes, which stay with `faer`, are within measurement noise except for a few
+  milliseconds of extra ordering. About 300 lines of numerical code to maintain,
+  tested on random matrices that need pivoting. The convergence test of
+  Newton's method uses the full mismatch, so a poor pivot can cost an iteration
+  but not accuracy.

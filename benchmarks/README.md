@@ -36,7 +36,7 @@ grids, and compares the results with a committed baseline.
   one central slack bus, and PV generators on a regular lattice supplying 90 %
   of the load (`synthetic.rs`). They model no real system and are labelled
   `synthetic` in every report. Sizes: 32×32, 100×100, 200×150 (`--quick`: 32×32).
-- The solver is single-threaded; `machine.threads` records the available
+- A single solve is single-threaded (batches are not measured here); `machine.threads` records the available
   parallelism only.
 
 ## Running

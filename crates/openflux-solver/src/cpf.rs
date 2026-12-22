@@ -87,9 +87,10 @@ use openflux_core::{BusId, BusKind, Network};
 
 use crate::ac::{AcOptions, AcPowerFlow};
 use crate::error::PowerFlowError;
+use crate::lu::{LuFactors, SparseLu};
 use crate::problem::{Initialization, specified_injections};
 use crate::solution::PowerFlowSolution;
-use crate::sparse::{CscPattern, LuFactors, SparseLu};
+use crate::sparse::CscPattern;
 
 /// Which injections grow with the loading parameter `λ`.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]

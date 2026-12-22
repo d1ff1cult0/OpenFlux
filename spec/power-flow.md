@@ -115,9 +115,12 @@ sparsity of the corresponding rows and columns of $Y$.
 
 $$J(x_k)\,\Delta x = -F(x_k),\qquad x_{k+1} = x_k + \Delta x.$$
 
-The linear system is solved with a sparse LU with partial pivoting (faer).
-The symbolic analysis (fill-reducing ordering, elimination structure) is done
-once per structure; each iteration performs a numeric factorization.
+The linear system is solved with a sparse LU with threshold partial pivoting
+(`crates/openflux-solver/src/lu.rs`). The fill-reducing ordering is computed
+once per structure. The first iteration chooses the pivots; later iterations
+reuse them, and choose anew if a pivot has become smaller than $10^{-6}$ times
+the largest entry of its column. Matrices with heavy fill are factorized by
+faer in every iteration.
 
 **Initial point.** `case_data` (default, MATPOWER `runpf`): bus voltages from
 the data, with generator set points at PV and slack buses. `flat`: $|V| = 1$

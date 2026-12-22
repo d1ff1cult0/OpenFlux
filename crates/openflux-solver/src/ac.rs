@@ -82,9 +82,10 @@
 //! can be warm-started from a previous solution.
 
 use num_complex::Complex64;
-use openflux_core::{BusId, BusKind, GenId, Network};
+use openflux_core::{BranchId, BusId, BusKind, GenId, Network};
 
 use crate::error::PowerFlowError;
+use crate::lu::{LuFactors, SparseLu};
 use crate::problem::{
     BusPartition, Initialization, checked_partition, initial_voltages, specified_injections,
     voltage_setpoints,
@@ -92,7 +93,7 @@ use crate::problem::{
 use crate::solution::{
     BranchFlow, Convergence, Method, Notice, PowerFlowSolution, dispatch_generators, share_reactive,
 };
-use crate::sparse::{CscPattern, SparseLu};
+use crate::sparse::CscPattern;
 use crate::ybus::Ybus;
 
 /// Options of the Newton–Raphson solver.
@@ -261,12 +262,77 @@ impl AcPowerFlow {
         options: &AcOptions,
         warm_start: Option<&[Complex64]>,
     ) -> Result<PowerFlowSolution, PowerFlowError> {
-        let first = self.solve_fixed_types(net, options, warm_start)?;
+        self.solve_with(net, options, warm_start, &mut None)
+    }
+
+    /// [`Self::solve`] with a factorization to start from: its pivots are tried
+    /// before a fresh factorization, and it is left with the last one computed.
+    pub(crate) fn solve_with(
+        &self,
+        net: &Network,
+        options: &AcOptions,
+        warm_start: Option<&[Complex64]>,
+        factors: &mut Option<LuFactors>,
+    ) -> Result<PowerFlowSolution, PowerFlowError> {
+        let first = self.solve_fixed_types(net, options, warm_start, factors)?;
         if options.enforce_q_limits {
             self.enforce_q_limits(net, options, first)
         } else {
             Ok(first)
         }
+    }
+
+    /// The solver for the same network with the branches `out` taken out of
+    /// service, `net` being the network after that. Only the affected entries
+    /// of `Y` change; bus kinds, patterns and ordering are kept, with explicit
+    /// zeros where a connection is gone. `None` if the outage may split the
+    /// network, which changes the bus kinds: use [`Self::new`].
+    pub(crate) fn without_branches(&self, net: &Network, out: &[BranchId]) -> Option<Self> {
+        // Branches that were out of service before change nothing.
+        let zero = Complex64::new(0.0, 0.0);
+        let out: Vec<BranchId> = out
+            .iter()
+            .copied()
+            .filter(|b| self.ybus.branches[b.index()].yff != zero)
+            .collect();
+        for b in &out {
+            let branch = &net.branches()[b.index()];
+            if !self.connected(net, branch.from.index(), branch.to.index()) {
+                return None;
+            }
+        }
+        let mut solver = self.clone();
+        solver.ybus.refresh(net, &out);
+        solver.fingerprint = net.structural_fingerprint();
+        Some(solver)
+    }
+
+    /// Whether in-service branches of `net` connect two buses. `net` may have
+    /// fewer branches in service than this solver's network, not more.
+    fn connected(&self, net: &Network, from: usize, to: usize) -> bool {
+        let branches = net.branches();
+        let isolated = |i: usize| self.partition.kinds[i] == BusKind::Isolated;
+        if isolated(from) {
+            return false;
+        }
+        let mut seen = vec![false; self.partition.kinds.len()];
+        let mut queue = std::collections::VecDeque::from([from]);
+        seen[from] = true;
+        while let Some(i) = queue.pop_front() {
+            if i == to {
+                return true;
+            }
+            for &b in self.ybus.branches_at(i) {
+                let branch = &branches[b as usize];
+                if branch.in_service {
+                    let other = branch.from.index() + branch.to.index() - i;
+                    if !isolated(other) && !std::mem::replace(&mut seen[other], true) {
+                        queue.push_back(other);
+                    }
+                }
+            }
+        }
+        false
     }
 
     /// The outer loop of reactive-limit enforcement, starting from the
@@ -375,7 +441,7 @@ impl AcPowerFlow {
             })?;
             let v = sol.voltages();
             sol = solver
-                .solve_fixed_types(&work, options, Some(&v))
+                .solve_fixed_types(&work, options, Some(&v), &mut None)
                 .map_err(|e| e.after_iterations(iterations))?;
             iterations += sol.convergence.iterations;
             history.extend_from_slice(&sol.convergence.mismatch_history);
@@ -438,6 +504,7 @@ impl AcPowerFlow {
         net: &Network,
         options: &AcOptions,
         warm_start: Option<&[Complex64]>,
+        factors: &mut Option<LuFactors>,
     ) -> Result<PowerFlowSolution, PowerFlowError> {
         if net.structural_fingerprint() != self.fingerprint {
             return Err(PowerFlowError::StaleStructure);
@@ -509,17 +576,21 @@ impl AcPowerFlow {
 
             self.fill_jacobian(&v, &vm, &currents, &mut jac_values);
             let context = || format!("Jacobian at iteration {iterations}");
-            let factors = self
-                .lu
-                .factor(&jac_values)
-                .map_err(|source| PowerFlowError::Linear {
+            // The pivots of the previous Jacobian nearly always serve this one.
+            let reused = factors.as_mut().is_some_and(|f| f.refactor(&jac_values));
+            if !reused {
+                *factors = None;
+                let fresh = self.lu.factor(&jac_values);
+                *factors = Some(fresh.map_err(|source| PowerFlowError::Linear {
                     context: context(),
                     source,
-                })?;
+                })?);
+            }
+            let current = factors.as_ref().expect("just computed");
             for x in f.iter_mut() {
                 *x = -*x;
             }
-            factors
+            current
                 .solve_in_place(&mut f)
                 .map_err(|source| PowerFlowError::Linear {
                     context: context(),
