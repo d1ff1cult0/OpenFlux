@@ -437,13 +437,13 @@ Simulation lab (batch study):
 | Field | Meaning |
 |---|---|
 | `format` | `"openflux.experiment/v0"` |
-| `experiment` | `"n-1-branch-contingency-screening"`, `"n-2-branch-contingency-screening"`, `"load-scaling-sweep"` or `"maximum-loading"` |
+| `experiment` | `"n-1-branch-contingency-screening"`, `"n-2-branch-contingency-screening"`, `"load-scaling-sweep"`, `"maximum-loading"` or `"load-profile"` |
 | `created_at` | ISO time the run started |
 | `engine` | `{name: "openflux", version, runtime: "wasm32 (browser)"}` |
 | `case` | `{id, name, source, license}`; for an imported network only `id` (`upload:<file name>`) |
 | `network_hash` | From the base-case result's reproducibility record |
-| `parameters` | `method`, `solver_options` (effective), plus `outages` (N-1, N-2) or `step` and `scaling` (sweep) or `direction` (maximum loading) |
-| `results` | For N-1 and N-2 an object with `base`, `summary` and `outages` of the `openflux.screening-result`, most severe outage first; rows for the sweep: `scale`, `status`, `loadMw`, `vmMin`, `vmMinBus`, `losses`, `overloads`, `iterations`; for maximum loading an object with `summary`, `buses` and `curve` of the `openflux.continuation-result` |
+| `parameters` | `method`, `solver_options` (effective), plus `outages` (N-1, N-2) or `step` and `scaling` (sweep) or `direction` (maximum loading) or `profile` (name), `profile_status` (`"synthetic"`, `"measured"` or `"imported"`) and, for measured data, `profile_source` (`attribution`, `licence`, `licence_url`, `retrieved_at`, `peak_mw`, `missing_intervals`, `changes`) (load profile) |
+| `results` | For N-1 and N-2 an object with `base`, `summary` and `outages` of the `openflux.screening-result`, most severe outage first; rows for the sweep: `scale`, `status`, `loadMw`, `vmMin`, `vmMinBus`, `losses`, `overloads`, `iterations`; for maximum loading an object with `summary`, `buses` and `curve` of the `openflux.continuation-result`; for a load profile an object with `summary`, `worst_step`, `steps`, `branches` and `buses`, the last three as in the `openflux.series-result` |
 | `runtime_ms` | Wall time of the run |
 | `reproduce` | Free-text instructions |
 

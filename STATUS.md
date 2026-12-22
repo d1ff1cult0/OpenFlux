@@ -74,6 +74,16 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Load profiles in Python, and measured load in the lab
+
+- `openflux.solve_profile` takes a CSV file, a `DataFrame` or a mapping of columns;
+  `openflux.network_at` gives the network of one step. Tests compare steps with single
+  solves.
+- The Simulation lab offers the measured load of seven countries, a month at a time,
+  from `/api/v1/generation`, so the licence check of the public API applies. The load is
+  divided by its peak and put on the loads of a test network; the page says that this
+  is not a model of the country. Source and licence are in the exported record.
+
 ### 2026-12-22 Load profiles
 
 - `openflux series CASE PROFILE.csv` and the experiment "Load profile" in the

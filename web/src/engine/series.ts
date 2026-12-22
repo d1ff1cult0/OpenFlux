@@ -5,8 +5,10 @@ import type { SeriesBranch, SeriesBus, SeriesResult, SeriesStep } from "./types"
 export interface Profile {
   name: string;
   csv: string;
-  /** Made up for the example, not measured. */
-  synthetic: boolean;
+  /** `synthetic` is made up for the example. */
+  status: "synthetic" | "measured" | "imported";
+  /** For measured data. */
+  source?: { attribution: string; licence: string; licence_url: string; retrieved_at?: string; peak_mw: number; missing_intervals: number; changes: string };
 }
 
 /** Lines with content after the header. The engine checks what is in them. */
@@ -28,7 +30,7 @@ export function exampleYear(): Profile {
     return { time: at.toISOString().slice(0, 16).replace("T", " "), load: (weekend ? 0.75 : 0.83) + 0.1 * wave(365, 15, h / 24) + 0.1 * wave(24, 14, hour) + 0.04 * wave(12, 7, hour) };
   });
   const top = Math.max(...hours.map((h) => h.load));
-  return { name: "example year (synthetic)", synthetic: true, csv: `time,load\n${hours.map((h) => `${h.time},${(h.load / top).toFixed(4)}`).join("\n")}\n` };
+  return { name: "example year", status: "synthetic", csv: `time,load\n${hours.map((h) => `${h.time},${(h.load / top).toFixed(4)}`).join("\n")}\n` };
 }
 
 const later = (a: { v: number | null; at: number | null }, v: number | null, at: number | null, sign: 1 | -1) =>

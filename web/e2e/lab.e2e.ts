@@ -150,6 +150,28 @@ test("a mistake in a load profile is named with its line", async ({ page }) => {
   await expect(page.getByRole("alert").filter({ hasText: 'line 3: "load": "-" is no number' })).toBeVisible();
 });
 
+test("a link runs the measured load of a country and says where it comes from", async ({ page }) => {
+  // A fixed response: the test must not depend on the upstream service.
+  await page.route("**/api/v1/generation?country=be&start=2026-02-01&end=2026-02-28", (route) =>
+    route.fulfill({
+      json: {
+        timestamps: ["2026-02-01T00:00:00Z", "2026-02-01T01:00:00Z", "2026-02-01T02:00:00Z"],
+        series: [{ key: "Load", values: [6000, null, 12000] }],
+        licence: { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/", attribution: ["Energy-Charts.info (CC BY 4.0)"], changes: "None." },
+        provenance: [{ retrieved_at: "2026-03-01T00:00:00Z" }],
+      },
+    }),
+  );
+  await page.goto(`/engineer/lab?case=${CASE}&experiment=load-profile&load=be&month=2026-02&run=1`);
+  await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 2 of 2 runs completed." })).toBeAttached();
+  await expect(page.getByText("Energy-Charts.info (CC BY 4.0)")).toBeVisible();
+  await expect(page.getByText("1 interval(s) without data left out.")).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export", exact: true }).click()]);
+  const doc = readJson(await file.path());
+  expect(doc.parameters).toMatchObject({ profile: "load of Belgium, February 2026", profile_status: "measured", profile_source: { licence: "CC BY 4.0", missing_intervals: 1 } });
+  expect(doc.results.steps.map((s: { load_mw: number }) => s.load_mw)).toEqual([129.5, 259]);
+});
+
 test("a link runs the example year", async ({ page }) => {
   await page.goto("/engineer/lab?case=pglib_case39_epri&experiment=load-profile&generation=follows&balance=1&run=1");
   await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 8760 of 8760 runs completed." })).toBeAttached({ timeout: 30_000 });

@@ -9,7 +9,7 @@ import { Figure, Placeholder } from "@/components/Figure";
 import { networkAtStep } from "@/engine/client";
 import { handOver } from "@/engine/handoff";
 import { busNames, endNames } from "@/engine/names";
-import { bySeverity, summarize, withinLimits, type SeriesRun } from "@/engine/series";
+import { bySeverity, summarize, withinLimits, type Profile, type SeriesRun } from "@/engine/series";
 import type { SeriesBranch, SeriesBus, SeriesRequest, SeriesStep } from "@/engine/types";
 
 /** Rows listed in the table; the CSV file has all of them. */
@@ -25,7 +25,7 @@ function state(r: SeriesStep): string {
 }
 
 /** Result of the "Load profile" experiment: loadings and voltages over time, the worst steps, and every branch and bus. `request` is what was solved. */
-export function LoadProfile({ run, request }: { run: SeriesRun | null; request: SeriesRequest | null }) {
+export function LoadProfile({ run, request, profile }: { run: SeriesRun | null; request: SeriesRequest | null; profile: Profile | null }) {
   const router = useRouter();
   const [chosen, setChosen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,9 +79,15 @@ export function LoadProfile({ run, request }: { run: SeriesRun | null; request: 
       <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1fr)" }}>
         <Figure
           title="Load profile"
-          sub="a power flow for every step of the profile"
+          sub={profile ? `a power flow for every step: ${profile.name}${profile.status === "synthetic" ? " (synthetic)" : ""}` : "a power flow for every step of the profile"}
           foot={
             <span>
+              {profile?.source && (
+                <>
+                  Load: {profile.source.attribution}, <a href={profile.source.licence_url}>licence</a>; divided by its peak of {fmt(profile.source.peak_mw, 0)} MW and applied to the loads of this network, which is not a model of that country.
+                  {profile.source.missing_intervals ? ` ${fmt(profile.source.missing_intervals, 0)} interval(s) without data left out.` : ""}{" "}
+                </>
+              )}
               Generators without a column of their own share the change in load within their limits; the slack bus supplies the losses and what does not fit. With &ldquo;Generation follows load&rdquo; off it supplies the whole change. Every step
               stands alone: no storage, ramp limits or switching. Generator reactive limits are not enforced.
             </span>
@@ -98,7 +104,7 @@ export function LoadProfile({ run, request }: { run: SeriesRun | null; request: 
             </div>
           ) : (
             <Placeholder>
-              Run the experiment with the example year, or import a CSV file with a line per step: a <code>time</code> column, and <code>load</code> (a factor on all loads), <code>load_mw</code> (their total) or <code>load_mw@12</code> (at bus 12). The
+              Run the experiment with the example year or the measured load of a country, or import a CSV file with a line per step: a <code>time</code> column, and <code>load</code> (a factor on all loads), <code>load_mw</code> (their total) or <code>load_mw@12</code> (at bus 12). The
               same names with <code>generation</code> set generators.
             </Placeholder>
           )}

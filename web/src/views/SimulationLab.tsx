@@ -9,6 +9,7 @@ import { DispatchNotice } from "@/components/DispatchNotice";
 import { ImportNotes } from "@/components/ImportNotes";
 import { PageHead } from "@/components/Shell";
 import { balanceGeneration, download, engineVersion, NETWORK_FILES, readNetworkFile, readText, screenOutages, solve, solveContinuation, solveSeries } from "@/engine/client";
+import { COUNTRIES, countryName, fetchCountryLoad, monthName, pastMonths, type CountryMonth } from "@/engine/countryLoad";
 import { EXPERIMENTS, labQuery, type Experiment, type LabSettings } from "@/engine/lab";
 import { bySeverity, outageCount, outageList, summarize } from "@/engine/screening";
 import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility, SeriesRequest } from "@/engine/types";
@@ -51,10 +52,12 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   const [sweep, setSweep] = useState<SweepRow[] | null>(null);
   const [direction, setDirection] = useState<LoadingDirection>(initial.direction ?? "load_and_generation");
   const [curve, setCurve] = useState<ContinuationResult | null>(null);
-  /** `null` is the example year. */
+  /** An imported profile; without one the load of a country, or else the example year. */
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [country, setCountry] = useState<CountryMonth | null>(initial.load ?? null);
   const [follow, setFollow] = useState(initial.follow ?? true);
-  const [series, setSeries] = useState<{ run: SeriesRun; request: SeriesRequest } | null>(null);
+  const [series, setSeries] = useState<{ run: SeriesRun; request: SeriesRequest; profile: Profile } | null>(null);
+  const [months] = useState(() => pastMonths(Date.now(), 24));
   const profileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [importNotes, setImportNotes] = useState<string[]>([]);
@@ -114,7 +117,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
       if (!stepCount(csv)) throw new Error("there is no line after the header");
       clearResults();
       setLinkNote(null);
-      setProfile({ name: file.name, csv, synthetic: false });
+      setProfile({ name: file.name, csv, status: "imported" });
     } catch (e) {
       setError(`import ${file.name}: ${(e as Error).message}`);
     }
@@ -143,7 +146,8 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
         setCurve(result);
       } else if (kind === "load-profile") {
         setSeries(null);
-        const { csv } = profile ?? exampleYear();
+        const used = profile ?? (country ? await fetchCountryLoad(country, control.signal) : exampleYear());
+        const { csv } = used;
         const request: SeriesRequest = { network, profile: csv, generation_follows_load: follow };
         const total = stepCount(csv);
         let parts: SeriesRun | null = null;
@@ -157,7 +161,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
           },
           control.signal,
         );
-        if (parts) setSeries({ run: finished(parts), request });
+        if (parts) setSeries({ run: finished(parts), request, profile: used });
       } else if (kind === "n-1" || kind === "n-2") {
         setScreening((all) => ({ ...all, [kind]: null }));
         const outages = outageList(net, kind === "n-1" ? 1 : 2);
@@ -228,7 +232,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   }, [net]);
 
   const copyLink = async () => {
-    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, follow, balance })}&run=1`, window.location.href).href;
+    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, follow, load: country, balance })}&run=1`, window.location.href).href;
     window.history.replaceState(null, "", url);
     try {
       await navigator.clipboard.writeText(url);
@@ -244,7 +248,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
     const reproducibility = (kind === "maximum-loading" ? curve : kind === "load-profile" ? series?.run : (screened ?? base))?.reproducibility;
     // The record of a part names the outages or steps of that part; the experiment lists all of them.
     const options = { ...reproducibility?.options, outages: undefined, first_step: undefined, steps: undefined };
-    const used = profile ?? { name: "example year", synthetic: true };
+    const used = series?.profile;
     const name = uploaded ? caseId.slice("upload:".length).replace(/\.(m|raw|json)$/i, "") : caseId;
     download(`openflux-${kind}-${name}.json`, {
       format: "openflux.experiment/v0",
@@ -258,7 +262,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
         kind === "maximum-loading"
           ? { method: curve?.method, direction: curve?.direction, solver_options: options }
           : kind === "load-profile"
-            ? { method, profile: used.name, profile_status: used.synthetic ? "synthetic" : "imported", solver_options: options }
+            ? { method, profile: used?.name, profile_status: used?.status, profile_source: used?.source, solver_options: options }
           : screened
             ? { method, outages: kind === "n-1" ? "each in-service branch, one at a time" : "each pair of in-service branches", solver_options: options }
             : { method, step, scaling: "all loads (P and Q) and generator P setpoints scaled by the same factor", solver_options: options },
@@ -273,7 +277,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
       runtime_ms: runMeta?.ms,
       reproduce: uploaded || (kind === "load-profile" && profile)
         ? "Import the same files in the OpenFlux Simulation lab with the same parameters, or use the openflux command."
-        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, follow, balance })} on an OpenFlux site, or use the openflux command.`,
+        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, follow, load: country, balance })} on an OpenFlux site, or use the openflux command.`,
     });
   };
 
@@ -363,12 +367,44 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
         ) : kind === "load-profile" ? (
           <div className="tool-group">
             <label htmlFor="lab-profile">Profile</label>
-            <select id="lab-profile" value={profile ? "file" : "example"} disabled={running} style={{ maxWidth: 220 }} onChange={(e) => { if (e.target.value === "example") { clearResults(); setProfile(null); } }}>
-              <option value="example">Example year, hourly (synthetic)</option>
+            <select
+              id="lab-profile"
+              value={profile ? "file" : (country?.country ?? "example")}
+              disabled={running}
+              style={{ maxWidth: 240 }}
+              onChange={(e) => {
+                const code = e.target.value;
+                if (code === "file") return;
+                clearResults();
+                setProfile(null);
+                setCountry(code === "example" ? null : { country: code, month: country?.month ?? months[0] });
+              }}
+            >
+              <option value="example">Synthetic example year</option>
+              <optgroup label="Measured load of a month">
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>{countryName(c.code)}</option>
+                ))}
+              </optgroup>
               {profile && <option value="file">{profile.name}</option>}
             </select>
+            {!profile && country && (
+              <select
+                aria-label="Month of the profile"
+                value={country.month}
+                disabled={running}
+                onChange={(e) => {
+                  clearResults();
+                  setCountry({ ...country, month: e.target.value });
+                }}
+              >
+                {[...new Set([country.month, ...months])].sort().reverse().map((m) => (
+                  <option key={m} value={m}>{monthName(m)}</option>
+                ))}
+              </select>
+            )}
             <button onClick={() => profileInput.current?.click()} disabled={running} title="A CSV file with a line per step; it stays in your browser">Import CSV…</button>
-            <button onClick={() => download("openflux-example-year-synthetic.csv", exampleYear().csv, "text/csv")} title="The example as a CSV file, to see the format">Download example</button>
+            <button onClick={() => download("openflux-example-year-synthetic.csv", exampleYear().csv, "text/csv")} title="The synthetic year as a CSV file, to see the format">Download example</button>
             <input
               ref={profileInput}
               type="file"
@@ -465,7 +501,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
         {(kind === "n-1" || kind === "n-2") && (
           <OutageScreening key={`${caseId}|${kind}`} net={net} depth={kind === "n-1" ? 1 : 2} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} caseId={uploaded ? null : caseId} balance={balance} />
         )}
-        {kind === "load-profile" && <LoadProfile key={caseId} run={series?.run ?? null} request={series?.request ?? null} />}
+        {kind === "load-profile" && <LoadProfile key={caseId} run={series?.run ?? null} request={series?.request ?? null} profile={series?.profile ?? null} />}
         {kind === "maximum-loading" && <MaximumLoading net={net} result={curve} />}
         {kind === "load-scaling" && (
           <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)" }}>

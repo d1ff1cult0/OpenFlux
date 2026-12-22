@@ -18,6 +18,8 @@ Content of the first release, 0.1.0.
   AC power flow for every step of a CSV file with loads and generation, for the whole
   network or per bus. They report the steps outside the limits and the worst step of
   every branch and bus, and open any step in the Grid workbench.
+- The measured load of seven European countries as a load profile in the Simulation lab,
+  a month at a time, with its source and licence on the page and in the exported record.
 - Large networks in the Grid workbench: the diagram is arranged in a Web Worker and the
   tables list 500 rows. Results of a 9,241-bus network show after 0.8 s instead of 9 s,
   and the page no longer freezes meanwhile.

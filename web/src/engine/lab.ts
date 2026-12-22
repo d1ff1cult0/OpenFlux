@@ -1,3 +1,4 @@
+import { parseCountryMonth, type CountryMonth } from "./countryLoad";
 import type { LoadingDirection } from "./types";
 
 /** The experiments of the Simulation lab and their settings in the address, so that a link holds a complete experiment. */
@@ -19,6 +20,8 @@ export interface LabSettings {
   step: number;
   /** In a load profile, generators without a column share the change in load. */
   follow: boolean;
+  /** The load profile is the measured load of a country, instead of the example. */
+  load: CountryMonth | null;
   /** Share the difference between generation and load over all generators first. */
   balance: boolean;
 }
@@ -27,7 +30,13 @@ export interface LabSettings {
 export function labQuery(s: LabSettings): string {
   const q = new URLSearchParams({ case: s.caseId, experiment: s.experiment });
   if (s.experiment === "maximum-loading") q.set("direction", s.direction);
-  else if (s.experiment === "load-profile") q.set("generation", s.follow ? "follows" : "fixed");
+  else if (s.experiment === "load-profile") {
+    if (s.load) {
+      q.set("load", s.load.country);
+      q.set("month", s.load.month);
+    }
+    q.set("generation", s.follow ? "follows" : "fixed");
+  }
   else q.set("method", s.method);
   if (s.experiment === "load-scaling") q.set("step", String(s.step));
   if (s.balance) q.set("balance", "1");
@@ -43,6 +52,8 @@ export function parseLabQuery(get: (name: string) => string | undefined): Partia
   if (method === "ac" || method === "dc") out.method = method;
   if (direction === "load_and_generation" || direction === "load_only") out.direction = direction;
   if (step && Number(step) >= 0.005 && Number(step) <= 0.5) out.step = Number(step);
+  const load = parseCountryMonth(get("load"), get("month"));
+  if (load) out.load = load;
   const generation = get("generation");
   if (generation === "follows" || generation === "fixed") out.follow = generation === "follows";
   if (get("balance") === "1") out.balance = true;
