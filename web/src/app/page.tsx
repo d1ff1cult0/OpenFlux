@@ -123,7 +123,7 @@ const BIBTEX = `@software{openflux,
   author = {{The OpenFlux contributors}},
   year   = {2026},
   url    = {${REPO_URL}},
-  note   = {Apache-2.0. Version 0.2.0}
+  note   = {Apache-2.0. Version 0.3.0}
 }`;
 
 const time = (s: number) => (s >= 0.1 ? `${s.toFixed(s < 1 ? 2 : 1)} s` : `${(1000 * s).toFixed(s < 0.001 ? 2 : 1)} ms`);

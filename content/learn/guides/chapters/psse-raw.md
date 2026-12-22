@@ -26,6 +26,7 @@ openflux convert three_winding_mag_test.raw -o three_winding.m
 ```
 
 ```text
+note: three_winding_mag_test.raw: only the first rating (A) is kept, the others are dropped: 1001 to 1002 to 1003 ('1')
 note: three_winding_mag_test.raw: three-winding transformers become three branches to an added bus: 1001 to 1002 to 1003 ('1') at bus 1004
 note: three_winding_mag_test.raw: magnetizing admittances become shunts at the first winding's bus, which stay when the transformer is taken out: 1001 to 1002 to 1003 ('1')
 ```
@@ -36,7 +37,7 @@ mygrid.raw` solves a RAW file directly.
 ## In Python
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.2.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.3.0
 ```
 
 ```python
@@ -53,7 +54,7 @@ print(result.buses["id"], result.buses["vm_pu"].round(4))
 
 ```text
 <openflux.Network 'three_winding_mag_test': 4 buses, 3 branches, 2 generators, 1 loads, 1 shunts>
-2 notes
+3 notes
 [1001 1002 1003 1004] [1.0965 1.     1.     0.9979]
 ```
 
@@ -72,8 +73,11 @@ which the import adds.
 | Line shunts, magnetizing admittance | Bus shunts, which stay if the branch is taken out; note |
 | Generator that regulates another bus | Holds its own bus; note |
 | Tap and phase control, impedance correction tables | Ratio and angle stay as in the file; note |
+| Ratings A, B and C | Only A; note if they differ |
 | Two-terminal DC line | Fixed loads at both ends, at the scheduled power; note |
 | VSC and multi-terminal DC, FACTS, induction machines | Left out; note |
+
+A file that is cut off, for example by an incomplete download, gets a note too.
 
 Nothing is left out silently: read the notes before you use the result. In a network
 with controls that move, the voltages can differ from the solved case in PSS/E.
@@ -97,12 +101,14 @@ curl -O https://raw.githubusercontent.com/lanl-ansi/PowerModels.jl/a4dc996/test/
 solved_case = openflux.load("case24.raw")
 stored = [bus["vm_pu"] for bus in solved_case.to_dict()["buses"]]
 difference = abs(openflux.solve(solved_case).buses["vm_pu"] - stored).max()
-print(f"{difference:.0e} pu largest difference, {len(solved_case.notes)} notes")
+print(f"{difference:.0e} pu largest difference, notes: {len(solved_case.notes)}")
 ```
 
 ```text
-7e-06 pu largest difference, 0 notes
+7e-06 pu largest difference, notes: 1
 ```
+
+The note is about ratings B and C, which do not change the voltages.
 
 OpenFlux has been tested against PowerModels.jl on RAW files, not against PSS/E itself,
 which was not available. How every field is translated is in the

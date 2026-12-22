@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-22. Version: 0.2.0.
+Last updated: 2026-12-22. Version: 0.3.0.
 
 ## What works
 
@@ -25,7 +25,7 @@ Last updated: 2026-12-22. Version: 0.2.0.
   regressions against the baseline.
   Largest AC errors: Pg 1.6e-9 MW (case2383wp_k), Qf 1.1e-9 MVAr
   (case588_sdet), Va 4.0e-11 deg, Vm 1.2e-13 pu.
-- **Rust checks** (2026-12-22): `cargo test --workspace` 66 passed, 0 failed
+- **Rust checks** (2026-12-22): `cargo test --workspace` 140 passed, 0 failed
   (1 ignored); `cargo clippy --workspace --all-targets -- -D warnings` clean;
   `cargo fmt --all --check` clean.
 - **Benchmarks** (baseline `benchmarks/baseline-macos-aarch64.json`, macOS
@@ -73,6 +73,8 @@ Last updated: 2026-12-22. Version: 0.2.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+- **2026-12-22**: Version 0.3.0, after two user tests (an engineer with pandapower nets, a student and an engineer on the website). (1) Enforced reactive limits of pandapower nets were wrong: the external grid got limits of 0 MVAr. Ten networks now agree with `pandapower.runpp(enforce_q_lims=True)` within 1e-7 pu; `case300` has no solution with limits in either. (2) `missing_generation_mw`: an outage is not secure if a separate part cannot supply its load within `p_max`; IEEE 118 goes from 135 to 131 secure branch outages. New and worse overloads are counted apart. (3) `PandapowerCase.screen()` names the elements. (4) PSS/E: a missing section line is an error, a cut-off file and dropped ratings B and C give notes. (5) Website: workbench and lab share one network per tab (`web/src/engine/current.ts`), addresses follow the changes, Undo, notices for reactive limits and for IEEE cases without their original set points, PV curve of any bus. (6) Guides: Newton-Raphson in NumPy, the load-flow fractal with an interactive map, a new N-1 guide. Results: 140 Rust tests, 266 Python tests, 58 browser tests, no accessibility violations, validation 99/99 without regressions.
 
 - **2026-12-22**: Released 0.2.0 (files checked, wheel tested in a new environment) and added a known-issue note to 0.1.0. On main after it: the warning `near_zero_impedance` (threshold 1e-7 pu from 155 networks with a split bus: all converge at 1e-7, 145 at 1e-8, 44 at 1e-9), a notebook that solves every radial layout of the 33-bus feeder, and notebooks that set themselves up in Google Colab (tested in an empty folder with the published wheel and a stand-in for Colab's module; not in Colab itself).
 

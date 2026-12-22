@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+Validation is unchanged: 99 of 99 scored checks, with the same largest errors as 0.2.0.
+
 ### Added
 
 - Python: `from_pandapower(net).screen()` is an N-1 table with the names of the elements, such as

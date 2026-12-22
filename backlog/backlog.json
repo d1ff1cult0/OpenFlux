@@ -888,7 +888,7 @@
     },
     {
       "id": "first-release",
-      "title": "First releases (0.1.0, 0.2.0) with programs and wheels, and PyPI",
+      "title": "First releases (0.1.0 to 0.3.0) with programs and wheels, and PyPI",
       "area": "infra",
       "priority": 1,
       "status": "in-progress",
@@ -900,7 +900,7 @@
         "pip installs a wheel without a Rust toolchain",
         "openflux-engine on PyPI"
       ],
-      "notes": "The maintainer gave the go-ahead on 2026-12-22. PyPI needs its trusted publisher set up once by the owner of the account (values in .github/workflows/publish.yml); then run that workflow for the newest tag. 0.2.0 followed the same day, because 0.1.0 read 23 MATPOWER cases without their unit conversions."
+      "notes": "The maintainer gave the go-ahead on 2026-12-22. PyPI needs its trusted publisher set up once by the owner of the account (values in .github/workflows/publish.yml); then run that workflow for the newest tag. 0.2.0 followed the same day, because 0.1.0 read 23 MATPOWER cases without their unit conversions. 0.3.0 fixes enforced reactive limits of pandapower nets and changes when an outage is secure."
     },
     {
       "id": "teach-page",
@@ -971,6 +971,44 @@
         "threshold from an experiment"
       ],
       "notes": "Done 2026-12-22: 1e-7 pu. Issue 2."
+    },
+    {
+      "id": "user-tests",
+      "title": "Two user tests: Python with pandapower, and the website",
+      "area": "quality",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "every wrong or misleading result found is fixed and has a test",
+        "the rest is fixed or has a reason"
+      ],
+      "notes": "Done 2026-12-22. Not done: `res_bus` has no p_mw and q_mvar; ratings B and C are dropped with a note, not kept."
+    },
+    {
+      "id": "missing-generation",
+      "title": "An outage without enough generation is not secure",
+      "area": "engine",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "per separate part of the network, beyond the base case",
+        "command, CSV, Python and Simulation lab"
+      ],
+      "notes": "Done 2026-12-22, `missing_generation_mw`."
+    },
+    {
+      "id": "fractal-guide",
+      "title": "Guide with an interactive map of Newton-Raphson starting points",
+      "area": "content",
+      "priority": 2,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "map computed in the browser, tested against the engine"
+      ],
+      "notes": "Done 2026-12-22: `content/learn/guides/chapters/load-flow-fractal.md`."
     }
   ]
 }
