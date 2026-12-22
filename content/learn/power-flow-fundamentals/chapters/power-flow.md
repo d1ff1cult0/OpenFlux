@@ -79,28 +79,182 @@ J(x_k)\,\Delta x = -F(x_k), \qquad x_{k+1} = x_k + \Delta x,
 $$
 
 where the Jacobian $J = \partial F / \partial x$ holds the sensitivities of
-the injections to the angles and magnitudes. $J$ has the same sparsity as $Y$,
-so each step costs one sparse LU factorisation. The iteration stops when the
+the injections to the angles and magnitudes. The iteration stops when the
 largest mismatch is below a tolerance, by default $10^{-8}$ pu in OpenFlux,
 which is 1 W on a 100 MVA base.
 
-Close to the solution the error roughly squares at every iteration: an error
-of $10^{-3}$ becomes about $10^{-6}$, then $10^{-12}$. This *quadratic
-convergence* is why Newton-Raphson, introduced for power flow by Tinney and
-Hart in 1967, is still the standard method.
+### The elements of the Jacobian
 
-The figure below solves the three-bus network of chapter 3 with the OpenFlux
-engine, compiled to WebAssembly and running in your browser. Change the
-generator set point or a load and the engine solves again. Switch to a flat
-start (all voltages 1 pu, all angles 0) and watch the mismatch fall by orders
-of magnitude per iteration.
+Order the unknowns as angles first, then magnitudes, and the equations as $P$
+first, then $Q$. The Jacobian then has four blocks:
+
+$$
+\begin{bmatrix}
+\dfrac{\partial P}{\partial \theta} & \dfrac{\partial P}{\partial |V|} \\[3.5ex]
+\dfrac{\partial Q}{\partial \theta} & \dfrac{\partial Q}{\partial |V|}
+\end{bmatrix}
+\begin{bmatrix} \Delta\theta \\[1ex] \Delta |V| \end{bmatrix}
+= -\begin{bmatrix} P - P^\text{spec} \\[1ex] Q - Q^\text{spec} \end{bmatrix}.
+$$
+
+There is a $P$ row and a $\theta$ column for every PV and PQ bus, and a $Q$ row
+and a $|V|$ column for every PQ bus only. Differentiating the power balance
+equations gives the elements. Here $P_i$ and $Q_i$ are the *computed*
+injections at the current estimate, not the specified ones.
+
+| Element | Off-diagonal, $k \ne i$ | Diagonal, $k = i$ |
+|:--|:--|:--|
+| $\partial P_i/\partial\theta_k$ | $\lvert V_i\rvert\lvert V_k\rvert(G_{ik}\sin\theta_{ik} - B_{ik}\cos\theta_{ik})$ | $-Q_i - B_{ii}\lvert V_i\rvert^2$ |
+| $\partial P_i/\partial\lvert V_k\rvert$ | $\lvert V_i\rvert(G_{ik}\cos\theta_{ik} + B_{ik}\sin\theta_{ik})$ | $P_i/\lvert V_i\rvert + G_{ii}\lvert V_i\rvert$ |
+| $\partial Q_i/\partial\theta_k$ | $-\lvert V_i\rvert\lvert V_k\rvert(G_{ik}\cos\theta_{ik} + B_{ik}\sin\theta_{ik})$ | $P_i - G_{ii}\lvert V_i\rvert^2$ |
+| $\partial Q_i/\partial\lvert V_k\rvert$ | $\lvert V_i\rvert(G_{ik}\sin\theta_{ik} - B_{ik}\cos\theta_{ik})$ | $Q_i/\lvert V_i\rvert - B_{ii}\lvert V_i\rvert$ |
+
+What the blocks say, for a transmission network, where $G$ is small compared
+with $B$ and the angle differences are small:
+
+- $\partial P/\partial\theta$ is large: a bus sends out more active power when its
+  angle moves ahead of its neighbours'.
+- $\partial P/\partial|V|$ is small: voltage magnitudes have little effect on
+  active power.
+- $\partial Q/\partial\theta$ is small: angles have little effect on reactive
+  power.
+- $\partial Q/\partial|V|$ is large: a bus sends out more reactive power when its
+  voltage rises above its neighbours'.
+
+An off-diagonal element is zero if buses $i$ and $k$ are not connected, so $J$ is
+as sparse as $Y$ and each step costs one sparse LU factorisation.
+
+:::note[Other notations]
+Many books define the mismatch as specified minus computed,
+$\Delta P = P^\text{spec} - P$, and write $J\,\Delta x = [\Delta P;\ \Delta Q]$.
+The minus sign has moved, the step is the same. Some use
+$\Delta|V|/|V|$ as the unknown, which multiplies every $|V|$ column by its
+$|V_k|$.
+:::
+
+::::example[One Newton-Raphson iteration by hand]
+Take the three-bus network of chapter 3, now with its tap, phase shift and
+shunt. Rows 2 and 3 of its admittance matrix are, in pu,
+
+$$
+\begin{aligned}
+Y_{21} &= -5 + j15, & Y_{31} &= -1.2370 + j12.6700, \\
+Y_{22} &= 6.9608 - j22.7931, & Y_{32} &= -1.9608 + j7.8431, \\
+Y_{23} &= -1.9608 + j7.8431, & Y_{33} &= 2.7590 - j20.1745.
+\end{aligned}
+$$
+
+Bus 1 is the slack with $|V_1| = 1.02$ and $\theta_1 = 0$. Bus 2 is a PV bus with
+$|V_2| = 1.01$ that generates 60 MW and has a load of 20 MW. Bus 3 is a PQ bus
+with a load of 120 MW and 40 Mvar. The base is 100 MVA. Do one iteration from a
+*flat start*: unknown angles 0 and unknown magnitudes 1 pu. Work with four
+decimals; two are enough in the Jacobian.
+
+:::solution
+**Unknowns and specified values.** The unknowns are $\theta_2$, $\theta_3$ and
+$|V_3|$. The equations are those for $P_2$, $P_3$ and $Q_3$, with
+$P_2^\text{spec} = 0.6 - 0.2 = 0.4$, $P_3^\text{spec} = -1.2$ and
+$Q_3^\text{spec} = -0.4$ pu.
+
+**Computed injections.** At the flat start $\theta_2 = \theta_3 = 0$ and
+$|V_3| = 1$. All cosines are 1 and all sines 0, so
+$P_i = |V_i|\sum_k |V_k| G_{ik}$ and $Q_i = -|V_i|\sum_k |V_k| B_{ik}$:
+
+$$
+\begin{aligned}
+P_2 &= 1.01\,(-1.02 \cdot 5 + 1.01 \cdot 6.9608 - 1.9608) = -0.0307, \\
+P_3 &= -1.02 \cdot 1.2370 - 1.01 \cdot 1.9608 + 2.7590 = -0.4831, \\
+Q_2 &= -1.01\,(1.02 \cdot 15 - 1.01 \cdot 22.7931 + 7.8431) = -0.1233, \\
+Q_3 &= -(1.02 \cdot 12.6700 + 1.01 \cdot 7.8431 - 20.1745) = -0.6704.
+\end{aligned}
+$$
+
+$Q_2$ has no equation, because bus 2 is a PV bus, but the diagonal element
+$\partial P_2/\partial\theta_2$ needs it.
+
+**Mismatches**, computed minus specified:
+
+$$
+F = \begin{bmatrix} -0.0307 - 0.4 \\ -0.4831 + 1.2 \\ -0.6704 + 0.4 \end{bmatrix}
+= \begin{bmatrix} -0.4307 \\ 0.7169 \\ -0.2704 \end{bmatrix}.
+$$
+
+**Jacobian.** With the formulas of the table (the elements
+$\partial P_2/\partial\theta_3$ and $\partial P_3/\partial\theta_2$ are equal here only
+because all angles are 0):
+
+$$
+\begin{aligned}
+\partial P_2/\partial\theta_2 &= 0.1233 + 22.7931 \cdot 1.01^2 = 23.37, \\
+\partial P_2/\partial\theta_3 &= \partial P_3/\partial\theta_2 = -1.01 \cdot 7.8431 = -7.92, \\
+\partial P_3/\partial\theta_3 &= 0.6704 + 20.1745 = 20.84, \\
+\partial P_2/\partial|V_3| &= 1.01 \cdot (-1.9608) = -1.98, \\
+\partial P_3/\partial|V_3| &= -0.4831 + 2.7590 = 2.28, \\
+\partial Q_3/\partial\theta_2 &= -1.01 \cdot (-1.9608) = 1.98, \\
+\partial Q_3/\partial\theta_3 &= -0.4831 - 2.7590 = -3.24, \\
+\partial Q_3/\partial|V_3| &= -0.6704 + 20.1745 = 19.50.
+\end{aligned}
+$$
+
+**Step.** The system $J\,\Delta x = -F$ is
+
+$$
+\begin{bmatrix} 23.37 & -7.92 & -1.98 \\ -7.92 & 20.84 & 2.28 \\ 1.98 & -3.24 & 19.50 \end{bmatrix}
+\begin{bmatrix} \Delta\theta_2 \\ \Delta\theta_3 \\ \Delta|V_3| \end{bmatrix}
+= \begin{bmatrix} 0.4307 \\ -0.7169 \\ 0.2704 \end{bmatrix}.
+$$
+
+Eliminating $\Delta\theta_2$ from the last two rows leaves
+
+$$
+\begin{bmatrix} 18.16 & 1.61 \\ -2.57 & 19.67 \end{bmatrix}
+\begin{bmatrix} \Delta\theta_3 \\ \Delta|V_3| \end{bmatrix}
+= \begin{bmatrix} -0.5709 \\ 0.2339 \end{bmatrix},
+$$
+
+so $\Delta|V_3| = 0.0077$ pu, $\Delta\theta_3 = -0.0321$ rad and, from the first
+row, $\Delta\theta_2 = 0.0082$ rad.
+
+**Update.** The new estimate is $\theta_2 = 0.0082$ rad, $\theta_3 = -0.0321$ rad and
+$|V_3| = 1 + 0.0077 = 1.0077$ pu. In degrees the angles are $0.47$ and $-1.84$.
+
+**Check.** At these voltages the power balance gives $Q_3 = -0.3847$ pu, a
+mismatch of $-0.3847 + 0.4 = 0.0153$ pu. The mismatches of $P_2$ and $P_3$ are
+smaller still. One iteration has reduced the largest mismatch from 0.7169 to
+0.0153 pu.
+:::
+::::
+
+Further iterations repeat the same steps with a new Jacobian. Computed without
+rounding, they give:
+
+| Iteration | $\theta_2$ | $\theta_3$ | $\lvert V_3\rvert$ (pu) | Largest mismatch (pu) |
+|:--|--:|--:|--:|--:|
+| 0 | 0° | 0° | 1.0000 | $7.17 \cdot 10^{-1}$ |
+| 1 | 0.469° | -1.840° | 1.0077 | $1.53 \cdot 10^{-2}$ |
+| 2 | 0.459° | -1.833° | 1.0070 | $1.16 \cdot 10^{-5}$ |
+| 3 | 0.459° | -1.833° | 1.0070 | $6.7 \cdot 10^{-12}$ |
+
+Divide each mismatch by the square of the one before it and the result is 0.03,
+0.05 and 0.05: it settles at a constant. Close to the solution the number of correct digits
+therefore roughly doubles at every iteration. This *quadratic
+convergence* is why Newton-Raphson, introduced for power flow by Tinney and
+Hart in 1967, is still the standard method. With the voltages known, the
+remaining injections follow from the power balance equations: the slack supplies
+$P_1 = 82.9$ MW, and the generator at bus 2 delivers
+$-29.3 + 10 = -19.3$ Mvar, given the 10 Mvar load there.
+
+The figure below solves the same network with the OpenFlux engine, compiled to
+WebAssembly and running in your browser. Switch to a flat start and it repeats
+the table above. Then change the generator set point or a load, and the engine
+solves again.
 
 ::interactive[The three-bus network solved by the OpenFlux engine. All values are the engine's results for the inputs you set.]{component="power-flow" case="of_3bus_xfmr" show="results,convergence"}
 
-Increase the load at bus 3 step by step. The voltage at bus 3 falls, the
-losses grow faster than the load, and the solver needs more iterations. At
-some point no solution exists at all: the network cannot transport that much
-power at any voltage. This is the *maximum loadability* of the network, the
+Increase the load at bus 3 step by step. Its voltage falls, the losses grow
+faster than the load, and the solver needs more iterations. At some point no
+solution exists at all: the network cannot transport that much power at any
+voltage. This is the *maximum loadability* of the network, the
 tip of the nose curve of
 [chapter 5](/learn/power-flow-fundamentals/security). Near it, the
 Jacobian becomes singular and Newton's method fails.
@@ -199,7 +353,38 @@ does its AC power flow have?
 
 :::answer
 60 angles (all buses except the slack) plus 50 voltage magnitudes (the PQ
-buses): 110 unknowns and 110 equations.
+buses): 110 unknowns and 110 equations. The Jacobian is $110 \times 110$, with
+60 rows for $P$ and 50 for $Q$.
+:::
+::::
+
+::::quiz
+Bus 3 of the worked iteration gets a generator that holds $|V_3|$ constant. What
+happens to the $3 \times 3$ Jacobian?
+
+- [ ] It stays $3 \times 3$, with other numbers
+- [ ] It becomes $4 \times 4$
+- [x] It becomes $2 \times 2$
+
+:::answer
+Bus 3 changes from PQ to PV. $|V_3|$ is no longer unknown, so its column goes, and
+$Q_3$ is no longer specified, so its row goes. The two $P$ rows and the two $\theta$
+columns remain, and $Q_3$ is calculated after the solution.
+:::
+::::
+
+::::quiz
+The generator at bus 2 of the worked iteration reaches its upper reactive power
+limit. Which rows and columns does the Jacobian have after that?
+
+:::answer
+The generator can no longer hold $|V_2|$, so bus 2 becomes a PQ bus.
+$Q_2^\text{spec}$ is now the limit minus the reactive load at the bus, and $|V_2|$
+is unknown. The Jacobian gains a row for $Q_2$ and a column for $|V_2|$ and
+becomes $4 \times 4$: rows $P_2$, $P_3$, $Q_2$, $Q_3$ and columns $\theta_2$,
+$\theta_3$, $|V_2|$, $|V_3|$. The old rows remain, each with one element more. If
+$|V_2|$ later rises above its set point, the generator can hold the voltage again
+and bus 2 returns to PV.
 :::
 ::::
 

@@ -13,6 +13,10 @@ Content of the first release, 0.1.0.
 
 ### Added
 
+- Course chapter 4: the elements of the Jacobian, one Newton-Raphson iteration worked by
+  hand, and its convergence compared with the engine.
+- Every test network has its own preview picture when a link to it is shared, and pages
+  describe themselves to search engines (schema.org) under one address each.
 - Load profiles: `openflux series`, `openflux.solve_profile` in Python (also from a
   pandas `DataFrame`) and the experiment "Load profile" in the Simulation lab solve an
   AC power flow for every step of a CSV file with loads and generation, for the whole
