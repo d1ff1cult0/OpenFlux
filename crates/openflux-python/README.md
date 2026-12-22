@@ -53,6 +53,31 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
   repository; equations: `spec/power-flow.md`.
 - Solves release the interpreter lock, so a thread pool uses several cores.
 
+## With pandapower
+
+```python
+from openflux.pandapower import from_pandapower, runpp, to_pandapower
+
+result = runpp(net)                    # solve a pandapower net with OpenFlux
+result.res_bus.vm_pu                   # same index as net.res_bus; also res_line, res_trafo
+
+case = from_pandapower(net)            # or keep the converted network
+openflux.maximum_loading(case.network)
+case.notes                             # what is represented differently, if anything
+
+net = to_pandapower(openflux.load("case118.m"))
+```
+
+The import takes over the circuit that pandapower builds for its own solver, so
+transformer models, three-winding transformers, wards, switches and fused buses
+mean the same. Tested with pandapower 3.5.6: voltages agree within 1e-8 pu on 12
+pandapower networks with both transformer models, and every case of the
+validation corpus survives export, `pandapower.runpp` and re-import within the
+corpus tolerances. FACTS devices, DC grids and impedances that differ in the two
+directions raise `UnsupportedElementsError`. Voltage-dependent loads are treated
+as constant power, which is noted. Element names other than bus names, and
+costs, are not converted.
+
 ## Installing
 
 The package is not on PyPI. **`pip install openflux` installs an unrelated
@@ -68,7 +93,7 @@ pip install ./crates/openflux-python
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install maturin pytest numpy
+pip install maturin pytest numpy "pandapower==3.5.6"
 cd crates/openflux-python
 maturin develop --release
 cargo build --release -p openflux-cli   # for the comparison with the command

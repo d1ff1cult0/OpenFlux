@@ -24,6 +24,7 @@ dynamic = ["version"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+pandapower = ["pandapower>=3.5,<4"]
 
 [project.urls]
 Repository = "https://github.com/d1ff1cult0/OpenFlux"

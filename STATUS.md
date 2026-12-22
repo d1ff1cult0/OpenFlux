@@ -72,6 +72,17 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22: exchange with pandapower (`pandapower-interop`)
+
+- `openflux.pandapower`: `runpp`, `from_pandapower`, `to_pandapower`. The import
+  uses the bus-branch model pandapower builds for its own solver; the export
+  writes exact equivalents (tap moved to the high-voltage side, transformer
+  charging as shunts, effective bus kinds).
+- Verification: pytest `test_pandapower.py` 54 passed: 12 pandapower networks
+  with both transformer models against `pandapower.runpp` (1e-8 pu, 1e-6 deg,
+  1e-5 MW), 26 corpus cases exported, solved by pandapower and re-imported
+  within the AC tolerances.
+
 ### 2026-12-22: Python package, browser tests, deployment guide (`pyo3-bindings`, `e2e-tests`, `operator-deployment-guide`)
 
 - `crates/openflux-python`: package `openflux` (PyO3, stable ABI, Python 3.10

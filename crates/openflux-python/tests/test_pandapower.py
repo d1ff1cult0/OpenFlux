@@ -1,0 +1,144 @@
+"""Exchange with pandapower, checked against pandapower's own power flow."""
+
+import json
+import warnings
+from pathlib import Path
+
+import numpy as np
+import openflux
+import pytest
+
+pp = pytest.importorskip("pandapower")
+import pandapower.networks as nw  # noqa: E402
+from openflux.pandapower import (  # noqa: E402
+    UnsupportedElementsError,
+    from_pandapower,
+    runpp,
+    to_pandapower,
+)
+
+warnings.filterwarnings("ignore", module="pandapower")
+
+VALIDATION = Path(__file__).resolve().parents[3] / "validation"
+
+NETS = {
+    "example_simple": nw.example_simple,
+    "example_multivoltage": nw.example_multivoltage,  # 3-winding, xward, impedance, switches
+    "mv_oberrhein": nw.mv_oberrhein,
+    "cigre_hv": nw.create_cigre_network_hv,
+    "cigre_mv_der": lambda: nw.create_cigre_network_mv(with_der="pv_wind"),
+    "cigre_lv": nw.create_cigre_network_lv,
+    "kerber_landnetz": nw.create_kerber_landnetz_freileitung_1,
+    "panda_four_load_branch": nw.panda_four_load_branch,
+    "case9": nw.case9,
+    "case118": nw.case118,
+    "case_illinois200": nw.case_illinois200,
+    "GBnetwork": nw.GBnetwork,
+}
+
+
+def solve_pandapower(net, **options):
+    pp.runpp(net, tolerance_mva=1e-9, numba=False, max_iteration=30, **options)
+    return net
+
+
+@pytest.mark.parametrize("trafo_model", ["t", "pi"])
+@pytest.mark.parametrize("name", NETS)
+def test_import_has_the_power_flow_of_pandapower(name, trafo_model):
+    net = NETS[name]()
+    before = pp.to_json(net)
+    ours = runpp(net, trafo_model=trafo_model, tolerance_pu=1e-10, max_iterations=30)
+    assert pp.to_json(net) == before
+    solve_pandapower(net, trafo_model=trafo_model, voltage_depend_loads=False)
+    columns = {
+        "res_bus": {"vm_pu": 1e-8, "va_degree": 1e-6},
+        "res_line": {
+            "p_from_mw": 1e-5, "q_from_mvar": 1e-5, "p_to_mw": 1e-5, "q_to_mvar": 1e-5,
+            "pl_mw": 1e-5, "ql_mvar": 1e-5, "i_ka": 1e-6, "loading_percent": 1e-4,
+        },
+        "res_trafo": {
+            "p_hv_mw": 1e-5, "q_hv_mvar": 1e-5, "p_lv_mw": 1e-5, "q_lv_mvar": 1e-5,
+            "pl_mw": 1e-5, "ql_mvar": 1e-5, "i_hv_ka": 1e-6, "i_lv_ka": 1e-6, "loading_percent": 1e-4,
+        },
+    }  # fmt: skip
+    for table, tolerances in columns.items():
+        theirs = net[table]
+        assert list(getattr(ours, table).index) == list(theirs.index)
+        for column, tolerance in tolerances.items():
+            np.testing.assert_allclose(
+                getattr(ours, table)[column], theirs[column], rtol=0, atol=tolerance, err_msg=column
+            )
+
+
+CORPUS = VALIDATION / "corpus.json"
+CASES = json.loads(CORPUS.read_text())["cases"] if CORPUS.exists() else []
+
+
+@pytest.mark.parametrize("entry", CASES, ids=[c["id"] for c in CASES])
+def test_export_and_round_trip_on_the_corpus(entry):
+    tol = json.loads(CORPUS.read_text())["tolerances"]["ac"]
+    ref = json.loads((VALIDATION / entry["reference"]).read_text())["ac"]
+    original = openflux.load(VALIDATION / entry["path"])
+    net = to_pandapower(original)
+    back = from_pandapower(net, calculate_voltage_angles=True)
+    assert back.notes == []
+    result = openflux.solve(back.network, tolerance_pu=1e-10, max_iterations=30)
+    assert result.converged == ref["converged"]
+    if not ref["converged"]:
+        return
+    solve_pandapower(net, calculate_voltage_angles=True)
+    energized = net.bus.in_service.to_numpy()
+    expected_vm = np.array(ref["bus"]["vm_pu"])[energized]
+    expected_va = np.array(ref["bus"]["va_deg"])[energized]
+    returned = back.results(result).res_bus
+    for solved in (net.res_bus, returned):
+        assert list(solved.index) == ref["bus"]["id"]
+        assert np.abs(solved.vm_pu[energized] - expected_vm).max() <= tol["vm_pu"]
+        turn = (solved.va_degree[energized] - expected_va + 180) % 360 - 180
+        assert np.abs(turn).max() <= tol["va_deg"]
+
+
+def small():
+    net = pp.create_empty_network()
+    a, b = pp.create_buses(net, 2, vn_kv=20)
+    pp.create_ext_grid(net, a)
+    pp.create_line_from_parameters(net, a, b, 1, 0.1, 0.1, 0, 1)
+    pp.create_load(net, b, 1, 0.2)
+    return net
+
+
+def test_unsupported_elements_are_reported():
+    net = small()
+    pp.create_svc(net, 1, 1, -10, 1.0, 144)
+    pp.create_impedance(net, 0, 1, rft_pu=0.1, xft_pu=0.1, rtf_pu=0.2, xtf_pu=0.1, sn_mva=1)
+    with pytest.raises(UnsupportedElementsError) as error:
+        from_pandapower(net)
+    assert error.value.elements["svc"] == 1 and len(error.value.elements) == 2
+    case = from_pandapower(net, ignore_unsupported=True)
+    assert [n for n in case.notes if n.startswith("left out: 1 ")] == case.notes[:2]
+    assert case.solve().result.converged
+
+
+def test_differences_are_noted():
+    net = small()
+    net.load["const_z_p_percent"] = 50.0
+    pp.create_storage(net, 1, p_mw=0.5, max_e_mwh=1)
+    notes = " ".join(from_pandapower(net).notes)
+    assert "voltage-dependent" in notes and "storage" in notes
+
+
+def test_loads_keep_their_rows_and_fused_buses_share_a_number():
+    net = small()
+    c = pp.create_bus(net, 20)
+    pp.create_switch(net, 1, c, et="b")
+    pp.create_load(net, c, 3, 1, scaling=0.5, in_service=False)
+    case = from_pandapower(net)
+    assert case.buses.tolist() == [0, 1, 1]
+    assert [load["p_mw"] for load in case.network.to_dict()["loads"]] == [1, 1.5]
+
+
+def test_no_solution_raises():
+    net = small()
+    net.load["p_mw"] = 1e5
+    with pytest.raises(openflux.NotConvergedError):
+        runpp(net)
