@@ -3,8 +3,9 @@
  *
  * Privacy: a client is identified by a salted SHA-256 hash of its IP address.
  * The salt is random per server process and never stored, so the keys cannot
- * be linked to an address afterwards; buckets of idle clients are dropped
- * after ten minutes. Nothing is logged.
+ * be linked to an address afterwards; the bucket of a client is dropped within
+ * ten minutes after its last request, as the privacy page states. Nothing is
+ * logged.
  */
 
 import { createHash, randomBytes } from "node:crypto";
@@ -25,8 +26,9 @@ export interface Decision {
 }
 
 const SALT = randomBytes(16);
-const IDLE_MS = 10 * 60_000;
-const MAX_KEYS = 50_000;
+// Idle time plus one sweep interval is the ten minutes of the privacy page.
+const IDLE_MS = 9 * 60_000;
+const SWEEP_MS = 60_000;
 
 /** The client's address as seen through the deployment's reverse proxy, hashed. */
 export function clientKey(req: Request): string {
@@ -40,6 +42,7 @@ export function clientKey(req: Request): string {
 
 export class RateLimiter {
   private buckets = new Map<string, { tokens: number; at: number }>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly bucket: Bucket) {}
 
@@ -50,7 +53,7 @@ export class RateLimiter {
     b.tokens = Math.min(capacity, b.tokens + (now - b.at) * perMs);
     b.at = now;
     this.buckets.set(key, b);
-    if (this.buckets.size > MAX_KEYS) this.sweep(now);
+    this.scheduleSweep();
     if (b.tokens >= 1) {
       b.tokens -= 1;
       return { ok: true, limit: capacity, remaining: Math.floor(b.tokens), retryAfter: 0 };
@@ -58,8 +61,17 @@ export class RateLimiter {
     return { ok: false, limit: capacity, remaining: 0, retryAfter: Math.ceil((1 - b.tokens) / perMs / 1000) };
   }
 
-  private sweep(now: number) {
-    for (const [k, b] of this.buckets) if (now - b.at > IDLE_MS) this.buckets.delete(k);
+  /** Sweeps once a minute, without waiting for traffic, until no client is left. */
+  private scheduleSweep() {
+    if (this.timer || !this.buckets.size) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      const now = Date.now();
+      for (const [k, b] of this.buckets) if (now - b.at >= IDLE_MS) this.buckets.delete(k);
+      this.scheduleSweep();
+    }, SWEEP_MS);
+    // Never keeps the process alive.
+    this.timer.unref?.();
   }
 
   get size(): number {
