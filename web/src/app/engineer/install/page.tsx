@@ -109,6 +109,10 @@ export default async function Page() {
           Thousands of load and generation scenarios, PV curves and outage tables: see the <a href={`${REPO_URL}/blob/main/examples/python-tour.ipynb`}>tour with results</a> and
           the <a href={`${REPO_URL}/blob/main/crates/openflux-python/README.md`}>list of functions</a>.
         </p>
+        <p>
+          For your own method, <code>openflux.matrices</code> gives the PTDF and LODF tables, the admittance matrices and the Jacobian. A second notebook shows{" "}
+          <a href={`${REPO_URL}/blob/main/examples/linear-factors.ipynb`}>what a linear outage screening misses</a> compared with full power flows.
+        </p>
 
         <p id="speed">Time per outage in an N-1 analysis, every outage a full AC solution:</p>
         <div className="table-wrap">

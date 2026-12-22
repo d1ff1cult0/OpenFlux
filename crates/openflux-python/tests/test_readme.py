@@ -37,16 +37,28 @@ def test_examples_run(tmp_path, monkeypatch):
     assert names["n1"].summary["outages"] == 186
 
 
-def test_notebook_runs(monkeypatch):
+def run_notebook(name, monkeypatch):
     matplotlib = pytest.importorskip("matplotlib")
-    pytest.importorskip("pandas")
     matplotlib.use("Agg")
     folder = Path(__file__).parents[3] / "examples"
     monkeypatch.chdir(folder)
-    notebook = json.loads((folder / "python-tour.ipynb").read_text(encoding="utf-8"))
+    notebook = json.loads((folder / name).read_text(encoding="utf-8"))
     names: dict = {}
     for cell in notebook["cells"]:
         if cell["cell_type"] == "code":
             exec(compile("".join(cell["source"]), cell["id"], "exec"), names)
+    return names
+
+
+def test_tour_runs(monkeypatch):
+    pytest.importorskip("pandas")
+    names = run_notebook("python-tour.ipynb", monkeypatch)
     assert names["n2"].summary["outages"] == 17205
     assert names["year"].converged.all()
+
+
+def test_linear_factors_runs(monkeypatch):
+    names = run_notebook("linear-factors.ipynb", monkeypatch)
+    # The numbers its text mentions.
+    assert (names["dangerous"].sum(), len(names["worst"])) == (29, 6)
+    assert names["np"].median(names["error"]) < 0.01

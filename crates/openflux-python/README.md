@@ -150,6 +150,9 @@ j = jacobian(net, result)                    # j.matrix, j.angle_buses, j.magnit
 - A column of `lodf` is NaN where the outage cuts buses off: no factor exists there.
 - `admittance` and `jacobian` give SciPy sparse arrays (`pip install scipy`).
 
+How far the linear factors can be trusted is the subject of a notebook,
+[`examples/linear-factors.ipynb`](https://github.com/d1ff1cult0/OpenFlux/blob/main/examples/linear-factors.ipynb).
+
 The factors, `Ybus`, `Yf` and `Yt` agree with those of PYPOWER to 1e-11 on the networks
 of the validation corpus ([test](tests/test_pandapower.py)); the equations are in
 `spec/power-flow.md`, section 7a.

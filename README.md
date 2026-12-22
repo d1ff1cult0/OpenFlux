@@ -68,7 +68,8 @@ outage  status         max loading  on branch  new overloads  lowest voltage  lo
 ```
 
 More: [Python guide](crates/openflux-python/README.md) with pandapower and PyPSA,
-[notebook with results](examples/python-tour.ipynb), [command-line guide](crates/openflux-cli/README.md),
+notebooks with results ([a tour](examples/python-tour.ipynb),
+[linear factors against full AC](examples/linear-factors.ipynb)), [command-line guide](crates/openflux-cli/README.md),
 [tools for AI assistants](crates/openflux-cli/README.md#with-an-ai-assistant).
 
 ## Checked

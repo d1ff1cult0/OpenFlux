@@ -23,6 +23,8 @@ Content of the first release, 0.1.0.
 - `openflux mcp`: power flow with what-if changes, outage screening, maximum loading and
   load profiles as tools for AI assistants (Model Context Protocol, revisions 2024-11-05
   to 2026-07-28, over standard input and output).
+- Notebook `examples/linear-factors.ipynb`: outage and transfer factors against full AC
+  power flows, and what a linear screening misses.
 - Every chart can be saved as SVG or PNG, and the diagram of the Grid workbench too, with
   the source of its data in the figure.
 - Course chapter 6, "A year of operation": load duration curves, losses over a year and
