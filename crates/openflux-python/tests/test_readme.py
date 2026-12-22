@@ -2,6 +2,7 @@
 
 import json
 import re
+import urllib.error
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -37,11 +38,11 @@ def test_examples_run(tmp_path, monkeypatch):
     assert names["n1"].summary["outages"] == 186
 
 
-def run_notebook(name, monkeypatch):
+def run_notebook(name, monkeypatch, cwd=None):
     matplotlib = pytest.importorskip("matplotlib")
     matplotlib.use("Agg")
     folder = Path(__file__).parents[3] / "examples"
-    monkeypatch.chdir(folder)
+    monkeypatch.chdir(cwd or folder)
     notebook = json.loads((folder / name).read_text(encoding="utf-8"))
     names: dict = {}
     for cell in notebook["cells"]:
@@ -62,3 +63,14 @@ def test_linear_factors_runs(monkeypatch):
     # The numbers its text mentions.
     assert (names["dangerous"].sum(), len(names["worst"])) == (29, 6)
     assert names["np"].median(names["error"]) < 0.01
+
+
+def test_feeder_reconfiguration_runs(monkeypatch, tmp_path):
+    try:
+        names = run_notebook("feeder-reconfiguration.ipynb", monkeypatch, tmp_path)
+    except urllib.error.URLError as error:
+        pytest.skip(f"the network could not be downloaded: {error}")
+    assert len(names["trees"]) == 50_751
+    best = names["trees"][names["best"]]
+    assert [k + 1 for k in best] == [7, 9, 14, 32, 37]
+    assert names["losses"][names["best"]] == pytest.approx(139.55, abs=0.005)
