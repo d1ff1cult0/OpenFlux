@@ -77,8 +77,11 @@ print(n1.summary)
 ```
 
 ```text
-{'outages': 948, 'secure': 679, 'with_new_violations': 269, 'with_lost_load': 0, 'without_solution': 0}
+{'outages': 948, 'secure': 648, 'with_new_violations': 269, 'with_lost_load': 0, 'with_missing_generation': 52, 'without_solution': 0}
 ```
+
+The 52 outages without enough generation separate a part of the network, most often a bus
+at the end of a line, whose own wind and solar power at this hour cannot supply its load.
 
 `from_pypsa` takes the set points of the snapshot, with a single slack bus. `case.branches`
 names the PyPSA line or transformer of every branch, and `case.notes` says what is

@@ -128,8 +128,13 @@ def test_screening_names_the_elements_of_the_net():
     one = case.screen([("line", 2), ("trafo", 0), {"branches": [0, 1], "name": "both"}])
     assert one.outage[0] == f"line 2 ({net.line.name[2]})"
     assert one.outage[1] == f"trafo 0 ({net.trafo.name[0]})"
+    group = case.screen([[("line", 2), ("gen", 0)], [0, 1]])
+    assert group.outage[0].startswith("line 2 (") and " + gen 0" in group.outage[0]
+    assert group.vm_min_pu[1] == one.vm_min_pu[2]
     with pytest.raises(ValueError, match="no line 99"):
         case.screen([("line", 99)])
+    with pytest.raises(ValueError, match="no line 99"):
+        case.screen([[("line", 2), ("line", 99)]])
     # The same outage in pandapower itself.
     net.line.loc[2, "in_service"] = False
     solve_pandapower(net)

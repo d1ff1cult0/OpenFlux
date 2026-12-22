@@ -15,6 +15,7 @@ Numerical-behaviour changes must state before/after validation numbers
   `line 7 (North)`, and the lines that each outage overloads. Results for pandapower nets also
   have `res_trafo3w`, `res_ext_grid` and `res_gen`, and options stored with
   `set_user_pf_options` are used.
+- Several elements of a pandapower net can fail together: `case.screen([[("line", 7), ("gen", 1)]])`.
 - Screening lists the branches with a new or worse overload (`affected_branches`).
 - Website: the Grid workbench and the Simulation lab work on the same network. Imports and edits stay
   when changing between them, with the Back button and on reload, and the lab can link to a library case

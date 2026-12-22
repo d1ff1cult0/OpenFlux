@@ -96,7 +96,8 @@ class PandapowerCase:
         """N-1 screening as a table that names the elements of the net.
 
         ``outages`` and ``options`` as for :func:`openflux.screen`; an entry of a list
-        can also be an element, as in ``[("line", 7), ("trafo", 0)]``. One row per
+        can also be an element, as in ``[("line", 7), ("trafo", 0)]``, or a list of
+        elements that fail together: ``[[("line", 7), ("gen", 1)]]``. One row per
         outage, in their order. ``overloads`` lists the elements with a new or worse
         overload, highest loading first, and buses have their index in ``net.bus``.
         ``attrs["result"]`` has the :class:`openflux.ScreeningResult`.
@@ -140,14 +141,21 @@ class PandapowerCase:
 
     def _positions(self, entry: Any) -> Any:
         """An outage given as an element of the net, as :func:`openflux.screen` takes it."""
-        if not (isinstance(entry, tuple) and len(entry) == 2 and isinstance(entry[0], str)):
+
+        def is_element(value: Any) -> bool:
+            return isinstance(value, tuple) and len(value) == 2 and isinstance(value[0], str)
+
+        wanted = [entry] if is_element(entry) else entry
+        if not isinstance(wanted, (list, tuple)) or not wanted or not all(map(is_element, wanted)):
             return entry
-        found = {}
-        for kind, elements in (("branches", self.branches), ("generators", self.generators)):
-            if at := [k for k, element in enumerate(elements) if element == entry]:
-                found[kind] = at
-        if not found:
-            raise ValueError(f"no {entry[0]} {entry[1]} in the network")
+        found: dict[str, list[int]] = {"branches": [], "generators": []}
+        for one in wanted:
+            branches = [k for k, element in enumerate(self.branches) if element == one]
+            generators = [k for k, element in enumerate(self.generators) if element == one]
+            if not branches and not generators:
+                raise ValueError(f"no {one[0]} {one[1]} in the network")
+            found["branches"] += branches
+            found["generators"] += generators
         return found
 
     def results(self, result: PowerFlowResult) -> PandapowerResult:
