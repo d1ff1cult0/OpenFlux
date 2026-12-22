@@ -11,6 +11,7 @@
 //! * [`continuation`]: continuation power-flow requests and results
 //!   (`openflux.continuation-result`).
 //! * [`screening`]: N-1 and N-2 outage screening (`openflux.screening-result`).
+//! * [`series`]: a power flow for every step of a load profile (`openflux.series-result`).
 //!
 //! [`import_network`] and [`import_text`] pick the reader from the file extension
 //! and report what a network could not represent; [`load_network`] returns the
@@ -25,6 +26,7 @@ pub mod matpower_writer;
 pub mod psse;
 pub mod results;
 pub mod screening;
+pub mod series;
 
 use std::path::Path;
 

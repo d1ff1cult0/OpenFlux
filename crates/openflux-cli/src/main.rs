@@ -11,6 +11,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use openflux_core::{Network, validate};
 use openflux_io::matpower_writer::to_matpower;
 use openflux_io::screening::{self, OutageRow, OutageSet, Screening};
+use openflux_io::series::{self, Profile, Series, SeriesError, SeriesOptions};
 use openflux_io::{api, balance, continuation, import_network, json, results};
 use openflux_solver::{
     AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError, PowerFlowSolution,
@@ -115,6 +116,27 @@ enum ScreenFormat {
     Summary,
 }
 
+#[derive(Clone, Copy, ValueEnum)]
+enum SeriesFormat {
+    /// Machine-readable JSON (openflux.series-result v0).
+    Json,
+    /// One table for a spreadsheet; --table picks it.
+    Csv,
+    /// Totals, the most severe steps and the most loaded branches.
+    Summary,
+}
+
+/// Table of a CSV series.
+#[derive(Clone, Copy, ValueEnum)]
+enum SeriesTable {
+    /// One line per step.
+    Steps,
+    /// The highest loading of every branch.
+    Branches,
+    /// The lowest and highest voltage of every bus.
+    Buses,
+}
+
 #[derive(Subcommand)]
 enum Command {
     /// Solve a power flow (.m MATPOWER case, .raw PSS/E file or .json OpenFlux network).
@@ -203,6 +225,54 @@ enum Command {
         /// Output format.
         #[arg(long, value_enum, default_value = "summary")]
         format: ScreenFormat,
+        /// Write output to this file instead of standard output.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Solve a power flow for every step of a load profile, such as the hours of
+    /// a year.
+    ///
+    /// The profile is a CSV file with one line per step. Its columns are `time`
+    /// (a label), `load` and `generation` (factors on the values in the case),
+    /// `load_mw` and `generation_mw` (totals in MW), and the last four for one bus,
+    /// as in `load@12`. Generators without a column share the change in load.
+    Series {
+        /// Case file.
+        case: PathBuf,
+        /// Profile (.csv).
+        profile: PathBuf,
+        /// Generators without a column keep their set points; the slack bus
+        /// supplies the change in load.
+        #[arg(long)]
+        fixed_generation: bool,
+        /// Write the network at this step (from 1) as OpenFlux JSON instead of
+        /// solving the series.
+        #[arg(long, value_name = "STEP", conflicts_with_all = ["format", "table"])]
+        network_at: Option<usize>,
+        /// Convergence tolerance on the largest power mismatch, per unit.
+        #[arg(long, default_value_t = 1e-8)]
+        tol: f64,
+        /// Maximum Newton iterations.
+        #[arg(long, default_value_t = 10)]
+        max_iter: usize,
+        /// Start from |V| = 1 pu and zero angles instead of the case data.
+        #[arg(long)]
+        flat_start: bool,
+        /// Enforce generator reactive limits.
+        #[arg(long)]
+        enforce_q_limits: bool,
+        /// Processor threads; 0 uses all. Results do not depend on it.
+        #[arg(long, default_value_t = 0)]
+        threads: usize,
+        /// Number of steps and branches in the summary.
+        #[arg(long, default_value_t = 10)]
+        top: usize,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "summary")]
+        format: SeriesFormat,
+        /// Table to write with --format csv.
+        #[arg(long, value_enum, default_value = "steps")]
+        table: SeriesTable,
         /// Write output to this file instead of standard output.
         #[arg(short, long)]
         output: Option<PathBuf>,
@@ -442,16 +512,16 @@ fn screening_summary(net: &Network, doc: &serde_json::Value, s: &Screening, top:
         "load lost",
     ]
     .map(String::from);
-    let width = |c: usize| {
-        std::iter::once(&head)
-            .chain(&table)
-            .map(|r| r[c].len())
-            .max()
-            .unwrap_or(0)
-    };
-    let widths: Vec<usize> = (0..head.len()).map(width).collect();
-    out.push('\n');
-    for r in std::iter::once(&head).chain(&table) {
+    out + &aligned(&head, &table)
+}
+
+/// A table in columns that line up, with an empty line before it.
+fn aligned<const N: usize>(head: &[String; N], rows: &[[String; N]]) -> String {
+    let all = || std::iter::once(head).chain(rows);
+    let width = |c: usize| all().map(|r| r[c].chars().count()).max().unwrap_or(0);
+    let widths: Vec<usize> = (0..N).map(width).collect();
+    let mut out = String::from("\n");
+    for r in all() {
         let line: Vec<String> = r
             .iter()
             .zip(&widths)
@@ -459,6 +529,108 @@ fn screening_summary(net: &Network, doc: &serde_json::Value, s: &Screening, top:
             .collect();
         out += line.join("  ").trim_end();
         out.push('\n');
+    }
+    out
+}
+
+fn series_summary(net: &Network, doc: &serde_json::Value, s: &Series, top: usize) -> String {
+    let t = &doc["summary"];
+    let num = |k: &str| t[k].as_f64().unwrap_or(f64::NAN);
+    let mut out = format!("case            {}\n", net.name);
+    let label = |r: Option<&series::StepRow>| r.map_or(String::new(), |r| r.time.clone());
+    out += &format!(
+        "steps           {} ({} to {})\n",
+        t["steps"],
+        label(s.steps.first()),
+        label(s.steps.last())
+    );
+    out += &format!(
+        "load            {:.1} to {:.1} MW\n",
+        num("load_min_mw"),
+        num("load_max_mw")
+    );
+    out += &format!(
+        "branch losses   {:.2} % of the load\n",
+        num("losses_percent_of_load")
+    );
+    out += &format!(
+        "within limits   {} step(s); {} with overloads, {} with voltage violations, {} without solution\n",
+        t["within_limits"],
+        t["with_overloads"],
+        t["with_voltage_violations"],
+        t["without_solution"]
+    );
+    let ends = |k: usize| screening::ends(net, k);
+    let worst: Vec<[String; 7]> = s
+        .by_severity()
+        .into_iter()
+        .map(|i| &s.steps[i])
+        .filter(|r| !r.within_limits())
+        .take(top)
+        .map(|r| {
+            let l = &r.limits;
+            let highest = match (l.max_loading_percent, l.max_loading_branch) {
+                (Some(p), Some(k)) => format!("{p:.1} % on {}", ends(k)),
+                _ => String::new(),
+            };
+            let voltages = match (l.vm_min_pu, l.vm_max_pu) {
+                (Some(low), Some(high)) => format!("{low:.3} to {high:.3} pu"),
+                _ => String::new(),
+            };
+            let outside = l
+                .voltage_violations
+                .map_or(String::new(), |n| n.to_string());
+            [
+                format!("{} ({})", r.time, r.step),
+                r.status.replace('_', " "),
+                format!("{:.1} MW", r.load_mw),
+                highest,
+                l.overloads.to_string(),
+                outside,
+                voltages,
+            ]
+        })
+        .collect();
+    if !worst.is_empty() {
+        let head = [
+            "worst steps",
+            "status",
+            "load",
+            "highest loading",
+            "overloads",
+            "buses outside limits",
+            "voltages",
+        ];
+        out += &aligned(&head.map(String::from), &worst);
+    }
+    let mut loaded: Vec<_> = s
+        .branches
+        .iter()
+        .filter_map(|b| Some((b, b.max_loading_percent?, b.max_loading_step?)))
+        .collect();
+    loaded.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let loaded: Vec<[String; 4]> = loaded
+        .into_iter()
+        .take(top)
+        .map(|(b, loading, step)| {
+            // Steps count from 1 in the profile; a series here always starts there.
+            let time = &s.steps[step - 1].time;
+            [
+                format!("{} ({})", ends(b.index), b.index),
+                format!("{loading:.1} %"),
+                format!("{time} ({step})"),
+                b.steps_overloaded.to_string(),
+            ]
+        })
+        .collect();
+    if !loaded.is_empty() {
+        let head = [
+            "most loaded branches",
+            "highest loading",
+            "at step",
+            "steps overloaded",
+        ];
+        out += &aligned(&head.map(String::from), &loaded);
     }
     out
 }
@@ -679,6 +851,86 @@ fn main() -> ExitCode {
             if let Err(e) = write_out(output.as_deref(), &text) {
                 eprintln!("error: {e}");
                 return ExitCode::from(1);
+            }
+            code
+        }
+        Command::Series {
+            case,
+            profile,
+            fixed_generation,
+            network_at,
+            tol,
+            max_iter,
+            flat_start,
+            enforce_q_limits,
+            threads,
+            top,
+            format,
+            table,
+            output,
+        } => {
+            let net = match load(&case) {
+                Ok(n) => n,
+                Err(c) => return c,
+            };
+            let failed = |message: String| {
+                eprintln!("error: {message}");
+                ExitCode::from(1)
+            };
+            let name = profile.display();
+            let read = std::fs::read_to_string(&profile)
+                .map_err(|e| e.to_string())
+                .and_then(|text| Profile::parse(&text).map_err(|e| e.to_string()));
+            let data = match read {
+                Ok(p) => p,
+                Err(e) => return failed(format!("{name}: {e}")),
+            };
+            if let Some(step) = network_at {
+                let Some(step) = step.checked_sub(1) else {
+                    return failed("steps count from 1".into());
+                };
+                let text = match series::network_at(&net, &data, step, !fixed_generation) {
+                    Ok(n) => json::to_json_string(&n) + "\n",
+                    Err(e) => return failed(format!("{name}: {e}")),
+                };
+                return match write_out(output.as_deref(), &text) {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(e) => failed(e),
+                };
+            }
+            let options = SeriesOptions {
+                generation_follows_load: !fixed_generation,
+                range: (0, None),
+                solver: ac_options(tol, max_iter, flat_start, enforce_q_limits),
+                threads,
+            };
+            let (doc, result) = series::run_series(&net, &data, &options);
+            let code = match &result {
+                Ok(s) if s.steps.iter().any(|r| r.status == "converged") => ExitCode::SUCCESS,
+                Ok(_) => {
+                    eprintln!("error: no step has a solution");
+                    ExitCode::from(2)
+                }
+                Err(SeriesError::Profile(e)) => return failed(format!("{name}: {e}")),
+                Err(SeriesError::Network(e)) => report_failure(&net, e),
+            };
+            let text = match (format, &result) {
+                (SeriesFormat::Json, _) => {
+                    serde_json::to_string_pretty(&doc).expect("serializable") + "\n"
+                }
+                (SeriesFormat::Csv, Ok(_)) => {
+                    let table = match table {
+                        SeriesTable::Steps => "steps",
+                        SeriesTable::Branches => "branches",
+                        SeriesTable::Buses => "buses",
+                    };
+                    series::series_csv(&doc, table)
+                }
+                (SeriesFormat::Summary, Ok(s)) => series_summary(&net, &doc, s, top),
+                (_, Err(_)) => String::new(),
+            };
+            if let Err(e) = write_out(output.as_deref(), &text) {
+                return failed(e);
             }
             code
         }

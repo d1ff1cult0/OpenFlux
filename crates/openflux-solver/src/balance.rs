@@ -61,9 +61,12 @@ struct Island {
     imbalance_pu: f64,
 }
 
-/// Shares `imbalance` over generators with the room `up` or `down` they have.
-/// Returns what each takes, or the part that does not fit.
-fn share(imbalance: f64, room: &[f64]) -> Result<Vec<f64>, f64> {
+/// Shares `imbalance` over generators in proportion to the `room` each has in its
+/// direction; those with infinite room share equally what the others leave.
+///
+/// # Errors
+/// The part that does not fit.
+pub fn share(imbalance: f64, room: &[f64]) -> Result<Vec<f64>, f64> {
     let finite: f64 = room.iter().filter(|r| r.is_finite()).sum();
     let unlimited = room.iter().filter(|r| r.is_infinite()).count();
     let size = imbalance.abs();

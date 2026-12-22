@@ -346,6 +346,67 @@ A part that keeps a PV bus is solved with that bus as its slack.
 `from_to` for the end buses of the branches. No remedial actions, protection or
 frequency response are modelled.
 
+## `openflux.series-request` v0
+
+A power flow for every step of a load profile. Defined in
+`crates/openflux-io/src/series.rs`. Accepted by the WebAssembly function
+`solveSeries` and the web worker (`op: "series"`). Strict.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `network` | required | An `openflux.network` v0 document |
+| `profile` | required | The profile as CSV text |
+| `generation_follows_load` | `true` | Generators without a column share the change in load |
+| `first_step`, `steps` | 1, all that follow | Part of the profile to solve |
+| `options` | | As in `openflux.powerflow-request` |
+
+A profile has a header and one line per step, at most 100,000. Columns:
+
+| Column | Value |
+|---|---|
+| `time` (also `timestamp`, `date`, `datetime`) | Label of the step, any text; optional |
+| `load`, `generation` | Factor on every load, or on the set point of every generator |
+| `load_mw`, `generation_mw` | Their total in MW, divided in proportion to the values in the network |
+| one of the four with `@` and a bus number, as in `load_mw@12` | The same for that bus alone |
+
+A column without a bus is for everything that has no column of its own. Loads keep
+their power factor. Loads that add up to 0 MW, and generators with set points that
+do, get equal parts of a total. Fields are separated by commas, semicolons or tabs;
+with the last two, numbers may have a decimal comma. Unknown columns, missing values
+and buses without a load or generator in service are errors.
+
+Generators without a column share, per island, the change in load less the change in
+profiled generation. Each takes a part in proportion to the room it has within its
+limits, as in [power-flow.md](power-flow.md), section 6c. What does not fit and the
+change in losses come from the slack bus. With `generation_follows_load: false` it
+supplies the whole change. All changes are relative to the network as given: if its
+set points do not cover its load, balance it first.
+
+Every step is a separate power flow that starts from the solution of the network as
+given. Nothing carries over from one step to the next: no storage, ramp limits or
+switching. Results do not depend on the number of threads or on `first_step`.
+
+## `openflux.series-result` v0
+
+Written by the series request and by `openflux series --format json`. Every
+document has `format`, `version` (0) and `status`: `completed`, `invalid_network` or
+`bad_request`. Steps without a solution do not change it.
+
+- `summary`: `steps`, `within_limits`, `with_overloads`, `with_voltage_violations`,
+  `without_solution` (counts of steps), `load_min_mw`, `load_max_mw`,
+  `losses_percent_of_load` (over the steps with a solution)
+- `steps[]`: `step` (from 1), `time`, `status` (a power-flow status), `iterations`,
+  `load_mw`, `generation_mw`, `slack_mw` (output of the generators at slack buses),
+  `branch_losses_mw`, and the limit fields of `openflux.screening-result`
+- `branches[]`: `index`, `from`, `to`, `max_loading_percent`, `max_loading_step` (the
+  first step with it), `steps_overloaded`
+- `buses[]`: `id`, `vm_min_pu`, `vm_min_step`, `vm_max_pu`, `vm_max_step`,
+  `steps_outside_limits`
+- `validation[]`, and `reproducibility` with a hash of the profile
+
+`openflux series --format csv --table steps|branches|buses` writes one of the lists.
+`--network-at STEP` writes the network with the set points of one step.
+
 ## `openflux.check-report` v0
 
 Written by `openflux check --format json` and returned by the Python

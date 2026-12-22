@@ -121,10 +121,12 @@ pub struct Limits {
     pub voltage_violations: Option<usize>,
 }
 
-/// The state that decides which violations an outage adds.
-struct Base {
-    loading: Vec<f64>,
-    voltage_violated: Vec<bool>,
+/// Loading of every branch and state of every bus.
+pub(crate) struct State {
+    /// Percent of the rating; `None` without one or out of service.
+    pub(crate) loading: Vec<Option<f64>>,
+    /// Outside the voltage limits.
+    pub(crate) voltage_violated: Vec<bool>,
 }
 
 /// One screened outage.
@@ -188,38 +190,23 @@ impl Screening {
     }
 }
 
-/// Measures a solution against the limits; `base` gives the number of new
-/// overloads and voltage violations.
-fn measure(
-    net: &Network,
-    sol: &PowerFlowSolution,
-    base: Option<&Base>,
-) -> (Limits, Base, usize, usize) {
+/// Measures a solution against the limits.
+pub(crate) fn measure(net: &Network, sol: &PowerFlowSolution) -> (Limits, State) {
     let mut limits = Limits::default();
-    let mut state = Base {
-        loading: vec![0.0; net.branches().len()],
+    let loading = |k| branch_loading_percent(net, sol, k);
+    let mut state = State {
+        loading: (0..net.branches().len()).map(loading).collect(),
         voltage_violated: vec![false; net.buses().len()],
     };
-    let (mut new_overloads, mut new_voltage) = (0, 0);
-    for k in 0..net.branches().len() {
-        let Some(loading) = branch_loading_percent(net, sol, k) else {
-            continue;
-        };
-        state.loading[k] = loading;
+    for (k, loading) in state.loading.iter().enumerate() {
+        let Some(loading) = *loading else { continue };
         if limits.max_loading_percent.is_none_or(|m| loading > m) {
             limits.max_loading_percent = Some(loading);
             limits.max_loading_branch = Some(k + 1);
         }
-        if loading > 100.0 {
-            limits.overloads += 1;
-            let was = base.map_or(0.0, |b| b.loading[k]);
-            if was <= 100.0 || loading > was + WORSE_LOADING {
-                new_overloads += 1;
-            }
-        }
+        limits.overloads += usize::from(loading > 100.0);
     }
     if sol.method == Method::AcNewtonRaphson {
-        let mut violations = 0;
         for (i, bus) in net.buses().iter().enumerate() {
             if sol.bus_kinds[i] == openflux_core::BusKind::Isolated {
                 continue;
@@ -231,20 +218,31 @@ fn measure(
             if limits.vm_max_pu.is_none_or(|m| vm > m) {
                 (limits.vm_max_pu, limits.vm_max_bus) = (Some(vm), Some(bus.external_id));
             }
-            if vm < bus.vm_min_pu - VOLTAGE_MARGIN || vm > bus.vm_max_pu + VOLTAGE_MARGIN {
-                state.voltage_violated[i] = true;
-                violations += 1;
-                if !base.is_some_and(|b| b.voltage_violated[i]) {
-                    new_voltage += 1;
-                }
-            }
+            state.voltage_violated[i] =
+                vm < bus.vm_min_pu - VOLTAGE_MARGIN || vm > bus.vm_max_pu + VOLTAGE_MARGIN;
         }
+        let violations = state.voltage_violated.iter().filter(|v| **v).count();
         limits.voltage_violations = Some(violations);
     }
-    (limits, state, new_overloads, new_voltage)
+    (limits, state)
 }
 
-fn row(case: &OutageCase<'_>, branches: &[BranchId], base: &Base) -> OutageRow {
+impl State {
+    /// Overloads and voltage violations that `base` does not have.
+    fn new_violations(&self, base: &Self) -> (usize, usize) {
+        let worse = |(now, was): &(&Option<f64>, &Option<f64>)| {
+            let (now, was) = (now.unwrap_or(0.0), was.unwrap_or(0.0));
+            now > 100.0 && (was <= 100.0 || now > was + WORSE_LOADING)
+        };
+        let voltage = self.voltage_violated.iter().zip(&base.voltage_violated);
+        (
+            self.loading.iter().zip(&base.loading).filter(worse).count(),
+            voltage.filter(|(now, was)| **now && !**was).count(),
+        )
+    }
+}
+
+fn row(case: &OutageCase<'_>, branches: &[BranchId], base: &State) -> OutageRow {
     let net = case.network;
     let lost_load: f64 = net
         .loads()
@@ -270,7 +268,8 @@ fn row(case: &OutageCase<'_>, branches: &[BranchId], base: &Base) -> OutageRow {
     };
     match &case.result {
         Ok(sol) => {
-            let (limits, _, overloads, voltage) = measure(net, sol, Some(base));
+            let (limits, state) = measure(net, sol);
+            let (overloads, voltage) = state.new_violations(base);
             row.iterations = Some(sol.convergence.iterations);
             row.limits = limits;
             row.new_overloads = overloads;
@@ -297,7 +296,7 @@ pub fn screen(
         Method::AcNewtonRaphson => solve_ac(net, options),
         Method::Dc => solve_dc(net),
     }?;
-    let (limits, base, _, _) = measure(net, &solution, None);
+    let (limits, base) = measure(net, &solution);
     let list = outages.branches(net);
     let rows = screen_outages(net, &list, method, options, threads, |case| {
         row(&case, &list[case.index], &base)
