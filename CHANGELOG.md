@@ -15,6 +15,12 @@ The first release.
 
 ### Added
 
+- Page "Teach": an assignment with another load level and outage for every student and an
+  answer key, computed in the browser and repeatable from a seed text; the code of a live
+  network for a course page; studies as links.
+- Grid workbench: flows, loadings, directions and voltages in the diagram, "Take out of
+  service" beside it and above the table of branches, and a comparison with the baseline
+  after every change.
 - Course chapter 4: the elements of the Jacobian, one Newton-Raphson iteration worked by
   hand, and its convergence compared with the engine.
 - Every test network has its own preview picture when a link to it is shared, and pages

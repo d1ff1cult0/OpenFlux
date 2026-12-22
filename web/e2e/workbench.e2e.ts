@@ -258,3 +258,36 @@ test("saves the diagram as a vector drawing with its source", async ({ page }) =
   expect(svg).toContain("CC-BY-4.0");
   expect(svg).not.toMatch(/NaN|undefined/);
 });
+
+test("takes a line out of service from the diagram, and compares with before", async ({ page }) => {
+  await open(page, "pglib_case14_ieee");
+  await page.getByRole("tab", { name: "Branches" }).click();
+  await page.getByRole("button", { name: "Select branch 1 (1–2)" }).click();
+  // Beside the diagram, and above the table of branches.
+  const buttons = page.getByRole("button", { name: "Take out of service" });
+  await expect(buttons).toHaveCount(2);
+  await buttons.first().click();
+  await expect(page.getByText("Branch 1 (1–2) · out of service")).toBeVisible();
+  await expect(inspector(page)).toContainText("Overloads1was 0");
+  await page.getByRole("tab", { name: "Selection" }).click();
+  const table = page.getByRole("table").filter({ hasText: "Largest changes" });
+  await expect(table.getByRole("row", { name: "Loading 1–5" })).toContainText("60233");
+  await expect(table.getByRole("row", { name: "Loading 1–2" })).toContainText("out");
+  await table.getByRole("button", { name: "Loading 1–5" }).click();
+  await expect(inspector(page)).toContainText("Branch 2 · line 1 → 5");
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(table).toHaveCount(0);
+});
+
+test("writes the flows in the diagram, and leaves them out on request", async ({ page }) => {
+  await open(page, "pglib_case14_ieee");
+  const svg = async () => {
+    const waiting = page.waitForEvent("download");
+    await page.locator(".export-menu summary").click();
+    await page.getByRole("button", { name: "Diagram (.svg)" }).click();
+    return readFile(await (await waiting).path(), "utf8");
+  };
+  expect(await svg()).toMatch(/>77 MW 60%</);
+  await page.getByLabel("Values").uncheck();
+  expect(await svg()).not.toContain(" MW ");
+});

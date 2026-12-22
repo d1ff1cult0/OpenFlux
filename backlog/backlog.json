@@ -901,6 +901,36 @@
         "openflux-engine on PyPI"
       ],
       "notes": "The maintainer gave the go-ahead on 2026-12-22. PyPI needs its trusted publisher set up once by the owner of the account (values in .github/workflows/publish.yml); then run that workflow for v0.1.0."
+    },
+    {
+      "id": "teach-page",
+      "title": "Page for teachers with an assignment maker",
+      "area": "web",
+      "priority": 2,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "another case for every student with an answer key",
+        "the links of the students reproduce the key",
+        "code for a live network in a course page"
+      ],
+      "notes": "Done 2026-12-22: /teach, web/src/engine/assignment.ts, e2e/teach.e2e.ts."
+    },
+    {
+      "id": "workbench-usability",
+      "title": "Findings of the user test in the Grid workbench",
+      "area": "web",
+      "priority": 1,
+      "status": "in-progress",
+      "depends_on": [],
+      "acceptance": [
+        "values in the diagram",
+        "outage button in view",
+        "comparison with the baseline",
+        "selection visible on a phone",
+        "outage screening of the network in the workbench"
+      ],
+      "notes": "All but the last done 2026-12-22."
     }
   ]
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
+import { Changes } from "@/components/Changes";
 import { Chart } from "@/components/Chart";
 import { recordsTable } from "@/components/chartTable";
 import { DataTable, fmt } from "@/components/DataTable";
@@ -23,6 +24,9 @@ import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } f
 
 /* ───────────── network canvas ───────────── */
 
+/** Height kept free above the diagram, for the line about the selection. */
+const TOP = 60;
+
 function NetworkCanvas({
   net,
   layout,
@@ -31,6 +35,8 @@ function NetworkCanvas({
   colorMode,
   selection,
   onSelect,
+  values,
+  onSwitch,
   figure,
 }: {
   net: NetworkDoc;
@@ -40,6 +46,9 @@ function NetworkCanvas({
   colorMode: ColorMode;
   selection: Selection;
   onSelect: (s: Selection) => void;
+  values: boolean;
+  /** Takes a branch out of service, or puts it back. */
+  onSwitch: (branch: number) => void;
   /** Receives a function that draws what is in view as SVG elements. */
   figure: Ref<DrawFigure>;
 }) {
@@ -71,7 +80,7 @@ function NetworkCanvas({
     };
   }, []);
 
-  /** Shows the whole network, above the legend. */
+  /** Shows the whole network, between the line about the selection and the legend. */
   const fit = useCallback(() => {
     const el = canvas.current;
     if (!el || !zoomRef.current) return;
@@ -80,10 +89,10 @@ function NetworkCanvas({
     if (!xs.length) return;
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const w = el.clientWidth;
-    const h = Math.max(el.clientHeight / 2, el.clientHeight - (overlay.current?.offsetHeight ?? 0) - 10);
+    const h = Math.max(el.clientHeight / 2, el.clientHeight - (overlay.current?.offsetHeight ?? 0) - TOP - 10);
     const margin = 16;
     const k = Math.min((w - 2 * margin) / Math.max(x1 - x0, 1), (h - 2 * margin) / Math.max(y1 - y0, 1), 6);
-    const t = zoomIdentity.translate(w / 2 - (k * (x0 + x1)) / 2, h / 2 - (k * (y0 + y1)) / 2).scale(k);
+    const t = zoomIdentity.translate(w / 2 - (k * (x0 + x1)) / 2, TOP + h / 2 - (k * (y0 + y1)) / 2).scale(k);
     select(el).call(zoomRef.current.transform, t);
   }, [layout]);
   useEffect(fit, [fit]);
@@ -106,8 +115,8 @@ function NetworkCanvas({
   }, [selection]);
 
   const scene = useMemo<Scene>(
-    () => ({ net, layout, result, busRes, baseRes, colorMode, selection, transform, genBuses, loadBuses }),
-    [net, layout, result, baseRes, busRes, colorMode, selection, transform, genBuses, loadBuses],
+    () => ({ net, layout, result, busRes, baseRes, colorMode, selection, transform, genBuses, loadBuses, values }),
+    [net, layout, result, baseRes, busRes, colorMode, selection, transform, genBuses, loadBuses, values],
   );
   useImperativeHandle(figure, () => () => {
     const el = canvas.current!;
@@ -185,8 +194,10 @@ function NetworkCanvas({
     const b = net.branches[s.index];
     const r = result?.branches?.[s.index];
     const ends = endNames(names, b.from, b.to);
-    return `Branch ${s.index + 1} (${b.from}–${b.to})${ends ? ` ${ends}` : ""}${r ? ` · ${fmt(r.p_from_mw, 1)} MW${r.loading_percent != null ? ` · ${fmt(r.loading_percent, 0)}%` : ""}` : ""}`;
+    return `Branch ${s.index + 1} (${b.from}–${b.to})${ends ? ` ${ends}` : ""}${b.in_service === false ? " · out of service" : r ? ` · ${fmt(r.p_from_mw, 1)} MW${r.loading_percent != null ? ` · ${fmt(r.loading_percent, 0)}%` : ""}` : ""}`;
   };
+
+  const chosen = describe(selection);
 
   return (
     <>
@@ -206,11 +217,16 @@ function NetworkCanvas({
         }}
         onMouseLeave={() => setHover(null)}
       />
-      {hover && (
-        <div className="canvas-overlay mono" style={{ top: 10, bottom: "auto", left: 12 }}>
-          {hover}
-        </div>
-      )}
+      <div className="canvas-top">
+        {chosen && selection && (
+          <div className="canvas-note">
+            <span className="mono">{chosen}</span>
+            {selection.type === "branch" && <SwitchButton out={net.branches[selection.index].in_service === false} onClick={() => onSwitch(selection.index)} />}
+            <a className="btn details" href="#inspector-panel">Details</a>
+          </div>
+        )}
+        {hover && hover !== chosen && <div className="canvas-note mono">{hover}</div>}
+      </div>
       <div className="canvas-overlay" ref={overlay}>
         <Legend mode={colorMode} />
         <div style={{ marginTop: 4 }}>
@@ -219,6 +235,10 @@ function NetworkCanvas({
       </div>
     </>
   );
+}
+
+function SwitchButton({ out, onClick }: { out: boolean; onClick: () => void }) {
+  return <button onClick={onClick}>{out ? "Put back in service" : "Take out of service"}</button>;
 }
 
 function Legend({ mode }: { mode: ColorMode }) {
@@ -387,10 +407,11 @@ function BusInspector({ net, id, result, baseline, edit }: { net: NetworkDoc; id
   );
 }
 
-function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index: number; result: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void }) {
+function BranchInspector({ net, index, result, baseline, edit }: { net: NetworkDoc; index: number; result: PowerFlowResult | null; baseline: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void }) {
   const b = net.branches[index];
   if (!b) return null;
   const r = result?.branches?.[index];
+  const before = baseline !== result ? baseline?.branches?.[index]?.loading_percent : null;
   const ends = endNames(busNames({ buses: net.buses.filter((x) => x.id === b.from || x.id === b.to) }), b.from, b.to);
   return (
     <section>
@@ -414,6 +435,7 @@ function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index:
             <Prop k="Q from" v={`${fmt(r.q_from_mvar, 2)} MVAr`} />
             <Prop k="Losses" v={`${fmt(r.p_loss_mw, 3)} MW`} />
             <Prop k="Loading" v={!r.in_service ? "out of service" : r.loading_percent == null ? "no rating" : `${fmt(r.loading_percent, 1)} %`} cls={(r.loading_percent ?? 0) > 100 ? "bad" : undefined} />
+            {before != null && Math.abs(before - (r.loading_percent ?? 0)) >= 0.05 && <Prop k="Loading in the baseline" v={`${fmt(before, 1)} %`} />}
           </>
         )}
       </dl>
@@ -440,6 +462,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
   const [method, setMethod] = useState<"ac" | "dc">(link.method ?? "ac");
   const [qLimits, setQLimits] = useState(!!link.qLimits);
   const [colorMode, setColorMode] = useState<ColorMode>("voltage");
+  const [values, setValues] = useState(true);
   const drawFigure = useRef<DrawFigure>(null);
   const [selection, setSelection] = useState<Selection>(null);
   const [tab, setTab] = useState<InspectorTab>("inspect");
@@ -557,6 +580,8 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
     setLinkNote("");
   }, []);
 
+  const onSwitch = (branch: number) => edit((n) => void (n.branches[branch].in_service = n.branches[branch].in_service === false));
+
   // The changes of a link are made once the case itself is solved, so that it is the baseline.
   const pending = useRef<GridLink | null>(link.outages || link.add || link.set || link.loadScale ? link : null);
   useEffect(() => {
@@ -620,6 +645,8 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
 
   const busy = !!effective && (solvedFor?.net !== effective || solvedFor?.method !== method);
   const s = result?.summary;
+  const changed = (edits > 0 || loadScale !== 1) && !!baseline && result !== baseline;
+  const was = changed ? baseline.summary : null;
   const info = cases.find((c) => c.id === caseId);
   const overloaded = (result?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > 100);
   const limits = useMemo(() => new Map(net?.buses.map((b) => [b.id, b])), [net]);
@@ -738,6 +765,9 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
             <button aria-pressed={colorMode === "delta"} onClick={() => setColorMode("delta")} title="Voltage change against the baseline">ΔV</button>
             <button aria-pressed={colorMode === "kind"} onClick={() => setColorMode("kind")}>Type</button>
           </div>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }} title="Active power, loading and voltage in the diagram, wherever there is room; zoom in for more">
+            <input type="checkbox" checked={values} onChange={(e) => setValues(e.target.checked)} /> Values
+          </label>
         </div>
         <div className="tool-group">
           <label htmlFor="scale">Load</label>
@@ -773,7 +803,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
         <div className="canvas-area">
           {busy && <div className="loading-bar" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 }} />}
           {net && layout.size > 0 ? (
-            <NetworkCanvas figure={drawFigure} net={net} layout={layout} result={result} baseline={baseline} colorMode={colorMode} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
+            <NetworkCanvas figure={drawFigure} net={net} layout={layout} result={result} baseline={baseline} colorMode={colorMode} values={values} onSwitch={onSwitch} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
           ) : (
             <div className="placeholder" style={{ height: "100%" }}>{net ? `Arranging ${net.buses.length.toLocaleString("en-GB")} buses. The results are already there.` : "Loading network…"}</div>
           )}
@@ -807,10 +837,10 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
             </DispatchNotice>
             {s && (
               <div className="readings" style={{ gap: "2px 18px" }}>
-                <div className="reading"><span className="k">Load</span><span className="v">{fmt(s.load_mw, 0)}<small>MW</small></span></div>
-                <div className="reading"><span className="k">Losses</span><span className="v">{fmt(s.branch_losses_mw, 1)}<small>MW</small></span></div>
-                <div className="reading"><span className="k">V min</span><span className="v" style={{ color: vViol.length ? "var(--bad)" : undefined }}>{fmt(s.vm_min_pu, 3)}</span></div>
-                <div className="reading"><span className="k">Overloads</span><span className="v" style={{ color: overloaded.length ? "var(--bad)" : undefined }}>{overloaded.length}</span></div>
+                <div className="reading"><span className="k">Load</span><span className="v">{fmt(s.load_mw, 0)}<small>MW</small></span>{was && <span className="was">was {fmt(was.load_mw, 0)}</span>}</div>
+                <div className="reading"><span className="k">Losses</span><span className="v">{fmt(s.branch_losses_mw, 1)}<small>MW</small></span>{was && <span className="was">was {fmt(was.branch_losses_mw, 1)}</span>}</div>
+                <div className="reading"><span className="k">V min</span><span className="v" style={{ color: vViol.length ? "var(--bad)" : undefined }}>{fmt(s.vm_min_pu, 3)}</span>{was && <span className="was">was {fmt(was.vm_min_pu, 3)}</span>}</div>
+                <div className="reading"><span className="k">Overloads</span><span className="v" style={{ color: overloaded.length ? "var(--bad)" : undefined }}>{overloaded.length}</span>{was && <span className="was">was {(baseline?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > 100).length}</span>}</div>
               </div>
             )}
             {(edits > 0 || loadScale !== 1) && <div style={{ fontSize: 11, color: "var(--warn)", marginTop: 4 }}>Modified: {edits} edit(s){loadScale !== 1 ? `, loads × ${loadScale.toFixed(2)}` : ""}</div>}
@@ -854,7 +884,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                 <section>
                   <p style={{ color: "var(--text-2)", margin: 0 }}>
                     Click a bus or branch in the diagram, or choose one in the Buses or Branches tab, to inspect and edit it. Every change is re-solved immediately by the Rust engine running in your browser.
-                    Try switching a heavily loaded branch out of service, or raising the load slider until the Newton iteration fails.
+                    Try taking a heavily loaded branch out of service, or raising the load slider until the Newton iteration fails.
                   </p>
                   <p style={{ color: "var(--text-2)", margin: "8px 0 0" }}>
                     The model and the equations behind the results are explained in the course{" "}
@@ -883,7 +913,8 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                 </section>
               )}
               {selection?.type === "bus" && <BusInspector net={net} id={selection.id} result={result} baseline={baseline} edit={edit} />}
-              {selection?.type === "branch" && <BranchInspector net={net} index={selection.index} result={result} edit={edit} />}
+              {selection?.type === "branch" && <BranchInspector net={net} index={selection.index} result={result} baseline={baseline} edit={edit} />}
+              {changed && result?.status === "converged" && <Changes before={baseline} now={result} onSelect={setSelection} />}
             </>
           )}
           {tab === "buses" && result?.buses && (
@@ -911,6 +942,11 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
           )}
           {tab === "branches" && result?.branches && (
             <section>
+              {selection?.type === "branch" && net?.branches[selection.index] && (
+                <p className="row-actions">
+                  Branch {selection.index + 1} ({net.branches[selection.index].from}–{net.branches[selection.index].to}) <SwitchButton out={net.branches[selection.index].in_service === false} onClick={() => onSwitch(selection.index)} />
+                </p>
+              )}
               <DataTable<BranchResult>
                 rows={result.branches}
                 rowKey={(r) => String(r.index)}

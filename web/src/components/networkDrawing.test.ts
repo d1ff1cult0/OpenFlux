@@ -20,6 +20,7 @@ const scene: Scene = {
   transform: { x: 0, y: 0, k: 3 },
   genBuses: new Set([1]),
   loadBuses: new Set([3]),
+  values: true,
 };
 
 describe("network diagram as SVG", () => {

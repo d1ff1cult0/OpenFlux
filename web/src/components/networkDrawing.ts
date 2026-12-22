@@ -42,6 +42,8 @@ export interface Scene {
   transform: { x: number; y: number; k: number };
   genBuses: Set<number>;
   loadBuses: Set<number>;
+  /** Write flows, loadings and voltages where there is room. */
+  values: boolean;
 }
 
 /** Draws what is in view: SVG elements, with the size of the drawing. */
@@ -54,7 +56,7 @@ export type Pen = Pick<
 >;
 
 /** Draws the network on a canvas, or as SVG, in a view of `w` by `h`. */
-export function drawNetwork(ctx: Pen, { net, layout, result, busRes, baseRes, colorMode, selection, transform, genBuses, loadBuses }: Scene, w: number, h: number) {
+export function drawNetwork(ctx: Pen, { net, layout, result, busRes, baseRes, colorMode, selection, transform, genBuses, loadBuses, values }: Scene, w: number, h: number) {
   const { x: tx, y: ty, k } = transform;
   const P = (id: number) => {
     const p = layout.get(id);
@@ -93,6 +95,7 @@ export function drawNetwork(ctx: Pen, { net, layout, result, busRes, baseRes, co
   ctx.setLineDash([]);
 
   // buses
+  const labels: Label[] = [];
   const r0 = big ? Math.max(1.6, Math.min(5, 1.4 * Math.sqrt(k))) : Math.max(3, Math.min(9, 3.2 * Math.sqrt(k)));
   for (const bus of net.buses) {
     const p = P(bus.id);
@@ -122,11 +125,80 @@ export function drawNetwork(ctx: Pen, { net, layout, result, busRes, baseRes, co
       ctx.arc(p[0], p[1], r + 6, 0, 2 * Math.PI);
       ctx.stroke();
     }
-    if (!big && k > 2.2) {
-      ctx.fillStyle = "#4d5156";
-      ctx.font = "10px IBM Plex Mono";
-      ctx.fillText(String(bus.id), p[0] + r + 2, p[1] - r - 1);
+    if (!big && k > 2.2) labels.push({ text: String(bus.id), x: p[0] + r + 2, y: p[1] - r - 1, color: "#1b1d1f", needed: true });
+    // Where the numbers would only cover each other, the diagram stays without.
+    if (!big && values && res && k > 3) labels.push({ text: res.vm_pu.toFixed(3), x: p[0] + r + 2, y: p[1] + r + 9, color: violated ? "#b3261e" : "#4d5156" });
+  }
+
+  if (values && !big && k > 3) {
+    for (const { b, r } of order.reverse()) {
+      const [a, c] = [P(b.from), P(b.to)];
+      if (!a || !c || !r || b.in_service === false) continue;
+      const length = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (length < MIN_LABELLED) continue;
+      const color = (r.loading_percent ?? 0) > 100 ? "#b3261e" : "#4d5156";
+      if (Math.abs(r.p_from_mw) >= 0.05) arrow(ctx, r.p_from_mw > 0 ? a : c, r.p_from_mw > 0 ? c : a, length, color);
+      const flow = `${Math.abs(r.p_from_mw).toFixed(Math.abs(r.p_from_mw) < 10 ? 1 : 0)} MW${r.loading_percent == null ? "" : ` ${r.loading_percent.toFixed(0)}%`}`;
+      // The middle of a transformer has its symbol.
+      const at = b.kind === "transformer" ? [0.68, 0.32] : [0.5, 0.62, 0.38];
+      const places = at.map((t) => [a[0] + t * (c[0] - a[0]) - (flow.length * CHAR) / 2, a[1] + t * (c[1] - a[1]) + 3]);
+      labels.push({ text: flow, x: places[0][0], y: places[0][1], color, others: places.slice(1) });
     }
+  }
+  write(ctx, labels, w, h);
+}
+
+/** Pixels between two buses from which the flow fits on the line. */
+const MIN_LABELLED = 84;
+/** Width and height of a character of the labels. */
+const CHAR = 6;
+const LINE = 11;
+
+interface Label {
+  text: string;
+  x: number;
+  y: number;
+  color: string;
+  /** Written even over another one. */
+  needed?: boolean;
+  /** Where else it may go if there is something in its place. */
+  others?: number[][];
+}
+
+/** The direction of the active power, at a third of the line, clear of the label in the middle. */
+function arrow(ctx: Pen, from: number[], to: number[], length: number, color: string) {
+  const [ux, uy] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+  const at = Math.min(length * 0.2, 26);
+  const [x, y] = [from[0] + ux * at, from[1] + uy * at];
+  ctx.beginPath();
+  ctx.moveTo(x + 5 * ux, y + 5 * uy);
+  ctx.lineTo(x - 3 * ux - 3.5 * uy, y - 3 * uy + 3.5 * ux);
+  ctx.lineTo(x - 3 * ux + 3.5 * uy, y - 3 * uy - 3.5 * ux);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+/** Writes the labels in this order, without those that would cover an earlier one. */
+function write(ctx: Pen, labels: Label[], w: number, h: number) {
+  const taken: number[][] = [];
+  ctx.font = "10px IBM Plex Mono";
+  for (const { text, color, needed, others = [], ...first } of labels) {
+    const boxAt = ([x, y]: number[]) => [x - 1, y - LINE + 2, x + text.length * CHAR + 1, y + 2];
+    const free = (box: number[]) => needed || !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+    const place = [[first.x, first.y], ...others].find((p) => free(boxAt(p)));
+    if (!place) continue;
+    const [x, y] = place;
+    const box = boxAt(place);
+    if (box[2] < 0 || box[3] < 0 || box[0] > w || box[1] > h) continue;
+    taken.push(box);
+    if (!needed) {
+      ctx.beginPath();
+      ctx.rect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+      ctx.fillStyle = "#fbfcfd";
+      ctx.fill();
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
   }
 }
 
