@@ -7,8 +7,8 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## What works
 
-- **Engine.** AC Newton–Raphson (polar, sparse LU via faer, symbolic analysis
-  reused) and DC power flow; MATPOWER import; `openflux.network` JSON;
+- **Engine.** AC Newton–Raphson (polar, own sparse LU with reused ordering and
+  pivots, faer for dense fill; batches of outages and scenarios) and DC power flow; MATPOWER import; `openflux.network` JSON;
   result documents; reproducibility record in the JSON API and CLI JSON
   output; optional
   generator reactive-limit enforcement (PV-to-PQ switching, MATPOWER
@@ -25,11 +25,12 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
   regressions against the baseline.
   Largest AC errors: Pg 1.6e-9 MW (case2383wp_k), Qf 1.1e-9 MVAr
   (case588_sdet), Va 4.0e-11 deg, Vm 1.2e-13 pu.
-- **Rust checks** (2026-12-22): `cargo test --workspace` 59 passed, 0 failed
+- **Rust checks** (2026-12-22): `cargo test --workspace` 66 passed, 0 failed
   (1 ignored); `cargo clippy --workspace --all-targets -- -D warnings` clean;
   `cargo fmt --all --check` clean.
 - **Benchmarks** (baseline `benchmarks/baseline-macos-aarch64.json`, macOS
-  aarch64, 8 threads, release): PEGASE 1354 AC end to end 9.4 ms, warm
+  aarch64, 8 threads, release, before the LU of ADR-011, which halves the time
+  of the corpus cases or better on Linux x86_64): PEGASE 1354 AC end to end 9.4 ms, warm
   re-solve after a load change 2.8 ms; Polish 2383wp AC end to end 18.6 ms;
   synthetic 30 000-bus grid 0.83 s end to end, 281 MB peak heap.
 - **Web platform.** Four sections: Learn (courses), Explore (Energy
@@ -71,6 +72,16 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
   PQ-to-PV back-switching, and not along the PV curve; no distributed slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+- **2026-12-22** Faster engine and batches. New sparse LU for power networks
+  (`lu.rs`, ADR-011): AC end to end 2.0, 2.6 and 2.8 times faster on the 118,
+  1,354 and 2,383-bus cases (Linux x86_64, same machine before and after); large
+  synthetic meshes stay with faer. New `openflux_solver::batch`, in Python
+  `solve_outages` and `solve_scenarios`: every single outage of the 2,383-bus
+  case in 1.8 s on six cores. Per outage and thread now faster than pandapower's
+  `run_contingency_ls2g` (0.13 against 0.36 ms, 1.99 against 2.15 ms). Validation
+  unchanged: 99/99, no regressions. The README examples of the Python package run
+  as a test.
 
 ### 2026-12-22: exchange with pandapower (`pandapower-interop`)
 

@@ -27,6 +27,9 @@ Content of the first release, 0.1.0.
 - `openflux.pandapower`: solve a pandapower net with OpenFlux (`runpp`), and
   convert in both directions (`from_pandapower`, `to_pandapower`). Unsupported
   elements raise an error; differences in representation are listed.
+- Batches: `openflux_solver::batch` and, in Python, `solve_outages` (N-1, N-2)
+  and `solve_scenarios` (load and generation profiles) solve many variants of a
+  network on all processors, with results as NumPy arrays.
 - Deployment guide for operators with a tested reverse-proxy configuration
   (`deploy/`).
 - `openflux check --format json` writes an `openflux.check-report` v0.
@@ -94,6 +97,12 @@ Content of the first release, 0.1.0.
   from starting.
 
 ### Changed
+
+- Sparse LU for power networks (ADR-011): minimum degree ordering, and reuse of
+  the pivots between Newton iterations. An AC solve of the PGLib cases with 1,354
+  and 2,383 buses is 2.6 and 2.8 times faster from start to end (Linux x86_64);
+  large synthetic meshes keep faer's factorization and their speed. Validation
+  before and after: 100.0 % (99/99), no regressions.
 
 - `npm run audit:a11y` audits four pages at a time (`A11Y_JOBS`, `A11Y_ONLY`)
   and waits for real loading indicators instead of the word "loading".

@@ -17,6 +17,9 @@ see the consequences.
   limits, and DC power flow (`openflux-solver`), with a prepare/solve split for
   fast repeated simulation;
 - continuation power flow: maximum loading, critical bus and PV curve;
+- outage screening (N-1, N-2) and load profiles as full AC solutions on all
+  processors: all 2,896 single outages of a 2,383-bus network in about 2 seconds
+  on a 6-core desktop from 2017;
 - MATPOWER case import and a native JSON format (`openflux-io`);
 - command-line interface `openflux`, HTTP server `openflux-server`, a Python
   package ([`crates/openflux-python`](crates/openflux-python/)) with results as
