@@ -1,0 +1,58 @@
+name: Scheduled dependency audit
+
+# Advisories appear without any change to this repository, so the audits of
+# ci.yml also run weekly. A failure opens an issue, or comments on the open one.
+on:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays, 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: scheduled-audit
+
+jobs:
+  audit:
+    name: cargo audit and npm audit
+    runs-on: ubuntu-latest
+    env:
+      TITLE: Scheduled dependency audit failed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install --locked cargo-audit
+      - name: Run both audits
+        id: audit
+        run: |
+          status=0
+          {
+            echo '### cargo audit'
+            echo '```'
+            cargo audit --color never 2>&1 || status=1
+            echo '```'
+            echo '### npm audit (production dependencies, high and critical)'
+            echo '```'
+            (cd web && npm audit --audit-level=high --omit=dev 2>&1) || status=1
+            echo '```'
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          # An issue body holds at most 65536 characters.
+          head -c 60000 report.md > body.md
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - name: Open or update the issue
+        if: steps.audit.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          issue=$(gh issue list --state open --limit 200 --json number,title \
+            --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body-file body.md
+          else
+            gh issue create --title "$TITLE" --body-file body.md
+          fi
+          exit 1
