@@ -74,6 +74,14 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Networks to embed, and an update of openflux.eu
+
+- Networks of up to 300 buses are interactive on their page, and `/embed/<network>` puts
+  the same on other sites. `next.config.ts` allows framing for that path only.
+- The update of openflux.eu showed a fault that every update behind a CDN had: Cloudflare
+  keeps `.js` files but not `.wasm`, so the old scripts met the new engine. The engine
+  files are now asked for by version.
+
 ### 2026-12-22 A page for every test network
 
 - `/engineer/networks` lists the 34 networks of the case library; each has a page with

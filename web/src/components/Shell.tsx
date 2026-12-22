@@ -98,6 +98,14 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const pillar = pillarOf(path);
   const app = isAppPage(path);
+  // A page inside somebody else's page has only its content.
+  if (path.startsWith("/embed/")) {
+    return (
+      <main className="embed" id="main">
+        {children}
+      </main>
+    );
+  }
   const subnav = pillar && pillar.items.length > 1 ? pillar.items : null;
   return (
     <div className={`shell${app ? " shell-app" : ""}`} data-pillar={pillar?.id ?? "home"}>

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { NetworkPlay } from "@/components/NetworkPlay";
 import { NetworkSketch } from "@/components/NetworkSketch";
 import { PageHead } from "@/components/Shell";
 import { fmt } from "@/components/format";
+import { PLAY_BUSES, placeNetwork } from "@/engine/placing";
 import type { NetworkDoc } from "@/engine/types";
 import { caseIndex, caseLicence, caseNetwork, caseSolution, caseTitle, type CaseMeta } from "@/platform/caseLibrary";
 import { NETWORK_NOTES, PGLIB_PAPER } from "@/platform/networkNotes";
@@ -146,7 +148,7 @@ export default async function NetworkPage({ params }: Params) {
               <li>
                 <Link href={link("lab", "&experiment=maximum-loading&run=1")}>Find its maximum loading</Link> and the PV curve
               </li>
-              {c.buses <= 300 && (
+              {c.buses <= PLAY_BUSES && (
                 <li>
                   <Link href={link("lab", "&experiment=load-profile&run=1")}>Run a year of hours</Link> with a synthetic load profile
                 </li>
@@ -168,7 +170,11 @@ export default async function NetworkPage({ params }: Params) {
               )}
             </ul>
           </div>
-          <NetworkSketch net={net} label={`Diagram of the ${caseTitle(c)}: buses as dots, generators marked, arranged by a computer rather than by location.`} />
+          {net.buses.length <= PLAY_BUSES ? (
+            <NetworkPlay caseId={id} title={caseTitle(c)} placing={placeNetwork(net)} balance={balanced} site={SITE_URL} />
+          ) : (
+            <NetworkSketch net={net} label={`Diagram of the ${caseTitle(c)}: buses as dots, generators marked, arranged by a computer rather than by location.`} />
+          )}
         </div>
 
         <section aria-labelledby="buses">

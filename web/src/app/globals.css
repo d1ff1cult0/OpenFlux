@@ -1820,6 +1820,98 @@ table.data td.ok {
   vertical-align: middle;
   background: #8a5a12;
 }
+.network-sketch .over,
+.network-sketch .outside {
+  stroke: var(--bad);
+}
+.network-sketch .out {
+  stroke: var(--rule-strong);
+}
+.network-sketch .hit {
+  stroke: transparent;
+}
+.network-sketch .key.over::before {
+  background: var(--bad);
+}
+.network-play {
+  display: grid;
+  gap: 12px;
+}
+.network-play figcaption {
+  margin-top: 0;
+}
+.network-play .branch {
+  cursor: pointer;
+}
+.network-play .branch:hover .hit {
+  stroke: rgb(11 110 105 / 0.18);
+}
+.network-play circle {
+  stroke: none;
+  fill: #44505c;
+}
+.network-play circle.generator {
+  fill: #0b6e69;
+}
+.network-play circle.outside {
+  fill: var(--bad);
+}
+.network-play text {
+  font-size: 26px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 6px;
+}
+.play-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.play-controls label {
+  font-weight: 600;
+}
+.play-controls input {
+  flex: 1 1 140px;
+}
+.play-controls output {
+  min-width: 5ch;
+  font-weight: 650;
+}
+.play-controls select {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.network-play .live-error {
+  max-width: 60ch;
+}
+.play-embed summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.play-embed p {
+  margin: 8px 0;
+}
+.play-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.embed .network-sketch {
+  min-height: 100vh;
+  align-content: start;
+}
+.embed .network-sketch svg {
+  height: calc(100vh - 230px);
+  min-height: 220px;
+  max-height: none;
+}
 @media (max-width: 860px) {
   .network-top {
     grid-template-columns: minmax(0, 1fr);

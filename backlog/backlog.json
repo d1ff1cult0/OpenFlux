@@ -436,6 +436,22 @@
       "notes": "Done 2026-12-22: web/src/app/engineer/networks, written at build time by web/scripts/build-cases.mjs. Seven networks have no solution with the set points in their file; their pages show the balanced one and say so."
     },
     {
+      "id": "network-embed",
+      "title": "Interactive networks for other sites",
+      "area": "web",
+      "priority": 2,
+      "status": "done",
+      "depends_on": [
+        "network-pages"
+      ],
+      "acceptance": [
+        "A network of the library in an iframe: take lines out, scale the load, solved in the browser",
+        "The code to paste holds the state shown; a link back opens the same state in the workbench",
+        "No other page can be framed"
+      ],
+      "notes": "Done 2026-12-22: /embed/<network> for up to 300 buses, web/src/components/NetworkPlay.tsx, also on the page of the network."
+    },
+    {
       "id": "difficult-corpus",
       "title": "Known-difficult case collection (tier 'difficult')",
       "area": "validation",
