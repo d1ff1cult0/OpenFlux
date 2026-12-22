@@ -681,28 +681,36 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
 
   // The address follows what is shown, so that Back and other tools find it again.
   const followed = useRef(false);
-  /** Remembers the last change; until the pause after it, leaving the page has to do it. */
-  const unsaved = useRef<(() => void) | null>(null);
-  useEffect(() => () => unsaved.current?.(), []);
+  /**
+   * Saves the last change, if that still has to happen, and puts it in the address. An address that
+   * changes during a navigation stops it, so a click does this before a link is followed.
+   */
+  const unsaved = useRef<((inAddress: boolean) => void) | null>(null);
+  useEffect(() => {
+    const save = () => unsaved.current?.(true);
+    document.addEventListener("click", save, true);
+    return () => {
+      document.removeEventListener("click", save, true);
+      unsaved.current?.(false);
+    };
+  }, []);
   useEffect(() => {
     if (!net || loaded !== caseId || pending.current) return;
     // An address that was opened stays as it is until something changes.
     const follow = followed.current || loaded.startsWith("upload:");
     followed.current = true;
-    unsaved.current = () => {
-      const ref = reference();
-      if (ref) remember(ref);
-    };
-    const t = setTimeout(() => {
+    unsaved.current = (inAddress) => {
+      clearTimeout(t);
       unsaved.current = null;
       const ref = reference();
       if (!ref) return;
       remember(ref);
-      if (follow) {
+      if (follow && inAddress) {
         const lesson = new URLSearchParams(window.location.search).get("lesson");
         window.history.replaceState(null, "", `/engineer/grid?${gridQuery({ ...ref, method, qLimits })}${lesson ? `&lesson=${lesson}` : ""}`);
       }
-    }, 250);
+    };
+    const t = setTimeout(() => unsaved.current?.(true), 250);
     return () => clearTimeout(t);
   }, [net, loaded, caseId, reference, method, qLimits]);
 

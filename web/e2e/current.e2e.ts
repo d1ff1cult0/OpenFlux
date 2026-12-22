@@ -34,6 +34,20 @@ test("an imported network with edits stays open in the other tools", async ({ pa
   await expect(page.locator(".inspector")).toContainText("pglib_opf_case30_as");
 });
 
+test("an edit right before a link is followed does not stop the navigation, and is kept", async ({ page }) => {
+  await page.goto("/engineer/grid?case=pglib_case14_ieee");
+  await page.getByRole("tab", { name: "Branches" }).click();
+  // Slow enough that the pause after the edit ends before the next page is there.
+  await page.route(/\/engineer\/lab/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Select branch 3 (2–3)" }).click();
+  await page.getByRole("button", { name: "Take out of service" }).first().click();
+  await page.getByRole("navigation").getByRole("link", { name: "Simulation lab" }).first().click();
+  await expect(page.locator("#lab-case option:checked")).toHaveText(/14-bus.*changed/);
+});
+
 test("the address of a network of another tab says so, and shows no result of another network", async ({ page }) => {
   await page.goto("/engineer/grid?from=abc123&out=9");
   await expect(page.getByRole("alert").filter({ hasText: "only that tab has it" })).toBeVisible();
