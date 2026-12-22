@@ -212,6 +212,15 @@ Only `converged` documents carry values:
 The web worker adds `wall_ms` (browser wall time) to each result of a
 `solveMany` batch; it is not produced by the engine.
 
+## `openflux.check-report` v0
+
+Written by `openflux check --format json` and returned by the Python
+function `openflux.check`; built in `crates/openflux-io/src/results.rs`.
+`format`, `version` (0), `case`, `ok` (false if there is an error), the counts
+`buses`, `branches`, `generators`, `loads`, `shunts` and `islands`, and
+`issues[]` {`severity` (`error` or `warning`), `code` (stable), `message`},
+errors first.
+
 ## `openflux.experiment/v0`
 
 Produced by the web app as a download; not consumed by the engine. Two variants

@@ -12,7 +12,6 @@ use openflux_core::{Network, validate};
 use openflux_io::{api, continuation, json, load_network, results};
 use openflux_solver::{
     AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError, PowerFlowSolution,
-    solve_ac, solve_dc,
 };
 
 #[derive(Parser)]
@@ -36,6 +35,14 @@ enum Format {
     Json,
     /// Human-readable summary.
     Summary,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum CheckFormat {
+    /// Machine-readable JSON (openflux.check-report v0).
+    Json,
+    /// One line per issue.
+    Text,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -113,6 +120,9 @@ enum Command {
     Check {
         /// Case file.
         case: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "text")]
+        format: CheckFormat,
     },
     /// Convert a case to the native OpenFlux JSON network format.
     Convert {
@@ -239,12 +249,20 @@ fn report_failure(err: &PowerFlowError) -> ExitCode {
 
 fn main() -> ExitCode {
     match Cli::parse().command {
-        Command::Check { case } => {
+        Command::Check { case, format } => {
             let net = match load(&case) {
                 Ok(n) => n,
                 Err(c) => return c,
             };
             let report = validate(&net);
+            if let CheckFormat::Json = format {
+                let doc = results::check_to_json(&net);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&doc).expect("serializable")
+                );
+                return ExitCode::from(if report.has_errors() { 3 } else { 0 });
+            }
             println!(
                 "{}: {} buses, {} branches, {} generators, {} loads, {} shunts, {} island(s)",
                 net.name,
@@ -348,36 +366,21 @@ fn main() -> ExitCode {
                 },
                 enforce_q_limits,
             };
-            let (result, method_name) = match method {
-                Method::Ac => (solve_ac(&net, &options), "ac-newton-raphson"),
-                Method::Dc => (solve_dc(&net), "dc"),
+            let method = match method {
+                Method::Ac => openflux_solver::Method::AcNewtonRaphson,
+                Method::Dc => openflux_solver::Method::Dc,
             };
-            let warnings: Vec<_> = validate(&net).warnings().cloned().collect();
-            let (text, code) = match &result {
-                Ok(sol) => {
-                    let mut doc = results::solution_to_json(&net, sol, &warnings);
-                    doc["reproducibility"] = api::reproducibility(&net, method_name, &options);
-                    let text = match format {
-                        Format::Json => {
-                            serde_json::to_string_pretty(&doc).expect("serializable") + "\n"
-                        }
-                        Format::Summary => summary(&net, sol, &doc),
-                    };
-                    (text, ExitCode::SUCCESS)
+            let (doc, result) = api::run_powerflow(&net, method, &options);
+            let code = match &result {
+                Ok(_) => ExitCode::SUCCESS,
+                Err(err) => report_failure(err),
+            };
+            let text = match (format, &result) {
+                (Format::Json, _) => {
+                    serde_json::to_string_pretty(&doc).expect("serializable") + "\n"
                 }
-                Err(err) => {
-                    let code = report_failure(err);
-                    let text = match format {
-                        Format::Json => {
-                            let mut doc = results::error_to_json(&net.name, method_name, err);
-                            doc["reproducibility"] =
-                                api::reproducibility(&net, method_name, &options);
-                            serde_json::to_string_pretty(&doc).expect("serializable") + "\n"
-                        }
-                        Format::Summary => String::new(),
-                    };
-                    (text, code)
-                }
+                (Format::Summary, Ok(sol)) => summary(&net, sol, &doc),
+                (Format::Summary, Err(_)) => String::new(),
             };
             if let Err(e) = write_out(output.as_deref(), &text) {
                 eprintln!("error: {e}");

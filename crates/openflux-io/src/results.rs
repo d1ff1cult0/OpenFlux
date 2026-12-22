@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use openflux_core::units::rad_to_deg;
-use openflux_core::{BusKind, Issue, Network};
+use openflux_core::{BusKind, Issue, Network, validate};
 use openflux_solver::{PowerFlowError, PowerFlowSolution};
 
 /// Format identifier.
@@ -73,6 +73,25 @@ pub(crate) fn issues_json(issues: &[Issue]) -> Value {
             .map(|i| json!({"severity": format!("{:?}", i.severity).to_lowercase(), "code": i.code.as_str(), "message": i.message}))
             .collect(),
     )
+}
+
+/// Validates a network and returns the findings as an `openflux.check-report`
+/// document, version 0.
+pub fn check_to_json(net: &Network) -> Value {
+    let report = validate(net);
+    json!({
+        "format": "openflux.check-report",
+        "version": 0,
+        "case": net.name,
+        "ok": !report.has_errors(),
+        "buses": net.buses().len(),
+        "branches": net.branches().len(),
+        "generators": net.generators().len(),
+        "loads": net.loads().len(),
+        "shunts": net.shunts().len(),
+        "islands": report.islands.islands.len(),
+        "issues": issues_json(&report.issues),
+    })
 }
 
 /// Builds the result document of a converged solve. `warnings` are the

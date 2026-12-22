@@ -17,7 +17,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use openflux_core::validate;
-use openflux_solver::{AcOptions, Initialization, solve_ac, solve_dc};
+use openflux_solver::{
+    AcOptions, Initialization, Method, PowerFlowError, PowerFlowSolution, solve_ac, solve_dc,
+};
 
 use crate::json::{NetworkDoc, from_doc};
 use crate::results::{FORMAT, VERSION, error_to_json, solution_to_json};
@@ -54,6 +56,38 @@ fn bad_request(message: String) -> Value {
     json!({"format": FORMAT, "version": VERSION, "status": "bad_request", "error": {"message": message}})
 }
 
+/// The formulation a request names: `"ac"` or `"dc"`.
+pub fn parse_method(name: &str) -> Option<Method> {
+    match name {
+        "ac" => Some(Method::AcNewtonRaphson),
+        "dc" => Some(Method::Dc),
+        _ => None,
+    }
+}
+
+/// Solves a network and returns the result document, reproducibility record
+/// included, next to the solver's own result. The request API, the CLI and
+/// the Python binding all go through this function.
+pub fn run_powerflow(
+    net: &openflux_core::Network,
+    method: Method,
+    options: &AcOptions,
+) -> (Value, Result<PowerFlowSolution, PowerFlowError>) {
+    let result = match method {
+        Method::AcNewtonRaphson => solve_ac(net, options),
+        Method::Dc => solve_dc(net),
+    };
+    let mut doc = match &result {
+        Ok(sol) => {
+            let warnings: Vec<_> = validate(net).warnings().cloned().collect();
+            solution_to_json(net, sol, &warnings)
+        }
+        Err(e) => error_to_json(&net.name, method.as_str(), e),
+    };
+    doc["reproducibility"] = reproducibility(net, method.as_str(), options);
+    (doc, result)
+}
+
 /// Handles a parsed request.
 pub fn handle_powerflow(req: &PowerFlowRequest) -> Value {
     let net = match from_doc(&req.network) {
@@ -82,24 +116,12 @@ pub fn handle_powerflow(req: &PowerFlowRequest) -> Value {
             options.tolerance_pu
         ));
     }
-    let (result, name) = match method {
-        "ac" => (solve_ac(&net, &options), "ac-newton-raphson"),
-        "dc" => (solve_dc(&net), "dc"),
-        other => {
-            return bad_request(format!(
-                "unknown method {other:?} (expected \"ac\" or \"dc\")"
-            ));
-        }
-    };
-    let mut out = match result {
-        Ok(sol) => {
-            let warnings: Vec<_> = validate(&net).warnings().cloned().collect();
-            solution_to_json(&net, &sol, &warnings)
-        }
-        Err(e) => error_to_json(&net.name, name, &e),
-    };
-    out["reproducibility"] = reproducibility(&net, name, &options);
-    out
+    match parse_method(method) {
+        Some(m) => run_powerflow(&net, m, &options).0,
+        None => bad_request(format!(
+            "unknown method {method:?} (expected \"ac\" or \"dc\")"
+        )),
+    }
 }
 
 /// Machine-readable record of everything that determines a result: engine
