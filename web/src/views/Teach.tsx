@@ -1,0 +1,199 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { tableCsv } from "@/components/chartTable";
+import { CopyCode } from "@/components/CopyCode";
+import { DataTable, fmt, type Column } from "@/components/DataTable";
+import { keyTable, makeVariants, MAX_STUDENTS, questionText, studentTable, variantNetwork, workbenchPath, type Assignment, type Variant } from "@/engine/assignment";
+import { balanceGeneration, download, solve } from "@/engine/client";
+import { embedCode } from "@/engine/embed";
+import type { NetworkDoc } from "@/engine/types";
+
+export interface TeachCase {
+  id: string;
+  title: string;
+  /** The file has a solution only after its generation is balanced. */
+  balance: boolean;
+}
+
+const EMBED_LOADS = [60, 70, 80, 90, 100, 110, 120, 130, 140, 150];
+
+function CaseSelect({ id, cases, value, onChange }: { id: string; cases: TeachCase[]; value: string; onChange: (id: string) => void }) {
+  return (
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+      {cases.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.title}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** The code of a live network for a course page, with the network as it will look. */
+export function EmbedMaker({ cases, site }: { cases: TeachCase[]; site: string }) {
+  const id = useId();
+  const [caseId, setCaseId] = useState("pglib_case14_ieee");
+  const [load, setLoad] = useState(100);
+  const { title } = cases.find((c) => c.id === caseId)!;
+  const query = load === 100 ? "" : `load=${load / 100}`;
+  const src = `/embed/${caseId}${query && `?${query}`}`;
+  return (
+    <div className="teach-tool">
+      <div className="play-controls">
+        <div className="tool-group">
+          <label htmlFor={`${id}case`}>Network</label>
+          <CaseSelect id={`${id}case`} cases={cases} value={caseId} onChange={setCaseId} />
+        </div>
+        <div className="tool-group">
+          <label htmlFor={`${id}load`}>Load at the start</label>
+          <select id={`${id}load`} value={load} onChange={(e) => setLoad(Number(e.target.value))}>
+            {EMBED_LOADS.map((p) => (
+              <option key={p} value={p}>
+                {p} %
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <CopyCode label="the code for your course page">{embedCode({ site, caseId, title, query })}</CopyCode>
+      {/* A new element for every address, as a frame that changes its address adds a step to the history. */}
+      <iframe key={src} src={src} title={`${title}, interactive power flow`} loading="lazy" />
+    </div>
+  );
+}
+
+interface Made extends Assignment {
+  /** Losses of the unchanged network, for the question that compares with them. */
+  baseLosses: number | undefined;
+}
+
+const ends = (net: NetworkDoc, k: number) => `${net.branches[k - 1].from}–${net.branches[k - 1].to}`;
+
+function columns({ caseId, balance, net }: Made): Column<Variant>[] {
+  const branch = (k: number) => `${k}: ${ends(net, k)}`;
+  return [
+    { key: "student", label: "Student", value: (v) => v.student, align: "r" },
+    { key: "load", label: "Load %", value: (v) => v.load_percent, align: "r" },
+    { key: "line", label: "Line out", value: (v) => v.line, format: (_, v) => branch(v.line) },
+    {
+      key: "link",
+      label: "Case",
+      value: (v) => v.student,
+      format: (_, v) => (
+        <a href={workbenchPath(caseId, balance, v)} target="_blank" rel="noopener" aria-label={`Open the case of student ${v.student}`}>
+          Open
+        </a>
+      ),
+    },
+    { key: "losses", label: "Losses MW", value: (v) => v.answers.losses_mw, align: "r", format: (x) => fmt(x, 1) },
+    { key: "vmin", label: "Lowest V pu", value: (v) => v.answers.lowest_voltage_pu, align: "r", format: (x) => fmt(x, 3) },
+    { key: "vbus", label: "at bus", value: (v) => v.answers.lowest_voltage_bus, align: "r" },
+    { key: "loading", label: "Highest loading %", value: (v) => v.answers.highest_loading_percent, align: "r", format: (x) => fmt(x, 1) },
+    { key: "branch", label: "on branch", value: (v) => v.answers.highest_loading_branch, format: (_, v) => branch(v.answers.highest_loading_branch) },
+    { key: "overloads", label: "Overloads", value: (v) => v.answers.overloads, align: "r" },
+  ];
+}
+
+/** Makes a different case for every student and the answers, all in the browser. */
+export function AssignmentMaker({ cases }: { cases: TeachCase[] }) {
+  const id = useId();
+  const [caseId, setCaseId] = useState(cases[0].id);
+  const [students, setStudents] = useState("30");
+  const [seed, setSeed] = useState("");
+  const [progress, setProgress] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [made, setMade] = useState<Made | null>(null);
+  const running = useRef<AbortController | null>(null);
+  useEffect(() => () => running.current?.abort(), []);
+
+  /** What is on the page always belongs to the settings above it. */
+  const change = (set: () => void) => {
+    running.current?.abort();
+    set();
+    setProgress(null);
+    setError(null);
+    setMade(null);
+  };
+
+  const make = async (e: FormEvent) => {
+    e.preventDefault();
+    running.current?.abort();
+    const { signal } = (running.current = new AbortController());
+    const { title, balance } = cases.find((c) => c.id === caseId)!;
+    const count = Number(students);
+    setError(null);
+    setMade(null);
+    setProgress("Loading the network…");
+    try {
+      const response = await fetch(`/cases/${caseId}.json`, { signal });
+      if (!response.ok) throw new Error(`the network could not be loaded (HTTP ${response.status})`);
+      const file = (await response.json()) as NetworkDoc;
+      const net = balance ? await balanceGeneration(file) : file;
+      // The options of the workbench, so that the links lead to the same solution.
+      const run = async (network: NetworkDoc) => (await solve({ network, method: "ac", options: { enforce_q_limits: false } })).result;
+      const base = await run(variantNetwork(net, 100));
+      const variants = await makeVariants({ caseId, net, students: count, seed }, run, { signal, onProgress: (done) => setProgress(`Solved ${done} of ${count}`) });
+      setMade({ caseId, title, balance, net, variants, site: window.location.origin, baseLosses: base.summary?.branch_losses_mw });
+      setProgress(`${count} ${count === 1 ? "variant" : "variants"} ready`);
+    } catch (err) {
+      if (signal.aborted) return;
+      setProgress(null);
+      setError(`No assignment made: ${(err as Error).message}.`);
+    }
+  };
+
+  return (
+    <div className="teach-tool">
+      <form className="play-controls" onSubmit={make}>
+        <div className="tool-group">
+          <label htmlFor={`${id}case`}>Network</label>
+          <CaseSelect id={`${id}case`} cases={cases} value={caseId} onChange={(v) => change(() => setCaseId(v))} />
+        </div>
+        <div className="tool-group">
+          <label htmlFor={`${id}students`}>Students</label>
+          <input id={`${id}students`} type="number" min={1} max={MAX_STUDENTS} step={1} required value={students} onChange={(e) => change(() => setStudents(e.target.value))} />
+        </div>
+        <div className="tool-group">
+          <label htmlFor={`${id}seed`}>Seed text (optional)</label>
+          <input id={`${id}seed`} type="text" maxLength={100} autoComplete="off" value={seed} onChange={(e) => change(() => setSeed(e.target.value))} aria-describedby={`${id}seedhelp`} />
+        </div>
+        <button type="submit" className="primary">
+          Make the assignment
+        </button>
+        <span role="status">{progress}</span>
+      </form>
+      <p id={`${id}seedhelp`} className="teach-note">
+        The same network and seed text always give the same variants, and a larger group keeps those of a smaller one. Choose a new text each year and keep it to yourself: whoever
+        knows it can make the answer key here. Keep the files you download: a later version of the engine or of a network can change the variants.
+      </p>
+      {error && (
+        <div className="notice bad" role="alert">
+          {error}
+        </div>
+      )}
+      {made && (
+        <>
+          <h3>Question</h3>
+          <div className="teach-question">
+            <CopyCode label="the question">{questionText(made)}</CopyCode>
+          </div>
+          <h3>Variants and answers</h3>
+          <DataTable rows={made.variants} columns={columns(made)} rowKey={(v) => String(v.student)} caption={`Variants of the ${made.title} with their answers`} />
+          <p className="teach-note">
+            Branches are numbered as in the workbench, with the buses at their ends.
+            {made.baseLosses !== undefined && ` The unchanged network loses ${fmt(made.baseLosses, 1)} MW.`} The answer key has more decimals.
+          </p>
+          <div className="converter-actions">
+            <button type="button" onClick={() => download(`${made.caseId}-students.csv`, tableCsv(studentTable(made)), "text/csv")}>
+              List for students (.csv)
+            </button>
+            <button type="button" onClick={() => download(`${made.caseId}-answer-key.csv`, tableCsv(keyTable(made)), "text/csv")}>
+              Answer key (.csv)
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

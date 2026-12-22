@@ -1,0 +1,116 @@
+import { readFile } from "node:fs/promises";
+import type { Page } from "playwright/test";
+import { expect, test } from "./fixtures";
+
+type Row = Record<string, string>;
+
+/** Presses a download button and reads the CSV file, whose cells need no quotes. */
+async function download(page: Page, button: string): Promise<{ name: string; rows: Row[] }> {
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: button }).click();
+  const file = await waiting;
+  const [head, ...lines] = (await readFile(await file.path(), "utf8")).trim().split("\r\n").map((l) => l.split(","));
+  return { name: file.suggestedFilename(), rows: lines.map((l) => Object.fromEntries(head.map((h, i) => [h, l[i]]))) };
+}
+
+async function make(page: Page, network: string, students: number, seed: string) {
+  const form = page.locator("form");
+  await form.getByLabel("Network").selectOption({ label: network });
+  await form.getByLabel("Students").fill(String(students));
+  await form.getByLabel("Seed text").fill(seed);
+  await form.getByRole("button", { name: "Make the assignment" }).click();
+  await expect(form.getByRole("status")).toHaveText(`${students} variants ready`);
+}
+
+/** The workbench shows the answers of one row of the key. */
+async function expectAnswers(page: Page, key: Row) {
+  const inspector = page.locator(".inspector");
+  const reading = (name: string) => inspector.locator(".reading").filter({ hasText: name }).locator(".v");
+  await expect(inspector).toContainText(`loads × ${(Number(key.load_percent) / 100).toFixed(2)}`);
+  await expect(reading("Losses")).toHaveText(`${Number(key.losses_mw).toFixed(1)}MW`);
+  await expect(reading("V min")).toHaveText(Number(key.lowest_voltage_pu).toFixed(3));
+  await expect(reading("Overloads")).toHaveText(key.overloaded_branches);
+  // Sorted by loading, the first row is the heaviest branch, apart from the line that is out and selected.
+  await page.getByRole("tab", { name: "Branches" }).click();
+  await expect(page.locator(".inspector tbody tr:not([data-selected])").first()).toContainText(`${key.highest_loading_from_bus}–${key.highest_loading_to_bus}`);
+}
+
+test("an assignment has a case for every student, and its links lead to the answers of the key", async ({ page, context }) => {
+  await page.goto("/teach");
+  // The second network needs its generation balanced.
+  for (const [network, id] of [
+    ["IEEE 14-bus system", "pglib_case14_ieee"],
+    ["New England 39-bus system", "pglib_case39_epri"],
+  ]) {
+    await make(page, network, 30, "e2e");
+    await expect(page.locator(".teach-question")).toContainText(`/engineer/grid?case=${id}`);
+    await expect(page.locator("table.data tbody tr")).toHaveCount(30);
+    const students = await download(page, "List for students");
+    const key = await download(page, "Answer key");
+    expect([students.name, key.name]).toEqual([`${id}-students.csv`, `${id}-answer-key.csv`]);
+    expect(Object.keys(students.rows[0])).toEqual(["student", "network", "load_percent", "line", "from_bus", "to_bus", "link"]);
+    expect(new Set(key.rows.map((r) => [r.losses_mw, r.lowest_voltage_pu, r.highest_loading_percent].join())).size).toBe(30);
+    for (const i of [0, 13, 29]) {
+      expect(key.rows[i]).toMatchObject(students.rows[i]);
+      const student = await context.newPage();
+      await student.goto(students.rows[i].link);
+      await expectAnswers(student, key.rows[i]);
+      await student.close();
+    }
+  }
+});
+
+test("a student who follows the question finds the answers of the key", async ({ page, context }) => {
+  await page.goto("/teach");
+  await make(page, "IEEE 14-bus system", 5, "by hand");
+  const [key] = (await download(page, "Answer key")).rows;
+  const question = await page.locator(".teach-question pre").innerText();
+  const student = await context.newPage();
+  await student.goto(question.match(/https?:\/\/\S+/)![0]);
+  await expect(student.locator(".inspector")).toContainText("converged");
+  await student.getByRole("slider", { name: "Load" }).fill(String(Number(key.load_percent) / 100));
+  await student.getByRole("tab", { name: "Branches" }).click();
+  await student.getByRole("button", { name: `Select branch ${key.line} (` }).click();
+  await student.getByRole("tab", { name: "Selection" }).click();
+  await student.getByLabel(`Branch ${key.line} in service`).uncheck();
+  await expectAnswers(student, key);
+});
+
+test("the same seed text gives the same variants", async ({ page }) => {
+  const table = page.locator("table.data tbody");
+  await page.goto("/teach");
+  await make(page, "IEEE 14-bus system", 12, "group A");
+  const first = await table.innerText();
+  await page.reload();
+  await make(page, "IEEE 14-bus system", 12, "group B");
+  expect(await table.innerText()).not.toBe(first);
+  // Other settings take the old variants off the page.
+  await page.locator("form").getByLabel("Seed text").fill("group A");
+  await expect(table).toHaveCount(0);
+  await make(page, "IEEE 14-bus system", 20, "group A");
+  expect((await table.innerText()).startsWith(first)).toBe(true);
+});
+
+test("the page gives the code of a live network and links to studies", async ({ page }) => {
+  await page.goto("/teach");
+  const tool = page.locator(".teach-tool").first();
+  await tool.getByLabel("Network").selectOption({ label: "IEEE 30-bus system" });
+  await tool.getByLabel("Load at the start").selectOption({ label: "110 %" });
+  await expect(tool.locator("pre")).toContainText('/embed/pglib_case30_ieee?load=1.1" title="IEEE 30-bus system, interactive power flow"');
+  await tool.locator("iframe").scrollIntoViewIfNeeded();
+  await expect(tool.frameLocator("iframe").locator(".live-readout")).toContainText("312 MW");
+
+  await page.getByRole("link", { name: "IEEE 14-bus system, line 1 out, 110 % load" }).click();
+  await expect(page.locator(".inspector")).toContainText("loads × 1.10");
+  await page.goBack();
+  await page.getByRole("link", { name: "Every single outage of the same system" }).click();
+  await expect(page).toHaveURL(/\/engineer\/lab\?/);
+  await expect(page.getByLabel("Network", { exact: true })).toHaveValue("pglib_case14_ieee");
+});
+
+test("the page fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/teach");
+  await make(page, "IEEE 118-bus system", 3, "");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});

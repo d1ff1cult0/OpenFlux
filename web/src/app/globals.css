@@ -975,6 +975,55 @@ table.data td.ok {
   width: 100%;
   height: 100%;
 }
+.canvas-top {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  pointer-events: none;
+}
+.canvas-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--rule);
+  padding: 5px 10px;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+.canvas-note button,
+.canvas-note .btn {
+  pointer-events: auto;
+}
+/* The inspector is beside the diagram, except on a narrow screen. */
+.canvas-note .details {
+  display: none;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 8px;
+}
+.reading .was {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.changes th[scope="row"] {
+  font-weight: 400;
+  text-align: left;
+}
+.changes .bad {
+  color: var(--bad);
+}
 .canvas-overlay {
   position: absolute;
   left: 12px;
@@ -1150,6 +1199,9 @@ table.data td.ok {
   }
   .workbench {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .canvas-note .details {
+    display: inline-flex;
   }
   .canvas-area {
     height: 62dvh;
@@ -1875,4 +1927,46 @@ table.data td.ok {
   .network-top {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Teach (/teach) */
+.teach h2 {
+  scroll-margin-top: calc(var(--topbar-h) + 16px);
+}
+.teach-tool {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+.teach-tool > *,
+.teach-tool pre {
+  margin: 0;
+}
+.teach-tool h3 {
+  margin-top: 14px;
+}
+.teach-tool .tool-group {
+  max-width: 100%;
+}
+.teach-tool .tool-group :is(input, select) {
+  flex: 0 1 auto;
+}
+.teach-tool iframe {
+  width: 100%;
+  max-width: 860px;
+  height: 620px;
+  border: 1px solid var(--rule);
+}
+.teach-question .api-pre {
+  font: inherit;
+  padding: 16px 16px 48px;
+}
+.teach-question,
+.teach-note {
+  max-width: 860px;
+}
+.teach-note {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
 }

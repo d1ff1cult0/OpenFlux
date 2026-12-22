@@ -43,7 +43,10 @@ export const PILLARS: Pillar[] = [
     href: "/learn",
     search: "Free power systems course",
     tagline: "Courses on energy systems, with equations you can change and run.",
-    items: [{ href: "/learn", label: "Courses", summary: "Subjects, courses and chapters with worked examples and self-tests." }],
+    items: [
+      { href: "/learn", label: "Courses", summary: "Subjects, courses and chapters with worked examples and self-tests." },
+      { href: "/teach", label: "Teach", search: "Power flow assignments and live networks for teaching", summary: "Power-flow assignments with a different case and answer key for every student, live networks for a course page, and studies as links. Free, without accounts." },
+    ],
   },
   {
     id: "explore",
@@ -102,7 +105,7 @@ export function pageMetadata(href: string): PageMetadata {
 
 /** The pillar a path belongs to, if any. */
 export function pillarOf(path: string): Pillar | undefined {
-  return PILLARS.find((p) => path === p.href || path.startsWith(`${p.href}/`));
+  return PILLARS.find((p) => path === p.href || path.startsWith(`${p.href}/`) || p.items.some((i) => i.href === path));
 }
 
 /** Full-height application pages (no site footer, dense chrome). */

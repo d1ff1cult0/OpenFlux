@@ -69,8 +69,8 @@ export function DataTable<T>({
         out = [...out].sort((a, b) => {
           const va = col.value(a);
           const vb = col.value(b);
-          if (va === null) return 1;
-          if (vb === null) return -1;
+          if (va == null) return 1;
+          if (vb == null) return -1;
           const cmp = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb));
           return sort.dir === "asc" ? cmp : -cmp;
         });

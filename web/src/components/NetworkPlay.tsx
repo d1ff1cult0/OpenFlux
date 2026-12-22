@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { balanceGeneration, solve } from "@/engine/client";
+import { embedCode } from "@/engine/embed";
 import { LOAD_SCALE } from "@/engine/gridLink";
 import type { Placing } from "@/engine/placing";
 import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
@@ -95,7 +96,7 @@ export function NetworkPlay({ caseId, title, placing, balance, outages = [], loa
 
   const state = [out.length > 0 && `out=${out.join(",")}`, scale !== 1 && `load=${scale}`].filter(Boolean);
   const workbench = `/engineer/grid?${[`case=${caseId}`, ...state, balance && "balance=1"].filter(Boolean).join("&")}`;
-  const frame = `<iframe src="${site}/embed/${caseId}${state.length ? `?${state.join("&amp;")}` : ""}" title="${title}, interactive power flow" width="100%" height="620" style="border:0" loading="lazy"></iframe>`;
+  const frame = embedCode({ site, caseId, title, query: state.join("&") });
   const small = placing.buses.length <= 40;
   const { dot } = placing;
 

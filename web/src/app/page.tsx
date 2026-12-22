@@ -94,9 +94,10 @@ const AUDIENCES = [
   },
   {
     title: "Teachers",
-    text: "Open lessons, links that open a study as you set it, and live networks for your own pages.",
+    text: "Open lessons, live networks for your course page, and an assignment with another case for every student.",
     links: [
-      { href: "/engineer/networks/pglib_case14_ieee", label: "Embed a live network" },
+      { href: "/teach#assignment", label: "Make an assignment with answers" },
+      { href: "/teach", label: "Embed a live network" },
       { href: "/learn", label: "Lessons under CC BY 4.0" },
       { href: GH("content/learn/README.md"), label: "Write or adapt a course" },
     ],
@@ -120,7 +121,7 @@ const BIBTEX = `@software{openflux,
   author = {{The OpenFlux contributors}},
   year   = {2026},
   url    = {${REPO_URL}},
-  note   = {Apache-2.0. Commit: add the one you used}
+  note   = {Apache-2.0. Version 0.1.0}
 }`;
 
 const time = (s: number) => (s >= 0.1 ? `${s.toFixed(s < 1 ? 2 : 1)} s` : `${(1000 * s).toFixed(s < 0.001 ? 2 : 1)} ms`);
