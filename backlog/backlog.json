@@ -408,6 +408,20 @@
       "notes": "Done 2026-12-22: openflux.pypsa (pf, from_pypsa), tested against n.pf() of PyPSA 1.4.0; 1.0.7 checked by hand. Not supported: DC sub-networks, processes, stochastic networks, custom slack weight tables."
     },
     {
+      "id": "mcp-tools",
+      "title": "openflux mcp: the studies as tools for AI assistants",
+      "area": "engine",
+      "priority": 2,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "Numbers equal those of the engine",
+        "Both generations of the protocol answered, checked with the official client",
+        "Tools only read; mistakes and missing solutions are explained"
+      ],
+      "notes": "Done 2026-12-22: crates/openflux-cli/src/mcp.rs. Tried with the MCP Python SDK 2.4.0 over the handshake and the 2026-07-28 revision. A cancelled request still runs to its end."
+    },
+    {
       "id": "difficult-corpus",
       "title": "Known-difficult case collection (tier 'difficult')",
       "area": "validation",

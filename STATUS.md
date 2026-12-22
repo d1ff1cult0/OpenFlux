@@ -74,6 +74,16 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Tools for AI assistants
+
+- `openflux mcp` serves describe, solve, screen, maximum loading and load profile over
+  the Model Context Protocol. Every tool takes what-if changes (load factor, branches by
+  number or end buses, new loads, generator set points, balancing), starts from the file
+  again at every call and writes nothing.
+- The revision of 2026-07-28 has no handshake; older clients still use one. Both are
+  served and were tried with the official Python SDK 2.4.0.
+- `example:ieee14`, `example:epri39` and `example:ieee118` are built into the command.
+
 ### 2026-12-22 PyPSA
 
 - `openflux.pypsa.pf(n)` takes the place of `n.pf()`: PyPSA's own methods prepare the

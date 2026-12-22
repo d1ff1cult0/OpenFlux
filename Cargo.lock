@@ -684,6 +684,7 @@ dependencies = [
  "openflux-core",
  "openflux-io",
  "openflux-solver",
+ "serde",
  "serde_json",
 ]
 

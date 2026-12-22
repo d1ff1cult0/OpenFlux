@@ -20,6 +20,10 @@ Content of the first release, 0.1.0.
   every branch and bus, and open any step in the Grid workbench.
 - The measured load of seven European countries as a load profile in the Simulation lab,
   a month at a time, with its source and licence on the page and in the exported record.
+- `openflux mcp`: power flow with what-if changes, outage screening, maximum loading and
+  load profiles as tools for AI assistants (Model Context Protocol, revisions 2024-11-05
+  to 2026-07-28, over standard input and output).
+- Built-in cases for every command: `example:ieee14`, `example:epri39`, `example:ieee118`.
 - `openflux.pypsa`: `pf(n)` solves the AC power flow of all snapshots of a PyPSA network
   and fills the same tables as `n.pf()`, also with a distributed slack. A month of hours
   on the German example network (585 buses) takes 0.7 s instead of 12.5 s, or 1.2 s

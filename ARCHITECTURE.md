@@ -36,7 +36,7 @@ Dependencies point downwards only. No crate depends on a crate above it.
 | `openflux-core` | Network model (buses, branches, generators, loads, shunts), per-unit conventions, typed ids, island detection, MATPOWER bus-type rules, validation with stable issue codes, structural fingerprint. No numerics, no formats, no I/O. | `thiserror` |
 | `openflux-solver` | Ybus assembly, AC Newton–Raphson, DC power flow, sparse LU (`lu.rs`; `faer` for dense fill), batches of outages and scenarios (`batch.rs`), generator dispatch post-processing, solver errors. No file formats. | core, `faer`, `num-complex` |
 | `openflux-io` | MATPOWER reader, `openflux.network` JSON, `openflux.powerflow-result` documents, the transport-independent request API (`api.rs`). | core, solver, `serde` |
-| `openflux-cli` | `openflux` binary: `solve`, `check`, `convert`. | core, solver, io |
+| `openflux-cli` | `openflux` binary: every study as a command, and as tools for AI assistants (`openflux mcp`). | core, solver, io |
 | `openflux-server` | `openflux-server` binary: synchronous HTTP API (`tiny_http`), fixed worker pool. | io, validate |
 | `openflux-wasm` | Thin `wasm-bindgen` binding of `openflux_io::api` for the browser. | io |
 | `openflux-validate` | Validation harness and `openflux-validate` binary; counting allocator. | core, solver, io |

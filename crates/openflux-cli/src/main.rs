@@ -7,18 +7,27 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod cases;
+mod mcp;
+mod report;
+
 use clap::{Parser, Subcommand, ValueEnum};
 use openflux_core::{Network, validate};
 use openflux_io::matpower_writer::to_matpower;
-use openflux_io::screening::{self, OutageRow, OutageSet, Screening};
-use openflux_io::series::{self, Profile, Series, SeriesError, SeriesOptions};
-use openflux_io::{api, balance, continuation, import_network, json, results};
-use openflux_solver::{
-    AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError, PowerFlowSolution,
-};
+use openflux_io::screening::{self, OutageSet};
+use openflux_io::series::{self, Profile, SeriesError, SeriesOptions};
+use openflux_io::{api, balance, continuation, json, results};
+use openflux_solver::{AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError};
+use report::{curve_summary, screening_summary, series_summary, summary};
 
 #[derive(Parser)]
-#[command(name = "openflux", version, about = "OpenFlux power-flow engine")]
+#[command(
+    name = "openflux",
+    version,
+    about = "OpenFlux power-flow engine",
+    after_help = "A case is a MATPOWER case (.m), a PSS/E file (.raw), an OpenFlux network (.json), \
+                  or a built-in example: example:ieee14, example:epri39 or example:ieee118."
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -309,6 +318,12 @@ enum Command {
         #[arg(short, long)]
         output: Option<PathBuf>,
     },
+    /// Serve the studies as tools to an AI assistant (Model Context Protocol over
+    /// standard input and output).
+    ///
+    /// The assistant starts this command itself; see the README for the settings.
+    /// It reads the case files it is pointed to and writes none.
+    Mcp,
     /// Convert a case to a MATPOWER case or the native OpenFlux JSON format.
     Convert {
         /// Input case file (.m, .raw or .json).
@@ -336,8 +351,8 @@ fn write_out(output: Option<&Path>, text: &str) -> Result<(), String> {
 }
 
 fn load(path: &Path) -> Result<Network, ExitCode> {
-    let import = import_network(path).map_err(|e| {
-        eprintln!("error: {}: {e}", path.display());
+    let import = cases::open(path).map_err(|e| {
+        eprintln!("error: {e}");
         ExitCode::from(1)
     })?;
     for note in &import.notes {
@@ -346,328 +361,18 @@ fn load(path: &Path) -> Result<Network, ExitCode> {
     Ok(import.network)
 }
 
-fn summary(net: &Network, sol: &PowerFlowSolution, doc: &serde_json::Value) -> String {
-    let s = &doc["summary"];
-    let c = &sol.convergence;
-    let mut out = String::new();
-    out += &format!("case            {}\n", net.name);
-    out += &format!("method          {}\n", sol.method.as_str());
-    out += &format!(
-        "status          converged in {} iteration(s), max mismatch {:.3e} pu\n",
-        c.iterations, c.max_mismatch_pu
-    );
-    out += &format!("buses/branches  {} / {}\n", s["buses"], s["branches"]);
-    out += &format!(
-        "generation      {:.3} MW, {:.3} MVAr\n",
-        s["generation_mw"].as_f64().unwrap_or(f64::NAN),
-        s["generation_mvar"].as_f64().unwrap_or(f64::NAN)
-    );
-    out += &format!(
-        "load            {:.3} MW, {:.3} MVAr\n",
-        s["load_mw"].as_f64().unwrap_or(f64::NAN),
-        s["load_mvar"].as_f64().unwrap_or(f64::NAN)
-    );
-    out += &format!(
-        "branch losses   {:.3} MW, {:.3} MVAr\n",
-        s["branch_losses_mw"].as_f64().unwrap_or(f64::NAN),
-        s["branch_losses_mvar"].as_f64().unwrap_or(f64::NAN)
-    );
-    out += &format!(
-        "voltage range   {:.4} .. {:.4} pu\n",
-        s["vm_min_pu"].as_f64().unwrap_or(f64::NAN),
-        s["vm_max_pu"].as_f64().unwrap_or(f64::NAN)
-    );
-    out += &format!("overloaded      {} branch(es)\n", s["overloaded_branches"]);
-    // A few of each kind; a large network can have hundreds.
-    const SHOWN: usize = 3;
-    let mut kinds: Vec<(&str, usize)> = Vec::new();
-    for n in &sol.notices {
-        let at = kinds.iter().position(|k| k.0 == n.code).unwrap_or_else(|| {
-            kinds.push((n.code, 0));
-            kinds.len() - 1
-        });
-        kinds[at].1 += 1;
-        if kinds[at].1 <= SHOWN {
-            out += &format!("notice[{}]: {}\n", n.code, n.message);
-        }
-    }
-    for (code, count) in kinds {
-        if count > SHOWN {
-            let more = count - SHOWN;
-            out += &format!("notice[{code}]: {more} more; --format json lists them all\n");
-        }
-    }
-    out
-}
-
-fn curve_summary(doc: &serde_json::Value) -> String {
-    let s = &doc["summary"];
-    let num = |v: &serde_json::Value| v.as_f64().unwrap_or(f64::NAN);
-    let mut out = String::new();
-    out += &format!("case            {}\n", doc["case"].as_str().unwrap_or(""));
-    out += &format!("method          {}\n", doc["method"].as_str().unwrap_or(""));
-    out += &format!(
-        "direction       {}\n",
-        doc["direction"].as_str().unwrap_or("")
-    );
-    out += &format!(
-        "maximum loading lambda = {:.6} ({:.4} times the base load)\n",
-        num(&s["lambda_max"]),
-        1.0 + num(&s["lambda_max"])
-    );
-    out += &format!(
-        "load            {:.3} MW base, {:.3} MW at the limit, margin {:.3} MW\n",
-        num(&s["base_load_mw"]),
-        num(&s["max_load_mw"]),
-        num(&s["margin_mw"])
-    );
-    let critical = &s["critical_bus"];
-    let bus = doc["buses"]
-        .as_array()
-        .and_then(|b| b.iter().find(|b| b["id"] == *critical));
-    if let Some(b) = bus {
-        out += &format!(
-            "critical bus    {critical} ({:.4} pu base, {:.4} pu at the limit)\n",
-            num(&b["vm_base_pu"]),
-            num(&b["vm_nose_pu"])
-        );
-    }
-    out += &format!(
-        "curve           {} points, {} corrector iterations\n",
-        doc["curve"].as_array().map_or(0, Vec::len),
-        s["corrector_iterations"]
-    );
-    out += "note            generator reactive limits are not enforced along the curve\n";
-    out
-}
-
-fn screening_summary(net: &Network, doc: &serde_json::Value, s: &Screening, top: usize) -> String {
-    let t = &doc["summary"];
-    let mut out = String::new();
-    out += &format!("case            {}\n", net.name);
-    out += &format!("method          {}\n", doc["method"].as_str().unwrap_or(""));
-    out += &format!(
-        "base case       {} overload(s), highest loading {}\n",
-        s.base.overloads,
-        percent(s.base.max_loading_percent)
-    );
-    out += &format!(
-        "outages         {}: {} secure, {} with new violations, {} cutting off load, {} without solution\n",
-        t["outages"],
-        t["secure"],
-        t["with_new_violations"],
-        t["with_lost_load"],
-        t["without_solution"]
-    );
-    let worst: Vec<&OutageRow> = s
-        .by_severity()
-        .into_iter()
-        .map(|i| &s.outages[i])
-        .filter(|r| !r.secure)
-        .take(top)
-        .collect();
-    if worst.is_empty() {
-        return out;
-    }
-    let ends = |k: usize| screening::ends(net, k);
-    let table: Vec<[String; 7]> = worst
-        .iter()
-        .map(|r| {
-            let l = &r.limits;
-            [
-                r.branches
-                    .iter()
-                    .map(|&k| ends(k))
-                    .collect::<Vec<_>>()
-                    .join(" + "),
-                r.status.replace('_', " "),
-                match l.max_loading_percent {
-                    None if r.status != "converged" => String::new(),
-                    loading => percent(loading),
-                },
-                l.max_loading_branch.map_or(String::new(), ends),
-                if r.status == "converged" {
-                    r.new_overloads.to_string()
-                } else {
-                    String::new()
-                },
-                l.vm_min_pu.map_or(String::new(), |v| {
-                    format!("{v:.3} at {}", l.vm_min_bus.unwrap_or_default())
-                }),
-                if r.lost_load_mw == 0.0 {
-                    String::new()
-                } else {
-                    format!("{:.1} MW", r.lost_load_mw)
-                },
-            ]
-        })
-        .collect();
-    let head = [
-        "outage",
-        "status",
-        "max loading",
-        "on branch",
-        "new overloads",
-        "lowest voltage",
-        "load lost",
-    ]
-    .map(String::from);
-    out + &aligned(&head, &table)
-}
-
-/// A table in columns that line up, with an empty line before it.
-fn aligned<const N: usize>(head: &[String; N], rows: &[[String; N]]) -> String {
-    let all = || std::iter::once(head).chain(rows);
-    let width = |c: usize| all().map(|r| r[c].chars().count()).max().unwrap_or(0);
-    let widths: Vec<usize> = (0..N).map(width).collect();
-    let mut out = String::from("\n");
-    for r in all() {
-        let line: Vec<String> = r
-            .iter()
-            .zip(&widths)
-            .map(|(cell, w)| format!("{cell:<w$}"))
-            .collect();
-        out += line.join("  ").trim_end();
-        out.push('\n');
-    }
-    out
-}
-
-fn series_summary(net: &Network, doc: &serde_json::Value, s: &Series, top: usize) -> String {
-    let t = &doc["summary"];
-    let num = |k: &str| t[k].as_f64().unwrap_or(f64::NAN);
-    let mut out = format!("case            {}\n", net.name);
-    let label = |r: Option<&series::StepRow>| r.map_or(String::new(), |r| r.time.clone());
-    out += &format!(
-        "steps           {} ({} to {})\n",
-        t["steps"],
-        label(s.steps.first()),
-        label(s.steps.last())
-    );
-    out += &format!(
-        "load            {:.1} to {:.1} MW\n",
-        num("load_min_mw"),
-        num("load_max_mw")
-    );
-    out += &format!(
-        "branch losses   {:.2} % of the load\n",
-        num("losses_percent_of_load")
-    );
-    out += &format!(
-        "within limits   {} step(s); {} with overloads, {} with voltage violations, {} without solution\n",
-        t["within_limits"],
-        t["with_overloads"],
-        t["with_voltage_violations"],
-        t["without_solution"]
-    );
-    let ends = |k: usize| screening::ends(net, k);
-    let worst: Vec<[String; 7]> = s
-        .by_severity()
-        .into_iter()
-        .map(|i| &s.steps[i])
-        .filter(|r| !r.within_limits())
-        .take(top)
-        .map(|r| {
-            let l = &r.limits;
-            let highest = match (l.max_loading_percent, l.max_loading_branch) {
-                (Some(p), Some(k)) => format!("{p:.1} % on {}", ends(k)),
-                _ => String::new(),
-            };
-            let voltages = match (l.vm_min_pu, l.vm_max_pu) {
-                (Some(low), Some(high)) => format!("{low:.3} to {high:.3} pu"),
-                _ => String::new(),
-            };
-            let outside = l
-                .voltage_violations
-                .map_or(String::new(), |n| n.to_string());
-            [
-                format!("{} ({})", r.time, r.step),
-                r.status.replace('_', " "),
-                format!("{:.1} MW", r.load_mw),
-                highest,
-                l.overloads.to_string(),
-                outside,
-                voltages,
-            ]
-        })
-        .collect();
-    if !worst.is_empty() {
-        let head = [
-            "worst steps",
-            "status",
-            "load",
-            "highest loading",
-            "overloads",
-            "buses outside limits",
-            "voltages",
-        ];
-        out += &aligned(&head.map(String::from), &worst);
-    }
-    let mut loaded: Vec<_> = s
-        .branches
-        .iter()
-        .filter_map(|b| Some((b, b.max_loading_percent?, b.max_loading_step?)))
-        .collect();
-    loaded.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let loaded: Vec<[String; 4]> = loaded
-        .into_iter()
-        .take(top)
-        .map(|(b, loading, step)| {
-            // Steps count from 1 in the profile; a series here always starts there.
-            let time = &s.steps[step - 1].time;
-            [
-                format!("{} ({})", ends(b.index), b.index),
-                format!("{loading:.1} %"),
-                format!("{time} ({step})"),
-                b.steps_overloaded.to_string(),
-            ]
-        })
-        .collect();
-    if !loaded.is_empty() {
-        let head = [
-            "most loaded branches",
-            "highest loading",
-            "at step",
-            "steps overloaded",
-        ];
-        out += &aligned(&head.map(String::from), &loaded);
-    }
-    out
-}
-
-fn percent(v: Option<f64>) -> String {
-    v.map_or(String::from("no ratings"), |v| format!("{v:.1} %"))
-}
-
 /// Reports a solver error on standard error and returns its exit code.
 fn report_failure(net: &Network, err: &PowerFlowError) -> ExitCode {
-    let code = match err {
-        PowerFlowError::InvalidNetwork { errors } => {
-            for e in errors {
-                eprintln!("{e}");
-            }
-            3
-        }
+    eprint!("{}", report::failure(net, err));
+    ExitCode::from(match err {
+        PowerFlowError::InvalidNetwork { .. } => 3,
         _ => 2,
-    };
-    eprintln!("error: {err}");
-    let unsolved = matches!(
-        err,
-        PowerFlowError::NotConverged { .. } | PowerFlowError::Diverged { .. }
-    );
-    let (generation, load) = balance::set_points_mw(net);
-    if unsolved && (generation - load).abs() > 0.1 * load.abs() {
-        eprintln!(
-            "hint: the generators' set points add up to {generation:.0} MW for a load of {load:.0} MW, \
-             and the slack bus has to make up the difference; `openflux balance` shares it over \
-             all generators"
-        );
-    }
-    ExitCode::from(code)
+    })
 }
 
 fn main() -> ExitCode {
     match Cli::parse().command {
+        Command::Mcp => mcp::serve(),
         Command::Check { case, format } => {
             let net = match load(&case) {
                 Ok(n) => n,

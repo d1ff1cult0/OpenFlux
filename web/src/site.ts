@@ -61,7 +61,7 @@ export const PILLARS: Pillar[] = [
       { href: "/engineer/forecasting", label: "Forecasting lab", summary: "Baseline price and load forecasts with rolling backtests and prediction intervals." },
       { href: "/engineer/convert", label: "Convert files", summary: "PSS/E RAW files to MATPOWER cases, in your browser, with a list of what could not be converted exactly." },
       { href: "/engineer/api", label: "API", summary: "Open energy data, the case library and the power-flow engine over HTTP, with licences in every response." },
-      { href: "/engineer/install", label: "Run it yourself", summary: "The engine as a command or a Python package, with pandapower and PyPSA, or the whole platform with Docker." },
+      { href: "/engineer/install", label: "Run it yourself", summary: "The engine as a command, a Python package or tools for an AI assistant, with pandapower and PyPSA, or the whole platform with Docker." },
     ],
   },
   {

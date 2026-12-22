@@ -112,9 +112,31 @@ cargo install --locked --git https://github.com/d1ff1cult0/OpenFlux openflux-cli
 pip install "openflux-engine @ git+https://github.com/d1ff1cult0/OpenFlux#subdirectory=crates/openflux-python"
 ```
 
-Then `openflux solve case.m`, or `import openflux` in Python
+Then `openflux solve case.m` (or `openflux solve example:ieee118`, a built-in case), or `import openflux` in Python
 ([functions](crates/openflux-python/README.md),
 [tour](examples/python-tour.ipynb)). There is no release yet.
+
+### With an AI assistant
+
+`openflux mcp` offers the studies as tools to assistants that support the
+[Model Context Protocol](https://modelcontextprotocol.io). In Claude Code:
+
+```sh
+claude mcp add openflux -- openflux mcp
+```
+
+Other programs take the same in their settings:
+
+```json
+{ "mcpServers": { "openflux": { "command": "openflux", "args": ["mcp"] } } }
+```
+
+Then ask, for example: *"Take the line between buses 38 and 65 of grid.m out of service.
+What is overloaded, and does it help to run generator 4 at 150 MW?"* The assistant can
+describe a network, solve it with changes, screen outages, find the maximum loading and
+run a load profile. The numbers come from the engine, on your computer; the tools read the
+case files they are given and write none. What a tool returns is read by the assistant,
+so it reaches the company that runs the model.
 
 ## Quick start: engine (Rust)
 
