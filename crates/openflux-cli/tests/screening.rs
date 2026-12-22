@@ -75,6 +75,37 @@ fn pairs_and_text_formats() {
 }
 
 #[test]
+fn generators_and_lists() {
+    let path = case("pglib_opf_case118_ieee.m");
+    let text = |args: &[&str]| String::from_utf8(screen(&path, args).stdout).unwrap();
+    // The slack bus is 69. Alone, the first generator bus could not replace it.
+    let shared = text(&["--outages", "generators"]);
+    assert!(shared.contains("outages         54:"), "{shared}");
+    assert!(shared.contains(", 0 without solution"), "{shared}");
+    let slack = text(&["--outages", "generators", "--lost-generation", "slack"]);
+    let worst = slack.lines().find(|l| l.starts_with("generator at 69"));
+    assert!(worst.unwrap().contains("diverged"), "{slack}");
+    assert!(text(&["--outages", "all"]).contains("outages         240:"));
+
+    let list = std::env::temp_dir().join(format!("openflux-outages-{}.json", std::process::id()));
+    let listed = |content: &str| {
+        std::fs::write(&list, content).unwrap();
+        screen(&path, &["--list", list.to_str().unwrap()])
+    };
+    let out = listed(r#"[{"name": "Unit and line", "branches": [3], "generators": [5]}]"#);
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        said.contains("Unit and line (4-5 + generator at 10)"),
+        "{said}"
+    );
+    let out = listed("[[187]]");
+    assert_eq!(out.status.code(), Some(2));
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(said.contains("outage 1: there is no branch 187"), "{said}");
+    std::fs::remove_file(&list).unwrap();
+}
+
+#[test]
 fn a_failed_base_case_sets_the_exit_code() {
     let out = screen(&case("pglib_opf_case3_lmbd.m"), &["--format", "csv"]);
     assert_eq!(out.status.code(), Some(2));

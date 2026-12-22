@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 use openflux_core::{Network, validate};
 use openflux_io::json::LoadDoc;
-use openflux_io::screening::{self, OutageSet};
+use openflux_io::screening::{self, LostGeneration, OutageSet, Rules};
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, run_series};
 use openflux_io::{api, balance, continuation, json as network_json};
 use openflux_solver::{AcOptions, CpfDirection, CpfOptions, Method};
@@ -237,6 +237,11 @@ struct ScreenArgs {
     method: MethodArg,
     #[serde(default)]
     pairs: bool,
+    /// As in a screening request.
+    #[serde(default)]
+    outages: Option<Value>,
+    #[serde(default)]
+    lost_generation: Option<String>,
     #[serde(default)]
     overload_percent: Option<f64>,
     #[serde(default = "ten")]
@@ -372,10 +377,27 @@ fn tools() -> Value {
         tool(
             "screen_outages",
             "Screen outages (N-1, N-2)",
-            "Take every branch out of service in turn (N-1), or every pair of branches (N-2), and solve each case in full: which outages cause overloads, voltages outside their limits, lost load or no solution, worst first.",
+            "Take every branch or every generator out of service in turn (N-1), every pair of branches (N-2), or the outages of a list, and solve each case in full: which outages cause overloads, voltages outside their limits, lost load or no solution, worst first.",
             json!({
                 "case": case, "changes": changes, "method": method,
-                "pairs": {"type": "boolean", "default": false, "description": "Every pair of branches instead of every branch"},
+                "pairs": {"type": "boolean", "default": false, "description": "Every pair of branches instead of every branch; the same as outages: \"pairs\""},
+                "outages": {
+                    "description": "What to take out: every branch, every pair of branches, every generator, every branch and every generator, or a list. Branches and generators are numbered from 1.",
+                    "default": "branches",
+                    "anyOf": [
+                        {"enum": ["branches", "pairs", "generators", "all"]},
+                        {"type": "array", "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {"type": "string"},
+                                "branches": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+                                "generators": {"type": "array", "items": {"type": "integer", "minimum": 1}}
+                            },
+                            "additionalProperties": false
+                        }}
+                    ]
+                },
+                "lost_generation": {"enum": ["share", "slack"], "default": "share", "description": "What covers the output of a lost generator: the other generators up to their limits, or the slack bus"},
                 "overload_percent": {"type": "number", "exclusiveMinimum": 0, "default": 100, "description": "Loading in percent of rating A above which a branch counts as overloaded, for example a short-time rating of 120"},
                 "top": top("outages"),
             }),
@@ -712,26 +734,33 @@ fn screen(args: ScreenArgs) -> Result<String, String> {
     let (net, said) = altered(&args.case, &args.changes)?;
     let in_service = net.branches().iter().filter(|b| b.in_service).count();
     let pairs = in_service * in_service.saturating_sub(1) / 2;
-    let set = if args.pairs {
-        OutageSet::Pairs
-    } else {
-        OutageSet::Single
+    let set = match &args.outages {
+        Some(_) if args.pairs => return Err("give either pairs or outages".into()),
+        Some(outages) => OutageSet::from_json(outages, &net)?,
+        None if args.pairs => OutageSet::Pairs,
+        None => OutageSet::Single,
     };
-    if args.pairs && pairs > MAX_PAIRS {
+    if set == OutageSet::Pairs && pairs > MAX_PAIRS {
         return Err(format!(
             "this network has {pairs} pairs of branches, more than the {MAX_PAIRS} allowed here; \
              run `openflux screen CASE --pairs` in a terminal"
         ));
     }
-    let overload = screening::check_overload_percent(
-        args.overload_percent.unwrap_or(screening::OVERLOAD_PERCENT),
-    )?;
+    let rules = Rules {
+        overload_percent: screening::check_overload_percent(
+            args.overload_percent.unwrap_or(screening::OVERLOAD_PERCENT),
+        )?,
+        lost_generation: match &args.lost_generation {
+            Some(name) => LostGeneration::from_name(name)?,
+            None => LostGeneration::default(),
+        },
+    };
     let (doc, result) = screening::run_screening(
         &net,
         &set,
+        rules,
         args.method.into(),
         &options(20, false),
-        overload,
         0,
     );
     match result {

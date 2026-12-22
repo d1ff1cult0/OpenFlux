@@ -25,6 +25,11 @@ openflux balance validation/cases/pglib/pglib_opf_case300_ieee.m -o case300.json
 # --overload-percent 120 allows branches 120 % of rating A
 openflux screen validation/cases/pglib/pglib_opf_case118_ieee.m
 
+# Every generator outage; the other generators take over its output (--lost-generation slack: the slack bus).
+# --outages all takes out branches and generators, --list FILE.json a list such as
+# [[3], {"name": "Unit 2 and a line", "branches": [7], "generators": [2]}]
+openflux screen validation/cases/pglib/pglib_opf_case118_ieee.m --outages generators
+
 # A power flow for every step of a load profile (CSV: time,load or time,load_mw,generation_mw@12, ...);
 # 8,760 hours of this case take about 0.3 s on six cores
 openflux series validation/cases/pglib/pglib_opf_case118_ieee.m profile.csv

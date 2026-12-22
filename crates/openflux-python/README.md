@@ -50,7 +50,7 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
 | `check(net)` | Validation findings (`openflux.check-report`) |
 | `solve(net, method="ac", tolerance_pu=1e-8, max_iterations=10, flat_start=False, enforce_q_limits=False)` | `PowerFlowResult` |
 | `balance(net, ...)` | `Network` whose generators share the load and losses, for files whose set points do not |
-| `screen(net, outages=None, pairs=False, method="ac", threads=0, ...)` | `ScreeningResult`: every outage against the limits; `overload_percent=120` allows branches 120 % of rating A |
+| `screen(net, outages=None, pairs=False, method="ac", threads=0, ...)` | `ScreeningResult`: every outage of a branch, a generator or both against the limits; `overload_percent=120` allows branches 120 % of rating A |
 | `solve_outages(net, outages=None, outputs=("vm_pu", "va_deg", "loading_percent"), threads=0, ...)` | `BatchResult`, one row per outage |
 | `solve_scenarios(net, load_p_mw=None, load_q_mvar=None, generator_p_mw=None, outputs=..., threads=0, ...)` | `BatchResult`, one row per scenario |
 | `solve_profile(net, profile, generation_follows_load=True, threads=0, ...)` | `ProfileResult`: a power flow for every step of a CSV file or `DataFrame` |
@@ -77,7 +77,14 @@ n1 = openflux.screen(net)                    # every branch in turn; pairs=True 
 n1.summary                                   # {'outages': 186, 'secure': 135, 'with_new_violations': 49, ...}
 table = pd.DataFrame(n1.outages)             # new overloads, voltages, load lost, ... per outage
 table.loc[n1.by_severity[:10]]               # the ten worst
+
+openflux.screen(net, "generators")           # every generator; "all" for branches and generators
+openflux.screen(net, [{"name": "Unit 2 and a line", "branches": [6], "generators": [1]}])
 ```
+
+The other generators take over what a lost one produced, up to their limits; with
+`lost_generation="slack"` the slack bus covers it. Outages of generators, names and
+`overload_percent` are newer than version 0.1.0.
 
 A year of hours, from a CSV file or a `DataFrame` with columns such as `load` (a
 factor), `load_mw` (a total) or `generation_mw@12` (at one bus):

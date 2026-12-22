@@ -307,7 +307,8 @@ function `screenOutages` and the web worker (`op: "screen"`). Strict.
 |---|---|---|
 | `network` | required | An `openflux.network` v0 document, the base case |
 | `method` | `"ac"` | `"ac"` or `"dc"` |
-| `outages` | every in-service branch in turn (N-1) | List of outages, each a list of branches taken out together, by 1-based position in the network |
+| `outages` | `"branches"` | `"branches"` (every in-service branch in turn, N-1), `"pairs"` (every pair of them, N-2), `"generators"` (every in-service generator in turn), `"all"` (every branch, then every generator), or a list. An entry of the list is a list of branches taken out together, or an object with `branches`, `generators` and `name`, all optional. Branches and generators are 1-based positions in the network |
+| `lost_generation` | `"share"` | What covers the output that lost generators have in the base case. `"share"`: the other generators in the same part of the network, in proportion to the room each has from its base-case output to `p_max_mw` (`p_min_mw` if the lost ones consume); the slack bus covers what does not fit and the change in losses. `"slack"`: the slack bus covers all of it. If the slack bus has no generator left, the first bus with one becomes the slack bus |
 | `overload_percent` | 100 | Loading in percent of `rate_a_mva` above which a branch counts as overloaded, in the base case and in every outage |
 | `options` | | As in `openflux.powerflow-request` |
 
@@ -329,6 +330,8 @@ A part that keeps a PV bus is solved with that bus as its slack.
   `without_solution` (counts; one outage can be in the two middle ones)
 - `outages[]`, in the order asked for:
   - `branches[]`, `status` (a power-flow status), `iterations`
+  - `generators[]` and `lost_generation_mw` (their output in the base case), only
+    for outages with generators; `name`, only if the request has one
   - limit fields: `max_loading_percent`, `max_loading_branch`, `overloads`
     (branches above `overload_percent` of `rate_a_mva`), `vm_min_pu`, `vm_min_bus`,
     `vm_max_pu`, `vm_max_bus`, `voltage_violations` (buses outside their
@@ -345,7 +348,8 @@ A part that keeps a PV bus is solved with that bus as its slack.
 
 `openflux screen --format csv` writes `outages[]` as a table, with an extra column
 `from_to` for the end buses of the branches. No remedial actions, protection or
-frequency response are modelled.
+frequency response are modelled, and the limits of the generator at the slack bus
+are not checked.
 
 ## `openflux.series-request` v0
 

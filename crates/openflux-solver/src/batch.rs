@@ -6,8 +6,8 @@
 //! * [`solve_outages`]: branches out of service (N-1, N-2 screening). An
 //!   outage that does not split the network keeps the sparsity pattern of the
 //!   base network and changes a few admittances; others are prepared anew.
-//! * [`screen_outages`]: the same, for AC or DC, with the parts that an outage
-//!   leaves without supply set aside.
+//! * [`screen_outages`]: outages of branches and generators, for AC or DC, with
+//!   the parts that an outage leaves without supply set aside.
 //!
 //! The base network is solved first and its voltages are the starting point of
 //! every variant. A variant that does not converge from there is tried once
@@ -20,9 +20,10 @@ use std::sync::mpsc;
 
 use num_complex::Complex64;
 use openflux_core::topology::{classify_buses, islands};
-use openflux_core::{BranchId, Bus, BusId, BusKind, GenId, LoadId, Network};
+use openflux_core::{BranchId, Bus, BusId, BusKind, GenId, Generator, LoadId, Network};
 
 use crate::ac::{AcOptions, AcPowerFlow};
+use crate::balance::share;
 use crate::dc::solve_dc;
 use crate::error::PowerFlowError;
 use crate::lu::LuFactors;
@@ -186,9 +187,26 @@ pub fn solve_scenarios(
     Ok(())
 }
 
+/// Elements taken out of service together.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Outage {
+    /// Lines and transformers.
+    pub branches: Vec<BranchId>,
+    /// Generators.
+    pub generators: Vec<GenId>,
+}
+
+impl From<Vec<BranchId>> for Outage {
+    fn from(branches: Vec<BranchId>) -> Self {
+        Self {
+            branches,
+            generators: Vec::new(),
+        }
+    }
+}
+
 /// Everything the outages of one network share.
 struct Outages<'a> {
-    outages: &'a [Vec<BranchId>],
     options: &'a AcOptions,
     /// The prepared base network; `None` if it is invalid, and for DC.
     base: Option<AcPowerFlow>,
@@ -196,11 +214,10 @@ struct Outages<'a> {
 }
 
 impl<'a> Outages<'a> {
-    fn new(net: &Network, outages: &'a [Vec<BranchId>], options: &'a AcOptions) -> Self {
+    fn new(net: &Network, options: &'a AcOptions) -> Self {
         let base = AcPowerFlow::new(net).ok();
         let start = base.as_ref().and_then(|b| Start::new(b, net, options));
         Self {
-            outages,
             options,
             base,
             start,
@@ -208,10 +225,10 @@ impl<'a> Outages<'a> {
     }
 
     /// The prepared solver of an outage that leaves the network in one piece.
-    fn reused(&self, net: &Network, index: usize) -> Option<AcPowerFlow> {
+    fn reused(&self, net: &Network, branches: &[BranchId]) -> Option<AcPowerFlow> {
         self.base
             .as_ref()
-            .and_then(|base| base.without_branches(net, &self.outages[index]))
+            .and_then(|base| base.without_branches(net, branches))
     }
 
     fn solve(
@@ -264,14 +281,14 @@ pub fn solve_outages(
     threads: usize,
     sink: impl FnMut(usize, Result<PowerFlowSolution, PowerFlowError>),
 ) {
-    let shared = Outages::new(net, outages, options);
+    let shared = Outages::new(net, options);
     run(
         outages.len(),
         threads,
         || net.clone(),
         |net, s| {
             let before = switch_off(net, outages[s].iter().copied());
-            let result = shared.solve(net, shared.reused(net, s));
+            let result = shared.solve(net, shared.reused(net, &outages[s]));
             switch_back(net, &before);
             result
         },
@@ -279,13 +296,66 @@ pub fn solve_outages(
     );
 }
 
+/// Takes generators out of service. With the power flow of the network before,
+/// `share_from`, the others in the same part of the network take over what they
+/// produced there, in proportion to the room each has up to its limit; what does
+/// not fit is left to the slack bus. Returns the generators as they were.
+fn lose_generators(
+    net: &mut Network,
+    lost: &[GenId],
+    share_from: Option<&PowerFlowSolution>,
+) -> Vec<Generator> {
+    let before = net.generators().to_vec();
+    let lost: Vec<GenId> = lost
+        .iter()
+        .copied()
+        .filter(|g| std::mem::replace(&mut net.generator_mut(*g).in_service, false))
+        .collect();
+    let Some(base) = share_from else {
+        return before;
+    };
+    let island_of = islands(net).island_of;
+    let mut missing = std::collections::BTreeMap::new();
+    for g in &lost {
+        if let Some(i) = island_of[before[g.index()].bus.index()] {
+            *missing.entry(i).or_insert(0.0) += base.gen_p_pu[g.index()];
+        }
+    }
+    for (island, power) in missing {
+        let others: Vec<usize> = (0..before.len())
+            .filter(|&k| {
+                let g = &net.generators()[k];
+                g.in_service && island_of[g.bus.index()] == Some(island)
+            })
+            .collect();
+        let room: Vec<f64> = others
+            .iter()
+            .map(|&k| {
+                let (g, now) = (&before[k], base.gen_p_pu[k]);
+                if power > 0.0 {
+                    (g.p_max_pu - now).max(0.0)
+                } else {
+                    (now - g.p_min_pu).max(0.0)
+                }
+            })
+            .collect();
+        let shares = share(power, &room)
+            .or_else(|rest| share(power - rest.copysign(power), &room))
+            .unwrap_or_default();
+        for (k, extra) in others.into_iter().zip(shares) {
+            net.generator_mut(GenId::new(k)).p_pu += extra;
+        }
+    }
+    before
+}
+
 /// One outage, as [`screen_outages`] hands it to its callback.
 #[derive(Debug)]
 pub struct OutageCase<'a> {
     /// Position in the list of outages.
     pub index: usize,
-    /// The network that was solved: branches out of service, and the buses of
-    /// [`Self::unsupplied`] isolated.
+    /// The network that was solved: branches and generators out of service, and
+    /// the buses of [`Self::unsupplied`] isolated.
     pub network: &'a Network,
     /// Buses cut off from every slack and PV bus, in network order.
     pub unsupplied: &'a [BusId],
@@ -302,19 +372,23 @@ pub struct OutageCase<'a> {
 /// Parts of the network that an outage cuts off from every slack and PV bus are
 /// taken out of the calculation with everything connected to them, and
 /// reported in [`OutageCase::unsupplied`]. A part that keeps a PV bus is solved
-/// with that bus as its slack.
+/// with that bus as its slack, also if it lost the generator at the slack bus.
+///
+/// The slack bus covers the output of a lost generator, unless `share_from` has
+/// the power flow of `net`: then the remaining generators share it, each in
+/// proportion to the room it has up to its limit.
 pub fn screen_outages<T: Send>(
     net: &Network,
-    outages: &[Vec<BranchId>],
+    outages: &[Outage],
+    share_from: Option<&PowerFlowSolution>,
     method: Method,
     options: &AcOptions,
     threads: usize,
     map: impl Fn(OutageCase<'_>) -> T + Sync,
 ) -> Vec<T> {
     let shared = match method {
-        Method::AcNewtonRaphson => Outages::new(net, outages, options),
+        Method::AcNewtonRaphson => Outages::new(net, options),
         Method::Dc => Outages {
-            outages,
             options,
             base: None,
             start: None,
@@ -327,8 +401,15 @@ pub fn screen_outages<T: Send>(
         threads,
         || net.clone(),
         |net, s| {
-            let mut before = switch_off(net, outages[s].iter().copied());
-            let reused = shared.reused(net, s);
+            let outage = &outages[s];
+            let mut before = switch_off(net, outage.branches.iter().copied());
+            // Without a generator its bus may no longer hold its voltage.
+            let (reused, generators) = if outage.generators.is_empty() {
+                (shared.reused(net, &outage.branches), None)
+            } else {
+                let lost = lose_generators(net, &outage.generators, share_from);
+                (None, Some(lost))
+            };
             let mut parts = whole;
             let mut unsupplied = Vec::new();
             if reused.is_none() {
@@ -371,6 +452,9 @@ pub fn screen_outages<T: Send>(
                 net.update_bus(b, |bus| bus.kind = kind);
             }
             switch_back(net, &before);
+            for (k, g) in generators.into_iter().flatten().enumerate() {
+                *net.generator_mut(GenId::new(k)) = g;
+            }
             mapped
         },
         |s, mapped| out[s] = Some(mapped),

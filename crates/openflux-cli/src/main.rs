@@ -14,7 +14,7 @@ mod report;
 use clap::{Parser, Subcommand, ValueEnum};
 use openflux_core::{Network, validate};
 use openflux_io::matpower_writer::to_matpower;
-use openflux_io::screening::{self, OutageSet};
+use openflux_io::screening::{self, LostGeneration, OutageSet, Rules};
 use openflux_io::series::{self, Profile, SeriesError, SeriesOptions};
 use openflux_io::{api, balance, continuation, json, results};
 use openflux_solver::{AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError};
@@ -48,6 +48,16 @@ impl From<Method> for openflux_solver::Method {
             Method::Dc => Self::Dc,
         }
     }
+}
+
+/// The outages listed in a JSON file.
+fn outage_list(path: &Path, net: &Network) -> Result<OutageSet, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let list: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    if !list.is_array() {
+        return Err("expected a list of outages".into());
+    }
+    OutageSet::from_json(&list, net)
 }
 
 fn ac_options(tol: f64, max_iter: usize, flat_start: bool, enforce_q_limits: bool) -> AcOptions {
@@ -116,6 +126,40 @@ enum CurveFormat {
 }
 
 #[derive(Clone, Copy, ValueEnum)]
+enum OutagesArg {
+    Branches,
+    Pairs,
+    Generators,
+    All,
+}
+
+impl From<OutagesArg> for OutageSet {
+    fn from(arg: OutagesArg) -> Self {
+        match arg {
+            OutagesArg::Branches => Self::Single,
+            OutagesArg::Pairs => Self::Pairs,
+            OutagesArg::Generators => Self::Generators,
+            OutagesArg::All => Self::All,
+        }
+    }
+}
+
+#[derive(Copy, Clone, Debug, ValueEnum)]
+enum LostGenerationArg {
+    Slack,
+    Share,
+}
+
+impl From<LostGenerationArg> for LostGeneration {
+    fn from(arg: LostGenerationArg) -> Self {
+        match arg {
+            LostGenerationArg::Slack => Self::Slack,
+            LostGenerationArg::Share => Self::Share,
+        }
+    }
+}
+
+#[derive(Copy, Clone, Debug, ValueEnum)]
 enum ScreenFormat {
     /// Machine-readable JSON (openflux.screening-result v0).
     Json,
@@ -202,14 +246,28 @@ enum Command {
         #[arg(short, long)]
         output: Option<PathBuf>,
     },
-    /// Take branches out of service in turn (N-1) and report what each outage
-    /// overloads, which voltages it breaks and how much load it cuts off.
+    /// Take branches or generators out of service in turn (N-1) and report what
+    /// each outage overloads, which voltages it breaks and how much load it cuts
+    /// off.
     Screen {
         /// Case file.
         case: PathBuf,
-        /// Take out every pair of branches instead (N-2).
-        #[arg(long)]
+        /// What to take out: every branch, every pair of branches (N-2), every
+        /// generator, or every branch and every generator.
+        #[arg(long, value_enum, default_value = "branches")]
+        outages: OutagesArg,
+        /// Short for `--outages pairs`.
+        #[arg(long, conflicts_with_all = ["outages", "list"])]
         pairs: bool,
+        /// Take out what this JSON file lists instead, for example
+        /// `[[3], {"name": "Unit 2 and a line", "branches": [7], "generators": [2]}]`.
+        /// Branches and generators are numbered from 1 in the order of the case.
+        #[arg(long, conflicts_with = "outages")]
+        list: Option<PathBuf>,
+        /// What covers the output of a lost generator: the other generators up to
+        /// their limits, or the slack bus.
+        #[arg(long, value_enum, default_value = "share")]
+        lost_generation: LostGenerationArg,
         /// Formulation.
         #[arg(long, value_enum, default_value = "ac")]
         method: Method,
@@ -522,7 +580,10 @@ fn main() -> ExitCode {
         }
         Command::Screen {
             case,
+            outages,
             pairs,
+            list,
+            lost_generation,
             method,
             tol,
             max_iter,
@@ -543,19 +604,23 @@ fn main() -> ExitCode {
                 return ExitCode::from(2);
             }
             let options = ac_options(tol, max_iter, flat_start, enforce_q_limits);
-            let outages = if pairs {
-                OutageSet::Pairs
-            } else {
-                OutageSet::Single
+            let outages = match list {
+                Some(path) => match outage_list(&path, &net) {
+                    Ok(set) => set,
+                    Err(e) => {
+                        eprintln!("error: {}: {e}", path.display());
+                        return ExitCode::from(2);
+                    }
+                },
+                None if pairs => OutageSet::Pairs,
+                None => outages.into(),
             };
-            let (doc, result) = screening::run_screening(
-                &net,
-                &outages,
-                method.into(),
-                &options,
+            let rules = Rules {
                 overload_percent,
-                threads,
-            );
+                lost_generation: lost_generation.into(),
+            };
+            let (doc, result) =
+                screening::run_screening(&net, &outages, rules, method.into(), &options, threads);
             let code = match &result {
                 Ok(_) => ExitCode::SUCCESS,
                 Err(err) => report_failure(&net, err),

@@ -140,11 +140,7 @@ pub fn screening_summary(
         .map(|r| {
             let l = &r.limits;
             [
-                r.branches
-                    .iter()
-                    .map(|&k| ends(k))
-                    .collect::<Vec<_>>()
-                    .join(" + "),
+                screening::label(net, r),
                 r.status.replace('_', " "),
                 match l.max_loading_percent {
                     None if r.status != "converged" => String::new(),

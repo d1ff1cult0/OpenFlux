@@ -14,15 +14,17 @@ use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyDict};
 
 use num_complex::Complex64;
-use openflux_core::{BranchId, BusKind, Network};
+use openflux_core::{BranchId, BusKind, GenId, Network};
 use openflux_io::balance::run_balance;
 use openflux_io::matpower_writer::to_matpower;
-use openflux_io::screening::{OutageSet, check_overload_percent, run_screening};
+use openflux_io::screening::{
+    LostGeneration, NamedOutage, OutageSet, Rules, check_overload_percent, run_screening,
+};
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, network_at, run_series};
 use openflux_io::{
     Import, IoError, api, continuation, import_network, json, matpower, psse, results,
 };
-use openflux_solver::batch::{Scenarios, solve_outages, solve_scenarios};
+use openflux_solver::batch::{Outage, Scenarios, solve_outages, solve_scenarios};
 use openflux_solver::problem::checked_partition;
 use openflux_solver::ybus::Ybus;
 use openflux_solver::{
@@ -95,6 +97,30 @@ fn branch_sets(net: &Network, sets: Vec<Vec<usize>>) -> PyResult<Vec<Vec<BranchI
         .into_iter()
         .map(|set| set.into_iter().map(BranchId::new).collect())
         .collect())
+}
+
+/// An outage as Python gives it: name, branches, generators.
+type OutageEntry = (Option<String>, Vec<usize>, Vec<usize>);
+
+fn named_outages(net: &Network, entries: Vec<OutageEntry>) -> PyResult<Vec<NamedOutage>> {
+    let n = net.generators().len();
+    entries
+        .into_iter()
+        .map(|(name, branches, generators)| {
+            if let Some(k) = generators.iter().find(|&&k| k >= n) {
+                return Err(PyValueError::new_err(format!(
+                    "no generator {k}: the network has {n} generators, counted from 0"
+                )));
+            }
+            Ok(NamedOutage {
+                name,
+                outage: Outage {
+                    branches: branch_list(net, branches)?,
+                    generators: generators.into_iter().map(GenId::new).collect(),
+                },
+            })
+        })
+        .collect()
 }
 
 fn initialization(flat_start: bool) -> Initialization {
@@ -430,8 +456,9 @@ impl NativeNetwork {
     fn screen(
         &self,
         py: Python<'_>,
-        outages: Option<Vec<Vec<usize>>>,
-        pairs: bool,
+        outages: &str,
+        list: Option<Vec<OutageEntry>>,
+        lost_generation: &str,
         method: &str,
         threads: usize,
         tolerance_pu: f64,
@@ -443,10 +470,16 @@ impl NativeNetwork {
         check_tolerance(tolerance_pu)?;
         check_overload_percent(overload_percent).map_err(PyValueError::new_err)?;
         let method = parse_method(method)?;
-        let set = match outages {
-            Some(list) => OutageSet::List(branch_sets(&self.net, list)?),
-            None if pairs => OutageSet::Pairs,
-            None => OutageSet::Single,
+        let set = match list {
+            Some(list) => OutageSet::List(named_outages(&self.net, list)?),
+            None => {
+                OutageSet::from_json(&outages.into(), &self.net).map_err(PyValueError::new_err)?
+            }
+        };
+        let rules = Rules {
+            overload_percent,
+            lost_generation: LostGeneration::from_name(lost_generation)
+                .map_err(PyValueError::new_err)?,
         };
         let options = AcOptions {
             tolerance_pu,
@@ -455,8 +488,7 @@ impl NativeNetwork {
             enforce_q_limits,
         };
         Ok(py.detach(|| {
-            let (doc, result) =
-                run_screening(&self.net, &set, method, &options, overload_percent, threads);
+            let (doc, result) = run_screening(&self.net, &set, rules, method, &options, threads);
             let order = result.map_or(Vec::new(), |s| s.by_severity());
             (doc.to_string(), order)
         }))

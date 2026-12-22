@@ -1,8 +1,8 @@
 //! Batches of variants against one solve at a time.
 
-use openflux_core::{Branch, BranchId, Bus, BusKind, Generator, Load, LoadId, Network};
-use openflux_solver::batch::{Scenarios, solve_outages, solve_scenarios};
-use openflux_solver::{AcOptions, PowerFlowError, PowerFlowSolution, solve_ac};
+use openflux_core::{Branch, BranchId, Bus, BusKind, GenId, Generator, Load, LoadId, Network};
+use openflux_solver::batch::{Outage, Scenarios, screen_outages, solve_outages, solve_scenarios};
+use openflux_solver::{AcOptions, Method, PowerFlowError, PowerFlowSolution, solve_ac, solve_dc};
 
 type Outcome = Result<PowerFlowSolution, PowerFlowError>;
 
@@ -142,4 +142,122 @@ fn scenarios_match_single_solves() {
     })
     .unwrap();
     assert_eq!(seen, 12);
+}
+
+/// The grid with two more generators; upper limits in per unit.
+fn three_generators(p_max: [f64; 3]) -> Network {
+    let mut net = grid();
+    let bus = net.buses().len() - 3; // the last bus of the grid itself
+    net.update_bus(openflux_core::BusId::new(bus), |b| b.kind = BusKind::Pv);
+    net.add_generator(Generator::new(openflux_core::BusId::new(bus), 0.4, 1.0))
+        .unwrap();
+    for (k, p_max) in p_max.into_iter().enumerate() {
+        net.generator_mut(GenId::new(k)).p_max_pu = p_max;
+    }
+    net
+}
+
+fn without_generators(lost: &[usize]) -> Outage {
+    Outage {
+        generators: lost.iter().map(|&k| GenId::new(k)).collect(),
+        ..Outage::default()
+    }
+}
+
+/// Set points and power flow of every outage.
+fn screened(
+    net: &Network,
+    outages: &[Outage],
+    share_from: Option<&PowerFlowSolution>,
+    method: Method,
+    threads: usize,
+) -> Vec<(Vec<f64>, Outcome)> {
+    screen_outages(
+        net,
+        outages,
+        share_from,
+        method,
+        &options(),
+        threads,
+        |case| {
+            let set_points = case.network.generators().iter().map(|g| g.p_pu).collect();
+            (set_points, case.result)
+        },
+    )
+}
+
+#[test]
+fn generator_outages_match_single_solves() {
+    let net = three_generators([f64::INFINITY; 3]);
+    let mut outages: Vec<Outage> = [vec![0], vec![1], vec![2], vec![0, 1], vec![1, 1]]
+        .iter()
+        .map(|o| without_generators(o))
+        .collect();
+    outages.push(Outage {
+        branches: vec![BranchId::new(3)],
+        ..without_generators(&[1])
+    });
+    outages.push(vec![BranchId::new(3)].into());
+    for method in [Method::AcNewtonRaphson, Method::Dc] {
+        for threads in [1, 3] {
+            let all = screened(&net, &outages, None, method, threads);
+            for (outage, (_, result)) in outages.iter().zip(all) {
+                let mut single = net.clone();
+                for b in &outage.branches {
+                    single.branch_mut(*b).in_service = false;
+                }
+                for g in &outage.generators {
+                    single.generator_mut(*g).in_service = false;
+                }
+                let expected = match method {
+                    Method::AcNewtonRaphson => solve_ac(&single, &options()),
+                    Method::Dc => solve_dc(&single),
+                };
+                assert_close(&result.unwrap(), &expected.unwrap());
+            }
+        }
+    }
+}
+
+#[test]
+fn the_other_generators_share_what_a_lost_one_produced() {
+    let net = three_generators([5.0, 1.0, 1.0]);
+    let base = solve_ac(&net, &options()).unwrap();
+    let outages = [
+        without_generators(&[1]),
+        without_generators(&[0]),
+        without_generators(&[1, 2]),
+    ];
+    let run = |net: &Network, base: &PowerFlowSolution| {
+        screened(net, &outages, Some(base), Method::AcNewtonRaphson, 2)
+    };
+    let close = |a: f64, b: f64| assert!((a - b).abs() < 1e-12, "{a} {b}");
+
+    // Lost 0.6; room 5 - slack output, and 1 - 0.4.
+    let slack = base.gen_p_pu[0];
+    let part = 0.6 / (5.0 - slack + 0.6);
+    let all = run(&net, &base);
+    close(all[0].0[2], 0.4 + 0.6 * part);
+    close(all[0].0[1], 0.6);
+    // The slack bus supplies its own share and the change in losses.
+    let after = all[0].1.as_ref().unwrap();
+    let losses = after.gen_p_pu[0] - slack - (5.0 - slack) * part;
+    assert!(losses.abs() < 0.02, "{losses}");
+
+    // The output of the generator at the slack bus counts as solved, not as set.
+    // Both others have 1.0 pu together, less than is lost: they go to their limits.
+    assert!(slack > 1.0);
+    close(all[1].0[1], 1.0);
+    close(all[1].0[2], 1.0);
+    // Only the slack bus is left.
+    assert!(all[2].1.is_ok());
+
+    // A generator that consumes: the others go down.
+    let mut pump = net.clone();
+    pump.generator_mut(GenId::new(1)).p_pu = -0.3;
+    pump.generator_mut(GenId::new(2)).p_min_pu = 0.0;
+    pump.generator_mut(GenId::new(0)).p_min_pu = 0.0;
+    let base = solve_ac(&pump, &options()).unwrap();
+    let slack = base.gen_p_pu[0];
+    close(run(&pump, &base)[0].0[2], 0.4 - 0.3 * 0.4 / (slack + 0.4));
 }

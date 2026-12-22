@@ -256,19 +256,27 @@ class ScreeningResult(_Result):
     def outages(self) -> dict[str, np.ndarray]:
         """One row per outage, ready for ``pandas.DataFrame(result.outages)``.
 
-        Branches count from 0 here, as in :func:`solve_outages`: ``branches``
-        holds a tuple per outage, and ``max_loading_branch`` is -1 where there is
-        none. In ``document`` they count from 1.
+        Branches and generators count from 0 here, as in :func:`solve_outages`:
+        ``branches`` and ``generators`` hold a tuple per outage, and
+        ``max_loading_branch`` is -1 where there is none. In ``document`` they
+        count from 1. ``name`` is there if an outage has one.
         """
         if "outages" not in self._tables:
             rows = self._get("outages")
-            table = _columns([{k: v for k, v in r.items() if not isinstance(v, list)} for r in rows])
+            special = ("name", "lost_generation_mw")
+            plain = [{k: v for k, v in r.items() if k not in special and not isinstance(v, list)} for r in rows]
+            table = _columns(plain)
             worst = [(r["max_loading_branch"] or 0) - 1 for r in rows]
             table["max_loading_branch"] = np.array(worst, dtype=np.int64)
             columns = {
                 "branches": _objects(tuple(k - 1 for k in r["branches"]) for r in rows),
+                "generators": _objects(tuple(k - 1 for k in r.get("generators", ())) for r in rows),
                 "lost_buses": _objects(tuple(r["lost_buses"]) for r in rows),
             }
+            if any("name" in r for r in rows):
+                columns = {"name": _objects(r.get("name", "") for r in rows)} | columns
+            lost = [r.get("lost_generation_mw", 0.0) for r in rows]
+            table["lost_generation_mw"] = np.array(lost, dtype=float)
             self._tables["outages"] = columns | table
         return self._tables["outages"]
 
@@ -611,9 +619,10 @@ def solve_outages(
 
 def screen(
     network: Network,
-    outages: Iterable[int | Iterable[int]] | None = None,
+    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,
     *,
     pairs: bool = False,
+    lost_generation: str = "share",
     method: str = "ac",
     threads: int = 0,
     tolerance_pu: float = 1e-8,
@@ -627,17 +636,30 @@ def screen(
     Every outage is a full power flow. The result says which outages are secure,
     how many overloads and voltage violations each adds to the base case, and how
     much load it cuts off: parts without a source are left out and the rest is
-    solved. ``outages`` is as for :func:`solve_outages`, which returns
-    the voltages and loadings themselves. A branch counts as overloaded above
-    ``overload_percent`` of its rating, for example 120 for a short-time rating.
+    solved.
+
+    ``outages`` is ``"branches"`` (every branch in turn, the default), ``"pairs"``,
+    ``"generators"``, ``"all"`` (every branch and every generator), or a list. Its
+    entries are as for :func:`solve_outages`, which returns the voltages and
+    loadings themselves, or mappings with ``branches``, ``generators`` and ``name``,
+    such as ``{"name": "Unit 2 and a line", "branches": [6], "generators": [1]}``.
+
+    The other generators take over what a lost one produced, in proportion to the
+    room each has up to its limit. With ``lost_generation="slack"`` the slack bus
+    covers it, as in :func:`solve` on a network without the generator.
+
+    A branch counts as overloaded above ``overload_percent`` of its rating, for
+    example 120 for a short-time rating.
     """
     native = _native(network)
     if outages is not None and pairs:
         raise ValueError("give either outages or pairs=True")
-    sets = None if outages is None else [list(entry) for entry in _outage_sets(outages)]
+    named = outages if isinstance(outages, str) else "pairs" if pairs else "branches"
+    entries = None if outages is None or isinstance(outages, str) else _outage_entries(outages)
     text, order = native.screen(
-        sets,
-        pairs,
+        named,
+        entries,
+        lost_generation,
         method,
         threads,
         tolerance_pu,
@@ -751,6 +773,26 @@ def _outage_sets(outages: Iterable[int | Iterable[int]]) -> list[tuple[int, ...]
     if any(k < 0 for entry in sets for k in entry):
         raise ValueError("branches are counted from 0")
     return sets
+
+
+def _outage_entries(
+    outages: Iterable[int | Iterable[int] | Mapping[str, Any]],
+) -> list[tuple[str | None, list[int], list[int]]]:
+    """Name, branches and generators of every outage."""
+    entries = []
+    for entry in outages:
+        if not isinstance(entry, Mapping):
+            entries.append((None, list(_outage_sets([entry])[0]), []))
+            continue
+        if unknown := set(entry) - {"name", "branches", "generators"}:
+            raise ValueError(f"an outage has name, branches and generators, not {sorted(map(str, unknown))}")
+        generators = [int(k) for k in entry.get("generators", ())]
+        if any(k < 0 for k in generators):
+            raise ValueError("generators are counted from 0")
+        name = entry.get("name")
+        branches = list(_outage_sets([entry.get("branches", ())])[0])
+        entries.append((None if name is None else str(name), branches, generators))
+    return entries
 
 
 def _objects(values: Iterable[Any]) -> np.ndarray:

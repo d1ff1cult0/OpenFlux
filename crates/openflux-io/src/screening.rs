@@ -4,7 +4,9 @@
 //! ```json
 //! { "network": { ...openflux.network document... },
 //!   "method": "ac" | "dc",
-//!   "outages": [[1], [2], [4, 7]],
+//!   "outages": "branches" | "pairs" | "generators" | "all" | [[1], [4, 7],
+//!              { "name": "Unit 2 and a line", "branches": [3], "generators": [2] }],
+//!   "lost_generation": "share" | "slack",
 //!   "overload_percent": 100,
 //!   "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": false,
 //!                "enforce_q_limits": false } }
@@ -13,13 +15,14 @@
 //! Every outage is a full power flow compared with the base case: which
 //! branches it overloads, which voltages leave their limits, and how much load
 //! it cuts off. Without `outages`, every in-service branch is taken out in turn
-//! (N-1).
+//! (N-1). The remaining generators share what a lost one produced, up to their
+//! limits, or the slack bus covers it.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use openflux_core::{BranchId, Network, validate};
-use openflux_solver::batch::{OutageCase, screen_outages};
+use openflux_core::{BranchId, GenId, Network, validate};
+use openflux_solver::batch::{Outage, OutageCase, screen_outages};
 use openflux_solver::{AcOptions, Method, PowerFlowError, PowerFlowSolution, solve_ac, solve_dc};
 
 use crate::api::{RequestOptions, ac_options, fnv1a64, parse_method, reproducibility_record};
@@ -48,10 +51,14 @@ pub struct ScreeningRequest {
     /// `"ac"` (default) or `"dc"`.
     #[serde(default)]
     pub method: Option<String>,
-    /// Branches taken out together, by their 1-based position in the network;
-    /// one entry per outage. Default: every in-service branch in turn.
+    /// Which outages, as [`OutageSet::from_json`] reads them. Default: every
+    /// in-service branch in turn.
     #[serde(default)]
-    pub outages: Option<Vec<Vec<usize>>>,
+    pub outages: Option<Value>,
+    /// What covers the output of a lost generator: `"share"` (default) or
+    /// `"slack"`, see [`LostGeneration`].
+    #[serde(default)]
+    pub lost_generation: Option<String>,
     /// Loading (% of rating A) above which a branch counts as overloaded.
     /// Default: [`OVERLOAD_PERCENT`]. Higher where branches may carry more for
     /// a short time after an outage.
@@ -62,6 +69,58 @@ pub struct ScreeningRequest {
     pub options: RequestOptions,
 }
 
+/// What covers the output of a lost generator.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum LostGeneration {
+    /// The other generators in the same part of the network, in proportion to
+    /// the room each has up to its limit. The slack bus covers what does not fit
+    /// and the change in losses.
+    #[default]
+    Share,
+    /// The slack bus, as in a plain power flow without the generator. If the
+    /// slack bus has no generator left, the first bus with one takes its role
+    /// and has to cover all of it, however small that generator is.
+    Slack,
+}
+
+impl LostGeneration {
+    /// Name in requests and records.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Slack => "slack",
+            Self::Share => "share",
+        }
+    }
+
+    /// Reads a name.
+    ///
+    /// # Errors
+    /// There is no such rule.
+    pub fn from_name(name: &str) -> Result<Self, String> {
+        [Self::Slack, Self::Share]
+            .into_iter()
+            .find(|r| r.as_str() == name)
+            .ok_or_else(|| {
+                format!("unknown lost_generation {name:?} (expected \"slack\" or \"share\")")
+            })
+    }
+}
+
+/// An outage of a list, with the name its owner gave it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NamedOutage {
+    /// Such as `"Double circuit north"`; only repeated in the result.
+    pub name: Option<String>,
+    /// What is taken out of service together.
+    pub outage: Outage,
+}
+
+impl From<Outage> for NamedOutage {
+    fn from(outage: Outage) -> Self {
+        Self { name: None, outage }
+    }
+}
+
 /// Which outages to screen.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OutageSet {
@@ -69,23 +128,121 @@ pub enum OutageSet {
     Single,
     /// Every pair of in-service branches (N-2).
     Pairs,
-    /// These, each a set of branches taken out together.
-    List(Vec<Vec<BranchId>>),
+    /// Every in-service generator in turn.
+    Generators,
+    /// Every in-service branch and then every in-service generator in turn.
+    All,
+    /// These.
+    List(Vec<NamedOutage>),
+}
+
+/// An outage as an object.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OutageDoc {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    branches: Vec<usize>,
+    #[serde(default)]
+    generators: Vec<usize>,
+}
+
+/// Positions counted from 1, as indices.
+fn positions(list: &[usize], count: usize, what: &str) -> Result<Vec<usize>, String> {
+    list.iter()
+        .map(|&k| match k {
+            1.. if k <= count => Ok(k - 1),
+            _ => Err(format!(
+                "there is no {what} {k}; they count from 1 to {count}"
+            )),
+        })
+        .collect()
 }
 
 impl OutageSet {
-    fn branches(&self, net: &Network) -> Vec<Vec<BranchId>> {
+    /// Reads the `outages` of a request: `"branches"`, `"pairs"`,
+    /// `"generators"`, `"all"`, or a list whose entries are either branches or
+    /// objects with `name`, `branches` and `generators`. Branches and
+    /// generators are 1-based positions in the network.
+    ///
+    /// # Errors
+    /// It is something else, or names an element that the network does not have.
+    pub fn from_json(value: &Value, net: &Network) -> Result<Self, String> {
+        let list = match value {
+            Value::String(name) => {
+                return match name.as_str() {
+                    "branches" => Ok(Self::Single),
+                    "pairs" => Ok(Self::Pairs),
+                    "generators" => Ok(Self::Generators),
+                    "all" => Ok(Self::All),
+                    _ => Err(format!(
+                        "unknown outages {name:?} (expected \"branches\", \"pairs\", \
+                         \"generators\", \"all\" or a list)"
+                    )),
+                };
+            }
+            Value::Array(list) => list,
+            _ => return Err("outages must be a name or a list".into()),
+        };
+        let read = |entry: &Value| {
+            let doc = if entry.is_array() {
+                Vec::<usize>::deserialize(entry).map(|branches| OutageDoc {
+                    name: None,
+                    branches,
+                    generators: Vec::new(),
+                })
+            } else {
+                OutageDoc::deserialize(entry)
+            }
+            .map_err(|e| e.to_string())?;
+            let branches = positions(&doc.branches, net.branches().len(), "branch")?;
+            let generators = positions(&doc.generators, net.generators().len(), "generator")?;
+            Ok(NamedOutage {
+                name: doc.name,
+                outage: Outage {
+                    branches: branches.into_iter().map(BranchId::new).collect(),
+                    generators: generators.into_iter().map(GenId::new).collect(),
+                },
+            })
+        };
+        list.iter()
+            .enumerate()
+            .map(|(i, entry)| read(entry).map_err(|e: String| format!("outage {}: {e}", i + 1)))
+            .collect::<Result<_, _>>()
+            .map(Self::List)
+    }
+
+    fn outages(&self, net: &Network) -> Vec<Outage> {
         let on: Vec<BranchId> = (0..net.branches().len())
             .filter(|&k| net.branches()[k].in_service)
             .map(BranchId::new)
             .collect();
+        let branches = || on.iter().map(|&b| Outage::from(vec![b]));
+        let generators = || {
+            (0..net.generators().len())
+                .filter(|&k| net.generators()[k].in_service)
+                .map(|k| Outage {
+                    branches: Vec::new(),
+                    generators: vec![GenId::new(k)],
+                })
+        };
         match self {
-            Self::Single => on.into_iter().map(|b| vec![b]).collect(),
+            Self::Single => branches().collect(),
             Self::Pairs => (0..on.len())
                 .flat_map(|i| on[i + 1..].iter().map(move |&b| (i, b)))
-                .map(|(i, b)| vec![on[i], b])
+                .map(|(i, b)| vec![on[i], b].into())
                 .collect(),
-            Self::List(list) => list.clone(),
+            Self::Generators => generators().collect(),
+            Self::All => branches().chain(generators()).collect(),
+            Self::List(list) => list.iter().map(|o| o.outage.clone()).collect(),
+        }
+    }
+
+    fn name(&self, index: usize) -> Option<String> {
+        match self {
+            Self::List(list) => list[index].name.clone(),
+            _ => None,
         }
     }
 
@@ -94,10 +251,21 @@ impl OutageSet {
         match self {
             Self::Single => "each_in_service_branch".into(),
             Self::Pairs => "each_pair_of_in_service_branches".into(),
+            Self::Generators => "each_in_service_generator".into(),
+            Self::All => "each_in_service_branch_and_generator".into(),
             Self::List(list) => {
-                let text: Vec<Vec<usize>> = list
+                let text: Vec<Value> = list
                     .iter()
-                    .map(|o| o.iter().map(|b| b.index() + 1).collect())
+                    .map(|NamedOutage { outage: o, .. }| {
+                        let branches: Vec<_> = o.branches.iter().map(|b| b.index() + 1).collect();
+                        let generators: Vec<_> =
+                            o.generators.iter().map(|g| g.index() + 1).collect();
+                        if generators.is_empty() {
+                            json!(branches)
+                        } else {
+                            json!({"branches": branches, "generators": generators})
+                        }
+                    })
                     .collect();
                 format!(
                     "fnv1a64:{:016x}",
@@ -140,8 +308,17 @@ pub(crate) struct State {
 /// One screened outage.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct OutageRow {
+    /// Name in the list of outages, if it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// Branches out of service (1-based positions in the network).
     pub branches: Vec<usize>,
+    /// Generators out of service (1-based positions in the network).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub generators: Vec<usize>,
+    /// What these generators produce in the base case (MW); `None` without any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lost_generation_mw: Option<f64>,
     /// `"converged"`, or the status of the failed power flow.
     pub status: &'static str,
     /// Newton iterations; `None` without a solution.
@@ -256,8 +433,8 @@ impl State {
 
 fn row(
     case: &OutageCase<'_>,
-    branches: &[BranchId],
-    base: &State,
+    (name, outage): (Option<String>, &Outage),
+    (before, base): (&PowerFlowSolution, &State),
     overload_percent: f64,
 ) -> OutageRow {
     let net = case.network;
@@ -267,8 +444,18 @@ fn row(
         .filter(|l| l.in_service && case.unsupplied.binary_search(&l.bus).is_ok())
         .map(|l| l.p_pu)
         .fold(0.0, |sum, p| sum + p); // `sum()` of nothing is -0.0
+    let mut generators: Vec<usize> = outage.generators.iter().map(|g| g.index()).collect();
+    generators.sort_unstable();
+    generators.dedup();
+    let lost_generation = (!generators.is_empty()).then(|| {
+        let lost = generators.iter().map(|&k| before.gen_p_pu[k]);
+        lost.fold(0.0, |sum, p| sum + p) * net.base_mva()
+    });
     let mut row = OutageRow {
-        branches: branches.iter().map(|b| b.index() + 1).collect(),
+        name,
+        branches: outage.branches.iter().map(|b| b.index() + 1).collect(),
+        generators: generators.iter().map(|k| k + 1).collect(),
+        lost_generation_mw: lost_generation,
         status: "converged",
         iterations: None,
         limits: Limits::default(),
@@ -298,27 +485,50 @@ fn row(
     row
 }
 
-/// Solves the base case and every outage. A branch counts as overloaded above
-/// `overload_percent` of its rating.
+/// How a screening treats and judges outages.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct Rules {
+    /// Loading in percent of rating A above which a branch counts as overloaded.
+    pub overload_percent: f64,
+    /// What covers the output of a lost generator.
+    pub lost_generation: LostGeneration,
+}
+
+impl Default for Rules {
+    fn default() -> Self {
+        Self {
+            overload_percent: OVERLOAD_PERCENT,
+            lost_generation: LostGeneration::default(),
+        }
+    }
+}
+
+/// Solves the base case and every outage.
 ///
 /// # Errors
 /// The base case has no solution, so there is nothing to compare with.
 pub fn screen(
     net: &Network,
     outages: &OutageSet,
+    rules: Rules,
     method: Method,
     options: &AcOptions,
-    overload_percent: f64,
     threads: usize,
 ) -> Result<Screening, PowerFlowError> {
+    let Rules {
+        overload_percent,
+        lost_generation,
+    } = rules;
     let solution = match method {
         Method::AcNewtonRaphson => solve_ac(net, options),
         Method::Dc => solve_dc(net),
     }?;
     let (limits, base) = measure(net, &solution, overload_percent);
-    let list = outages.branches(net);
-    let rows = screen_outages(net, &list, method, options, threads, |case| {
-        row(&case, &list[case.index], &base, overload_percent)
+    let list = outages.outages(net);
+    let share_from = (lost_generation == LostGeneration::Share).then_some(&solution);
+    let rows = screen_outages(net, &list, share_from, method, options, threads, |case| {
+        let outage = (outages.name(case.index), &list[case.index]);
+        row(&case, outage, (&solution, &base), overload_percent)
     });
     Ok(Screening {
         base: limits,
@@ -331,12 +541,12 @@ pub fn screen(
 pub fn run_screening(
     net: &Network,
     outages: &OutageSet,
+    rules: Rules,
     method: Method,
     options: &AcOptions,
-    overload_percent: f64,
     threads: usize,
 ) -> (Value, Result<Screening, PowerFlowError>) {
-    let result = screen(net, outages, method, options, overload_percent, threads);
+    let result = screen(net, outages, rules, method, options, threads);
     let mut doc = json!({
         "format": FORMAT,
         "version": VERSION,
@@ -371,7 +581,8 @@ pub fn run_screening(
         method.as_str(),
         json!({
             "outages": outages.record(),
-            "overload_percent": overload_percent,
+            "overload_percent": rules.overload_percent,
+            "lost_generation": rules.lost_generation.as_str(),
             "tolerance_pu": options.tolerance_pu,
             "max_iterations": options.max_iterations,
             "initialization": options.initialization.as_str(),
@@ -382,12 +593,13 @@ pub fn run_screening(
 }
 
 /// The outages as CSV, in the order of the document. Several branches or buses
-/// in one field are separated by spaces.
+/// in one field are separated by spaces; generators count from 1.
 pub fn outages_csv(net: &Network, screening: &Screening) -> String {
     let mut out = String::from(
         "branches,from_to,status,secure,max_loading_percent,max_loading_branch,overloads,\
          new_overloads,vm_min_pu,vm_min_bus,vm_max_pu,vm_max_bus,voltage_violations,\
-         new_voltage_violations,islands,lost_buses,lost_load_mw,iterations\n",
+         new_voltage_violations,islands,lost_buses,lost_load_mw,iterations,\
+         generators,lost_generation_mw,name\n",
     );
     fn cell<T: ToString>(v: Option<T>) -> String {
         v.map_or(String::new(), |v| v.to_string())
@@ -416,11 +628,46 @@ pub fn outages_csv(net: &Network, screening: &Screening) -> String {
             list(&r.lost_buses),
             r.lost_load_mw.to_string(),
             cell(r.iterations),
+            list(&r.generators),
+            cell(r.lost_generation_mw),
+            r.name.as_deref().map_or(String::new(), quoted),
         ]
         .join(",");
         out.push('\n');
     }
     out
+}
+
+/// Text for a CSV field.
+fn quoted(text: &str) -> String {
+    if text.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", text.replace('"', "\"\""))
+    } else {
+        text.to_string()
+    }
+}
+
+/// What an outage takes out: the end buses of its branches and the buses of its
+/// generators, such as `"69-70 + generator at 12"`, after its name if it has one.
+pub fn label(net: &Network, row: &OutageRow) -> String {
+    let generator = |&k: &usize| {
+        let bus = net.generators()[k - 1].bus;
+        let same = |g: &&openflux_core::Generator| g.bus == bus;
+        // The number tells generators at one bus apart.
+        let number = match net.generators().iter().filter(same).count() {
+            1 => String::new(),
+            _ => format!(" {k}"),
+        };
+        format!("generator{number} at {}", net.bus(bus).external_id)
+    };
+    let branches = row.branches.iter().map(|&k| ends(net, k));
+    let parts: Vec<String> = branches
+        .chain(row.generators.iter().map(generator))
+        .collect();
+    match &row.name {
+        Some(name) => format!("{name} ({})", parts.join(" + ")),
+        None => parts.join(" + "),
+    }
 }
 
 /// The end buses of a branch (1-based position), such as `"69-70"`.
@@ -451,7 +698,7 @@ pub fn check_overload_percent(value: f64) -> Result<f64, String> {
     }
 }
 
-type Study = (Network, OutageSet, Method, AcOptions, f64);
+type Study = (Network, OutageSet, Rules, Method, AcOptions);
 
 fn parse(req: &ScreeningRequest) -> Result<Study, String> {
     let net = from_doc(&req.network).map_err(|e| e.to_string())?;
@@ -459,26 +706,19 @@ fn parse(req: &ScreeningRequest) -> Result<Study, String> {
     let method = parse_method(name)
         .ok_or_else(|| format!("unknown method {name:?} (expected \"ac\" or \"dc\")"))?;
     let options = ac_options(&req.options)?;
-    let count = net.branches().len();
     let outages = match &req.outages {
         None => OutageSet::Single,
-        Some(list) => OutageSet::List(
-            list.iter()
-                .map(|o| {
-                    o.iter()
-                        .map(|&k| match k {
-                            1.. if k <= count => Ok(BranchId::new(k - 1)),
-                            _ => Err(format!(
-                                "there is no branch {k}; they count from 1 to {count}"
-                            )),
-                        })
-                        .collect()
-                })
-                .collect::<Result<_, String>>()?,
-        ),
+        Some(value) => OutageSet::from_json(value, &net)?,
     };
     let overload = check_overload_percent(req.overload_percent.unwrap_or(OVERLOAD_PERCENT))?;
-    Ok((net, outages, method, options, overload))
+    let rules = Rules {
+        overload_percent: overload,
+        lost_generation: match &req.lost_generation {
+            Some(name) => LostGeneration::from_name(name)?,
+            None => LostGeneration::default(),
+        },
+    };
+    Ok((net, outages, rules, method, options))
 }
 
 /// Handles a request given as JSON text and returns JSON text. `threads = 0`
@@ -488,8 +728,8 @@ pub fn handle_screening_json(text: &str, threads: usize) -> String {
         .map_err(|e| format!("invalid request: {e}"))
         .and_then(|req| parse(&req));
     match request {
-        Ok((net, outages, method, options, overload)) => {
-            run_screening(&net, &outages, method, &options, overload, threads).0
+        Ok((net, outages, rules, method, options)) => {
+            run_screening(&net, &outages, rules, method, &options, threads).0
         }
         Err(message) => bad_request(message),
     }
@@ -603,8 +843,8 @@ mod tests {
     fn severity_puts_failures_first_then_violations_then_lost_load() {
         let doc: ScreeningRequest =
             serde_json::from_str(&format!(r#"{{"network":{NET}}}"#)).unwrap();
-        let (net, set, method, options, overload) = parse(&doc).unwrap();
-        let mut s = screen(&net, &set, method, &options, overload, 1).unwrap();
+        let (net, set, rules, method, options) = parse(&doc).unwrap();
+        let mut s = screen(&net, &set, rules, method, &options, 1).unwrap();
         assert_eq!(s.by_severity()[..2], [1, 3]);
         s.outages[0].status = "not_converged";
         assert_eq!(s.by_severity()[..3], [0, 1, 3]);
@@ -620,6 +860,102 @@ mod tests {
         assert!(
             csv.lines()
                 .all(|l| columns(l) == columns(csv.lines().next().unwrap()))
+        );
+    }
+
+    /// Two generators and a load at the corners of a triangle.
+    const TWO: &str = r#"{"format":"openflux.network","version":0,"base_mva":100,
+      "buses":[{"id":1,"kind":"slack","base_kv":110},{"id":2,"kind":"pv","base_kv":110},
+               {"id":3,"kind":"pq","base_kv":110}],
+      "branches":[{"from":1,"to":2,"r_pu":0.01,"x_pu":0.1},
+                  {"from":1,"to":3,"r_pu":0.01,"x_pu":0.1},
+                  {"from":2,"to":3,"r_pu":0.01,"x_pu":0.1,"rate_a_mva":30}],
+      "generators":[{"bus":1,"p_mw":0,"p_max_mw":100},{"bus":2,"p_mw":40,"p_max_mw":60}],
+      "loads":[{"bus":3,"p_mw":50}]}"#;
+
+    fn two(extra: &str) -> Value {
+        let text = format!(r#"{{"network":{TWO}{extra}}}"#);
+        serde_json::from_str(&handle_screening_json(&text, 1)).unwrap()
+    }
+
+    #[test]
+    fn generators_and_named_outages() {
+        let all = two(r#","outages":"all""#);
+        assert_eq!(all["summary"]["outages"], 5);
+        assert!(all["outages"][0].get("generators").is_none());
+        // Without the slack generator the other one takes over.
+        let slack = &all["outages"][3];
+        assert_eq!(slack["generators"], json!([1]));
+        assert_eq!(slack["status"], "converged");
+        assert_eq!(slack["branches"], json!([]));
+        assert_eq!(all["outages"][4]["lost_generation_mw"], 40.0);
+        let same = two(r#","outages":"generators""#);
+        assert_eq!(same["outages"][0], *slack);
+
+        let list = two(r#","lost_generation":"slack","outages":[[1],
+               {"name":"Unit 2, with a line","branches":[1],"generators":[2,2]}]"#);
+        assert_eq!(list["outages"][0]["branches"], json!([1]));
+        let named = &list["outages"][1];
+        assert_eq!(named["name"], "Unit 2, with a line");
+        assert_eq!(named["lost_generation_mw"], 40.0);
+        // The only branch with a rating no longer carries anything.
+        assert!(named["max_loading_percent"].as_f64().unwrap() < 1e-6);
+        let options = &list["reproducibility"]["options"];
+        assert_eq!(options["lost_generation"], "slack");
+        let options = &all["reproducibility"]["options"];
+        assert_eq!(options["lost_generation"], "share");
+
+        // Without any generator there is nothing to solve, and all load is lost.
+        let none = two(r#","outages":[{"generators":[1,2]}]"#);
+        assert_eq!(none["outages"][0]["lost_load_mw"], 50.0);
+        assert_eq!(none["outages"][0]["secure"], false);
+
+        for (wrong, message) in [
+            (
+                r#""outages":[{"generators":[3]}]"#,
+                "outage 1: there is no generator 3; they count from 1 to 2",
+            ),
+            (
+                r#""outages":[[1],[9]]"#,
+                "outage 2: there is no branch 9; they count from 1 to 3",
+            ),
+            (
+                r#""outages":[{"branch":[1]}]"#,
+                "outage 1: unknown field `branch`",
+            ),
+            (
+                r#""outages":"everything""#,
+                "unknown outages \"everything\"",
+            ),
+            (r#""outages":3"#, "outages must be a name or a list"),
+            (
+                r#""lost_generation":"none""#,
+                "unknown lost_generation \"none\"",
+            ),
+        ] {
+            let doc = two(&format!(",{wrong}"));
+            assert_eq!(doc["status"], "bad_request");
+            let said = doc["error"]["message"].as_str().unwrap();
+            assert!(said.contains(message), "{said}");
+        }
+    }
+
+    #[test]
+    fn labels_and_csv_of_named_outages() {
+        let text = format!(
+            r#"{{"network":{TWO},"outages":[{{"name":"Unit 2, with a line","branches":[3],"generators":[2]}}]}}"#
+        );
+        let (net, set, rules, method, options) =
+            parse(&serde_json::from_str(&text).unwrap()).unwrap();
+        let s = screen(&net, &set, rules, method, &options, 1).unwrap();
+        assert_eq!(
+            label(&net, &s.outages[0]),
+            "Unit 2, with a line (2-3 + generator at 2)"
+        );
+        let csv = outages_csv(&net, &s);
+        assert!(
+            csv.trim_end().ends_with(",2,40,\"Unit 2, with a line\""),
+            "{csv}"
         );
     }
 }

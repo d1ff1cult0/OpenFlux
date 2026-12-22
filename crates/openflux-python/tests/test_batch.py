@@ -132,6 +132,44 @@ def test_screening_agrees_with_the_solved_outages():
     assert sorted(screened.by_severity) == list(range(186))
 
 
+def test_generator_outages_agree_with_single_solves(net):
+    screened = openflux.screen(net, "generators", lost_generation="slack").outages
+    generators = net.to_dict()["generators"]
+    on = [k for k, g in enumerate(generators) if g.get("in_service", True)]
+    assert screened["generators"].tolist() == [(k,) for k in on]
+    assert screened["branches"].tolist() == [()] * len(on)
+    for row, k in enumerate(on):
+        document = net.to_dict()
+        document["generators"][k]["in_service"] = False
+        alone = openflux.solve(openflux.Network.from_dict(document))
+        assert (screened["status"][row] == "converged") == alone.converged
+        if alone.converged:
+            loading = np.nanmax(alone.branches["loading_percent"])
+            np.testing.assert_allclose(screened["max_loading_percent"][row], loading, atol=1e-5)
+
+
+def test_named_outages_and_shared_generation():
+    net = openflux.load(CASES / "pglib_opf_case118_ieee.m")
+    outages = [{"name": "Unit and line", "branches": [3], "generators": [4]}, 7, {"generators": [4]}]
+    table = openflux.screen(net, outages).outages
+    assert table["name"].tolist() == ["Unit and line", "", ""]
+    assert table["branches"].tolist() == [(3,), (7,), ()]
+    assert table["generators"].tolist() == [(4,), (), (4,)]
+    output = openflux.solve(net).generators["p_mw"][4]
+    np.testing.assert_allclose(table["lost_generation_mw"], [output, 0, output])
+    assert openflux.screen(net, "all").summary["outages"] == 186 + 54
+    for wrong, message in (
+        ([{"generators": [54]}], "no generator 54"),
+        ([{"generators": [-1]}], "counted from 0"),
+        ([{"generator": [1]}], "name, branches and generators"),
+        ("everything", "unknown outages"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            openflux.screen(net, wrong)
+    with pytest.raises(ValueError, match="lost_generation"):
+        openflux.screen(net, lost_generation="none")
+
+
 def test_screening_with_another_overload_limit(net):
     usual, short_time = openflux.screen(net), openflux.screen(net, overload_percent=120)
     loading = openflux.solve(net).branches["loading_percent"]

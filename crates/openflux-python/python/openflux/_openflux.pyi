@@ -61,8 +61,9 @@ class NativeNetwork:
     ) -> tuple[list[str], list[int], dict[str, tuple[int, bytearray]]]: ...
     def screen(
         self,
-        outages: list[list[int]] | None,
-        pairs: bool,
+        outages: str,
+        list: list[tuple[str | None, list[int], list[int]]] | None,
+        lost_generation: str,
         method: str,
         threads: int,
         tolerance_pu: float,
