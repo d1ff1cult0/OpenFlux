@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "playwright/test";
 import { expect, readJson, ROOT, test } from "./fixtures";
@@ -105,4 +106,16 @@ test("finds a solution for IEEE 300 by balancing its generation", async ({ page 
   await expect(inspector(page).getByText("The generators are set to")).toHaveCount(0);
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(inspector(page).getByText(/Newton-Raphson diverged/)).toBeVisible();
+});
+
+test("downloads all columns of the branch table as CSV", async ({ page }) => {
+  await open(page, "pglib_case14_ieee");
+  await page.getByRole("tab", { name: "Branches" }).click();
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "CSV" }).click();
+  const file = await waiting;
+  expect(file.suggestedFilename()).toBe("pglib_opf_case14_ieee-branches.csv");
+  const lines = (await readFile(await file.path(), "utf8")).trim().split("\r\n");
+  expect(lines).toHaveLength(21);
+  expect(lines[0]).toBe("index,from,to,in_service,p_from_mw,q_from_mvar,p_to_mw,q_to_mvar,p_loss_mw,q_loss_mvar,loading_percent");
 });

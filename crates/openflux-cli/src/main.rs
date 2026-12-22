@@ -58,6 +58,16 @@ enum Format {
     Json,
     /// Human-readable summary.
     Summary,
+    /// One table for a spreadsheet; --table picks it.
+    Csv,
+}
+
+/// Table of a CSV result.
+#[derive(Clone, Copy, ValueEnum)]
+enum Table {
+    Buses,
+    Branches,
+    Generators,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -121,6 +131,9 @@ enum Command {
         /// Output format.
         #[arg(long, value_enum, default_value = "summary")]
         format: Format,
+        /// Table to write with --format csv.
+        #[arg(long, value_enum, default_value = "buses")]
+        table: Table,
         /// Write output to this file instead of standard output.
         #[arg(short, long)]
         output: Option<PathBuf>,
@@ -649,6 +662,7 @@ fn main() -> ExitCode {
             flat_start,
             enforce_q_limits,
             format,
+            table,
             output,
         } => {
             let net = match load(&case) {
@@ -666,7 +680,15 @@ fn main() -> ExitCode {
                     serde_json::to_string_pretty(&doc).expect("serializable") + "\n"
                 }
                 (Format::Summary, Ok(sol)) => summary(&net, sol, &doc),
-                (Format::Summary, Err(_)) => String::new(),
+                (Format::Csv, Ok(_)) => {
+                    let name = match table {
+                        Table::Buses => "buses",
+                        Table::Branches => "branches",
+                        Table::Generators => "generators",
+                    };
+                    results::table_csv(&doc, name)
+                }
+                (Format::Summary | Format::Csv, Err(_)) => String::new(),
             };
             if let Err(e) = write_out(output.as_deref(), &text) {
                 eprintln!("error: {e}");

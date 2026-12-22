@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartTable, formatCell, tableCsv, tableElsewhere, withTable } from "./chartTable";
+import { chartTable, formatCell, recordsTable, tableCsv, tableElsewhere, withTable } from "./chartTable";
 
 describe("chart data tables", () => {
   it("merges time series into one row per timestamp in Brussels time", () => {
@@ -54,6 +54,12 @@ describe("chart data tables", () => {
     expect(Object.keys(none)).toEqual(["series"]); // invisible to ECharts
   });
 
+  it("turns records into a table", () => {
+    expect(tableCsv(recordsTable([{ from: 1, in_service: true, loading_percent: null }, { from: 2, in_service: false, loading_percent: 12.5 }]))).toBe(
+      "from,in_service,loading_percent\r\n1,true,\r\n2,false,12.5\r\n",
+    );
+    expect(recordsTable([])).toEqual({ columns: [], rows: [] });
+  });
   it("formats cells and writes CSV", () => {
     expect(formatCell(null)).toBe("–");
     expect(formatCell(1234.5678)).toBe("1,234.6");

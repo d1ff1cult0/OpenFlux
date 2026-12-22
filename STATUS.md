@@ -73,6 +73,14 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Results as CSV, and a README that shows the product
+
+- `openflux solve --format csv --table buses|branches|generators`, and a CSV button
+  on the bus, branch and outage tables of the web app. The bus and branch files
+  hold every field of the result document, unrounded.
+- The README opens with a screenshot, a link to the public site and the install
+  commands.
+
 ### 2026-12-22 Install page, and balancing on all of PGLib
 
 - `/engineer/install` shows how to run the engine as a command, from Python, with

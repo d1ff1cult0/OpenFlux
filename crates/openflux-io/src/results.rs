@@ -241,6 +241,64 @@ pub(crate) fn error_parts(err: &PowerFlowError) -> (&'static str, Value) {
     }
 }
 
+/// Columns of [`table_csv`] in order; the fields of the result document.
+const TABLES: [(&str, &[&str]); 3] = [
+    (
+        "buses",
+        &[
+            "id",
+            "kind",
+            "vm_pu",
+            "va_deg",
+            "p_injection_mw",
+            "q_injection_mvar",
+        ],
+    ),
+    (
+        "branches",
+        &[
+            "index",
+            "from",
+            "to",
+            "in_service",
+            "p_from_mw",
+            "q_from_mvar",
+            "p_to_mw",
+            "q_to_mvar",
+            "p_loss_mw",
+            "q_loss_mvar",
+            "loading_percent",
+        ],
+    ),
+    (
+        "generators",
+        &["index", "bus", "in_service", "p_mw", "q_mvar"],
+    ),
+];
+
+/// One table of a power-flow result document as CSV: `"buses"`, `"branches"`
+/// or `"generators"`, with every digit of the document and an empty cell for
+/// `null`. Empty for another name or a document without results.
+pub fn table_csv(doc: &Value, table: &str) -> String {
+    let columns = TABLES.iter().find(|(name, _)| *name == table);
+    let (Some((_, columns)), Some(rows)) = (columns, doc[table].as_array()) else {
+        return String::new();
+    };
+    let mut out = columns.join(",") + "\n";
+    for row in rows {
+        let cells: Vec<String> = columns
+            .iter()
+            .map(|c| match &row[*c] {
+                Value::Null => String::new(),
+                Value::String(s) => s.clone(),
+                v => v.to_string(),
+            })
+            .collect();
+        out += &(cells.join(",") + "\n");
+    }
+    out
+}
+
 /// The status name of a failed solve, as in the result documents.
 pub fn error_status(err: &PowerFlowError) -> &'static str {
     error_parts(err).0

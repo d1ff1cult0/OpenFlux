@@ -102,6 +102,7 @@ export function OutageScreening({ net, depth, base, rows, caseId, balance }: { n
               rowKey={key}
               initialSort={{ key: "rank", dir: "asc" }}
               filterPlaceholder="Filter"
+              csv={{ file: `${net?.name || "network"}-n-${depth}-outages.csv` }}
               maxHeight={560}
               maxRows={LISTED}
               onRowClick={(r) => setChosen(key(r))}

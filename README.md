@@ -1,5 +1,8 @@
 # OpenFlux
 
+[![CI](https://github.com/d1ff1cult0/OpenFlux/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/d1ff1cult0/OpenFlux/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 An open-source, extensible engineering platform for understanding, analysing and
 simulating energy systems, from European electricity markets to individual grids.
 
@@ -7,6 +10,11 @@ OpenFlux is aimed first at power-systems researchers, PhD students and students,
 and then at engineers and developers. The flagship workflow: open a (European)
 network in the browser, run a power flow, change the network, and immediately
 see the consequences.
+
+[![The Grid workbench: a power flow on the IEEE 118-bus network, solved in the browser](web/public/screens/grid-workbench.png)](https://openflux.eu/engineer/grid)
+
+**Try it in your browser: [openflux.eu](https://openflux.eu)**, without an account.
+Or [install the command or the Python package](#install).
 
 ## Two products
 
@@ -124,7 +132,8 @@ cargo run --release -p openflux-server
 ```
 
 `openflux solve` options: `--method ac|dc`, `--tol <pu>` (default 1e-8),
-`--max-iter <n>` (default 10), `--flat-start`, `--enforce-q-limits`, `--format summary|json`,
+`--max-iter <n>` (default 10), `--flat-start`, `--enforce-q-limits`, `--format summary|json|csv`
+(`--table buses|branches|generators` for CSV),
 `-o <file>`. Exit codes: 0 success, 1 usage or I/O error, 2 not converged or
 numerical failure, 3 invalid network.
 

@@ -6,6 +6,7 @@ import { forceCenter, forceLink, forceManyBody, forceSimulation, forceX, forceY,
 import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { Chart } from "@/components/Chart";
+import { recordsTable } from "@/components/chartTable";
 import { DataTable, fmt } from "@/components/DataTable";
 import { DispatchNotice } from "@/components/DispatchNotice";
 import { ImportNotes } from "@/components/ImportNotes";
@@ -891,6 +892,7 @@ export function GridWorkbenchView({ initialCase, outages, balance, fromLesson, l
                 rows={result.buses}
                 rowKey={(r) => String(r.id)}
                 filterPlaceholder="Filter buses"
+                csv={{ file: `${net?.name || "network"}-buses.csv`, table: () => recordsTable(result.buses ?? []) }}
                 maxHeight={9999}
                 selectedKey={selection?.type === "bus" ? String(selection.id) : null}
                 onRowClick={(r) => setSelection({ type: "bus", id: r.id })}
@@ -911,6 +913,7 @@ export function GridWorkbenchView({ initialCase, outages, balance, fromLesson, l
                 rows={result.branches}
                 rowKey={(r) => String(r.index)}
                 filterPlaceholder="Filter branches"
+                csv={{ file: `${net?.name || "network"}-branches.csv`, table: () => recordsTable(result.branches ?? []) }}
                 initialSort={{ key: "load", dir: "desc" }}
                 maxHeight={9999}
                 selectedKey={selection?.type === "branch" ? String(selection.index + 1) : null}

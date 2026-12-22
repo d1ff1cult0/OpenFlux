@@ -15,6 +15,8 @@ Content of the first release, 0.1.0.
 
 - Page "Run it yourself" (`/engineer/install`): the command, the Python package,
   pandapower and Docker, with examples to copy. The README has the same commands.
+- Results as CSV: `openflux solve --format csv --table buses|branches|generators`,
+  and a CSV button on the bus, branch and outage tables of the web app.
 - `openflux solve` prints at most three notices of each kind in its summary.
 - Balancing generation: `openflux balance`, `openflux.balance` in Python,
   `POST /v0/balance`, WebAssembly `balanceGeneration` and a button in the Grid

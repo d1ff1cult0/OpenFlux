@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { download } from "@/engine/client";
+import { tableCsv, type ChartTable } from "./chartTable";
 
 export interface Column<T> {
   key: string;
@@ -32,6 +34,7 @@ export function DataTable<T>({
   maxHeight,
   maxRows = Infinity,
   caption,
+  csv,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -45,6 +48,11 @@ export function DataTable<T>({
   /** Draw at most this many rows after sorting and filtering; the count says so. */
   maxRows?: number;
   caption?: string;
+  /**
+   * Offers the table as a CSV file: `table` if given, or else the rows that pass the filter,
+   * in their order, with unrounded values. Shown next to the filter.
+   */
+  csv?: { file: string; table?: () => ChartTable };
 }) {
   const [sort, setSort] = useState(initialSort ?? null);
   const [filter, setFilter] = useState("");
@@ -69,6 +77,12 @@ export function DataTable<T>({
     return out;
   }, [rows, columns, sort, filter]);
 
+  const save = () => {
+    if (!csv) return;
+    const table = csv.table?.() ?? { columns: columns.map((c) => c.label), rows: shown.map((r) => columns.map((c) => c.value(r))) };
+    download(csv.file, tableCsv(table), "text/csv");
+  };
+
   return (
     <div>
       {filterPlaceholder && (
@@ -84,6 +98,11 @@ export function DataTable<T>({
           <span style={{ color: "var(--text-3)", fontSize: "var(--fs-xs)" }}>
             {shown.length} of {rows.length} rows{shown.length > maxRows ? `, first ${maxRows} listed` : ""}
           </span>
+          {csv && (
+            <button type="button" onClick={save} style={{ marginLeft: "auto" }} title={csv.table ? "Download all rows and all columns" : "Download these rows"}>
+              CSV
+            </button>
+          )}
         </div>
       )}
       <div className="table-wrap" style={maxHeight ? { maxHeight } : undefined}>

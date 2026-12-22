@@ -151,6 +151,18 @@ export function chartTable(option: Obj): ChartTable | null {
   return { columns: [xHead, ...series.map(head)], rows };
 }
 
+/** Records with the same fields as a table; the fields of the first one are the columns. */
+export function recordsTable(records: readonly object[]): ChartTable {
+  const columns = Object.keys(records[0] ?? {});
+  return {
+    columns,
+    rows: records.map((r) => columns.map((c) => {
+      const v = (r as Record<string, unknown>)[c];
+      return typeof v === "number" || v === null ? v : v === undefined ? null : String(v);
+    })),
+  };
+}
+
 /** RFC 4180 CSV of a table, numbers unformatted. */
 export function tableCsv(t: ChartTable): string {
   const q = (c: Cell) => {
