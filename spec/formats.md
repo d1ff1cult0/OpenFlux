@@ -341,7 +341,7 @@ A part that keeps a PV bus is solved with that bus as its slack.
 
 - `base`: the limit fields below for the base case
 - `summary`: `outages`, `secure`, `with_new_violations` (new or worse), `with_lost_load`,
-  `without_solution` (counts; one outage can be in the two middle ones)
+  `with_missing_generation`, `without_solution` (counts; one outage can be in the two middle ones)
 - `outages[]`, in the order asked for:
   - `branches[]`, `status` (a power-flow status), `iterations`
   - `generators[]` and `lost_generation_mw` (their output in the base case), only
@@ -359,7 +359,13 @@ A part that keeps a PV bus is solved with that bus as its slack.
     in the base case
   - `islands`: separate parts that are still supplied; `lost_buses[]`: numbers
     of the buses that are not; `lost_load_mw`: their load
-  - `secure`: converged, no new or worse violation of any kind, and no load lost
+  - `missing_generation_mw`: what the remaining generators have to produce beyond
+    the sum of their limits `p_max_mw`, losses included and each separate part by
+    itself, as far as it exceeds the same amount in the base case. The power flow
+    still has a solution because the slack bus covers it; in operation load would
+    have to be shed
+  - `secure`: converged, no new or worse violation of any kind, no load lost,
+    and `missing_generation_mw` is 0
 - `validation[]`: warnings, as in power-flow results
 
 `openflux screen --format csv` writes `outages[]` as a table, with an extra column

@@ -117,11 +117,15 @@ pub fn screening_summary(
         percent(s.base.max_loading_percent)
     );
     out += &format!(
-        "outages         {}: {} secure, {} with new or worse violations, {} cutting off load, {} without solution\n",
+        "outages         {}: {} secure, {} with new or worse violations, {} cutting off load, {}{} without solution\n",
         t["outages"],
         t["secure"],
         t["with_new_violations"],
         t["with_lost_load"],
+        match t["with_missing_generation"].as_u64() {
+            None | Some(0) => String::new(),
+            Some(n) => format!("{n} without enough generation, "),
+        },
         t["without_solution"]
     );
     let worst: Vec<&OutageRow> = s
@@ -155,11 +159,12 @@ pub fn screening_summary(
                 l.vm_min_pu.map_or(String::new(), |v| {
                     format!("{v:.3} at {}", l.vm_min_bus.unwrap_or_default())
                 }),
-                if r.lost_load_mw == 0.0 {
-                    String::new()
-                } else {
-                    format!("{:.1} MW", r.lost_load_mw)
-                },
+                [(r.lost_load_mw, "lost"), (r.missing_generation_mw, "short")]
+                    .iter()
+                    .filter(|(mw, _)| *mw != 0.0)
+                    .map(|(mw, what)| format!("{mw:.1} MW {what}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
             ]
         })
         .collect();
@@ -170,7 +175,7 @@ pub fn screening_summary(
         "on branch",
         "new or worse overloads",
         "lowest voltage",
-        "load lost",
+        "supply",
     ]
     .map(String::from);
     out + &aligned(&head, &table)

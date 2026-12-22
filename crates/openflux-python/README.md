@@ -79,7 +79,7 @@ Which outages does the network survive?
 
 ```python
 n1 = openflux.screen(net)                    # every branch in turn; pairs=True for N-2
-n1.summary                                   # {'outages': 186, 'secure': 135, 'with_new_violations': 49, ...}
+n1.summary                                   # {'outages': 186, 'secure': 131, 'with_new_violations': 49, ...}
 table = pd.DataFrame(n1.outages)             # new and worse overloads, voltages, load lost, ... per outage
 table.loc[n1.by_severity[:10]]               # the ten worst
 

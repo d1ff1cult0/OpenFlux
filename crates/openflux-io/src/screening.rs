@@ -21,6 +21,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use openflux_core::topology::islands;
 use openflux_core::{BranchId, GenId, Network, missing_ratings, validate};
 use openflux_solver::batch::{Outage, OutageCase, screen_outages};
 use openflux_solver::{AcOptions, Method, PowerFlowError, PowerFlowSolution, solve_ac, solve_dc};
@@ -41,6 +42,8 @@ const WORSE_LOADING: f64 = 5.0;
 pub const OVERLOAD_PERCENT: f64 = 100.0;
 /// Margin on voltage limits (pu), for buses held exactly at a limit.
 const VOLTAGE_MARGIN: f64 = 1e-9;
+/// Generation beyond the limits (pu) that rounding can explain.
+const MISSING_MARGIN: f64 = 1e-6;
 
 /// A screening request.
 #[derive(Deserialize, Debug)]
@@ -342,7 +345,11 @@ pub struct OutageRow {
     pub lost_buses: Vec<u64>,
     /// Load at these buses (MW).
     pub lost_load_mw: f64,
-    /// Converged, no new or worse violation, no load lost.
+    /// What the generators that remain have to produce beyond the sum of their
+    /// limits (MW), more than in the base case. Each separate part counts by
+    /// itself.
+    pub missing_generation_mw: f64,
+    /// Converged, no new or worse violation, no load lost, enough generation.
     pub secure: bool,
 }
 
@@ -364,14 +371,15 @@ pub struct Screening {
 
 impl Screening {
     /// Positions in [`Self::outages`], most severe first: no solution, then the
-    /// number of new or worse violations, the load lost and the highest loading.
+    /// number of new or worse violations, the load that is lost or lacks
+    /// generation, and the highest loading.
     pub fn by_severity(&self) -> Vec<usize> {
         let key = |i: usize| {
             let r = &self.outages[i];
             (
                 r.status != "converged",
                 r.violations(),
-                r.lost_load_mw,
+                r.lost_load_mw + r.missing_generation_mw,
                 r.limits.max_loading_percent.unwrap_or(0.0),
             )
         };
@@ -428,6 +436,22 @@ pub(crate) fn measure(
     (limits, state)
 }
 
+/// Generation (pu) that lacks in parts of the network where the generators have
+/// to produce more than their limits allow together. Losses count too.
+fn missing_generation(net: &Network, sol: &PowerFlowSolution) -> f64 {
+    let islands = islands(net);
+    let mut beyond = vec![0.0; islands.islands.len()];
+    for (g, p) in net.generators().iter().zip(&sol.gen_p_pu) {
+        if let (true, Some(i)) = (g.in_service, islands.island_of[g.bus.index()]) {
+            beyond[i] += p - g.p_max_pu;
+        }
+    }
+    beyond
+        .iter()
+        .map(|b| b.max(0.0))
+        .fold(0.0, |sum, b| sum + b)
+}
+
 impl State {
     /// Branches overloaded here and not in `base`, and those overloaded in both
     /// and clearly more so here.
@@ -451,7 +475,7 @@ impl State {
 fn row(
     case: &OutageCase<'_>,
     (name, outage): (Option<String>, &Outage),
-    (before, base): (&PowerFlowSolution, &State),
+    (before, base, missing_before): (&PowerFlowSolution, &State, f64),
     overload_percent: f64,
 ) -> OutageRow {
     let net = case.network;
@@ -487,6 +511,7 @@ fn row(
             .map(|&b| net.bus(b).external_id)
             .collect(),
         lost_load_mw: lost_load * net.base_mva(),
+        missing_generation_mw: 0.0,
         secure: false,
     };
     match &case.result {
@@ -504,7 +529,12 @@ fn row(
                 b.unwrap_or(0.0).total_cmp(&a.unwrap_or(0.0))
             });
             row.affected_branches = affected.iter().map(|k| k + 1).collect();
-            row.secure = row.violations() == 0 && lost_load == 0.0;
+            let missing = missing_generation(net, sol) - missing_before;
+            if missing > MISSING_MARGIN {
+                row.missing_generation_mw = missing * net.base_mva();
+            }
+            row.secure =
+                row.violations() == 0 && lost_load == 0.0 && row.missing_generation_mw == 0.0;
         }
         Err(e) => row.status = error_status(e),
     }
@@ -550,11 +580,12 @@ pub fn screen(
         Method::Dc => solve_dc(net),
     }?;
     let (limits, base) = measure(net, &solution, overload_percent);
+    let missing = missing_generation(net, &solution);
     let list = outages.outages(net);
     let share_from = (lost_generation == LostGeneration::Share).then_some(&solution);
     let rows = screen_outages(net, &list, share_from, method, options, threads, |case| {
         let outage = (outages.name(case.index), &list[case.index]);
-        row(&case, outage, (&solution, &base), overload_percent)
+        row(&case, outage, (&solution, &base, missing), overload_percent)
     });
     Ok(Screening {
         base: limits,
@@ -591,6 +622,7 @@ pub fn run_screening(
                 "secure": count(|r| r.secure),
                 "with_new_violations": count(|r| r.violations() > 0),
                 "with_lost_load": count(|r| r.lost_load_mw != 0.0),
+                "with_missing_generation": count(|r| r.missing_generation_mw != 0.0),
                 "without_solution": count(|r| r.status != "converged"),
             });
             doc["outages"] = json!(s.outages);
@@ -626,7 +658,8 @@ pub fn outages_csv(net: &Network, screening: &Screening) -> String {
         "branches,from_to,status,secure,max_loading_percent,max_loading_branch,overloads,\
          new_overloads,vm_min_pu,vm_min_bus,vm_max_pu,vm_max_bus,voltage_violations,\
          new_voltage_violations,islands,lost_buses,lost_load_mw,iterations,\
-         generators,lost_generation_mw,name,worse_overloads,affected_branches\n",
+         generators,lost_generation_mw,name,worse_overloads,affected_branches,\
+         missing_generation_mw\n",
     );
     fn cell<T: ToString>(v: Option<T>) -> String {
         v.map_or(String::new(), |v| v.to_string())
@@ -660,6 +693,7 @@ pub fn outages_csv(net: &Network, screening: &Screening) -> String {
             r.name.as_deref().map_or(String::new(), quoted),
             r.worse_overloads.to_string(),
             list(&r.affected_branches),
+            r.missing_generation_mw.to_string(),
         ]
         .join(",");
         out.push('\n');
@@ -797,7 +831,7 @@ mod tests {
         assert_eq!(
             doc["summary"],
             json!({"outages": 4, "secure": 2, "with_new_violations": 1,
-                   "with_lost_load": 1, "without_solution": 0})
+                   "with_lost_load": 1, "with_missing_generation": 0, "without_solution": 0})
         );
         let rows = doc["outages"].as_array().unwrap();
         // Without 1-3, all load flows over 1-2.
@@ -1010,6 +1044,32 @@ mod tests {
     }
 
     #[test]
+    fn an_outage_without_enough_generation_is_not_secure() {
+        // 50 MW of load: unit 2 alone can supply it with 60 MW, but not with 40.
+        let doc = two(",\"outages\":\"generators\"");
+        assert_eq!(doc["outages"][0]["missing_generation_mw"], 0.0);
+        let small = TWO.replace("\"p_max_mw\":60", "\"p_max_mw\":40");
+        for rule in ["share", "slack"] {
+            let text = format!(
+                r#"{{"network":{small},"outages":"generators","lost_generation":"{rule}"}}"#
+            );
+            let doc: Value = serde_json::from_str(&handle_screening_json(&text, 1)).unwrap();
+            let row = &doc["outages"][0];
+            assert_eq!(row["status"], "converged");
+            let missing = row["missing_generation_mw"].as_f64().unwrap();
+            assert!((10.0..11.0).contains(&missing), "{missing}"); // with the losses
+            assert_eq!(row["secure"], false);
+            assert_eq!(doc["outages"][1]["missing_generation_mw"], 0.0);
+            assert_eq!(doc["summary"]["with_missing_generation"], 1);
+        }
+        // Without lines 1-2 and 1-3, unit 2 has to supply the load by itself.
+        let text = format!(r#"{{"network":{small},"outages":[[1,2]]}}"#);
+        let doc: Value = serde_json::from_str(&handle_screening_json(&text, 1)).unwrap();
+        assert_eq!(doc["outages"][0]["islands"], 2);
+        assert!(doc["outages"][0]["missing_generation_mw"].as_f64().unwrap() > 10.0);
+    }
+
+    #[test]
     fn labels_and_csv_of_named_outages() {
         let text = format!(
             r#"{{"network":{TWO},"outages":[{{"name":"Unit 2, with a line","branches":[3],"generators":[2]}}]}}"#
@@ -1023,7 +1083,8 @@ mod tests {
         );
         let csv = outages_csv(&net, &s);
         assert!(
-            csv.trim_end().ends_with(",2,40,\"Unit 2, with a line\",0,"),
+            csv.trim_end()
+                .ends_with(",2,40,\"Unit 2, with a line\",0,,0"),
             "{csv}"
         );
     }

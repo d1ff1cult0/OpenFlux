@@ -125,6 +125,7 @@ class PandapowerCase:
             "vm_min_bus": pd.array([bus.get(i, pd.NA) for i in t["vm_min_bus"]], dtype="Int64"),
             "new_voltage_violations": t["new_voltage_violations"],
             "lost_load_mw": t["lost_load_mw"],
+            "missing_generation_mw": t["missing_generation_mw"],
         }
         frame = pd.DataFrame(columns)
         frame.attrs["result"] = result

@@ -69,9 +69,9 @@ openflux.solve_outages(net)               # every N-1 outage, on all cores
 ```console
 $ openflux screen example:ieee118
 base case       10 overload(s), highest loading 196.7 %
-outages         186: 135 secure, 49 with new or worse violations, 1 cutting off load, 1 without solution
+outages         186: 131 secure, 49 with new or worse violations, 1 cutting off load, 4 without enough generation, 1 without solution
 
-outage  status         max loading  on branch  new or worse overloads  lowest voltage  load lost
+outage  status         max loading  on branch  new or worse overloads  lowest voltage  supply
 65-68   not converged
 38-65   converged      256.8 %      24-70      16                      0.867 at 44
 68-69   converged      513.6 %      69-77      14                      0.914 at 47

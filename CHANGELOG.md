@@ -16,6 +16,12 @@ Numerical-behaviour changes must state before/after validation numbers
   have `res_trafo3w`, `res_ext_grid` and `res_gen`, and options stored with
   `set_user_pf_options` are used.
 - Screening lists the branches with a new or worse overload (`affected_branches`).
+- Website: the Grid workbench and the Simulation lab work on the same network. Imports and edits stay
+  when changing between them, with the Back button and on reload, and the lab can link to a library case
+  with changes. The workbench has Undo (Ctrl+Z), shows the highest voltage, names the buses of the lowest
+  and highest, and says when generators are beyond their limits.
+- Simulation lab: outages with enforced reactive limits (`Q limits`), the IEEE cases with their original
+  set points, the PV curve of any bus, and a CSV file with all results of every outage.
 - A warning (`no_branch_ratings`) when a study of loadings gets a network without ratings.
 - A warning (`near_zero_impedance`) that names branches with an impedance below 1e-7 pu, where
   rounding can keep a power flow above its tolerance.
@@ -31,9 +37,13 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- An outage is no longer secure if the generators that remain cannot supply the load within their
+  limits. `missing_generation_mw` says how much is missing. Before, the slack bus covered it without a
+  word, also in a part that an outage separates: in the IEEE 118-bus case, 131 of 186 branch outages
+  are secure, not 135.
 - Screening counts overloads that the base case already has and that grow by more than 5
-  percentage points as `worse_overloads`, no longer as `new_overloads`. Which outages are secure
-  does not change.
+  percentage points as `worse_overloads`, no longer as `new_overloads`. They still make an outage
+  insecure.
 - Python: `solve_outages` solves the rest of the network where an outage cuts a part off, as `screen`
   does, instead of the status `invalid_network`. `lost_load_mw` has the load cut off, and voltages of
   buses without supply are NaN.
@@ -46,6 +56,8 @@ Numerical-behaviour changes must state before/after validation numbers
   of the reference are now never enforced. Results with `enforce_q_limits` agree with
   `pandapower.runpp(enforce_q_lims=True)` within 1e-7 pu on ten networks. Without this
   option results were right.
+- Website: an address of an imported network opened the 118-bus case in another browser, with the
+  outages of the address. It now says that only the tab with the import has the network.
 - pandapower nets with areas without supply are solved, with NaN there, instead of refused.
 - Errors name the value that is not a number, the pandapower element with a missing bus, and
   `.network` if a converted case is passed in its place.

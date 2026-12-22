@@ -660,7 +660,9 @@ def screen(
     by the outage and not in the base case. ``worse_overloads`` counts those that are
     overloaded in the base case and gain more than 5 percentage points;
     ``affected_branches`` lists both, highest loading first. An outage is ``secure``
-    if it has a solution, neither of these, no new voltage violation, and no load lost.
+    if it has a solution, neither of these, no new voltage violation, no load lost and
+    enough generation: ``missing_generation_mw`` is what the remaining generators have
+    to produce beyond the sum of their limits, more than in the base case.
 
     ``outages`` is ``"branches"`` (every branch in turn, the default), ``"pairs"``,
     ``"generators"``, ``"all"`` (every branch and every generator), or a list. Its
