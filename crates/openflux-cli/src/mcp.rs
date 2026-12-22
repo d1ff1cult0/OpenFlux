@@ -755,6 +755,7 @@ fn screen(args: ScreenArgs) -> Result<String, String> {
             Some(name) => LostGeneration::from_name(name)?,
             None => LostGeneration::default(),
         },
+        loading: screening::Loading::default(),
     };
     let (doc, result) = screening::run_screening(
         &net,

@@ -5,6 +5,7 @@
 >>> result.res_bus.vm_pu             # same index and column names as net.res_bus
 >>> case = from_pandapower(net)      # or keep the converted network
 >>> year = run_timeseries(net, profiles)     # a power flow for every row of the profiles
+>>> n_1 = screen_timeseries(net, profiles)   # and every outage in every row
 >>> net2 = to_pandapower(openflux.load("case118.m"))
 
 The import reads the bus and branch model that pandapower builds for its own
@@ -18,16 +19,28 @@ wards, open line switches and fused buses mean exactly what they mean in
 from __future__ import annotations
 
 import copy
+import hashlib
+import itertools
 import math
 import warnings
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from . import Network, NotConvergedError, PowerFlowResult, _columns, screen, solve, solve_scenarios
+from . import (
+    __version__,
+    Network,
+    NotConvergedError,
+    PowerFlowResult,
+    _columns,
+    screen,
+    screen_scenarios,
+    solve,
+    solve_scenarios,
+)
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -38,8 +51,10 @@ __all__ = [
     "UnsupportedElementsError",
     "from_pandapower",
     "TimeseriesResult",
+    "TimeseriesScreening",
     "run_timeseries",
     "runpp",
+    "screen_timeseries",
     "to_pandapower",
 ]
 
@@ -54,6 +69,8 @@ _KINDS = {1: "pq", 2: "pv", 3: "slack", 4: "isolated"}
 _UNSUPPORTED = (
     "svc", "tcsc", "ssc", "vsc", "vsc_stacked", "vsc_bipolar", "line_dc", "source_dc", "load_dc",
 )  # fmt: skip
+# Tables whose elements are branches of a network and can fail.
+_EQUIPMENT = ("line", "trafo", "trafo3w", "impedance")
 # Options of runpp that change its result and that this module does not know.
 _CHANGES_THE_MODEL = {
     "consider_line_temperature", "distributed_slack", "neglect_open_switch_branches",
@@ -114,38 +131,38 @@ class PandapowerCase:
 
     def solve(self, **options: Any) -> PandapowerResult:
         """AC power flow; ``options`` as for :func:`openflux.solve`."""
-        return self.results(solve(self.network, "ac", **options))
+        return self.results(solve(self.network, "ac", **_options(self._net, options)))
 
     def screen(self, outages: Any = "branches", **options: Any) -> pd.DataFrame:
         """N-1 screening as a table that names the elements of the net.
 
         ``outages`` and ``options`` as for :func:`openflux.screen`; an entry of a list
         can also be an element, as in ``[("line", 7), ("trafo", 0)]``, or a list of
-        elements that fail together: ``[[("line", 7), ("gen", 1)]]``. One row per
-        outage, in their order. ``overloads`` lists the elements with a new or worse
+        elements that fail together: ``[[("line", 7), ("gen", 1)]]``. ``"branches"`` are the
+        lines, transformers and impedances of the net, so a three-winding transformer is one
+        outage. One row per outage, in their order. ``overloads`` lists the elements with a new or worse
         overload, highest loading first, and buses have their index in ``net.bus``.
-        ``attrs["result"]`` has the :class:`openflux.ScreeningResult`.
+        ``attrs["result"]`` has the :class:`openflux.ScreeningResult`. Loadings are those of the
+        current, as in pandapower's result tables, unless ``loading="power"``.
         """
         import pandas as pd
 
-        if not isinstance(outages, str):
-            outages = [self._positions(entry) for entry in outages]
-        result = screen(self.network, outages, **options)
+        options = {"loading": "current"} | _options(self._net, options)
+        result = screen(self.network, self._outages(outages), **options)
         t = result.outages
         branch = [self._label(e) for e in self.branches]
-        generator = [self._label(e) for e in self.generators]
         bus = {number: index for index, number in reversed(list(self.buses.items()))}
         out = zip(t["branches"], t["generators"], strict=True)
         worst = t["max_loading_branch"]
         columns = {
-            "outage": [" + ".join([branch[k] for k in b] + [generator[k] for k in g]) for b, g in out],
+            "outage": [self._name(b, g) for b, g in out],
             "status": t["status"],
             "secure": t["secure"],
             "max_loading_percent": t["max_loading_percent"],
             "max_loading_at": [branch[k] if k >= 0 else "" for k in worst],
             "new_overloads": t["new_overloads"],
             "worse_overloads": t["worse_overloads"],
-            "overloads": [", ".join(branch[k] for k in ks) for ks in t["affected_branches"]],
+            "overloads": [", ".join(dict.fromkeys(branch[k] for k in ks)) for ks in t["affected_branches"]],
             "vm_min_pu": t["vm_min_pu"],
             "vm_min_bus": pd.array([bus.get(i, pd.NA) for i in t["vm_min_bus"]], dtype="Int64"),
             "new_voltage_violations": t["new_voltage_violations"],
@@ -162,6 +179,30 @@ class PandapowerCase:
         names = self._net[table].get("name") if table in self._net else None
         name = None if names is None else names.get(index)
         return f"{table} {index} ({name})" if isinstance(name, str) and name else f"{table} {index}"
+
+    def _name(self, branches: Iterable[int], generators: Iterable[int]) -> str:
+        """The elements of an outage, such as ``line 7 (North) + gen 1``."""
+        elements = [self.branches[k] for k in branches] + [self.generators[k] for k in generators]
+        return " + ".join(self._label(e) for e in dict.fromkeys(elements))
+
+    def _outages(self, outages: Any) -> Any:
+        """Outages as :func:`openflux.screen` takes them, by element of the net."""
+        if not isinstance(outages, str):
+            return [self._positions(entry) for entry in outages]
+        if outages not in ("branches", "pairs", "generators", "all"):
+            return outages  # screen() says what is allowed
+        groups: dict[str, dict[tuple[str, int], list[int]]] = {"branches": {}, "generators": {}}
+        for kind, elements in (("branches", self.branches), ("generators", self.generators)):
+            for k, element in enumerate(elements):
+                # The branches of wards and of switches with an impedance are no equipment.
+                known = element[0] in _EQUIPMENT if kind == "branches" else element[0] != "xward"
+                if known and self._document[kind][k]["in_service"]:
+                    groups[kind].setdefault(element, []).append(k)
+        branches, generators = ([{kind: ks} for ks in groups[kind].values()] for kind in groups)
+        if outages == "pairs":
+            both = itertools.combinations(groups["branches"].values(), 2)
+            return [{"branches": a + b} for a, b in both]
+        return {"branches": branches, "generators": generators, "all": branches + generators}[outages]
 
     def _positions(self, entry: Any) -> Any:
         """An outage given as an element of the net, as :func:`openflux.screen` takes it."""
@@ -277,7 +318,7 @@ class PandapowerCase:
         for element in ("ext_grid", "gen"):
             rows = m["generators"].get(element, {})
             k = np.array([rows.get(i, -1) for i in self._net[element].index], dtype=int)
-            power = np.where(k >= 0, s_gen[..., k], complex(np.nan, np.nan)) if len(k) else s_gen[..., k]
+            power = np.where(k >= 0, s_gen[..., k], 0.0) if len(k) else s_gen[..., k]
             out[f"res_{element}"] = {"p_mw": power.real, "q_mvar": power.imag}
         return out
 
@@ -307,12 +348,6 @@ def runpp(net: Any, *, ignore_unsupported: bool = False, **options: Any) -> Pand
     mean in ``pandapower.runpp``, and so do the ones stored with
     ``pandapower.set_user_pf_options``; other options are those of :func:`openflux.solve`.
     """
-    stored = net.get("user_pf_options") or {}
-    if "enforce_q_lims" in options:
-        options["enforce_q_limits"] = options.pop("enforce_q_lims")
-    options["enforce_q_limits"] = bool(
-        options.get("enforce_q_limits", stored.get("enforce_q_lims", False))
-    )
     model = {k: options.pop(k) for k in ("trafo_model", "calculate_voltage_angles") if k in options}
     return from_pandapower(net, ignore_unsupported=ignore_unsupported, **model).solve(**options)
 
@@ -322,12 +357,15 @@ class TimeseriesResult:
     """Results of :func:`run_timeseries`: ``result["res_bus.vm_pu"]`` is a table with a row
     per time step and a column per element, as pandapower's ``OutputWriter`` has it.
 
-    Steps without a solution are NaN, and False in ``converged``.
+    Steps without a solution are NaN, and False in ``converged``. ``case`` is the network from which
+    every step starts: its loads and generation are the mean of the profiles, not those of a step.
+    ``reproducibility`` has the versions, options, and hashes of the network and the profiles.
     """
 
     tables: dict[str, pd.DataFrame]
     converged: pd.Series
     case: PandapowerCase
+    reproducibility: dict[str, Any] = field(repr=False)
 
     def __getitem__(self, name: str) -> pd.DataFrame:
         if name not in self.tables:
@@ -337,6 +375,16 @@ class TimeseriesResult:
     def __repr__(self) -> str:
         count = f"{int(self.converged.sum())} of {len(self.converged)}"
         return f"<TimeseriesResult: {count} steps converged; {', '.join(self.tables)}>"
+
+
+def _options(net: Any, options: Mapping[str, Any]) -> dict[str, Any]:
+    """Solver options, with pandapower's name for reactive limits and what the net has stored."""
+    options = dict(options)
+    if "enforce_q_lims" in options:
+        options["enforce_q_limits"] = options.pop("enforce_q_lims")
+    stored = (net.get("user_pf_options") or {}).get("enforce_q_lims", False)
+    options["enforce_q_limits"] = bool(options.get("enforce_q_limits", stored))
+    return options
 
 
 # What a profile can change, with its sign as a load.
@@ -374,7 +422,99 @@ def run_timeseries(
     """
     import pandas as pd
 
-    given = _controlled(net) if profiles is None else dict(profiles)
+    wanted = [(str(table), str(column)) for table, column in log_variables]
+    for table, column in wanted:
+        if column not in _LOGGED.get(table, ()):
+            there = ", ".join(sorted(_LOGGED.get(table, _LOGGED)))
+            raise ValueError(f"{table}.{column} is not a result of run_timeseries; there is {there}")
+    options = _options(net, options)
+    model = {
+        "trafo_model": trafo_model,
+        "calculate_voltage_angles": calculate_voltage_angles,
+        "ignore_unsupported": ignore_unsupported,
+    }
+    series = _prepare(net, profiles, time_steps, model)
+    case, index = series.case, series.index
+
+    parts: dict[tuple[str, str], list[np.ndarray]] = {key: [] for key in wanted}
+    converged = []
+    for set_points in series.pieces(numbers=4 * len(case.branches) + 2 * len(case._model["kv"])):
+        batch = solve_scenarios(series.network, **set_points, outputs=_BATCH_OUTPUTS, **options)
+        converged.append(batch.converged)
+        tables = case._express(
+            batch.vm_pu,
+            batch.va_deg,
+            batch.p_from_mw + 1j * batch.q_from_mvar,
+            batch.p_to_mw + 1j * batch.q_to_mvar,
+            batch.generator_p_mw + 1j * batch.generator_q_mvar,
+        )
+        for table, column in wanted:
+            # Without such elements a table can lack its columns.
+            none = np.empty((len(batch), 0))
+            parts[table, column].append(tables[table].get(column, none))
+
+    frames = {
+        f"{table}.{column}": pd.DataFrame(
+            np.concatenate(pieces), index=index, columns=case._index(table)
+        )
+        for (table, column), pieces in parts.items()
+    }
+    solved = pd.Series(np.concatenate(converged), index=index, name="converged")
+    if not solved.all():
+        warnings.warn(f"{int((~solved).sum())} of {len(solved)} time steps have no solution", stacklevel=2)
+    return TimeseriesResult(frames, solved, case, series.record("run_timeseries", options))
+
+
+@dataclass(frozen=True)
+class _Series:
+    """A net with profiles, ready for one power flow per time step."""
+
+    case: PandapowerCase
+    #: The network of ``case`` with one more load at every bus where something varies that is not
+    #: a load or generator of its own. Branches and generators are the same.
+    network: Network
+    index: pd.Index
+    #: Set points in some of the time steps, as :func:`openflux.solve_scenarios` takes them.
+    set_points: Callable[[slice], dict[str, Any]]
+    varies_sgen: bool
+    #: Identifies the profiles in the reproducibility record.
+    profile_hash: str
+
+    def record(self, study: str, options: dict[str, Any]) -> dict[str, Any]:
+        """What someone needs to repeat the study: versions, options and hashes."""
+        import pandapower
+
+        base = solve(self.case.network, "dc").reproducibility or {}
+        return {
+            "engine": "openflux",
+            "engine_version": __version__,
+            "pandapower_version": pandapower.__version__,
+            "study": study,
+            "options": options,
+            "time_steps": len(self.index),
+            "network_hash": base.get("network_hash"),
+            "profile_hash": self.profile_hash,
+        }
+
+    def pieces(self, numbers: int) -> Iterator[dict[str, Any]]:
+        """Set points of all time steps in pieces, because a year of quarter-hours of a large net
+        does not fit in memory at once. ``numbers`` counts the results of one step."""
+        size = max(64, 20_000_000 // max(numbers + 2 * self.network._native.counts()[3], 1))
+        for at in range(0, len(self.index), size):
+            yield self.set_points(slice(at, at + size))
+
+
+def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) -> _Series:
+    import pandas as pd
+
+    given = _controlled(net, profiles is not None, model["ignore_unsupported"])
+    if profiles is not None:
+        if given:
+            warnings.warn(
+                "the ConstControl controllers of the net are not used, because there are profiles",
+                stacklevel=3,
+            )
+        given = dict(profiles)
     given = {key: table for key, table in given.items() if table.shape[1]}
     if not given or not len(next(iter(given.values()))):
         raise ValueError("there are no profiles, and the net has no ConstControl with a data source")
@@ -382,16 +522,31 @@ def run_timeseries(
     for element, column in given:
         if (element, column) not in allowed:
             raise ValueError(f"a profile for {element}.{column} is not supported")
-    index = next(iter(given.values())).index if time_steps is None else pd.Index(time_steps)
+    (first, table), *_ = given.items()
+    index = table.index if time_steps is None else pd.Index(time_steps)
+    if not len(index):
+        raise ValueError("time_steps is empty")
     for (element, column), table in given.items():
+        name = f"the profile {element}.{column}"
         if missing := [i for i in table.columns if i not in net[element].index]:
-            raise ValueError(f"the profile {element}.{column} has no {element} {missing[0]} in the net")
-        if not table.index.is_unique or not table.columns.is_unique:
-            raise ValueError(f"the profile {element}.{column} has a time step or element twice")
+            text = " (as text)" if isinstance(missing[0], str) else ""
+            raise ValueError(
+                f"{name} has a column {missing[0]}{text}, which is not in the index of net.{element}"
+            )
+        for what, labels in (("time step", table.index), ("element", table.columns)):
+            if not labels.is_unique:
+                raise ValueError(f"{name} has the {what} {labels[labels.duplicated()][0]} twice")
         if len(missing := index.difference(table.index)):
-            raise ValueError(f"the profile {element}.{column} has no time step {missing[0]}")
+            raise ValueError(f"{name} has no time step {missing[0]}")
+        if time_steps is None and len(table) != len(index):
+            extra = table.index.difference(index)[0]
+            raise ValueError(f"the profile {'.'.join(first)} has no time step {extra}, but {name[4:]} has")
         table = table if table.index.equals(index) else table.loc[index]
-        values = table.to_numpy(float)
+        try:
+            values = table.to_numpy(float)
+        except (TypeError, ValueError):
+            wrong = [c for c in table if not pd.api.types.is_numeric_dtype(table[c])]
+            raise ValueError(f"{name} has values that are not numbers, for {element} {wrong[0]}") from None
         if not np.isfinite(values).all():
             step, k = np.argwhere(~np.isfinite(values))[0]
             raise ValueError(
@@ -407,20 +562,13 @@ def run_timeseries(
         for (element, column), table in given.items():
             net[element][column] = net[element][column].astype(float)
             net[element].loc[table.columns, column] = share * table.mean()
-        case = from_pandapower(
-            net,
-            trafo_model=trafo_model,
-            calculate_voltage_angles=calculate_voltage_angles,
-            ignore_unsupported=ignore_unsupported,
-        )
+        case = from_pandapower(net, **model)
         if solve(case.network).converged:
             break
-    wanted = [(str(table), str(column)) for table, column in log_variables]
-    for table, column in wanted:
-        if column not in _LOGGED.get(table, ()):
-            raise ValueError(f"{table}.{column} is not a result of run_timeseries")
 
-    # Changes of static generators and storage units are one more load at each of their buses.
+    # Changes of static generators and storage units are one more load at each of their buses, except
+    # for active power of static generators that are generators of the network: cutting them off
+    # is no loss of load.
     doc = case.network.to_dict()
     own = len(net.load)
     changing = {}
@@ -433,8 +581,9 @@ def run_timeseries(
     doc["loads"] = base_loads + [{"bus": bus, "p_mw": 0.0, "q_mvar": 0.0} for bus in changing] + others
     network = Network.from_dict(doc)
     generators = case._model["generators"].get("gen", {})
+    static = {i: k for k, (element, i) in enumerate(case.generators) if element == "sgen"}
 
-    def tables_of(rows: slice) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    def set_points(rows: slice) -> dict[str, Any]:
         """Power of every load and generator of the network in these time steps."""
         count = len(index[rows])
         power = {c: np.tile([load[c] for load in doc["loads"]], (count, 1)) for c in ("p_mw", "q_mvar")}
@@ -448,70 +597,213 @@ def run_timeseries(
                 known = [k for k, i in enumerate(table.columns) if i in generators]
                 generation[:, [generators[table.columns[k]] for k in known]] = values[:, known]
             else:
+                if element == "sgen" and column == "p_mw":
+                    direct = np.array([i in static for i in table.columns], dtype=bool)
+                    generation[:, [static[i] for i in table.columns[direct]]] = values[:, direct]
+                    units, values = units[~direct], values[:, ~direct]
                 before = np.nan_to_num(units[column].to_numpy(float) * units.scaling.to_numpy(float))
                 change = _VARIES[element] * units.in_service.to_numpy(bool) * (values - before)
                 buses = [changing[int(case.buses[bus])] for bus in units.bus]
                 np.add.at(power[column], (slice(None), buses), change)
-        return power, generation
+        return {
+            "load_p_mw": power["p_mw"],
+            "load_q_mvar": power["q_mvar"],
+            "generator_p_mw": generation if generation.shape[1] else None,
+        }
 
-    # In pieces, because a year of quarter-hours of a large net does not fit in memory at once.
-    numbers = 4 * len(doc["branches"]) + 2 * len(doc["buses"]) + 2 * len(doc["loads"])
-    size = max(64, 20_000_000 // max(numbers, 1))
+    varies_sgen = any(element == "sgen" for element, _ in given)
+    digest = hashlib.sha256()
+    for (element, column), table in sorted(given.items()):
+        digest.update(f"{element}.{column} {list(table.columns)}".encode())
+        digest.update(table.to_numpy(float).tobytes())
+    return _Series(case, network, index, set_points, varies_sgen, f"sha256:{digest.hexdigest()}")
 
-    parts: dict[tuple[str, str], list[np.ndarray]] = {key: [] for key in wanted}
-    converged = []
-    for at in range(0, len(index), size):
-        rows = slice(at, at + size)
-        power, generation = tables_of(rows)
-        batch = solve_scenarios(
-            network,
-            load_p_mw=power["p_mw"],
-            load_q_mvar=power["q_mvar"],
-            generator_p_mw=generation if generation.shape[1] else None,
-            outputs=_BATCH_OUTPUTS,
-            **options,
-        )
-        converged.append(batch.converged)
-        tables = case._express(
-            batch.vm_pu,
-            batch.va_deg,
-            batch.p_from_mw + 1j * batch.q_from_mvar,
-            batch.p_to_mw + 1j * batch.q_to_mvar,
-            batch.generator_p_mw + 1j * batch.generator_q_mvar,
-        )
-        for table, column in wanted:
-            parts[table, column].append(tables[table][column])
 
-    frames = {
-        f"{table}.{column}": pd.DataFrame(
-            np.concatenate(pieces), index=index, columns=case._index(table)
-        )
-        for (table, column), pieces in parts.items()
+@dataclass(frozen=True)
+class TimeseriesScreening:
+    """Results of :func:`screen_timeseries`, as tables with a row per time step.
+
+    * ``steps``: the base case (``converged``, ``base_max_loading_percent``, ``base_violations``),
+      the number of outages that are not secure and of those with violations (``not_secure`` also
+      counts lost load), and the highest loading after any outage with the element and the outage
+    * ``secure``, ``violations`` and ``loading_percent``: per outage, whether it is secure, the
+      number of new or worse overloads and voltage violations, and the highest loading
+    * ``worst_loading_percent`` and ``worst_outage``: per line and transformer, its highest loading
+      over all outages and which outage gives it (empty for the base case)
+
+    ``summary`` has a row per line and transformer. ``case`` and ``reproducibility`` are as in
+    :class:`TimeseriesResult`.
+    """
+
+    steps: pd.DataFrame
+    secure: pd.DataFrame
+    violations: pd.DataFrame
+    loading_percent: pd.DataFrame
+    worst_loading_percent: pd.DataFrame
+    worst_outage: pd.DataFrame
+    case: PandapowerCase
+    reproducibility: dict[str, Any] = field(repr=False)
+    overload_percent: float = 100.0
+
+    @property
+    def summary(self) -> pd.DataFrame:
+        """For every line and transformer, the number of time steps in which it is overloaded
+        after at least one outage, its highest loading, when, and the outage."""
+        import pandas as pd
+
+        loading = self.worst_loading_percent.dropna(axis=1, how="all")
+        when = loading.idxmax()
+        outage = [self.worst_outage.at[when[c], c] for c in loading.columns]
+        table = {
+            "steps_overloaded": (loading > self.overload_percent).sum(),
+            "max_loading_percent": loading.max(),
+            "at": when,
+            "outage": pd.Series(outage, index=loading.columns, dtype=object),
+        }
+        return pd.DataFrame(table).sort_values("max_loading_percent", ascending=False, kind="stable")
+
+    def __repr__(self) -> str:
+        good = int(self.secure.all(axis=1).sum())
+        outages = f"{self.secure.shape[1]} outages in {len(self.steps)} time steps"
+        return f"<TimeseriesScreening: {outages}, all secure in {good}>"
+
+
+def screen_timeseries(
+    net: Any,
+    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,
+    time_steps: Iterable[Any] | None = None,
+    outages: Any = "branches",
+    *,
+    trafo_model: str | None = None,
+    calculate_voltage_angles: bool | str | None = None,
+    ignore_unsupported: bool = False,
+    **options: Any,
+) -> TimeseriesScreening:
+    """Every outage in every time step (N-1 for a year), in parallel.
+
+    ``profiles`` and ``time_steps`` are those of :func:`run_timeseries`, ``outages`` those of
+    :meth:`PandapowerCase.screen`: ``"branches"`` for every line and transformer in turn, or a
+    list such as ``[("line", 7), [("line", 1), ("trafo", 0)]]``. The other options are those of
+    :func:`openflux.screen_scenarios`. An outage is secure as :func:`openflux.screen` has it: the
+    loads stay supplied and there is no new violation of a limit compared with the same time step
+    without the outage. Static generators with a profile cannot be an outage. Loadings are those
+    of the current, as in pandapower's result tables, unless ``loading="power"``.
+    """
+    import pandas as pd
+
+    options = {"loading": "current"} | _options(net, options)
+    model = {
+        "trafo_model": trafo_model,
+        "calculate_voltage_angles": calculate_voltage_angles,
+        "ignore_unsupported": ignore_unsupported,
     }
-    solved = pd.Series(np.concatenate(converged), index=index, name="converged")
-    if not solved.all():
-        warnings.warn(f"{int((~solved).sum())} of {len(solved)} time steps have no solution", stacklevel=2)
-    return TimeseriesResult(frames, solved, case)
+    series = _prepare(net, profiles, time_steps, model)
+    case, index = series.case, series.index
+    outages = case._outages(outages)
+    lost = {k for o in outages if isinstance(o, Mapping) for k in o.get("generators", ())}
+    if series.varies_sgen and any(case.generators[k][0] == "sgen" for k in lost):
+        raise ValueError(
+            "static generators with a profile cannot be an outage; list the others, "
+            'as in [("gen", 0), ("line", 7)]'
+        )
+
+    branch = [case._label(e) for e in case.branches]
+    # The branches of every line and transformer: three for one with three windings.
+    groups: dict[tuple[str, int], list[int]] = {}
+    for k, element in enumerate(case.branches):
+        if element[0] in _EQUIPMENT:
+            groups.setdefault(element, []).append(k)
+    parts: dict[str, list[np.ndarray]] = {}
+    names: list[str] = []
+    for set_points in series.pieces(numbers=9 * len(outages) + 2 * len(case.branches)):
+        batch = screen_scenarios(series.network, outages, **set_points, **options)
+        names = [case._name(o["branches"], o["generators"]) for o in batch.outages]
+        known = np.where(np.isnan(batch.max_loading_percent), -np.inf, batch.max_loading_percent)
+        worst = known.argmax(axis=1) if names else np.zeros(len(batch), dtype=int)
+        rows = np.arange(len(batch))
+        highest = known[rows, worst] if names else np.full(len(batch), -np.inf)
+        found = np.isfinite(highest)
+        per_branch = np.nan_to_num(batch.worst_loading_percent, nan=-np.inf)
+        of = [np.array(ks)[per_branch[:, ks].argmax(axis=1)] for ks in groups.values()]
+        chosen = (rows[:, None], np.array(of, dtype=int).reshape(len(groups), len(batch)).T)
+        for name, values in (
+            ("converged", batch.converged),
+            ("base_max_loading_percent", batch.base_max_loading_percent),
+            ("base_violations", batch.base_violations),
+            ("not_secure", (~batch.secure).sum(axis=1)),
+            ("with_violations", (batch.violations > 0).sum(axis=1)),
+            ("max_loading_percent", np.where(found, highest, np.nan)),
+            ("at", np.where(found, batch.max_loading_branch[rows, worst] if names else -1, -1)),
+            ("outage", np.where(found, worst, -1)),
+            ("secure", batch.secure),
+            ("violations", batch.violations),
+            ("loading", batch.max_loading_percent),
+            ("worst_loading", batch.worst_loading_percent[chosen]),
+            ("worst_outage", batch.worst_outage[chosen]),
+        ):
+            parts.setdefault(name, []).append(values)
+    elements = [case._label(element) for element in groups]
+    whole = {name: np.concatenate(pieces) for name, pieces in parts.items()}
+    label = np.array([*branch, ""], dtype=object)
+    cause = np.array([*names, ""], dtype=object)
+    order = (
+        "converged", "base_max_loading_percent", "base_violations", "not_secure", "with_violations",
+        "max_loading_percent",
+    )  # fmt: skip
+    steps = pd.DataFrame({name: whole[name] for name in order}, index=index)
+    steps["at"], steps["outage"] = label[whole["at"]], cause[whole["outage"]]
+    if not steps.converged.all():
+        count = int((~steps.converged).sum())
+        warnings.warn(f"{count} of {len(steps)} time steps have no solution", stacklevel=2)
+    return TimeseriesScreening(
+        steps=steps,
+        secure=pd.DataFrame(whole["secure"], index=index, columns=names),
+        violations=pd.DataFrame(whole["violations"], index=index, columns=names),
+        loading_percent=pd.DataFrame(whole["loading"], index=index, columns=names),
+        worst_loading_percent=pd.DataFrame(whole["worst_loading"], index=index, columns=elements),
+        worst_outage=pd.DataFrame(cause[whole["worst_outage"]], index=index, columns=elements),
+        case=case,
+        reproducibility=series.record("screen_timeseries", {"outages": names} | options),
+        overload_percent=float(options.get("overload_percent", 100.0)),
+    )
 
 
-def _controlled(net: Any) -> dict[tuple[str, str], pd.DataFrame]:
-    """The profiles of the ``ConstControl`` controllers of a net."""
+def _controlled(net: Any, replaced: bool, skip: bool) -> dict[tuple[str, str], pd.DataFrame]:
+    """The profiles of the ``ConstControl`` controllers of a net.
+
+    ``replaced`` says that there are other profiles, so that only the other controllers matter,
+    and ``skip`` leaves out those that cannot be run.
+    """
     import pandas as pd
     from pandapower.control import ConstControl
 
     found: dict[tuple[str, str], pd.DataFrame] = {}
-    for i, row in net.controller.iterrows():
+
+    def turn(row: Any) -> tuple[float, float]:
+        return max(np.atleast_1d(row.level)), row.order
+
+    active = [row for row in net.controller.itertuples() if row.in_service]
+    for row in sorted(active, key=turn):
         control = row.object
-        if not row.in_service:
-            continue
         source = getattr(control, "data_source", None)
-        if type(control) is not ConstControl or not isinstance(getattr(source, "df", None), pd.DataFrame):
+        table = getattr(source, "df", None)
+        constant = type(control) is ConstControl
+        if not constant or not (replaced or isinstance(table, pd.DataFrame)):
+            message = f"controller {row.Index} ({type(control).__name__}) cannot be run"
+            if skip:
+                warnings.warn(f"{message}; the net is used as it is", stacklevel=4)
+                continue
             raise ValueError(
-                f"controller {i} ({type(control).__name__}) cannot be run; "
-                "only ConstControl with a table (DFData) can"
+                f"{message}; only ConstControl with a table (DFData) can. Take it out of service, or "
+                "pass ignore_unsupported=True to go on with the present tap positions and set points"
             )
+        if not isinstance(table, pd.DataFrame):
+            continue
         elements = np.atleast_1d(control.element_index)
-        values = source.df[np.atleast_1d(control.profile_name)] * control.scale_factor
+        columns = np.atleast_1d(control.profile_name)
+        values = table[columns] * control.scale_factor
+        if len(columns) == 1:  # one profile can be for many elements
+            values = values.iloc[:, [0] * len(elements)]
         values = values.set_axis(elements, axis=1)
         key = (control.element, control.variable)
         if key in found:
@@ -545,6 +837,8 @@ def from_pandapower(
     if calculate_voltage_angles is None:
         calculate_voltage_angles = stored.get("calculate_voltage_angles", True)
     ignored = sorted(k for k in stored if k in _CHANGES_THE_MODEL)
+    if stored.get("trafo_loading", "current") != "current":
+        ignored.append("trafo_loading")
     if ignored:
         notes.append(f"options stored in the net that are not used: {', '.join(ignored)}")
     _check_buses(net)
@@ -577,6 +871,14 @@ def from_pandapower(
         notes.append(f"{count} voltage-dependent loads are treated as constant power")
     if len(net.controller) and net.controller.in_service.any():
         notes.append("controllers are not run; the present tap positions and set points are used")
+
+    own_gens = net.gen.copy()
+    if len(net.dcline):
+        # Two generators each, as in runpp, added after those of the net.
+        from pandapower.auxiliary import _add_auxiliary_elements
+
+        _add_auxiliary_elements(net)
+        notes.append(f"{len(net.dcline)} DC lines are two generators each")
 
     _init_runpp_options(
         net,
@@ -696,6 +998,9 @@ def from_pandapower(
     ]
     units = [("generator", k) for k in range(len(gen))]
     order: dict[str, dict[int, int]] = {}
+    dc_ends = {
+        int(i): int(net.dcline.index[k // 2]) for k, i in enumerate(net.gen.index[len(own_gens) :])
+    }
     for element in ("ext_grid", "gen", "xward"):  # an extended ward holds a voltage
         rows = lookup.get(element)
         if rows is None:
@@ -704,6 +1009,10 @@ def from_pandapower(
         order[element] = at
         for i, k in at.items():
             units[k] = (element, i)
+            if element == "gen" and i in dc_ends:
+                # What it transfers is a set point: it does not share the output of lost generators.
+                units[k] = ("dcline", dc_ends[i])
+                generators[k]["p_min_mw"] = generators[k]["p_max_mw"] = generators[k]["p_mw"]
     # Loads and static generators keep their rows; whatever else pandapower adds
     # at a bus (wards, motors, storage, ...) is one more load there.
     rest = bus[:, _PD] + 1j * bus[:, _QD]
@@ -751,6 +1060,7 @@ def from_pandapower(
         for b, angle in zip(buses, start.buses["va_deg"], strict=True):
             b["va_deg"] = float(angle)
         network = Network.from_dict(doc)
+    net["gen"] = own_gens
     model = {
         "y_from": y_from,
         "y_to": y_to,

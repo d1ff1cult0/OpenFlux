@@ -317,6 +317,18 @@ pub fn branch_loading_percent(net: &Network, sol: &PowerFlowSolution, k: usize) 
         .map(|r| 100.0 * sf.max(st) / r)
 }
 
+/// Loading of branch `k` by current in percent: that of [`branch_loading_percent`]
+/// with the power at each end divided by the voltage there. The rating is then the
+/// current of `rate_a` at nominal voltage.
+pub fn branch_current_percent(net: &Network, sol: &PowerFlowSolution, k: usize) -> Option<f64> {
+    let (br, f) = (&net.branches()[k], &sol.branch_flows[k]);
+    let from = f.p_from_pu.hypot(f.q_from_pu) / sol.vm_pu[br.from.index()];
+    let to = f.p_to_pu.hypot(f.q_to_pu) / sol.vm_pu[br.to.index()];
+    br.rate_a_mva
+        .filter(|_| br.in_service)
+        .map(|r| 100.0 * from.max(to) * net.base_mva() / r)
+}
+
 /// Builds the result document of a failed solve.
 pub fn error_to_json(case: &str, method: &str, err: &PowerFlowError) -> Value {
     let (status, details) = error_parts(err);

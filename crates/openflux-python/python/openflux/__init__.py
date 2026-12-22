@@ -33,6 +33,7 @@ __all__ = [
     "NotConvergedError",
     "PowerFlowResult",
     "ProfileResult",
+    "ScenarioScreening",
     "ScreeningResult",
     "__version__",
     "balance",
@@ -43,6 +44,7 @@ __all__ = [
     "maximum_loading",
     "network_at",
     "screen",
+    "screen_scenarios",
     "solve",
     "solve_outages",
     "solve_profile",
@@ -453,6 +455,71 @@ class BatchResult:
         return f"<openflux.BatchResult: {int(self.converged.sum())} of {len(self)} {kind} converged>"
 
 
+class ScenarioScreening:
+    """The same outages in many scenarios, from :func:`screen_scenarios`.
+
+    ``status`` and ``converged`` have one entry per scenario, for its base case. These arrays
+    have a row per scenario and a column per outage; ``outages`` has the branches and generators
+    of every column:
+
+    * ``secure``: as for :func:`screen`, so compared with the base case of the same scenario
+    * ``solved``: whether the power flow has a solution
+    * ``violations``: new and worse overloads and new voltage violations together
+    * ``max_loading_percent`` and ``max_loading_branch``: the highest loading, and where
+    * ``vm_min_pu`` and ``vm_max_pu``
+    * ``lost_load_mw`` and ``missing_generation_mw``
+
+    These have a column per branch of the network:
+
+    * ``worst_loading_percent``: its highest loading in the base case and after all outages
+    * ``worst_outage``: the column of the outage that gives it, or -1 for the base case
+
+    ``base_max_loading_percent`` and ``base_violations`` are the highest loading and the number
+    of overloads and voltage violations with everything in service. Scenarios whose base case has
+    no solution are NaN, -1 and False.
+    """
+
+    def __init__(
+        self,
+        statuses: list[str],
+        tables: dict[str, tuple[int, bytearray]],
+        outages: list[tuple[list[int], list[int]]],
+    ) -> None:
+        def table(name: str) -> np.ndarray:
+            width, data = tables[name]
+            return np.frombuffer(data, dtype=np.float64).reshape(len(statuses), width)
+
+        def position(name: str) -> np.ndarray:
+            return np.nan_to_num(table(name), nan=-1.0).astype(np.int64)
+
+        self.status = np.array(statuses, dtype=object)
+        self.converged: np.ndarray = self.status == "converged"
+        self.outages = [{"branches": b, "generators": g} for b, g in outages]
+        self.secure: np.ndarray = table("secure") == 1.0
+        self.solved: np.ndarray = table("solved") == 1.0
+        self.violations = table("violations")
+        self.max_loading_percent = table("max_loading_percent")
+        self.max_loading_branch = position("max_loading_branch")
+        self.vm_min_pu = table("vm_min_pu")
+        self.vm_max_pu = table("vm_max_pu")
+        self.lost_load_mw = table("lost_load_mw")
+        self.missing_generation_mw = table("missing_generation_mw")
+        self.worst_loading_percent = table("worst_loading_percent")
+        self.worst_outage = position("worst_outage")
+        self.base_max_loading_percent = table("base")[:, 0]
+        self.base_violations = table("base")[:, 1]
+
+    def __len__(self) -> int:
+        return len(self.status)
+
+    def __repr__(self) -> str:
+        every = int(self.secure.all(axis=1).sum())
+        return (
+            f"<openflux.ScenarioScreening: {len(self.outages)} outages in {len(self)} scenarios, "
+            f"all secure in {every}>"
+        )
+
+
 _OUTPUTS = (
     "vm_pu",
     "va_deg",
@@ -561,6 +628,25 @@ def solve_scenarios(
     itself. The result does not depend on the number of threads.
     """
     native = _native(network)
+    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw)
+    return BatchResult(
+        *native.solve_scenarios(
+            count,
+            *tables,
+            list(outputs),
+            threads,
+            tolerance_pu,
+            max_iterations,
+            flat_start,
+            enforce_q_limits,
+        )
+    )
+
+
+def _scenario_tables(
+    native: NativeNetwork, load_p_mw: Any, load_q_mvar: Any, generator_p_mw: Any
+) -> tuple[int, list[bytes | None]]:
+    """The number of scenarios and their set points as bytes."""
     _, _, generators, loads, _ = native.counts()
     tables: list[bytes | None] = []
     count = None
@@ -583,18 +669,7 @@ def solve_scenarios(
         tables.append(array.tobytes())
     if count is None:
         raise ValueError("give at least one of load_p_mw, load_q_mvar and generator_p_mw")
-    return BatchResult(
-        *native.solve_scenarios(
-            count,
-            *tables,
-            list(outputs),
-            threads,
-            tolerance_pu,
-            max_iterations,
-            flat_start,
-            enforce_q_limits,
-        )
-    )
+    return count, tables
 
 
 def solve_outages(
@@ -649,6 +724,7 @@ def screen(
     flat_start: bool = False,
     enforce_q_limits: bool = False,
     overload_percent: float = 100.0,
+    loading: str = "power",
 ) -> ScreeningResult:
     """Screen outages against the limits (N-1, or N-2 with ``pairs=True``).
 
@@ -675,17 +751,16 @@ def screen(
     covers it, as in :func:`solve` on a network without the generator.
 
     A branch counts as overloaded above ``overload_percent`` of its rating, for
-    example 120 for a short-time rating. Without ratings there are no overloads to
+    example 120 for a short-time rating. The loading is that of the apparent power, as in
+    :func:`solve`; with ``loading="current"`` it is the power divided by the voltage in per unit
+    at that end, so the rating is a current at nominal voltage. Without ratings there are no overloads to
     find, which gives a warning.
     """
     native = _native(network)
     if outages is not None and pairs:
         raise ValueError("give either outages or pairs=True")
-    named = outages if isinstance(outages, str) else "pairs" if pairs else "branches"
-    entries = None if outages is None or isinstance(outages, str) else _outage_entries(outages)
     text, order = native.screen(
-        named,
-        entries,
+        *_outage_choice("pairs" if pairs else outages),
         lost_generation,
         method,
         threads,
@@ -694,10 +769,64 @@ def screen(
         flat_start,
         enforce_q_limits,
         overload_percent,
+        loading,
     )
     result = ScreeningResult(json.loads(text), order)
     _warn_without_ratings(result)
     return result
+
+
+def screen_scenarios(
+    network: Network,
+    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,
+    *,
+    load_p_mw: Any = None,
+    load_q_mvar: Any = None,
+    generator_p_mw: Any = None,
+    lost_generation: str = "share",
+    method: str = "ac",
+    threads: int = 0,
+    tolerance_pu: float = 1e-8,
+    max_iterations: int = 10,
+    flat_start: bool = False,
+    enforce_q_limits: bool = False,
+    overload_percent: float = 100.0,
+    loading: str = "power",
+) -> ScenarioScreening:
+    """Screen the same outages in many scenarios, such as N-1 for every hour of a year.
+
+    The tables with set points are those of :func:`solve_scenarios`, and the outages and all other
+    options those of :func:`screen`; every scenario gives what :func:`screen` gives for a
+    network with its set points. Scenarios are solved in parallel.
+
+    The result has arrays with a row per scenario and a column per outage, so about 100 MB for
+    8,760 hours and 186 outages. Split longer series into pieces.
+    """
+    native = _native(network)
+    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw)
+    return ScenarioScreening(
+        *native.screen_scenarios(
+            count,
+            *tables,
+            *_outage_choice(outages),
+            lost_generation,
+            method,
+            threads,
+            tolerance_pu,
+            max_iterations,
+            flat_start,
+            enforce_q_limits,
+            overload_percent,
+            loading,
+        )
+    )
+
+
+def _outage_choice(outages: Any) -> tuple[str, list[tuple[str | None, list[int], list[int]]] | None]:
+    """The name of a set of outages, and the entries of a list instead."""
+    if outages is None or isinstance(outages, str):
+        return outages or "branches", None
+    return "branches", _outage_entries(outages)
 
 
 def _warn_without_ratings(result: _Result) -> None:

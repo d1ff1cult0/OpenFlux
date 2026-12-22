@@ -14,7 +14,7 @@ mod report;
 use clap::{Parser, Subcommand, ValueEnum};
 use openflux_core::{Network, missing_ratings, validate};
 use openflux_io::matpower_writer::to_matpower;
-use openflux_io::screening::{self, LostGeneration, OutageSet, Rules};
+use openflux_io::screening::{self, Loading, LostGeneration, OutageSet, Rules};
 use openflux_io::series::{self, Profile, SeriesError, SeriesOptions};
 use openflux_io::{api, balance, continuation, json, results};
 use openflux_solver::{AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError};
@@ -160,6 +160,21 @@ impl From<LostGenerationArg> for LostGeneration {
 }
 
 #[derive(Copy, Clone, Debug, ValueEnum)]
+enum LoadingArg {
+    Power,
+    Current,
+}
+
+impl From<LoadingArg> for Loading {
+    fn from(arg: LoadingArg) -> Self {
+        match arg {
+            LoadingArg::Power => Self::Power,
+            LoadingArg::Current => Self::Current,
+        }
+    }
+}
+
+#[derive(Copy, Clone, Debug, ValueEnum)]
 enum ScreenFormat {
     /// Machine-readable JSON (openflux.screening-result v0).
     Json,
@@ -290,6 +305,10 @@ enum Command {
         /// overloaded, such as a short-time rating of 120.
         #[arg(long, default_value_t = screening::OVERLOAD_PERCENT)]
         overload_percent: f64,
+        /// What the loading of a branch compares with its rating: the apparent
+        /// power, or the current (the power divided by the voltage in per unit).
+        #[arg(long, value_enum, default_value = "power")]
+        loading: LoadingArg,
         /// Number of outages in the summary.
         #[arg(long, default_value_t = 15)]
         top: usize,
@@ -592,6 +611,7 @@ fn main() -> ExitCode {
             enforce_q_limits,
             threads,
             overload_percent,
+            loading,
             top,
             format,
             output,
@@ -619,6 +639,7 @@ fn main() -> ExitCode {
             let rules = Rules {
                 overload_percent,
                 lost_generation: lost_generation.into(),
+                loading: loading.into(),
             };
             let (doc, result) =
                 screening::run_screening(&net, &outages, rules, method.into(), &options, threads);

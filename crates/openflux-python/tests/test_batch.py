@@ -222,6 +222,65 @@ def test_screening_with_another_overload_limit(net):
         openflux.screen(net, overload_percent=0)
 
 
+def test_scenarios_screened_together_equal_single_screenings():
+    net = openflux.load(CASES / "pglib_opf_case118_ieee.m")
+    doc = net.to_dict()
+    load = np.array([l["p_mw"] for l in doc["loads"]])
+    generation = np.array([g["p_mw"] for g in doc["generators"]])
+    factors = np.array([0.7, 1.0, 50.0, 1.05])
+    tables = {"load_p_mw": np.outer(factors, load), "generator_p_mw": np.outer(factors, generation)}
+    together = openflux.screen_scenarios(net, "all", **tables, threads=3)
+    assert "240 outages in 4 scenarios" in repr(together)
+    assert list(together.converged) == [True, True, False, True]
+    assert not together.secure[2].any() and np.isnan(together.max_loading_percent[2]).all()
+    assert (together.worst_outage[2] == -1).all()
+    assert together.outages[0] == {"branches": [0], "generators": []}
+    for row in (0, 1, 3):
+        for unit, p in zip(doc["loads"], factors[row] * load, strict=True):
+            unit["p_mw"] = p
+        for unit, p in zip(doc["generators"], factors[row] * generation, strict=True):
+            unit["p_mw"] = p
+        alone = openflux.screen(openflux.Network.from_dict(doc), "all")
+        t = alone.outages
+        assert (together.secure[row] == t["secure"]).all()
+        assert (together.solved[row] == (t["status"] == "converged")).all()
+        violations = t["new_overloads"] + t["worse_overloads"] + t["new_voltage_violations"]
+        assert (together.violations[row] == violations).all()
+        assert (together.max_loading_branch[row] == t["max_loading_branch"]).all()
+        for name in ("max_loading_percent", "vm_min_pu", "vm_max_pu", "lost_load_mw", "missing_generation_mw"):
+            np.testing.assert_allclose(getattr(together, name)[row], t[name], atol=1e-9)
+        assert together.base_max_loading_percent[row] == pytest.approx(alone.base["max_loading_percent"])
+        assert together.base_violations[row] == alone.base["overloads"] + alone.base["voltage_violations"]
+        # The worst outage of a branch, by solving that outage.
+        branch = int(np.nanargmax(together.worst_loading_percent[row]))
+        worst = together.outages[together.worst_outage[row, branch]]
+        assert not worst["generators"]
+        after = openflux.solve_outages(openflux.Network.from_dict(doc), [worst["branches"]])
+        loading = after.loading_percent[0, branch]
+        assert loading == pytest.approx(together.worst_loading_percent[row, branch], abs=1e-5)
+        assert loading == pytest.approx(np.nanmax(t["max_loading_percent"]), abs=1e-5)
+
+
+def test_loading_by_current(net):
+    result = openflux.solve(net)
+    volts = dict(zip(result.buses["id"], result.buses["vm_pu"], strict=True))
+    ends = [
+        np.hypot(result.branches[f"p_{side}_mw"], result.branches[f"q_{side}_mvar"])
+        / [volts[bus] for bus in result.branches[side]]
+        for side in ("from", "to")
+    ]
+    rating = np.array([b.get("rate_a_mva") or np.nan for b in net.to_dict()["branches"]], dtype=float)
+    expected = 100 * np.maximum(*ends) / rating
+    keep = {"load_p_mw": [[load["p_mw"] for load in net.to_dict()["loads"]]]}
+    by_current = openflux.screen_scenarios(net, [], loading="current", **keep).worst_loading_percent[0]
+    np.testing.assert_allclose(by_current, expected, atol=1e-6)
+    by_power = openflux.screen_scenarios(net, [], **keep).worst_loading_percent[0]
+    np.testing.assert_allclose(by_power, result.branches["loading_percent"], atol=1e-6)
+    assert np.nanmax(np.abs(by_current - by_power)) > 1
+    with pytest.raises(ValueError, match="unknown loading"):
+        openflux.screen(net, loading="heat")
+
+
 def test_screening_options():
     net = openflux.load(CASES / "pglib_opf_case14_ieee.m")
     assert openflux.screen(net, pairs=True).summary["outages"] == 190

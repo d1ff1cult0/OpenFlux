@@ -8,6 +8,7 @@
 //!              { "name": "Unit 2 and a line", "branches": [3], "generators": [2] }],
 //!   "lost_generation": "share" | "slack",
 //!   "overload_percent": 100,
+//!   "loading": "power" | "current",
 //!   "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": false,
 //!                "enforce_q_limits": false } }
 //! ```
@@ -23,12 +24,14 @@ use serde_json::{Value, json};
 
 use openflux_core::topology::islands;
 use openflux_core::{BranchId, GenId, Network, missing_ratings, validate};
-use openflux_solver::batch::{Outage, OutageCase, screen_outages};
+use openflux_solver::batch::{Outage, OutageCase, Scenarios, map_scenarios, screen_outages};
 use openflux_solver::{AcOptions, Method, PowerFlowError, PowerFlowSolution, solve_ac, solve_dc};
 
 use crate::api::{RequestOptions, ac_options, fnv1a64, parse_method, reproducibility_record};
 use crate::json::{NetworkDoc, from_doc};
-use crate::results::{branch_loading_percent, error_parts, error_status, issues_json};
+use crate::results::{
+    branch_current_percent, branch_loading_percent, error_parts, error_status, issues_json,
+};
 
 /// Format identifier of the result document.
 pub const FORMAT: &str = "openflux.screening-result";
@@ -67,6 +70,10 @@ pub struct ScreeningRequest {
     /// a short time after an outage.
     #[serde(default)]
     pub overload_percent: Option<f64>,
+    /// How a loading is measured: `"power"` (default) or `"current"`, see
+    /// [`Loading`].
+    #[serde(default)]
+    pub loading: Option<String>,
     /// Solver options, as for a power flow.
     #[serde(default)]
     pub options: RequestOptions,
@@ -106,6 +113,45 @@ impl LostGeneration {
             .ok_or_else(|| {
                 format!("unknown lost_generation {name:?} (expected \"slack\" or \"share\")")
             })
+    }
+}
+
+/// What the loading of a branch compares with its rating.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum Loading {
+    /// Apparent power, as MATPOWER does.
+    #[default]
+    Power,
+    /// Current: the apparent power divided by the voltage in per unit. That is what
+    /// heats a line, and what pandapower shows.
+    Current,
+}
+
+impl Loading {
+    /// Name in requests and records.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Power => "power",
+            Self::Current => "current",
+        }
+    }
+
+    /// Reads a name.
+    ///
+    /// # Errors
+    /// It is neither `"power"` nor `"current"`.
+    pub fn from_name(name: &str) -> Result<Self, String> {
+        [Self::Power, Self::Current]
+            .into_iter()
+            .find(|l| l.as_str() == name)
+            .ok_or_else(|| format!("unknown loading {name:?} (expected \"power\" or \"current\")"))
+    }
+
+    fn percent(self, net: &Network, sol: &PowerFlowSolution, branch: usize) -> Option<f64> {
+        match self {
+            Self::Power => branch_loading_percent(net, sol, branch),
+            Self::Current => branch_current_percent(net, sol, branch),
+        }
     }
 }
 
@@ -216,7 +262,8 @@ impl OutageSet {
             .map(Self::List)
     }
 
-    fn outages(&self, net: &Network) -> Vec<Outage> {
+    /// The outages, in the order of the rows of a result.
+    pub fn outages(&self, net: &Network) -> Vec<Outage> {
         let on: Vec<BranchId> = (0..net.branches().len())
             .filter(|&k| net.branches()[k].in_service)
             .map(BranchId::new)
@@ -400,9 +447,10 @@ pub(crate) fn measure(
     net: &Network,
     sol: &PowerFlowSolution,
     overload_percent: f64,
+    basis: Loading,
 ) -> (Limits, State) {
     let mut limits = Limits::default();
-    let loading = |k| branch_loading_percent(net, sol, k);
+    let loading = |k| basis.percent(net, sol, k);
     let mut state = State {
         loading: (0..net.branches().len()).map(loading).collect(),
         voltage_violated: vec![false; net.buses().len()],
@@ -476,8 +524,8 @@ fn row(
     case: &OutageCase<'_>,
     (name, outage): (Option<String>, &Outage),
     (before, base, missing_before): (&PowerFlowSolution, &State, f64),
-    overload_percent: f64,
-) -> OutageRow {
+    rules: Rules,
+) -> (OutageRow, Option<State>) {
     let net = case.network;
     let lost_load: f64 = net
         .loads()
@@ -514,10 +562,10 @@ fn row(
         missing_generation_mw: 0.0,
         secure: false,
     };
-    match &case.result {
+    let state = match &case.result {
         Ok(sol) => {
-            let (limits, state) = measure(net, sol, overload_percent);
-            let (new, worse) = state.overloads(base, overload_percent);
+            let (limits, state) = measure(net, sol, rules.overload_percent, rules.loading);
+            let (new, worse) = state.overloads(base, rules.overload_percent);
             row.iterations = Some(sol.convergence.iterations);
             row.limits = limits;
             row.new_overloads = new.len();
@@ -535,10 +583,14 @@ fn row(
             }
             row.secure =
                 row.violations() == 0 && lost_load == 0.0 && row.missing_generation_mw == 0.0;
+            Some(state)
         }
-        Err(e) => row.status = error_status(e),
-    }
-    row
+        Err(e) => {
+            row.status = error_status(e);
+            None
+        }
+    };
+    (row, state)
 }
 
 /// How a screening treats and judges outages.
@@ -548,6 +600,8 @@ pub struct Rules {
     pub overload_percent: f64,
     /// What covers the output of a lost generator.
     pub lost_generation: LostGeneration,
+    /// How the loading of a branch is measured.
+    pub loading: Loading,
 }
 
 impl Default for Rules {
@@ -555,6 +609,7 @@ impl Default for Rules {
         Self {
             overload_percent: OVERLOAD_PERCENT,
             lost_generation: LostGeneration::default(),
+            loading: Loading::default(),
         }
     }
 }
@@ -571,26 +626,113 @@ pub fn screen(
     options: &AcOptions,
     threads: usize,
 ) -> Result<Screening, PowerFlowError> {
-    let Rules {
-        overload_percent,
-        lost_generation,
-    } = rules;
+    let (base, outages) = screen_map(
+        net,
+        outages,
+        rules,
+        method,
+        options,
+        threads,
+        |_| (),
+        |row, _| row,
+    )?;
+    Ok(Screening {
+        base: base.0,
+        outages,
+    })
+}
+
+/// [`screen`], with `see_base` for the state of the base case and `map` for every
+/// outage and its state, if it has a solution.
+#[allow(clippy::too_many_arguments)]
+fn screen_map<B, T: Send>(
+    net: &Network,
+    outages: &OutageSet,
+    rules: Rules,
+    method: Method,
+    options: &AcOptions,
+    threads: usize,
+    see_base: impl FnOnce(&State) -> B,
+    map: impl Fn(OutageRow, Option<&State>) -> T + Sync,
+) -> Result<((Limits, B), Vec<T>), PowerFlowError> {
     let solution = match method {
         Method::AcNewtonRaphson => solve_ac(net, options),
         Method::Dc => solve_dc(net),
     }?;
-    let (limits, base) = measure(net, &solution, overload_percent);
+    let (limits, base) = measure(net, &solution, rules.overload_percent, rules.loading);
+    let seen = see_base(&base);
     let missing = missing_generation(net, &solution);
     let list = outages.outages(net);
-    let share_from = (lost_generation == LostGeneration::Share).then_some(&solution);
+    let share_from = (rules.lost_generation == LostGeneration::Share).then_some(&solution);
     let rows = screen_outages(net, &list, share_from, method, options, threads, |case| {
         let outage = (outages.name(case.index), &list[case.index]);
-        row(&case, outage, (&solution, &base, missing), overload_percent)
+        let (row, state) = row(&case, outage, (&solution, &base, missing), rules);
+        map(row, state.as_ref())
     });
-    Ok(Screening {
-        base: limits,
-        outages: rows,
-    })
+    Ok(((limits, seen), rows))
+}
+
+/// One scenario of [`screen_scenarios`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScenarioScreening {
+    /// Limits in the base case of the scenario, and every outage.
+    pub screening: Screening,
+    /// For every branch, its highest loading (%) in the base case and after all
+    /// outages, and the position of that outage, `None` for the base case. NaN
+    /// without a rating, or if the branch is never in service.
+    pub worst_loading: Vec<(f64, Option<usize>)>,
+}
+
+/// Screens the same outages in every scenario and calls `sink(index, result)` on
+/// the calling thread, in no particular order. `threads = 0` uses all processors.
+/// Every result is that of [`screen`] on the network with the set points of the
+/// scenario.
+///
+/// # Panics
+/// If a table of `scenarios` does not have `count` rows of the right width.
+#[allow(clippy::too_many_arguments)]
+pub fn screen_scenarios(
+    net: &Network,
+    scenarios: &Scenarios,
+    outages: &OutageSet,
+    rules: Rules,
+    method: Method,
+    options: &AcOptions,
+    threads: usize,
+    sink: impl FnMut(usize, Result<ScenarioScreening, PowerFlowError>),
+) {
+    let one = |net: &Network, threads: usize| {
+        let nan = |loading: &Option<f64>| loading.unwrap_or(f64::NAN);
+        let ((base, before), rows) = screen_map(
+            net,
+            outages,
+            rules,
+            method,
+            options,
+            threads,
+            |state| state.loading.iter().map(nan).collect::<Vec<f64>>(),
+            |row, state| (row, state.map(|s| s.loading.iter().map(nan).collect())),
+        )?;
+        let mut worst: Vec<(f64, Option<usize>)> = before.iter().map(|&l| (l, None)).collect();
+        let mut kept = Vec::with_capacity(rows.len());
+        for (i, (row, loading)) in rows.into_iter().enumerate() {
+            let loading: Vec<f64> = loading.unwrap_or_default();
+            for (worst, l) in worst.iter_mut().zip(loading) {
+                if l > worst.0 || (worst.0.is_nan() && !l.is_nan()) {
+                    *worst = (l, Some(i));
+                }
+            }
+            kept.push(row);
+        }
+        Ok(ScenarioScreening {
+            screening: Screening {
+                base,
+                outages: kept,
+            },
+            worst_loading: worst,
+        })
+    };
+    map_scenarios(net, scenarios, threads, one, sink);
 }
 
 /// Runs a screening and returns its document, reproducibility record included,
@@ -641,6 +783,7 @@ pub fn run_screening(
         json!({
             "outages": outages.record(),
             "overload_percent": rules.overload_percent,
+            "loading": rules.loading.as_str(),
             "lost_generation": rules.lost_generation.as_str(),
             "tolerance_pu": options.tolerance_pu,
             "max_iterations": options.max_iterations,
@@ -780,6 +923,10 @@ fn parse(req: &ScreeningRequest) -> Result<Study, String> {
             Some(name) => LostGeneration::from_name(name)?,
             None => LostGeneration::default(),
         },
+        loading: match &req.loading {
+            Some(name) => Loading::from_name(name)?,
+            None => Loading::default(),
+        },
     };
     Ok((net, outages, rules, method, options))
 }
@@ -902,6 +1049,32 @@ mod tests {
             let doc = run(&format!(",\"overload_percent\":{wrong}"));
             assert_eq!(doc["status"], "bad_request");
         }
+    }
+
+    #[test]
+    fn loading_by_current_is_the_power_over_the_voltage() {
+        let net = from_doc(&serde_json::from_str(NET).unwrap()).unwrap();
+        let sol = solve_ac(&net, &AcOptions::default()).unwrap();
+        for k in 0..net.branches().len() {
+            let (br, f) = (&net.branches()[k], &sol.branch_flows[k]);
+            let end = |p: f64, q: f64, bus: openflux_core::BusId| {
+                p.hypot(q) * net.base_mva() / sol.vm_pu[bus.index()]
+            };
+            let current =
+                end(f.p_from_pu, f.q_from_pu, br.from).max(end(f.p_to_pu, f.q_to_pu, br.to));
+            let expected = br.rate_a_mva.map(|r| 100.0 * current / r);
+            let got = Loading::Current.percent(&net, &sol, k);
+            assert_eq!(got.is_some(), expected.is_some());
+            assert!((got.unwrap_or(0.0) - expected.unwrap_or(0.0)).abs() < 1e-9);
+        }
+        let [power, current] = ["power", "current"].map(|basis| {
+            let doc = run(&format!(r#","loading":"{basis}""#));
+            assert_eq!(doc["reproducibility"]["options"]["loading"], basis);
+            doc["outages"].clone()
+        });
+        assert_ne!(power, current);
+        let wrong = run(r#","loading":"heat""#);
+        assert_eq!(wrong["status"], "bad_request");
     }
 
     #[test]
@@ -1067,6 +1240,59 @@ mod tests {
         let doc: Value = serde_json::from_str(&handle_screening_json(&text, 1)).unwrap();
         assert_eq!(doc["outages"][0]["islands"], 2);
         assert!(doc["outages"][0]["missing_generation_mw"].as_f64().unwrap() > 10.0);
+    }
+
+    #[test]
+    fn every_scenario_is_the_screening_of_its_network() {
+        let text = include_str!("../../../validation/cases/pglib/pglib_opf_case14_ieee.m");
+        let net = crate::matpower::parse(text)
+            .unwrap()
+            .to_network("case14")
+            .unwrap();
+        let factors = [0.6, 1.0, 1.4, 40.0];
+        let of = |f: f64| net.loads().iter().map(move |l| f * l.p_pu);
+        let scenarios = Scenarios {
+            count: factors.len(),
+            load_p_pu: Some(factors.iter().flat_map(|&f| of(f)).collect()),
+            ..Scenarios::default()
+        };
+        let (rules, options) = (Rules::default(), AcOptions::default());
+        let method = Method::AcNewtonRaphson;
+        for threads in [1, 3] {
+            let mut seen = 0;
+            let check = |s: usize, result: Result<ScenarioScreening, PowerFlowError>| {
+                seen += 1;
+                let mut alone = net.clone();
+                for (k, p) in of(factors[s]).enumerate() {
+                    alone.load_mut(openflux_core::LoadId::new(k)).p_pu = p;
+                }
+                let expected = screen(&alone, &OutageSet::All, rules, method, &options, 1);
+                assert_eq!(expected.is_ok(), factors[s] < 40.0);
+                let Ok(expected) = expected else {
+                    assert!(result.is_err());
+                    return;
+                };
+                let result = result.unwrap();
+                assert_eq!(result.screening, expected);
+                let highest = expected.outages.iter().map(|r| &r.limits);
+                let highest = highest
+                    .chain([&expected.base])
+                    .filter_map(|l| l.max_loading_percent)
+                    .fold(0.0, f64::max);
+                let (k, worst) = (0..result.worst_loading.len())
+                    .map(|k| (k, result.worst_loading[k]))
+                    .max_by(|a, b| a.1.0.total_cmp(&b.1.0))
+                    .unwrap();
+                assert_eq!(worst.0, highest);
+                let row = &expected.outages[worst.1.unwrap()];
+                assert_eq!(row.limits.max_loading_branch, Some(k + 1));
+            };
+            let set = OutageSet::All;
+            screen_scenarios(
+                &net, &scenarios, &set, rules, method, &options, threads, check,
+            );
+            assert_eq!(seen, factors.len());
+        }
     }
 
     #[test]

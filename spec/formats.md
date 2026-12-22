@@ -329,6 +329,7 @@ function `screenOutages` and the web worker (`op: "screen"`). Strict.
 | `outages` | `"branches"` | `"branches"` (every in-service branch in turn, N-1), `"pairs"` (every pair of them, N-2), `"generators"` (every in-service generator in turn), `"all"` (every branch, then every generator), or a list. An entry of the list is a list of branches taken out together, or an object with `branches`, `generators` and `name`, all optional. Branches and generators are 1-based positions in the network |
 | `lost_generation` | `"share"` | What covers the output that lost generators have in the base case. `"share"`: the other generators in the same part of the network, in proportion to the room each has from its base-case output to `p_max_mw` (`p_min_mw` if the lost ones consume); the slack bus covers what does not fit and the change in losses. `"slack"`: the slack bus covers all of it. If the slack bus has no generator left, the first bus with one becomes the slack bus |
 | `overload_percent` | 100 | Loading in percent of `rate_a_mva` above which a branch counts as overloaded, in the base case and in every outage |
+| `loading` | `"power"` | What a loading compares with `rate_a_mva`: `"power"`, the larger apparent power of the two ends, or `"current"`, each divided by the voltage in per unit at its end, so that the rating is a current at nominal voltage |
 | `options` | | As in `openflux.powerflow-request` |
 
 ## `openflux.screening-result` v0

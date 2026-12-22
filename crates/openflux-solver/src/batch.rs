@@ -6,6 +6,7 @@
 //! * [`solve_outages`]: branches out of service (N-1, N-2 screening). An
 //!   outage that does not split the network keeps the sparsity pattern of the
 //!   base network and changes a few admittances; others are prepared anew.
+//! * [`map_scenarios`]: any study on the network of every scenario.
 //! * [`screen_outages`]: outages of branches and generators, for AC or DC, with
 //!   the parts that an outage leaves without supply set aside.
 //!
@@ -133,6 +134,70 @@ fn solve_from(
     solver.solve(net, options, None)
 }
 
+impl Scenarios {
+    /// Puts the values of one scenario into the network.
+    fn apply(&self, net: &mut Network, scenario: usize) {
+        fn row(table: &Option<Vec<f64>>, scenario: usize, width: usize) -> &[f64] {
+            match table {
+                Some(t) => &t[scenario * width..(scenario + 1) * width],
+                None => &[],
+            }
+        }
+        let (nl, ng) = (net.loads().len(), net.generators().len());
+        for (k, &p) in row(&self.load_p_pu, scenario, nl).iter().enumerate() {
+            net.load_mut(LoadId::new(k)).p_pu = p;
+        }
+        for (k, &q) in row(&self.load_q_pu, scenario, nl).iter().enumerate() {
+            net.load_mut(LoadId::new(k)).q_pu = q;
+        }
+        for (k, &p) in row(&self.gen_p_pu, scenario, ng).iter().enumerate() {
+            net.generator_mut(GenId::new(k)).p_pu = p;
+        }
+    }
+
+    fn check(&self, net: &Network) {
+        let (nl, ng) = (net.loads().len(), net.generators().len());
+        for (table, width) in [
+            (&self.load_p_pu, nl),
+            (&self.load_q_pu, nl),
+            (&self.gen_p_pu, ng),
+        ] {
+            if let Some(t) = table {
+                assert_eq!(t.len(), self.count * width, "scenario table size");
+            }
+        }
+    }
+}
+
+/// Calls `map(network, threads)` with the network of every scenario and hands the
+/// results to `sink(index, result)` on the calling thread, in no particular
+/// order. `threads = 0` uses all processors; `map` gets the number of threads
+/// that it may use itself, which is more than one if there are few scenarios.
+///
+/// # Panics
+/// If a table does not have `count` rows of the right width.
+pub fn map_scenarios<T: Send>(
+    net: &Network,
+    scenarios: &Scenarios,
+    threads: usize,
+    map: impl Fn(&Network, usize) -> T + Sync,
+    sink: impl FnMut(usize, T),
+) {
+    scenarios.check(net);
+    let threads = thread_count(threads, usize::MAX);
+    let inner = (threads / scenarios.count.max(1)).max(1);
+    run(
+        scenarios.count,
+        threads,
+        || net.clone(),
+        |net, s| {
+            scenarios.apply(net, s);
+            map(net, inner)
+        },
+        sink,
+    );
+}
+
 /// Solves every scenario and calls `sink(index, result)` on the calling
 /// thread, in no particular order. `threads = 0` uses all processors.
 ///
@@ -148,16 +213,7 @@ pub fn solve_scenarios(
     threads: usize,
     sink: impl FnMut(usize, Result<PowerFlowSolution, PowerFlowError>),
 ) -> Result<(), PowerFlowError> {
-    let (nl, ng) = (net.loads().len(), net.generators().len());
-    for (table, width) in [
-        (&scenarios.load_p_pu, nl),
-        (&scenarios.load_q_pu, nl),
-        (&scenarios.gen_p_pu, ng),
-    ] {
-        if let Some(t) = table {
-            assert_eq!(t.len(), scenarios.count * width, "scenario table size");
-        }
-    }
+    scenarios.check(net);
     let solver = AcPowerFlow::new(net)?;
     let start = Start::new(&solver, net, options);
     run(
@@ -165,21 +221,7 @@ pub fn solve_scenarios(
         threads,
         || net.clone(),
         |net, s| {
-            if let Some(t) = &scenarios.load_p_pu {
-                for (k, &p) in t[s * nl..(s + 1) * nl].iter().enumerate() {
-                    net.load_mut(LoadId::new(k)).p_pu = p;
-                }
-            }
-            if let Some(t) = &scenarios.load_q_pu {
-                for (k, &q) in t[s * nl..(s + 1) * nl].iter().enumerate() {
-                    net.load_mut(LoadId::new(k)).q_pu = q;
-                }
-            }
-            if let Some(t) = &scenarios.gen_p_pu {
-                for (k, &p) in t[s * ng..(s + 1) * ng].iter().enumerate() {
-                    net.generator_mut(GenId::new(k)).p_pu = p;
-                }
-            }
+            scenarios.apply(net, s);
             solve_from(&solver, net, options, start.as_ref(), true)
         },
         sink,

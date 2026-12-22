@@ -18,7 +18,8 @@ use openflux_core::{BranchId, BusKind, GenId, Network};
 use openflux_io::balance::run_balance;
 use openflux_io::matpower_writer::to_matpower;
 use openflux_io::screening::{
-    LostGeneration, NamedOutage, OutageSet, Rules, check_overload_percent, run_screening,
+    Loading, LostGeneration, NamedOutage, OutageRow, OutageSet, Rules, ScenarioScreening,
+    check_overload_percent, run_screening, screen_scenarios,
 };
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, network_at, run_series};
 use openflux_io::{
@@ -123,6 +124,25 @@ fn named_outages(net: &Network, entries: Vec<OutageEntry>) -> PyResult<Vec<Named
         .collect()
 }
 
+/// The outages of a list, or those that a name such as `"branches"` stands for.
+fn outage_set(net: &Network, name: &str, list: Option<Vec<OutageEntry>>) -> PyResult<OutageSet> {
+    match list {
+        Some(list) => Ok(OutageSet::List(named_outages(net, list)?)),
+        None => OutageSet::from_json(&name.into(), net).map_err(PyValueError::new_err),
+    }
+}
+
+fn rules(overload_percent: f64, loading: &str, lost_generation: &str) -> PyResult<Rules> {
+    check_overload_percent(overload_percent).map_err(PyValueError::new_err)?;
+    let lost_generation =
+        LostGeneration::from_name(lost_generation).map_err(PyValueError::new_err)?;
+    Ok(Rules {
+        overload_percent,
+        lost_generation,
+        loading: Loading::from_name(loading).map_err(PyValueError::new_err)?,
+    })
+}
+
 fn initialization(flat_start: bool) -> Initialization {
     if flat_start {
         Initialization::Flat
@@ -149,6 +169,35 @@ fn table(
             .map(|b| f64::from_ne_bytes(b.try_into().expect("eight bytes")) / scale)
             .collect(),
     ))
+}
+
+/// Set points of `count` scenarios from tables in MW and MVAr.
+fn scenarios(
+    net: &Network,
+    count: usize,
+    load_p_mw: Option<&[u8]>,
+    load_q_mvar: Option<&[u8]>,
+    generator_p_mw: Option<&[u8]>,
+) -> PyResult<Scenarios> {
+    let base = net.base_mva();
+    Ok(Scenarios {
+        count,
+        load_p_pu: table(load_p_mw, count, net.loads().len(), base)?,
+        load_q_pu: table(load_q_mvar, count, net.loads().len(), base)?,
+        gen_p_pu: table(generator_p_mw, count, net.generators().len(), base)?,
+    })
+}
+
+/// `{name: (width, bytes)}`, the bytes being a row-major `f64` table.
+fn table_dict(
+    py: Python<'_>,
+    tables: Vec<(String, usize, Vec<f64>)>,
+) -> PyResult<Bound<'_, PyDict>> {
+    let out = PyDict::new(py);
+    for (name, width, values) in tables {
+        out.set_item(name, (width, float_bytes(py, values.into_iter())?))?;
+    }
+    Ok(out)
 }
 
 /// Result tables of a batch: one row per variant, NaN without a solution.
@@ -242,19 +291,86 @@ impl Collector {
 
     /// `(statuses, iterations, {output: (width, bytes)})`
     fn finish(self, py: Python<'_>) -> PyResult<BatchTables<'_>> {
-        let tables = PyDict::new(py);
-        for (name, width, values) in self.tables {
-            let bytes = PyByteArray::new_with(py, values.len() * size_of::<f64>(), |out| {
-                for (b, x) in out.chunks_exact_mut(size_of::<f64>()).zip(&values) {
-                    b.copy_from_slice(&x.to_ne_bytes());
-                }
-                Ok(())
-            })?;
-            tables.set_item(name, (width, bytes))?;
-        }
-        Ok((self.statuses, self.iterations, tables))
+        Ok((self.statuses, self.iterations, table_dict(py, self.tables)?))
     }
 }
+
+/// Tables of a screening of many scenarios, one row per scenario.
+struct ScreeningCollector {
+    statuses: Vec<&'static str>,
+    /// Name, width and values, in the order of [`Self::row`].
+    tables: Vec<(String, usize, Vec<f64>)>,
+}
+
+impl ScreeningCollector {
+    fn new(count: usize, outages: usize, branches: usize) -> Self {
+        let tables = [
+            ("base", 2),
+            ("secure", outages),
+            ("solved", outages),
+            ("violations", outages),
+            ("max_loading_percent", outages),
+            ("max_loading_branch", outages),
+            ("vm_min_pu", outages),
+            ("vm_max_pu", outages),
+            ("lost_load_mw", outages),
+            ("missing_generation_mw", outages),
+            ("worst_loading_percent", branches),
+            ("worst_outage", branches),
+        ];
+        Self {
+            statuses: vec!["converged"; count],
+            tables: tables
+                .into_iter()
+                .map(|(name, width)| (name.to_string(), width, vec![f64::NAN; count * width]))
+                .collect(),
+        }
+    }
+
+    /// The values of one scenario for every table. Positions count from 0, and
+    /// -1 stands for none, or for the base case as the worst outage.
+    fn row(result: &ScenarioScreening) -> [Vec<f64>; 12] {
+        let nan = |v: Option<f64>| v.unwrap_or(f64::NAN);
+        let position = |k: Option<usize>| k.map_or(-1.0, |k| k as f64);
+        let base = &result.screening.base;
+        let rows = &result.screening.outages;
+        let of = |f: &dyn Fn(&OutageRow) -> f64| rows.iter().map(f).collect::<Vec<f64>>();
+        let flag = |b: bool| f64::from(u8::from(b));
+        let violations = base.overloads + base.voltage_violations.unwrap_or(0);
+        [
+            vec![nan(base.max_loading_percent), violations as f64],
+            of(&|r| flag(r.secure)),
+            of(&|r| flag(r.status == "converged")),
+            of(&|r| r.violations() as f64),
+            of(&|r| nan(r.limits.max_loading_percent)),
+            of(&|r| position(r.limits.max_loading_branch.map(|k| k - 1))),
+            of(&|r| nan(r.limits.vm_min_pu)),
+            of(&|r| nan(r.limits.vm_max_pu)),
+            of(&|r| r.lost_load_mw),
+            of(&|r| r.missing_generation_mw),
+            result.worst_loading.iter().map(|w| w.0).collect(),
+            result.worst_loading.iter().map(|w| position(w.1)).collect(),
+        ]
+    }
+
+    fn put(&mut self, at: usize, result: Result<ScenarioScreening, PowerFlowError>) {
+        match result {
+            Ok(result) => {
+                for ((_, width, values), cells) in self.tables.iter_mut().zip(Self::row(&result)) {
+                    values[at * *width..(at + 1) * *width].copy_from_slice(&cells);
+                }
+            }
+            Err(e) => self.statuses[at] = results::error_status(&e),
+        }
+    }
+}
+
+/// Status per scenario, tables, and branches and generators of every outage.
+type ScreeningTables<'py> = (
+    Vec<&'static str>,
+    Bound<'py, PyDict>,
+    Vec<(Vec<usize>, Vec<usize>)>,
+);
 
 type BatchTables<'py> = (Vec<&'static str>, Vec<usize>, Bound<'py, PyDict>);
 
@@ -416,13 +532,8 @@ impl NativeNetwork {
         enforce_q_limits: bool,
     ) -> PyResult<BatchTables<'py>> {
         check_tolerance(tolerance_pu)?;
-        let (net, base) = (&self.net, self.net.base_mva());
-        let scenarios = Scenarios {
-            count,
-            load_p_pu: table(load_p_mw, count, net.loads().len(), base)?,
-            load_q_pu: table(load_q_mvar, count, net.loads().len(), base)?,
-            gen_p_pu: table(generator_p_mw, count, net.generators().len(), base)?,
-        };
+        let net = &self.net;
+        let scenarios = scenarios(net, count, load_p_mw, load_q_mvar, generator_p_mw)?;
         let options = AcOptions {
             tolerance_pu,
             max_iterations,
@@ -502,21 +613,12 @@ impl NativeNetwork {
         flat_start: bool,
         enforce_q_limits: bool,
         overload_percent: f64,
+        loading: &str,
     ) -> PyResult<(String, Vec<usize>)> {
         check_tolerance(tolerance_pu)?;
-        check_overload_percent(overload_percent).map_err(PyValueError::new_err)?;
         let method = parse_method(method)?;
-        let set = match list {
-            Some(list) => OutageSet::List(named_outages(&self.net, list)?),
-            None => {
-                OutageSet::from_json(&outages.into(), &self.net).map_err(PyValueError::new_err)?
-            }
-        };
-        let rules = Rules {
-            overload_percent,
-            lost_generation: LostGeneration::from_name(lost_generation)
-                .map_err(PyValueError::new_err)?,
-        };
+        let set = outage_set(&self.net, outages, list)?;
+        let rules = rules(overload_percent, loading, lost_generation)?;
         let options = AcOptions {
             tolerance_pu,
             max_iterations,
@@ -528,6 +630,62 @@ impl NativeNetwork {
             let order = result.map_or(Vec::new(), |s| s.by_severity());
             (doc.to_string(), order)
         }))
+    }
+
+    /// The outages of [`Self::screen`] in every scenario of [`Self::solve_scenarios`].
+    #[allow(clippy::too_many_arguments)]
+    fn screen_scenarios<'py>(
+        &self,
+        py: Python<'py>,
+        count: usize,
+        load_p_mw: Option<&[u8]>,
+        load_q_mvar: Option<&[u8]>,
+        generator_p_mw: Option<&[u8]>,
+        outages: &str,
+        list: Option<Vec<OutageEntry>>,
+        lost_generation: &str,
+        method: &str,
+        threads: usize,
+        tolerance_pu: f64,
+        max_iterations: usize,
+        flat_start: bool,
+        enforce_q_limits: bool,
+        overload_percent: f64,
+        loading: &str,
+    ) -> PyResult<ScreeningTables<'py>> {
+        check_tolerance(tolerance_pu)?;
+        let net = &self.net;
+        let method = parse_method(method)?;
+        let set = outage_set(net, outages, list)?;
+        let rules = rules(overload_percent, loading, lost_generation)?;
+        let scenarios = scenarios(net, count, load_p_mw, load_q_mvar, generator_p_mw)?;
+        let options = AcOptions {
+            tolerance_pu,
+            max_iterations,
+            initialization: initialization(flat_start),
+            enforce_q_limits,
+        };
+        let entries = set.outages(net);
+        let mut out = ScreeningCollector::new(count, entries.len(), net.branches().len());
+        py.detach(|| {
+            screen_scenarios(
+                net,
+                &scenarios,
+                &set,
+                rules,
+                method,
+                &options,
+                threads,
+                |i, r| out.put(i, r),
+            );
+        });
+        let entries = entries.iter().map(|o| {
+            (
+                o.branches.iter().map(|b| b.index()).collect(),
+                o.generators.iter().map(|g| g.index()).collect(),
+            )
+        });
+        Ok((out.statuses, table_dict(py, out.tables)?, entries.collect()))
     }
 
     /// `openflux.series-result` document as JSON text, and the positions of its

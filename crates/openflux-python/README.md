@@ -58,6 +58,7 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
 | `screen(net, outages=None, pairs=False, method="ac", threads=0, ...)` | `ScreeningResult`: every outage of a branch, a generator or both against the limits; `overload_percent=120` allows branches 120 % of rating A |
 | `solve_outages(net, outages=None, outputs=("vm_pu", "va_deg", "loading_percent"), threads=0, ...)` | `BatchResult`, one row per outage |
 | `solve_scenarios(net, load_p_mw=None, load_q_mvar=None, generator_p_mw=None, outputs=..., threads=0, ...)` | `BatchResult`, one row per scenario |
+| `screen_scenarios(net, outages=None, load_p_mw=None, load_q_mvar=None, generator_p_mw=None, ...)` | `ScenarioScreening`: the same outages in every scenario, such as N-1 for every hour of a year |
 | `solve_profile(net, profile, generation_follows_load=True, threads=0, ...)` | `ProfileResult`: a power flow for every step of a CSV file or `DataFrame` |
 | `network_at(net, profile, step)` | `Network` with the loads and generation of one step |
 | `maximum_loading(net, direction="load_and_generation", tolerance_pu=1e-8, max_iterations=20, flat_start=False)` | `ContinuationResult` |
@@ -171,7 +172,7 @@ of the validation corpus ([test](https://github.com/d1ff1cult0/OpenFlux/blob/mai
 ## With pandapower
 
 ```python
-from openflux.pandapower import from_pandapower, run_timeseries, runpp, to_pandapower
+from openflux.pandapower import from_pandapower, run_timeseries, runpp, screen_timeseries, to_pandapower
 
 result = runpp(net)                    # solve a pandapower net with OpenFlux
 result.res_bus.vm_pu                   # same index as net.res_bus; also res_line, res_trafo, res_gen, ...
@@ -187,12 +188,17 @@ profiles = {("load", "p_mw"): pd.DataFrame(np.outer(factors, net.load.p_mw), col
 year = run_timeseries(net, profiles)   # without profiles: the ConstControl controllers of the net
 year["res_bus.vm_pu"]                  # a row per time step, a column per bus
 
+n_1 = screen_timeseries(net, profiles) # every line and transformer outage in every time step
+n_1.summary                            # in how many steps each line is overloaded, and by which outage
+
 net = to_pandapower(openflux.load("case118.m"))
 ```
 
 `run_timeseries` solves a year of quarter-hours on a 97-bus SimBench network in 1.4 s, where
 pandapower's own takes 3.2 minutes, or 1.6 with lightsim2grid ([guide](https://openflux.eu/learn/guides/pandapower-time-series),
 [script](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/simbench_series.py)).
+`screen_timeseries` solves N-1 for all 8,784 hours on a 110 kV network with 101 lines and transformers, 887,000
+power flows, in 27 s ([guide](https://openflux.eu/learn/guides/n-1-every-hour)).
 
 The import takes over the circuit that pandapower builds for its own solver, so
 transformer models, three-winding transformers, wards, switches and fused buses
@@ -201,7 +207,7 @@ pandapower networks with both transformer models, and every case of the
 validation corpus survives export, `pandapower.runpp` and re-import within the
 corpus tolerances. With `enforce_q_lims=True` they agree within 1e-7 pu on ten networks.
 FACTS devices, DC grids and impedances that differ in the two
-directions raise `UnsupportedElementsError`. Voltage-dependent loads are treated
+directions raise `UnsupportedElementsError`. DC lines (`dcline`) are two generators, as in pandapower. Voltage-dependent loads are treated
 as constant power, which is noted. Element names other than bus names, and
 costs, are not converted.
 

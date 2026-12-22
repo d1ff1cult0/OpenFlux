@@ -50,11 +50,11 @@ print(table.loc[n1.by_severity[:5], columns].round(1).to_string(index=False))
 
 ```text
  outage  max_loading_percent                 overloads  new_voltage_violations
-line 31                109.6            line 2, line 3                       3
-line 26                161.8 line 28, line 27, line 23                       0
-trafo 1                152.0  line 2, line 11, trafo 0                       0
-line 11                106.7  line 17, line 7, line 16                       0
-line 17                133.5          line 11, line 15                       0
+line 31                106.3                    line 2                       3
+line 26                157.5 line 28, line 27, line 23                       0
+trafo 1                147.1  line 2, line 11, trafo 0                       0
+line 11                106.0  line 7, line 17, line 16                       0
+line 17                132.5          line 11, line 15                       0
 ```
 
 `overloads` lists the elements that the outage overloads, the most loaded one first. The
@@ -87,15 +87,15 @@ print(units[["outage", "status", "secure", "max_loading_percent", "overloads"]].
 
 ```text
     outage    status  secure  max_loading_percent       overloads
-ext_grid 0 converged   False                135.7 line 2, line 11
-     gen 0 converged    True                 83.3                
-     gen 1 converged   False                138.2          line 2
-     gen 2 converged   False                131.5          line 2
-     gen 3 converged   False                117.8          line 2
-     gen 4 converged   False                134.6          line 2
-     gen 5 converged   False                123.7          line 2
-     gen 6 converged    True                 80.0                
-     gen 7 converged   False                106.2          line 2
+ext_grid 0 converged   False                131.3 line 2, line 11
+     gen 0 converged    True                 84.6                
+     gen 1 converged   False                133.6          line 2
+     gen 2 converged   False                126.5          line 2
+     gen 3 converged   False                113.5          line 2
+     gen 4 converged   False                129.6          line 2
+     gen 5 converged   False                118.8          line 2
+     gen 6 converged    True                 81.3                
+     gen 7 converged   False                102.5          line 2
      gen 8  diverged   False                  NaN                
 ```
 
@@ -115,12 +115,12 @@ print(chosen[["outage", "secure", "max_loading_percent"]].round(1).to_string(ind
 
 ```text
            outage  secure  max_loading_percent
-          line 26   False                161.8
-line 26 + line 28   False                114.8
-  line 26 + gen 1   False                168.9
+          line 26   False                157.5
+line 26 + line 28   False                120.6
+  line 26 + gen 1   False                165.5
 ```
 
-`case.screen("pairs")` tries every pair of branches (N-2).
+`case.screen("pairs")` tries every pair of lines and transformers (N-2).
 
 ## Short-time ratings
 
@@ -154,6 +154,9 @@ print(result.outages["branches"][first], result.outages["max_loading_percent"][f
 (31,) 109.6
 ```
 
+The loading is 109.6 % here and 106.3 % above, because a MATPOWER rating is a power and one of
+pandapower a current. `loading="current"` gives the second one.
+
 For all voltages and loadings instead of counts and extremes, use `solve_outages`:
 
 ```python
@@ -182,11 +185,13 @@ workbench with a click.
 - Security here is about loadings, voltages and supply in the steady state. A secure
   outage can still be unstable.
 - Reactive limits of generators are ignored unless you pass `enforce_q_limits=True`.
-- Loadings are apparent power against a rating in MVA. pandapower divides currents by
-  `max_i_ka`, so its percentages differ where the voltage is not 1 pu.
-  `case.solve().res_line` gives a single power flow in pandapower's own terms.
-- `case.notes` lists what the import represents differently. Elements it cannot
-  represent, such as DC lines modelled as `line_dc`, raise an error.
+- `case.screen` compares currents with `max_i_ka`, as pandapower's `res_line` does.
+  `openflux.screen` compares apparent power with a rating in MVA, as MATPOWER does, unless you
+  pass `loading="current"`. The two differ where the voltage is not 1 pu: at 0.95 pu a current
+  is 5 % higher than the power suggests.
+- `case.notes` lists what the import represents differently. A DC line (`dcline`) is two
+  generators, as in pandapower. What cannot be represented, such as `line_dc` and converters
+  (`vsc`), raises an error.
 - A branch without a rating never counts as overloaded, and without any rating there is a
   warning. Check that your net has realistic values in `max_i_ka`.
 

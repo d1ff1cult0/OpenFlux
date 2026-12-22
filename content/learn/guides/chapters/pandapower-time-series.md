@@ -123,6 +123,10 @@ that is turned down now and then.
   "pl_mw")]` for exchange and losses.
 - Every step is a power flow of its own. The state of charge of a storage unit, or a tap
   changer that moves, is not simulated; another controller than `ConstControl` is an error.
+- Reactive limits of generators count with `enforce_q_lims=True`, or if the net has that stored.
+- `year.case` is the network from which every step starts, with the mean of the profiles.
+- `year.reproducibility` has the versions, options and hashes of the network and the profiles, to
+  publish with your results.
 - Loads that depend on the voltage are taken as constant power. `year.case.notes` says so.
 - A step without a solution is NaN in the tables and False in `year.converged`.
 
@@ -143,9 +147,8 @@ which on one thread computed the voltages of the first network in 0.23 s, where 
 [simbench_series.py](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/simbench_series.py);
 run it on your own machine.
 
-To keep one hour and look at it, write its values into the net and use
-[N-1 contingency analysis](/learn/guides/n-1-python) or any function of pandapower. For
-PyPSA there is [a guide of its own](/learn/guides/pypsa-ac-power-flow). What a year of
+The next guide takes out every line in every hour: [N-1 for every hour of a
+year](/learn/guides/n-1-every-hour). For PyPSA there is [a guide of its own](/learn/guides/pypsa-ac-power-flow). What a year of
 operation says about a network is in the lesson
 [A year of operation](/learn/power-flow-fundamentals/year-of-operation).
 

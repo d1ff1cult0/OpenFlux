@@ -9,6 +9,41 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+Validation is unchanged: 99 of 99 scored checks, with the same largest errors as 0.3.0.
+
+### Added
+
+- Python: `openflux.pandapower.screen_timeseries(net, profiles)` takes out every line and transformer in
+  every time step, and says in how many the network is not N-1 secure and which outage is to blame.
+  All 8,784 hours of a year on a 110 kV SimBench network with 101 outages, 887,000 AC power flows, take
+  27 s on six cores. `openflux.screen_scenarios` does the same for any network. With a guide.
+- Screening can measure loading by current instead of apparent power: `loading="current"` in Python and in
+  a screening request, `--loading current` on the command line.
+- `dcline` of pandapower nets, as two generators like in `pandapower.runpp`.
+- `reproducibility` of `run_timeseries` and `screen_timeseries`: versions, options, and hashes of the network
+  and the profiles.
+- Notebook: a year of quarter-hours on a SimBench network.
+
+### Changed
+
+- `from_pandapower(net).screen()` compares currents with `max_i_ka`, as pandapower does. It compared the power in
+  MVA before, which at 0.95 pu called a line at 103 % secure. Pass `loading="power"` for the old percentages.
+- It takes out a three-winding transformer as a whole. Before, each of its three windings was an outage,
+  and so was the internal branch of an extended ward.
+
+### Fixed
+
+- `dcline` elements were left out of pandapower nets without a warning.
+- `run_timeseries` and `from_pandapower(net).solve()` ignored `enforce_q_lims` stored in the net.
+- `run_timeseries` with profiles ignored tap and other controllers of the net. They are an error now, as they were
+  without profiles, or a warning with `ignore_unsupported=True`.
+- `ConstControl` controllers for the same element count in the order of their `level` and `order`, and one profile can
+  be for many elements.
+- `run_timeseries` with profiles of different lengths used the steps of the first. That is an error now.
+- The power of a generator that is out of service is 0 in `res_gen`, as in pandapower, and not NaN.
+- Clearer errors for text instead of numbers in a profile or its columns, a time step that occurs twice, and
+  names that `log_variables` does not know.
+
 ## [0.3.0] - 2026-12-22
 
 Validation is unchanged: 99 of 99 scored checks, with the same largest errors as 0.2.0.

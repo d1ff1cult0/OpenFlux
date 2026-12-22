@@ -1,5 +1,6 @@
 """Exchange with pandapower, checked against pandapower's own power flow."""
 
+import copy
 import json
 import warnings
 from pathlib import Path
@@ -15,6 +16,7 @@ from openflux.pandapower import (  # noqa: E402
     UnsupportedElementsError,
     from_pandapower,
     run_timeseries,
+    screen_timeseries,
     runpp,
     to_pandapower,
 )
@@ -124,9 +126,8 @@ def test_screening_names_the_elements_of_the_net():
     net = nw.example_multivoltage()
     case = from_pandapower(net)
     table = case.screen("all")
-    assert len(table) == sum(b["in_service"] for b in case.network.to_dict()["branches"]) + sum(
-        g["in_service"] for g in case.network.to_dict()["generators"]
-    )
+    tables = ("line", "trafo", "trafo3w", "impedance", "ext_grid", "gen", "sgen")
+    assert len(table) == sum(int(net[t].in_service.sum()) for t in tables)
     one = case.screen([("line", 2), ("trafo", 0), {"branches": [0, 1], "name": "both"}])
     assert one.outage[0] == f"line 2 ({net.line.name[2]})"
     assert one.outage[1] == f"trafo 0 ({net.trafo.name[0]})"
@@ -347,6 +348,144 @@ def test_a_time_series_uses_the_controllers_of_the_net():
         run_timeseries(net)
 
 
+def test_outages_in_every_time_step_equal_pandapower():
+    net = nw.example_multivoltage()
+    profiles = profiles_of(net, 3)
+    outages = [("line", 0), ("line", 5), ("trafo", 1), [("line", 1), ("line", 2)]]
+    result = screen_timeseries(net, profiles, outages=outages)
+    assert "4 outages in 3 time steps" in repr(result)
+    assert list(result.secure.index) == [100, 101, 102]
+    assert result.secure.columns[3].startswith("line 1") and " + line 2" in result.secure.columns[3]
+    highest = pd.DataFrame(index=result.steps.index, columns=range(4), dtype=float)
+    for step in result.steps.index:
+        now = copy.deepcopy(net)
+        for (element, column), table in profiles.items():
+            now[element][column] = table.loc[step]
+        for k, outage in enumerate(outages):
+            out = copy.deepcopy(now)
+            for element, i in outage if isinstance(outage, list) else [outage]:
+                out[element].loc[i, "in_service"] = False
+            pp.runpp(out)
+            tables = (out.res_line, out.res_trafo, out.res_trafo3w)
+            highest.loc[step, k] = np.nanmax([t.loading_percent.max() for t in tables])
+    np.testing.assert_allclose(result.loading_percent, highest, atol=0.05)
+    steps = result.steps
+    np.testing.assert_allclose(steps.max_loading_percent, result.loading_percent.max(axis=1))
+    assert list(steps.outage) == list(result.loading_percent.idxmax(axis=1))
+    assert (steps.not_secure == (~result.secure).sum(axis=1)).all()
+    assert (steps.with_violations == (result.violations > 0).sum(axis=1)).all()
+    top = result.summary.iloc[0]
+    assert top.max_loading_percent == pytest.approx(steps.max_loading_percent.max())
+    assert top["at"] == steps.max_loading_percent.idxmax()
+    assert top.outage == steps.outage[top["at"]]
+    assert (result.summary.steps_overloaded == (result.worst_loading_percent > 100).sum()[result.summary.index]).all()
+
+    every = screen_timeseries(net, profiles, [101])
+    assert every.secure.shape == (1, len(net.line) + len(net.trafo) + len(net.trafo3w) + len(net.impedance))
+    for wrong in ("all", [("sgen", int(net.sgen.index[1]))]):
+        with pytest.raises(ValueError, match="static generators with a profile"):
+            screen_timeseries(net, profiles, outages=wrong)
+
+
+def test_dc_lines_hold_their_voltages_and_transfer():
+    net = nw.case9()
+    pp.create_dcline(net, 4, 8, p_mw=50, loss_percent=2, loss_mw=0.5, vm_from_pu=1.0, vm_to_pu=1.01)
+    pp.create_dcline(net, 5, 7, p_mw=-20, loss_percent=0, loss_mw=0, vm_from_pu=1.0, vm_to_pu=1.0)
+    net.dcline.loc[1, "in_service"] = False
+    ours = runpp(net)
+    pp.runpp(net)
+    for table in ("res_bus", "res_line", "res_gen", "res_ext_grid"):
+        got = getattr(ours, table)
+        assert list(got.index) == list(net[table].index)
+        for column in got:
+            assert got[column].to_numpy() == pytest.approx(net[table][column].to_numpy(), abs=1e-5)
+    case = ours.case
+    assert [k for k, e in enumerate(case.generators) if e == ("dcline", 0)] == [3, 4]
+    assert "2 DC lines are two generators each" in case.notes
+    lost = case.screen([("dcline", 0), ("gen", 0)], lost_generation="share")
+    without = copy.deepcopy(net)
+    without.dcline.loc[0, "in_service"] = False
+    pp.runpp(without)
+    assert lost.vm_min_pu[0] == pytest.approx(without.res_bus.vm_pu.min(), abs=1e-3)
+    profile = {("load", "p_mw"): pd.DataFrame({0: [90.0, 100.0]})}
+    year = run_timeseries(net, profile, log_variables=[("res_bus", "vm_pu")])
+    net.load.loc[0, "p_mw"] = 100.0
+    pp.runpp(net)
+    assert year["res_bus.vm_pu"].loc[1].to_numpy() == pytest.approx(net.res_bus.vm_pu.to_numpy(), abs=1e-7)
+
+
+def test_a_static_generator_that_is_cut_off_is_no_lost_load():
+    net = nw.example_simple()
+    bus = pp.create_bus(net, 20.0)
+    line = pp.create_line(net, int(net.load.bus.iloc[0]), bus, 1.0, "NA2XS2Y 1x240 RM/25 12/20 kV")
+    wind = pp.create_sgen(net, bus, p_mw=1.0, q_mvar=0.1)
+    profiles = {("sgen", "p_mw"): pd.DataFrame({wind: [0.5, 1.0, 3.0]})}
+    result = screen_timeseries(net, profiles, outages=[("line", int(line))])
+    assert result.secure.to_numpy().all() and result.violations.to_numpy().max() == 0
+    pp.create_load(net, bus, p_mw=0.1)
+    assert not screen_timeseries(net, profiles, outages=[("line", int(line))]).secure.to_numpy().any()
+
+
+def test_a_three_winding_transformer_is_one_outage():
+    net = nw.example_multivoltage()
+    pp.create_xward(net, 5, 1, 0.5, 0.1, 0.1, 0.1, 0.1, 1.0)
+    case = from_pandapower(net)
+    table = case.screen()
+    assert list(table.outage).count("trafo3w 0 (HV-MV-MV-Trafo)") == 1
+    assert len(table) == len(net.line) + len(net.trafo) + len(net.trafo3w) + len(net.impedance)
+    row = table[table.outage.str.startswith("trafo3w")].iloc[0]
+    alone = case.screen([("trafo3w", 0)]).iloc[0]
+    assert row.max_loading_percent == alone.max_loading_percent and row.secure == alone.secure
+    result = screen_timeseries(net, {("load", "p_mw"): net.load[["p_mw"]].T.set_axis([0])})
+    assert result.worst_loading_percent.columns.is_unique
+    assert len(result.summary) == len(net.line) + len(net.trafo) + len(net.trafo3w) + len(net.impedance)
+
+
+def test_the_reactive_limits_stored_in_the_net_count_in_every_study():
+    net = nw.case30()
+    net.load.p_mw *= 1.4
+    net.load.q_mvar *= 1.8
+    pp.set_user_pf_options(net, enforce_q_lims=True)
+    pp.runpp(net)
+    expected = net.res_bus.vm_pu.to_numpy()
+    profile = {("load", "p_mw"): net.load[["p_mw"]].T.set_axis([7])}
+    assert from_pandapower(net).solve().res_bus.vm_pu.to_numpy() == pytest.approx(expected, abs=1e-6)
+    assert run_timeseries(net, profile)["res_bus.vm_pu"].loc[7].to_numpy() == pytest.approx(expected, abs=1e-6)
+    free = run_timeseries(net, profile, enforce_q_lims=False)["res_bus.vm_pu"].loc[7]
+    assert abs(free.to_numpy() - expected).max() > 1e-3
+    record = run_timeseries(net, profile).reproducibility
+    assert record["options"] == {"enforce_q_limits": True}
+    other = {("load", "p_mw"): profile["load", "p_mw"] * 1.01}
+    again = run_timeseries(net, other).reproducibility
+    assert again["profile_hash"] != record["profile_hash"]
+
+
+def test_controllers_are_run_in_their_order_or_named():
+    from pandapower.control import ConstControl, DiscreteTapControl
+    from pandapower.timeseries import DFData, OutputWriter
+    from pandapower.timeseries import run_timeseries as pandapower_series
+
+    net = nw.example_simple()
+    loads = list(net.load.index)
+    data = DFData(pd.DataFrame({"a": [1.0, 2.0], "b": [5.0, 6.0]}))
+    ConstControl(net, "load", "p_mw", loads, profile_name="a", data_source=data, level=1)
+    ConstControl(net, "load", "p_mw", loads[0], profile_name="b", data_source=data, level=0)
+    ours = run_timeseries(net)["res_bus.vm_pu"]
+    writer = OutputWriter(net, output_path=None, log_variables=[("res_bus", "vm_pu")])
+    pandapower_series(net, range(2), verbose=False)
+    assert ours.to_numpy() == pytest.approx(writer.output["res_bus.vm_pu"].to_numpy(float), abs=1e-7, nan_ok=True)
+
+    profile = {("load", "p_mw"): pd.DataFrame({loads[0]: [1.0]})}
+    with pytest.warns(UserWarning, match="ConstControl controllers of the net are not used"):
+        run_timeseries(net, profile)
+    DiscreteTapControl(net, int(net.trafo.index[0]), 0.99, 1.01)
+    for profiles in (None, profile):
+        with pytest.raises(ValueError, match=r"\(DiscreteTapControl\) cannot be run"):
+            run_timeseries(net, profiles)
+    with pytest.warns(UserWarning, match="the net is used as it is"):
+        run_timeseries(net, ignore_unsupported=True)
+
+
 def test_a_time_series_says_what_is_wrong_with_the_profiles():
     net = nw.example_simple()
     load = net.load.index[0]
@@ -354,9 +493,13 @@ def test_a_time_series_says_what_is_wrong_with_the_profiles():
     for profiles, message in (
         ({}, "no profiles"),
         ({("line", "in_service"): ok}, "line.in_service is not supported"),
-        ({("load", "p_mw"): ok.set_axis([99], axis=1)}, "no load 99"),
+        ({("load", "p_mw"): ok.set_axis([99], axis=1)}, "column 99, which is not in the index of net.load"),
         ({("load", "p_mw"): ok, ("load", "q_mvar"): ok.iloc[:1]}, "no time step 1"),
+        ({("load", "p_mw"): ok.iloc[:1], ("load", "q_mvar"): ok}, "load.p_mw has no time step 1, but"),
         ({("load", "p_mw"): pd.DataFrame({load: [1.0, np.nan]})}, "load.p_mw is nan at time step 1"),
+        ({("load", "p_mw"): ok.rename(columns=str)}, "column 0 .as text"),
+        ({("load", "p_mw"): ok.astype(object).replace(2.0, "two")}, f"not numbers, for load {load}"),
+        ({("load", "p_mw"): ok.set_axis([3, 3])}, "the time step 3 twice"),
     ):
         with pytest.raises(ValueError, match=message):
             run_timeseries(net, profiles)
@@ -364,6 +507,12 @@ def test_a_time_series_says_what_is_wrong_with_the_profiles():
         run_timeseries(net)
     with pytest.raises(ValueError, match="res_bus.p_mw is not a result"):
         run_timeseries(net, {("load", "p_mw"): ok}, log_variables=[("res_bus", "p_mw")])
+    with pytest.raises(ValueError, match="there is i_hv_ka, i_lv_ka, loading_percent"):
+        run_timeseries(net, {("load", "p_mw"): ok}, log_variables=[("res_trafo", "p_mw")])
+    with pytest.raises(ValueError, match="time_steps is empty"):
+        run_timeseries(net, {("load", "p_mw"): ok}, [])
+    none = run_timeseries(net, {("load", "p_mw"): ok}, log_variables=[("res_trafo3w", "loading_percent")])
+    assert none["res_trafo3w.loading_percent"].shape == (2, 0)
     with pytest.warns(UserWarning, match="1 of 2 time steps have no solution"):
         result = run_timeseries(net, {("load", "p_mw"): pd.DataFrame({load: [1.0, 1e5]})})
     assert list(result.converged) == [True, False]

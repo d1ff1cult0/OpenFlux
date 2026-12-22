@@ -71,7 +71,26 @@ class NativeNetwork:
         flat_start: bool,
         enforce_q_limits: bool,
         overload_percent: float,
+        loading: str,
     ) -> tuple[str, list[int]]: ...
+    def screen_scenarios(
+        self,
+        count: int,
+        load_p_mw: bytes | None,
+        load_q_mvar: bytes | None,
+        generator_p_mw: bytes | None,
+        outages: str,
+        list: list[tuple[str | None, list[int], list[int]]] | None,
+        lost_generation: str,
+        method: str,
+        threads: int,
+        tolerance_pu: float,
+        max_iterations: int,
+        flat_start: bool,
+        enforce_q_limits: bool,
+        overload_percent: float,
+        loading: str,
+    ) -> tuple[list[str], dict[str, tuple[int, bytearray]], list[tuple[list[int], list[int]]]]: ...
     def solve_profile(
         self,
         profile: str,

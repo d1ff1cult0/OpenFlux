@@ -29,6 +29,7 @@
     { "id": "newton-raphson-python", "number": 9, "title": "Write a Newton-Raphson power flow in Python", "summary": "A complete Newton-Raphson AC power flow in less than 60 lines of Python and NumPy, step by step: admittance matrix, Jacobian and iteration, checked on the IEEE 14 and 118-bus networks." },
     { "id": "feeder-reconfiguration", "number": 10, "title": "Feeder reconfiguration: solve all 50,751 radial layouts of the 33-bus network", "summary": "Find the layout of the Baran and Wu 33-bus feeder with the lowest losses by solving every radial layout with an AC power flow in Python, in under a second." },
     { "id": "load-flow-fractal", "number": 11, "title": "Why the starting point matters: the load-flow fractal", "summary": "Newton-Raphson can end at the wrong voltage. An interactive map of a two-bus power flow shows which starting points lead where, with a fractal boundary and the NumPy code." },
-    { "id": "pandapower-time-series", "number": 12, "title": "A year of quarter-hours on a pandapower net", "summary": "Solve all 35,136 steps of a SimBench year with pandapower profiles in seconds, count the hours above the voltage limit, and see how much more solar and wind fits." }
+    { "id": "pandapower-time-series", "number": 12, "title": "A year of quarter-hours on a pandapower net", "summary": "Solve all 35,136 steps of a SimBench year with pandapower profiles in seconds, count the hours above the voltage limit, and see how much more solar and wind fits." },
+    { "id": "n-1-every-hour", "number": 13, "title": "N-1 for every hour of a year", "summary": "Run an AC N-1 analysis for all 8,784 hours of a year on a pandapower net in Python, count the hours that are not secure, and find the lines that cause them." }
   ]
 }
