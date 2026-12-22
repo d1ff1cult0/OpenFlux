@@ -72,6 +72,20 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22: small items (`env-empty-values`, `scheduled-audit`, `doc-drift-fixes`)
+
+- Environment variables that are set but blank count as unset everywhere:
+  `web/src/platform/env.ts` and `setting()` in `openflux-server`. An empty
+  `OPENFLUX_BACKFILL_MONTHS` used to switch the archive off; the other web
+  variables already fell back. The ingestion interval is at least one minute.
+- `.github/workflows/audit.yml` runs `cargo audit` and `npm audit` weekly and
+  opens or updates one issue when either fails. Both pass today (one allowed
+  `cargo audit` warning: `paste` is unmaintained, without a fixed version).
+- README: validation table and features brought up to date.
+- Verification: fmt, clippy, typecheck and lint clean; `cargo test
+  --workspace` 60 passed, 0 failed, 1 ignored; `npm test` 129 passed, 6
+  skipped; validation 100.0 % (99/99), no regressions.
+
 ### 2026-12-22: continuation power flow finished (`continuation-power-flow`)
 
 - Performance: the arc-length condition was a dense matrix row, so the sparse

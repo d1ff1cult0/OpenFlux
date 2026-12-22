@@ -17,7 +17,7 @@ benchmarks with a committed baseline, browser engine via WebAssembly, and the
 documentation set (architecture, specs, contribution and agent guides).
 
 Remaining: branch protection that requires the CI checks and code-owner
-review, and removing the last lint warnings (generated WebAssembly glue).
+review.
 
 ### Phase 2: Make it visible
 
@@ -50,8 +50,9 @@ definition of done in addition to the general one in [AGENTS.md](AGENTS.md).
   WebAssembly build, web lint/typecheck/tests/build, `cargo audit`,
   `npm audit`, and fails pull requests that touch protected validation files
   without the `reference-update` label.
+- Done: scheduled weekly audit runs (`.github/workflows/audit.yml`).
 - Remaining: branch protection on `main` requiring these checks and
-  code-owner review; scheduled (weekly) audit runs.
+  code-owner review.
 
 ### M2: Reactive-limit enforcement (PV→PQ switching)
 - Option `enforce_q_limits` in `AcOptions`, the request API and the CLI.

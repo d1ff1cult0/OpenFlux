@@ -13,8 +13,10 @@ see the consequences.
 **The engine**: a power-system library in Rust:
 
 - typed, format-independent network model (`openflux-core`), per-unit throughout;
-- AC power flow (Newton–Raphson, polar form) and DC power flow (`openflux-solver`),
-  with a prepare/solve split for fast repeated simulation;
+- AC power flow (Newton–Raphson, polar form) with optional generator reactive
+  limits, and DC power flow (`openflux-solver`), with a prepare/solve split for
+  fast repeated simulation;
+- continuation power flow: maximum loading, critical bus and PV curve;
 - MATPOWER case import and a native JSON format (`openflux-io`);
 - command-line interface `openflux`, HTTP server `openflux-server`, and a
   WebAssembly build that runs the same code in the browser;
@@ -31,7 +33,7 @@ in three pillars (Learn, Explore, Engineer) plus Trust:
 | Energy overview | Generation mix, prices and cross-border flows from openly licensed sources |
 | Market explorer | Day-ahead prices for bidding zones whose data may be redistributed |
 | Grid workbench | Load a case or import your own (MATPOWER `.m` or `openflux.network` JSON), edit it, solve it in the browser (engine compiled to WebAssembly, running in a Web Worker); networks built in a lesson open here with a link back |
-| Simulation lab | N-1 branch contingency screening and load-scaling sweeps; results export as `openflux.experiment/v0` JSON |
+| Simulation lab | N-1 branch contingency screening, load-scaling sweeps and maximum loading (PV curves); results export as `openflux.experiment/v0` JSON |
 | Forecasting lab | Transparent baseline forecasts (seasonal naive, profile mean, ridge regression) with rolling-origin backtests and empirical prediction intervals |
 | API | `/api/v1`: open energy data (day-ahead prices, generation, cross-border flows), the case library and the power-flow engine over HTTP; licence, attribution and changes in every response, restricted data never served; OpenAPI 3.1 at `/api/v1/openapi.json` |
 | Validation & benchmarks | The published validation report and benchmark baseline, failures included |
@@ -39,18 +41,22 @@ in three pillars (Learn, Explore, Engineer) plus Trust:
 
 ## Validation status
 
-Measured on 2026-12-09 with `openflux-validate` against references generated
+Measured on 2026-12-22 with `openflux-validate` against references generated
 by PYPOWER 5.1.21 (tolerance 1e-10 pu on both sides).
 
 | Formulation | Checks | Scored | Passed | Unscored (both solvers fail) |
 |---|---:|---:|---:|---:|
 | AC (Newton–Raphson) | 26 | 19 | 19 | 7 |
 | DC | 26 | 26 | 26 | 0 |
-| **Total** | 52 | 45 | 45 | 7 |
+| AC with reactive limits enforced | 26 | 16 | 16 | 10 |
+| Maximum loading, loads and generation grow | 26 | 19 | 19 | 7 |
+| Maximum loading, loads only grow | 26 | 19 | 19 | 7 |
+| **Total** | 130 | 99 | 99 | 31 |
 
-Validation score: **100 % (45/45 scored checks)**. A check is scored only when
-the reference solver converged; the seven AC cases on which neither PYPOWER nor
-OpenFlux converges are reported but not counted. Largest AC errors over the
+Validation score: **100 % (99/99 scored checks)**. A check is scored only when
+the reference solver converged; cases on which neither PYPOWER nor OpenFlux
+converges are reported but not counted. The maximum loading is checked against
+a different method, point-of-collapse Newton on PYPOWER's derivatives. Largest AC errors over the
 corpus are of order 1e-9 MW/MVAr and 1e-11 degrees. The full report is
 `validation/reports/latest.json` (generated, not committed); the copy shown on
 the website is [`web/public/reports/validation.json`](web/public/reports/validation.json).
@@ -70,6 +76,9 @@ cargo run --release -p openflux-cli -- solve validation/cases/pglib/pglib_opf_ca
 # DC power flow, machine-readable result (openflux.powerflow-result v0)
 cargo run --release -p openflux-cli -- solve validation/cases/pglib/pglib_opf_case118_ieee.m --method dc --format json
 
+# Maximum loading and PV curve (continuation power flow); --format json or csv for the curve
+cargo run --release -p openflux-cli -- cpf validation/cases/pglib/pglib_opf_case118_ieee.m
+
 # Check a case for structural and physical problems
 cargo run --release -p openflux-cli -- check validation/cases/openflux/of_5bus_edge.m
 
@@ -84,7 +93,7 @@ cargo run --release -p openflux-server
 ```
 
 `openflux solve` options: `--method ac|dc`, `--tol <pu>` (default 1e-8),
-`--max-iter <n>` (default 10), `--flat-start`, `--format summary|json`,
+`--max-iter <n>` (default 10), `--flat-start`, `--enforce-q-limits`, `--format summary|json`,
 `-o <file>`. Exit codes: 0 success, 1 usage or I/O error, 2 not converged or
 numerical failure, 3 invalid network.
 

@@ -232,7 +232,7 @@
       "title": "Scheduled weekly dependency audit",
       "area": "infra",
       "priority": 3,
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "ci-pipeline"
       ],
@@ -240,7 +240,7 @@
         "cargo audit and npm audit run weekly via a schedule trigger",
         "failures open or update an issue"
       ],
-      "notes": ""
+      "notes": "Done 2026-12-22: .github/workflows/audit.yml, Mondays 05:17 UTC and on demand."
     },
     {
       "id": "web-lint-clean",
@@ -593,21 +593,21 @@
       "title": "Fix stale references in code comments",
       "area": "docs",
       "priority": 3,
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "openflux-wasm lib.rs build example uses web/public/engine and --no-typescript",
         "next.config.ts comment names docker/web.Dockerfile",
         "validation/oracle/__pycache__ removed from git and ignored"
       ],
-      "notes": "Found while writing the docs on 2026-12-09."
+      "notes": "Done 2026-12-22: the wasm example was the last one left; next.config.ts and __pycache__ were already fixed."
     },
     {
       "id": "env-empty-values",
       "title": "Treat empty environment variables as unset",
       "area": "platform",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "OPENFLUX_INGEST_INTERVAL_MS, OPENFLUX_CACHE_DIR, OPENFLUX_ENGINE_URL, OPEN_METEO_BASE_URL fall back to their defaults when set to an empty string",
@@ -615,7 +615,7 @@
         "unit tests for the web side",
         "ingestion interval has a sane minimum"
       ],
-      "notes": "Code uses `process.env.X ?? default`, so an empty value (e.g. from a copied .env) overrides the default; an empty interval gives a 0 ms ingestion loop. .env.example comments these variables out as a workaround."
+      "notes": "Done 2026-12-22: web/src/platform/env.ts (envString, envNumber) and setting() in openflux-server; ingestion never faster than once a minute."
     },
     {
       "id": "ia-shell",
