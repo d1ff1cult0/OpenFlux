@@ -19,6 +19,12 @@ Content of the first release, 0.1.0.
   `POST /v0/continuation`, WebAssembly `solveContinuation`, and the "Maximum
   loading" experiment in the Simulation lab; documents
   `openflux.continuation-request` and `openflux.continuation-result` v0.
+- Python package `openflux` (`crates/openflux-python`, PyO3): load, solve,
+  maximum loading, check and convert, with results as JSON documents and NumPy
+  arrays. The corpus runs from Python with documents identical to the CLI's.
+  Wheels for Linux, macOS and Windows (Python 3.10 and later) are built and
+  tested in CI; not published on PyPI.
+- `openflux check --format json` writes an `openflux.check-report` v0.
 - Validation: reference set `validation/references/cpf/` (point-of-collapse
   Newton on PYPOWER, `generate_references.py --set cpf`) with `cpf` and
   `cpf-load` checks per case. Before: score 100.0 % (61/61 scored). After:

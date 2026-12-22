@@ -11,11 +11,12 @@ before writing web code) and is maintained by Next.js tooling: keep it as is.
 | Path | What it is |
 |---|---|
 | `crates/openflux-core` | Network model, units, typed ids, topology, validation, structural fingerprint |
-| `crates/openflux-solver` | Ybus, AC Newton–Raphson (`ac.rs`), DC (`dc.rs`), sparse LU (`sparse.rs`), dispatch (`solution.rs`) |
+| `crates/openflux-solver` | Ybus, AC Newton–Raphson (`ac.rs`), DC (`dc.rs`), continuation (`cpf.rs`), sparse LU (`sparse.rs`), dispatch (`solution.rs`) |
 | `crates/openflux-io` | MATPOWER reader, `openflux.network` JSON, result documents, request API (`api.rs`) |
-| `crates/openflux-cli` | `openflux solve|check|convert` |
+| `crates/openflux-cli` | `openflux solve|cpf|check|convert` |
 | `crates/openflux-server` | HTTP API (`OPENFLUX_BIND`, `OPENFLUX_ROOT`) |
 | `crates/openflux-wasm` | WebAssembly binding |
+| `crates/openflux-python` | Python package `openflux` (PyO3, maturin; tests run with pytest, not cargo) |
 | `crates/openflux-validate` | Validation harness |
 | `crates/openflux-bench` | Benchmarks, synthetic grids |
 | `validation/` | `corpus.json`, `cases/`, `oracle/`, `references/` (protected), `baseline.json` |
@@ -44,11 +45,14 @@ cargo run --release -p openflux-validate -- --baseline validation/baseline.json
 cargo run --release -p openflux-bench -- --quick
 cargo run --release -p openflux-cli -- solve validation/cases/pglib/pglib_opf_case14_ieee.m --format summary
 cargo build --release -p openflux-cli          # needed by npm run build:cases
+(cd crates/openflux-python && maturin develop --release && pytest)   # in a virtual environment
 cd web && npm ci && npm run build:wasm && npm run build:cases
 cd web && npm run typecheck && npm run lint && npm test && npm run build
 cd web && npm run sync:reports                  # after openflux-validate / openflux-bench
 ```
 
+`.github/workflows/python.yml` builds and tests the Python wheels for Linux,
+macOS and Windows; `audit.yml` audits the dependencies weekly.
 CI (`.github/workflows/ci.yml`) runs the Rust checks, validation, a quick
 benchmark smoke run, the WebAssembly build, the web checks, `cargo audit`,
 `npm audit`, and a guard that fails a pull request touching
@@ -117,6 +121,8 @@ changes and vice versa, but run validation for any engine change):
 3. `cargo test --workspace`
 4. `cargo run --release -p openflux-validate -- --baseline validation/baseline.json`
    (exit 0: no failures, no regressions)
+   After a change to the Python package, a result document or the CLI, also
+   run its pytest suite (`crates/openflux-python/README.md`).
 5. `cd web && npm run typecheck` (`tsc --noEmit`)
 6. `cd web && npm run lint`
 7. `cd web && npm test` (vitest)

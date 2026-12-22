@@ -1,0 +1,30 @@
+[package]
+name = "openflux-python"
+description = "Python binding of the OpenFlux power-flow engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "_openflux"
+crate-type = ["cdylib"]
+# An extension module has no libpython to link a test binary against; the
+# tests are in tests/ and run with pytest.
+test = false
+doctest = false
+
+[dependencies]
+openflux-core.workspace = true
+openflux-io.workspace = true
+openflux-solver.workspace = true
+# One wheel per platform for Python 3.10 and later (stable ABI).
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
+
+[build-dependencies]
+pyo3-build-config = "0.30"
+
+[lints]
+workspace = true

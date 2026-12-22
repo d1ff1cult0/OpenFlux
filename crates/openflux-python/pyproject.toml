@@ -1,0 +1,36 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+# "openflux" on PyPI is an unrelated project. The import name is openflux.
+name = "openflux-engine"
+description = "OpenFlux power-flow engine: AC, DC and continuation power flow"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [{ name = "OpenFlux contributors" }]
+keywords = ["power flow", "power systems", "electricity grid", "MATPOWER", "continuation power flow"]
+classifiers = [
+  # Keeps PyPI from accepting an upload until the maintainer decides to publish.
+  "Private :: Do Not Upload",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Rust",
+  "Topic :: Scientific/Engineering",
+]
+dependencies = ["numpy>=1.24"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.urls]
+Repository = "https://github.com/d1ff1cult0/OpenFlux"
+
+[tool.maturin]
+python-source = "python"
+module-name = "openflux._openflux"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

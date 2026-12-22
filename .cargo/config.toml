@@ -1,0 +1,5 @@
+[env]
+# crates/openflux-python is an extension module: it is loaded by a Python
+# interpreter and must not link to libpython, also when the whole workspace is
+# built with plain cargo (maturin sets this by itself).
+PYO3_BUILD_EXTENSION_MODULE = "1"

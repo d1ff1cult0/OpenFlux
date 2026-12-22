@@ -1,0 +1,120 @@
+"""Behaviour of the Python package on small networks."""
+
+import json
+import math
+import pickle
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+import openflux
+import pytest
+
+DOCUMENT = {
+    "format": "openflux.network",
+    "version": 0,
+    "name": "two buses",
+    "base_mva": 100,
+    "buses": [
+        {"id": 10, "kind": "slack", "base_kv": 110},
+        {"id": 20, "kind": "pq", "base_kv": 110},
+    ],
+    "branches": [{"from": 10, "to": 20, "r_pu": 0.0, "x_pu": 0.1}],
+    "generators": [{"bus": 10, "p_mw": 0}],
+    "loads": [{"bus": 20, "p_mw": 50, "q_mvar": 20}],
+    "shunts": [],
+}
+
+
+@pytest.fixture
+def net():
+    return openflux.Network.from_dict(DOCUMENT)
+
+
+def with_load(p_mw):
+    return openflux.Network.from_dict({**DOCUMENT, "loads": [{"bus": 20, "p_mw": p_mw}]})
+
+
+def test_network_round_trips(net, tmp_path):
+    assert net.name == "two buses" and net.base_mva == 100.0
+    assert "2 buses, 1 branches" in repr(net)
+    again = openflux.Network.from_dict(net.to_dict())
+    assert again.to_json() == net.to_json() == pickle.loads(pickle.dumps(net)).to_json()
+    path = tmp_path / "net.json"
+    path.write_text(net.to_json())
+    target = tmp_path / "out.json"
+    assert openflux.convert(path, target) == json.loads(target.read_text()) == net.to_dict()
+
+
+def test_ac_solution_as_arrays(net):
+    r = openflux.solve(net, tolerance_pu=1e-12)
+    assert r.converged and r.iterations > 0
+    # Closed form: V^4 + V^2 (2 Q x - 1) + x^2 (P^2 + Q^2) = 0.
+    x, p, q = 0.1, 0.5, 0.2
+    b = 2 * q * x - 1
+    v = math.sqrt((-b + math.sqrt(b * b - 4 * x * x * (p * p + q * q))) / 2)
+    assert r.buses["vm_pu"].dtype == np.float64
+    np.testing.assert_allclose(r.buses["vm_pu"], [1.0, v], atol=1e-12)
+    assert r.buses["id"].tolist() == [10, 20] and r.buses["kind"].tolist() == ["slack", "pq"]
+    assert np.isnan(r.branches["loading_percent"]).all()
+    assert r.reproducibility["options"]["tolerance_pu"] == 1e-12
+
+
+def test_dc_solution(net):
+    r = openflux.solve(net, "dc")
+    np.testing.assert_allclose(r.branches["p_from_mw"], [50.0], atol=1e-9)
+
+
+def test_numpy_values_are_accepted_in_documents():
+    assert openflux.solve(with_load(np.float64(50))).converged
+
+
+def test_maximum_loading(net):
+    r = openflux.maximum_loading(net)
+    p_max = 100 * (math.sqrt(0.4**2 + 1) - 0.4) / 0.2
+    assert r.summary["max_load_mw"] == pytest.approx(p_max, abs=1e-6)
+    assert r.critical_bus == 20
+    assert r.curve_vm_pu.shape == (len(r.curve_lambda), 2)
+    assert r.curve_lambda[-1] == r.lambda_max and np.all(np.diff(r.curve_lambda) >= 0)
+    np.testing.assert_allclose(r.curve_load_mw, 50 * (1 + r.curve_lambda))
+    np.testing.assert_array_equal(r.nose.buses["vm_pu"], r.buses["vm_nose_pu"])
+
+
+def test_a_failed_solve_has_a_status_and_no_values():
+    for r in (openflux.solve(with_load(5000)), openflux.maximum_loading(with_load(5000))):
+        assert not r.converged and r.status in ("not_converged", "diverged")
+        with pytest.raises(openflux.NotConvergedError, match=r.status):
+            _ = r.buses
+    assert openflux.maximum_loading(with_load(0)).status == "continuation_failed"
+
+
+def test_check_reports_errors():
+    assert openflux.check(openflux.Network.from_dict(DOCUMENT))["ok"]
+    pq = [{**b, "kind": "pq"} for b in DOCUMENT["buses"]]
+    report = openflux.check(openflux.Network.from_dict({**DOCUMENT, "buses": pq}))
+    assert not report["ok"]
+    assert "island_without_slack" in {i["code"] for i in report["issues"]}
+
+
+def test_bad_input_raises(net, tmp_path):
+    with pytest.raises(FileNotFoundError, match="nowhere"):
+        openflux.load(tmp_path / "nowhere.m")
+    with pytest.raises(ValueError):
+        openflux.Network.from_json("{")
+    with pytest.raises(ValueError):
+        openflux.Network.from_dict({**DOCUMENT, "colour": "red"})
+    with pytest.raises(ValueError):
+        openflux.Network.from_matpower("mpc = [")
+    with pytest.raises(ValueError, match="unknown method"):
+        openflux.solve(net, "newton")
+    with pytest.raises(ValueError, match="tolerance_pu"):
+        openflux.solve(net, tolerance_pu=float("nan"))
+    with pytest.raises(ValueError, match="unknown direction"):
+        openflux.maximum_loading(net, "up")
+    with pytest.raises(TypeError):
+        openflux.solve(DOCUMENT)
+
+
+def test_solves_run_in_threads(net):
+    expected = openflux.solve(net).document
+    with ThreadPoolExecutor(4) as pool:
+        assert all(r.document == expected for r in pool.map(openflux.solve, [net] * 64))

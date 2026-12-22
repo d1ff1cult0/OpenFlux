@@ -18,8 +18,9 @@ see the consequences.
   fast repeated simulation;
 - continuation power flow: maximum loading, critical bus and PV curve;
 - MATPOWER case import and a native JSON format (`openflux-io`);
-- command-line interface `openflux`, HTTP server `openflux-server`, and a
-  WebAssembly build that runs the same code in the browser;
+- command-line interface `openflux`, HTTP server `openflux-server`, a Python
+  package ([`crates/openflux-python`](crates/openflux-python/)) with results as
+  NumPy arrays, and a WebAssembly build that runs the same code in the browser;
 - validated against PYPOWER 5.1.21 (a Python port of MATPOWER) on a 26-case
   corpus, with pandapower 3.5.6 as an informational cross-check.
 
@@ -168,6 +169,7 @@ cache is kept in a named volume.
 | `crates/openflux-cli` | `openflux` binary |
 | `crates/openflux-server` | `openflux-server` HTTP API |
 | `crates/openflux-wasm` | WebAssembly binding of the JSON API |
+| `crates/openflux-python` | Python package (import name `openflux`; not on PyPI, where that name is an unrelated project) |
 | `crates/openflux-validate` | Validation harness, `openflux-validate` binary |
 | `crates/openflux-bench` | Phase benchmarks, `openflux-bench` binary |
 | `validation/` | Corpus manifest, cases, oracle script, protected reference solutions, baseline |

@@ -1,0 +1,60 @@
+name: Python package
+
+on:
+  push:
+    branches: [main]
+    paths: ["crates/**", "Cargo.*", ".cargo/**", "validation/**", ".github/workflows/python.yml"]
+  pull_request:
+    paths: ["crates/**", "Cargo.*", ".cargo/**", "validation/**", ".github/workflows/python.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wheel:
+    name: Wheel (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x86_64, runner: ubuntu-latest, target: x86_64, artifact: linux-x86_64 }
+          - { name: Linux aarch64, runner: ubuntu-24.04-arm, target: aarch64, artifact: linux-aarch64 }
+          - { name: macOS universal2, runner: macos-latest, target: universal2-apple-darwin, artifact: macos-universal2 }
+          - { name: Windows x64, runner: windows-latest, target: x64, artifact: windows-x64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          manylinux: auto
+          args: --release --locked --out dist --manifest-path crates/openflux-python/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.artifact }}
+          path: dist/*.whl
+          if-no-files-found: error
+      # The wheel is for the stable ABI: test the oldest and the newest Python.
+      # The corpus tests compare its documents with those of the command.
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked -p openflux-cli
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Test on Python 3.10
+        shell: bash
+        run: &test |
+          python -m pip install --only-binary :all: numpy pytest pytest-xdist
+          python -m pip install --no-index --find-links dist openflux-engine
+          python -m pytest -q -n auto crates/openflux-python/tests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Test on Python 3.14
+        shell: bash
+        run: *test
