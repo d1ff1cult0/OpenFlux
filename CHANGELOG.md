@@ -32,6 +32,13 @@ Content of the first release, 0.1.0.
   and `openflux.screening-result` v0. Every outage is a full AC or DC power flow
   compared with the base case, on all processors. Parts that an outage leaves
   without supply are reported with their load, and the rest is solved.
+- Simulation lab: N-2 outages, networks imported from your own files, links that
+  open and run an experiment, outages that open in the Grid workbench
+  (`/engineer/grid?case=...&out=...`), and lost load instead of "invalid network"
+  where an outage cuts buses off. Screening runs in bulk on several Web Workers:
+  2,896 outages of the 2,383-bus network in 4 seconds on a 6-core desktop,
+  17,205 double outages of the IEEE 118-bus network in 1.4. The exported N-1 record
+  now holds the engine's `openflux.screening-result` rows.
 - Batches: `openflux_solver::batch` and, in Python, `solve_outages` (N-1, N-2)
   and `solve_scenarios` (load and generation profiles) solve many variants of a
   network on all processors, with results as NumPy arrays.

@@ -1,53 +1,70 @@
 "use client";
 
-import type { ContinuationRequest, ContinuationResult, NetworkDoc, PowerFlowRequest, PowerFlowResult } from "./types";
+import { plan } from "./screening";
+import type { ContinuationRequest, ContinuationResult, NetworkDoc, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult } from "./types";
 
 /**
  * Browser client for the OpenFlux engine. Runs the Rust engine compiled to
  * WebAssembly in a Web Worker; falls back to the engine server (through the
  * /api/engine proxy) when WebAssembly is unavailable.
  */
-type Pending = { resolve: (v: { result: unknown; ms: number }) => void; reject: (e: Error) => void };
+type Answer<T> = { result: T; ms: number };
+type Pending = { resolve: (v: Answer<unknown>) => void; reject: (e: Error) => void };
 
-let worker: Worker | null = null;
-let workerFailed = false;
-let seq = 0;
-const pending = new Map<number, Pending>();
+/** One Web Worker with its own engine; answers are matched to calls by id. */
+class EngineWorker {
+  private worker = new Worker("/engine/worker.js", { type: "module" });
+  private seq = 0;
+  private pending = new Map<number, Pending>();
 
-function getWorker(): Worker | null {
-  if (workerFailed || typeof Worker === "undefined" || typeof WebAssembly === "undefined") return null;
-  if (!worker) {
-    try {
-      worker = new Worker("/engine/worker.js", { type: "module" });
-      worker.onmessage = (e: MessageEvent) => {
-        const p = pending.get(e.data.id);
-        if (!p) return;
-        pending.delete(e.data.id);
-        if (e.data.ok) p.resolve({ result: e.data.result, ms: e.data.ms });
-        else p.reject(new Error(e.data.error));
-      };
-      worker.onerror = () => {
-        workerFailed = true;
-        for (const p of pending.values()) p.reject(new Error("engine worker failed to load"));
-        pending.clear();
-        worker = null;
-      };
-    } catch {
-      workerFailed = true;
-      return null;
-    }
+  constructor(onFailure?: () => void) {
+    this.worker.onmessage = (e: MessageEvent) => {
+      const p = this.pending.get(e.data.id);
+      if (!p) return;
+      this.pending.delete(e.data.id);
+      if (e.data.ok) p.resolve({ result: e.data.result, ms: e.data.ms });
+      else p.reject(new Error(e.data.error));
+    };
+    this.worker.onerror = () => {
+      onFailure?.();
+      this.stop("engine worker failed to load");
+    };
   }
-  return worker;
+
+  call<T>(msg: Record<string, unknown>): Promise<Answer<T>> {
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve: resolve as Pending["resolve"], reject });
+      this.worker.postMessage({ id, ...msg });
+    });
+  }
+
+  stop(reason = "stopped") {
+    this.worker.terminate();
+    for (const p of this.pending.values()) p.reject(new Error(reason));
+    this.pending.clear();
+  }
 }
 
-function call<T>(msg: Record<string, unknown>): Promise<{ result: T; ms: number }> {
+let main: EngineWorker | null = null;
+let workerFailed = false;
+
+function getWorker(): EngineWorker | null {
+  if (workerFailed || typeof Worker === "undefined" || typeof WebAssembly === "undefined") return null;
+  try {
+    main ??= new EngineWorker(() => {
+      workerFailed = true;
+      main = null;
+    });
+  } catch {
+    workerFailed = true;
+  }
+  return main;
+}
+
+function call<T>(msg: Record<string, unknown>): Promise<Answer<T>> {
   const w = getWorker();
-  if (!w) return Promise.reject(new Error("WebAssembly engine unavailable"));
-  const id = ++seq;
-  return new Promise((resolve, reject) => {
-    pending.set(id, { resolve: resolve as Pending["resolve"], reject });
-    w.postMessage({ id, ...msg });
-  });
+  return w ? w.call<T>(msg) : Promise.reject(new Error("WebAssembly engine unavailable"));
 }
 
 export type EngineLocation = "browser" | "server";
@@ -65,8 +82,39 @@ export async function solve(request: PowerFlowRequest): Promise<{ result: PowerF
   }
 }
 
-export async function solveMany(requests: PowerFlowRequest[]): Promise<{ result: PowerFlowResult[]; ms: number }> {
-  return call<PowerFlowResult[]>({ op: "solveMany", requests });
+/**
+ * Screens outages on several workers and reports each finished part. The parts
+ * arrive in any order; every one is a complete screening-result document for
+ * its outages, so all of them carry the same base case. Resolves when all are
+ * done or `signal` is aborted.
+ */
+export async function screenOutages(
+  request: ScreeningRequest & { outages: number[][] },
+  onPart: (part: ScreeningResult) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const { outages, ...base } = request;
+  const first = getWorker();
+  if (!first) throw new Error("WebAssembly engine unavailable");
+  const { workers, chunk } = plan(request.network.buses.length, outages.length, navigator.hardwareConcurrency || 2);
+  const extra = Array.from({ length: workers - 1 }, () => new EngineWorker());
+  let next = 0;
+  let failed = false;
+  const run = async (w: EngineWorker) => {
+    while (next < outages.length && !failed && !signal?.aborted) {
+      const part = outages.slice(next, (next += chunk));
+      const { result } = await w.call<ScreeningResult>({ op: "screen", request: { ...base, outages: part } });
+      if (failed || signal?.aborted) return;
+      if (result.status !== "converged") throw new Error(`the base case has no solution (${result.status.replaceAll("_", " ")}): ${result.error?.message ?? "no details"}`);
+      onPart(result);
+    }
+  };
+  try {
+    await Promise.all([first, ...extra].map(run));
+  } finally {
+    failed = true;
+    for (const w of extra) w.stop();
+  }
 }
 
 /** Maximum loading and PV curve; browser only, like the other batch studies. */
@@ -74,10 +122,19 @@ export async function solveContinuation(request: ContinuationRequest): Promise<{
   return call<ContinuationResult>({ op: "continuation", request });
 }
 
-export async function importMatpower(text: string, name: string): Promise<NetworkDoc> {
+async function importMatpower(text: string, name: string): Promise<NetworkDoc> {
   const { result } = await call<{ ok: boolean; network?: NetworkDoc; error?: string }>({ op: "importMatpower", text, name });
   if (!result.ok || !result.network) throw new Error(result.error ?? "import failed");
   return result.network;
+}
+
+/** Reads a network the user picked: a MATPOWER `.m` file or an `openflux.network` document. */
+export async function readNetworkFile(file: File): Promise<NetworkDoc> {
+  const text = await file.text();
+  if (file.name.endsWith(".m")) return importMatpower(text, file.name.replace(/\.m$/, ""));
+  const doc = JSON.parse(text) as NetworkDoc;
+  if (doc.format !== "openflux.network") throw new Error("expected an openflux.network JSON document or a MATPOWER .m file");
+  return doc;
 }
 
 export async function engineVersion(): Promise<string> {

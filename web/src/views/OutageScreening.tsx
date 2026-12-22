@@ -1,0 +1,144 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Chart } from "@/components/Chart";
+import { DataTable, fmt } from "@/components/DataTable";
+import { Figure, Placeholder } from "@/components/Figure";
+import { bySeverity, outcome, summarize, type OutageDepth, type Outcome } from "@/engine/screening";
+import type { NetworkDoc, NetworkLimits, OutageRow } from "@/engine/types";
+
+/** Outages drawn in the chart, and rows listed in the table. */
+const DRAWN = 25;
+const LISTED = 500;
+
+const COLOR: Record<Outcome, string> = { secure: "var(--ok)", "load lost": "var(--warn)", "new violations": "var(--bad)", "no solution": "var(--bad)" };
+const pu = (v: number | string | null) => (v === null ? "–" : (v as number).toFixed(3));
+const words = (status: string) => status.replaceAll("_", " ");
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Result of the N-1 and N-2 experiments: totals, the worst outages, and all of them. */
+export function OutageScreening({ net, depth, base, rows, caseId }: { net: NetworkDoc | null; depth: OutageDepth; base: NetworkLimits | null; rows: OutageRow[] | null; caseId: string | null }) {
+  const [chosen, setChosen] = useState<string | null>(null);
+  const ranked = useMemo(() => (rows ? [...rows].sort(bySeverity) : []), [rows]);
+  const rank = useMemo(() => new Map(ranked.map((r, i) => [r, i + 1])), [ranked]);
+  const totals = useMemo(() => (rows ? summarize(rows) : null), [rows]);
+  const key = (r: OutageRow) => r.branches.join("+");
+  const selected = ranked.find((r) => key(r) === chosen) ?? null;
+
+  const ends = useMemo(() => {
+    const names = net?.branches.map((b) => `${b.from}–${b.to}`) ?? [];
+    return (k: number | null) => (k === null ? null : (names[k - 1] ?? `#${k}`));
+  }, [net]);
+  const name = (r: OutageRow) => r.branches.map(ends).join(" + ");
+
+  const option = useMemo(() => {
+    const top = ranked.filter((r) => r.status === "converged" && !r.secure).slice(0, DRAWN);
+    if (!top.length) return null;
+    return {
+      grid: { left: 8, right: 20, top: 10, bottom: 30, containLabel: true },
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (v: number) => `${fmt(v, 1)} %` },
+      xAxis: { type: "value", name: "highest branch loading (%)", nameLocation: "middle", nameGap: 22 },
+      yAxis: { type: "category", data: top.map((r) => r.branches.map(ends).join(" + ")), inverse: true, axisLabel: { fontFamily: "IBM Plex Mono", fontSize: 10 } },
+      series: [
+        {
+          type: "bar",
+          barWidth: "65%",
+          data: top.map((r) => {
+            const label = r.lost_load_mw !== 0 ? `${fmt(r.lost_load_mw, 0)} MW lost` : null;
+            const over = r.max_loading_percent ?? 0;
+            return {
+              value: over,
+              itemStyle: { color: over > 100 ? "#b3261e" : over > 90 ? "#d9772b" : "#a9a9a1" },
+              label: label ? { show: true, position: "insideLeft", formatter: label, color: "#fff", fontSize: 10 } : undefined,
+            };
+          }),
+          markLine: { symbol: "none", silent: true, label: { show: false }, lineStyle: { color: "#b3261e", type: "dashed" }, data: [{ xAxis: 100 }] },
+        },
+      ],
+    };
+  }, [ranked, ends]);
+
+  return (
+    <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }}>
+      <Figure
+        title={depth === 1 ? "N-1 branch contingency screening" : "N-2 branch contingency screening"}
+        sub={depth === 1 ? "each in-service branch taken out of service in turn" : "each pair of in-service branches taken out of service together"}
+        foot={
+          <span>
+            Every outage is a full power flow. It is secure when it converges, loses no load and adds no violation to the base case: no branch above rating A that was within it before (or is now more than 5 percentage points worse), and no new
+            voltage-limit violation. Where an outage cuts buses off from every generator, their load counts as lost and the rest of the network is solved. No remedial actions are modelled; generator reactive limits are not enforced.
+          </span>
+        }
+      >
+        {totals ? (
+          <div className="readings">
+            <div className="reading"><span className="k">Outages</span><span className="v">{fmt(totals.outages, 0)}</span></div>
+            <div className="reading"><span className="k">Secure</span><span className="v" style={{ color: "var(--ok)" }}>{fmt(totals.secure, 0)}</span></div>
+            <div className="reading"><span className="k">New violations</span><span className="v" style={{ color: "var(--bad)" }}>{fmt(totals.with_new_violations, 0)}</span></div>
+            <div className="reading"><span className="k">Load lost</span><span className="v">{fmt(totals.with_lost_load, 0)}</span></div>
+            <div className="reading"><span className="k">No solution</span><span className="v">{fmt(totals.without_solution, 0)}</span></div>
+            {base && <div className="reading"><span className="k">Base-case overloads</span><span className="v">{base.overloads}</span></div>}
+          </div>
+        ) : (
+          <Placeholder>Choose a network and run the experiment. The IEEE 118-bus case takes a fraction of a second.</Placeholder>
+        )}
+        {option && <p style={{ margin: "8px 0 0", fontSize: "var(--fs-sm)", color: "var(--text-2)" }}>Most severe outages with a solution, and the highest branch loading in each</p>}
+        {option && <Chart option={option} height={460} ariaLabel="Most severe outages with a solution, by their highest branch loading" table={false} />}
+      </Figure>
+      <Figure title="Outages" sub="most severe first; select one for details">
+        {rows ? (
+          <>
+            <div role="status" style={{ minHeight: 40, fontSize: "var(--fs-sm)" }}>
+              {selected && (
+                <>
+                  <strong>{name(selected)}</strong>: {describe(selected, ends)}{" "}
+                  {caseId && <Link href={`/engineer/grid?case=${caseId}&out=${selected.branches.join(",")}`}>Open in the workbench</Link>}
+                </>
+              )}
+            </div>
+            <DataTable<OutageRow>
+              rows={rows}
+              rowKey={key}
+              initialSort={{ key: "rank", dir: "asc" }}
+              filterPlaceholder="Filter"
+              maxHeight={560}
+              maxRows={LISTED}
+              onRowClick={(r) => setChosen(key(r))}
+              rowLabel={(r) => `Outage ${name(r)}`}
+              selectedKey={chosen}
+              columns={[
+                { key: "br", label: "Outage", value: name, title: "branches taken out of service" },
+                { key: "out", label: "Outcome", value: outcome, format: (v) => <span className="status" style={{ color: COLOR[v as Outcome] }}>{v}</span> },
+                { key: "ml", label: "Max load %", align: "r", value: (r) => r.max_loading_percent, format: (v) => fmt(v as number | null, 0), className: (r) => ((r.max_loading_percent ?? 0) > 100 ? "bad" : undefined) },
+                { key: "wb", label: "on branch", value: (r) => ends(r.max_loading_branch) },
+                { key: "nov", label: "New overloads", align: "r", value: (r) => (r.status === "converged" ? r.new_overloads : null), className: (r) => (r.new_overloads ? "bad" : undefined) },
+                { key: "vm", label: "V min", align: "r", value: (r) => r.vm_min_pu, format: pu },
+                { key: "vv", label: "New V viol.", align: "r", value: (r) => (r.status === "converged" ? r.new_voltage_violations : null), className: (r) => (r.new_voltage_violations ? "bad" : undefined) },
+                { key: "ll", label: "Load lost MW", align: "r", value: (r) => r.lost_load_mw, format: (v) => (v === 0 ? "–" : fmt(v as number, 1)) },
+                { key: "rank", label: "Rank", align: "r", value: (r) => rank.get(r) ?? null },
+              ]}
+            />
+          </>
+        ) : (
+          <Placeholder>No results yet</Placeholder>
+        )}
+      </Figure>
+    </div>
+  );
+}
+
+function describe(r: OutageRow, ends: (k: number | null) => string | null): string {
+  if (r.status !== "converged") return `the power flow has no solution (${words(r.status)}), often a sign of voltage collapse.`;
+  const parts: string[] = [];
+  if (r.lost_buses.length) {
+    const listed = r.lost_buses.slice(0, 5).join(", ") + (r.lost_buses.length > 5 ? ", …" : "");
+    parts.push(`cuts off ${plural(r.lost_buses.length, "bus", "buses")} (${listed}) with ${fmt(r.lost_load_mw, 1)} MW of load`);
+  }
+  if (r.islands > 1) parts.push(`leaves ${r.islands} separate parts, each supplied by its own generation`);
+  if (r.new_overloads) parts.push(`adds ${plural(r.new_overloads, "overload")}`);
+  if (r.new_voltage_violations) parts.push(`adds ${plural(r.new_voltage_violations, "voltage violation")}`);
+  if (r.max_loading_branch) parts.push(`highest loading ${fmt(r.max_loading_percent, 0)} % on ${ends(r.max_loading_branch)}`);
+  if (r.vm_min_pu !== null) parts.push(`lowest voltage ${pu(r.vm_min_pu)} pu at bus ${r.vm_min_bus}`);
+  return `${parts.join("; ")}.`;
+}

@@ -209,9 +209,6 @@ Only `converged` documents carry values:
 `openflux cpf --format csv` writes `curve[]` as a table with the columns
 `lambda`, `load_mw` and one `vm_<bus number>` per bus.
 
-The web worker adds `wall_ms` (browser wall time) to each result of a
-`solveMany` batch; it is not produced by the engine.
-
 ## `openflux.screening-request` v0
 
 Defined in `crates/openflux-io/src/screening.rs`. Accepted by the WebAssembly
@@ -290,13 +287,13 @@ Simulation lab (batch study):
 | Field | Meaning |
 |---|---|
 | `format` | `"openflux.experiment/v0"` |
-| `experiment` | `"n-1-branch-contingency-screening"`, `"load-scaling-sweep"` or `"maximum-loading"` |
+| `experiment` | `"n-1-branch-contingency-screening"`, `"n-2-branch-contingency-screening"`, `"load-scaling-sweep"` or `"maximum-loading"` |
 | `created_at` | ISO time the run started |
 | `engine` | `{name: "openflux", version, runtime: "wasm32 (browser)"}` |
-| `case` | `{id, name, source, license}` |
+| `case` | `{id, name, source, license}`; for an imported network only `id` (`upload:<file name>`) |
 | `network_hash` | From the base-case result's reproducibility record |
-| `parameters` | `method`, `solver_options` (effective), plus `outages` (N-1) or `step` and `scaling` (sweep) or `direction` (maximum loading) |
-| `results` | Rows for N-1: `branch`, `from`, `to`, `status`, `iterations`, `maxLoading`, `worstBranch`, `overloads`, `vmMin`, `vViolations`, `severity`; rows for the sweep: `scale`, `status`, `loadMw`, `vmMin`, `vmMinBus`, `losses`, `overloads`, `iterations`; for maximum loading an object with `summary`, `buses` and `curve` of the `openflux.continuation-result` |
+| `parameters` | `method`, `solver_options` (effective), plus `outages` (N-1, N-2) or `step` and `scaling` (sweep) or `direction` (maximum loading) |
+| `results` | For N-1 and N-2 an object with `base`, `summary` and `outages` of the `openflux.screening-result`, most severe outage first; rows for the sweep: `scale`, `status`, `loadMw`, `vmMin`, `vmMinBus`, `losses`, `overloads`, `iterations`; for maximum loading an object with `summary`, `buses` and `curve` of the `openflux.continuation-result` |
 | `runtime_ms` | Wall time of the run |
 | `reproduce` | Free-text instructions |
 

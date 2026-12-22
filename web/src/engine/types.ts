@@ -121,6 +121,53 @@ export interface PowerFlowResult {
   wall_ms?: number;
 }
 
+export interface ScreeningRequest {
+  network: NetworkDoc;
+  method?: "ac" | "dc";
+  /** 1-based branch positions taken out together; default: every in-service branch in turn. */
+  outages?: number[][];
+  options?: PowerFlowRequest["options"];
+}
+
+/** Loadings and voltages against the limits; null without a solution, voltages also for DC. */
+export interface NetworkLimits {
+  max_loading_percent: number | null;
+  max_loading_branch: number | null;
+  overloads: number;
+  vm_min_pu: number | null;
+  vm_min_bus: number | null;
+  vm_max_pu: number | null;
+  vm_max_bus: number | null;
+  voltage_violations: number | null;
+}
+
+export interface OutageRow extends NetworkLimits {
+  branches: number[];
+  status: PowerFlowResult["status"];
+  iterations: number | null;
+  new_overloads: number;
+  new_voltage_violations: number;
+  islands: number;
+  lost_buses: number[];
+  lost_load_mw: number;
+  secure: boolean;
+}
+
+/** openflux.screening-result v0: N-1 or N-2 outages against the base case (see spec/formats.md). */
+export interface ScreeningResult {
+  format: "openflux.screening-result";
+  version: 0;
+  case?: string;
+  method?: string;
+  status: PowerFlowResult["status"];
+  base?: NetworkLimits;
+  summary?: { outages: number; secure: number; with_new_violations: number; with_lost_load: number; without_solution: number };
+  outages?: OutageRow[];
+  validation?: PowerFlowResult["validation"];
+  error?: { message: string; [k: string]: unknown };
+  reproducibility?: Reproducibility;
+}
+
 export type LoadingDirection = "load_and_generation" | "load_only";
 
 export interface ContinuationRequest {

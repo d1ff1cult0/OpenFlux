@@ -81,10 +81,10 @@ complex voltage per bus. PQ buses take the warm-start voltage; PV buses take
 the warm-start angle and their set-point magnitude; slack and isolated buses
 keep their specified values.
 
-The web Simulation lab currently sends independent requests (each one
-prepares and solves from case data); the incremental path is used by native
-callers and the benchmarks. Using it in the browser is part of backlog item
-`websocket-live` and future worker work.
+In the browser, the outage experiments of the Simulation lab use
+`screen_outages` in several Web Workers, each with one thread. The load-scaling
+sweep and the Grid workbench send independent requests (each one prepares and
+solves from case data).
 
 ## Measured benefit
 

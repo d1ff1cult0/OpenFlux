@@ -30,6 +30,7 @@ export function DataTable<T>({
   rowLabel,
   selectedKey,
   maxHeight,
+  maxRows = Infinity,
   caption,
 }: {
   rows: T[];
@@ -41,6 +42,8 @@ export function DataTable<T>({
   rowLabel?: (r: T) => string;
   selectedKey?: string | null;
   maxHeight?: number;
+  /** Draw at most this many rows after sorting and filtering; the count says so. */
+  maxRows?: number;
   caption?: string;
 }) {
   const [sort, setSort] = useState(initialSort ?? null);
@@ -79,7 +82,7 @@ export function DataTable<T>({
             style={{ width: 220 }}
           />
           <span style={{ color: "var(--text-3)", fontSize: "var(--fs-xs)" }}>
-            {shown.length} of {rows.length} rows
+            {shown.length} of {rows.length} rows{shown.length > maxRows ? `, first ${maxRows} listed` : ""}
           </span>
         </div>
       )}
@@ -108,7 +111,7 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => {
+            {shown.slice(0, maxRows).map((r) => {
               const k = rowKey(r);
               const selected = selectedKey === k;
               return (

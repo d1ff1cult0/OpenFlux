@@ -7,7 +7,8 @@ export const metadata: Metadata = { title: "Grid workbench" };
 const CASE_ID = /^[a-z0-9_]+$/i;
 
 /**
- * Query parameters: `case` preselects a library case, `from=lesson` takes the
+ * Query parameters: `case` preselects a library case, `out=3,17` takes these
+ * branches (1-based positions) out of service, `from=lesson` takes the
  * network a lesson left in sessionStorage, and `lesson=<course>/<chapter>`
  * shows a link back to that lesson (resolved here, so only real lessons are linked).
  */
@@ -15,6 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const q = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const initialCase = one(q.case);
+  const out = one(q.out) ?? "";
   let lesson: { href: string; title: string } | undefined;
   const [courseId, chapterId] = (one(q.lesson) ?? "").split("/");
   if (courseId && chapterId) {
@@ -24,8 +26,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   }
   return (
     <GridWorkbenchView
-      key={`${initialCase ?? ""}|${one(q.from) ?? ""}`}
+      key={`${initialCase ?? ""}|${out}|${one(q.from) ?? ""}`}
       initialCase={initialCase && CASE_ID.test(initialCase) ? initialCase : undefined}
+      outages={/^[1-9]\d{0,6}(,[1-9]\d{0,6}){0,9}$/.test(out) ? out.split(",").map(Number) : undefined}
       fromLesson={one(q.from) === "lesson"}
       lesson={lesson}
     />

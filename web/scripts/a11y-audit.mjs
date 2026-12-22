@@ -67,12 +67,12 @@ const STATES = {
     ["N-1 on IEEE 14 finished", async (p) => {
       await p.selectOption("#lab-case", "pglib_case14_ieee");
       await p.getByRole("button", { name: "Run experiment" }).click();
-      await p.waitForFunction(() => /Experiment finished/.test(document.querySelector("[role=status]")?.textContent ?? ""));
+      await p.waitForFunction(() => /Experiment finished/.test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")));
     }],
     ["load scaling on IEEE 14 finished", async (p) => {
       await p.getByRole("button", { name: "Load scaling" }).click();
       await p.getByRole("button", { name: "Run experiment" }).click();
-      await p.waitForFunction(() => /Experiment finished/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { timeout: 120_000 });
+      await p.waitForFunction(() => /Experiment finished/.test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), null, { timeout: 120_000 });
     }],
     ["maximum loading on IEEE 14 finished", async (p) => {
       await p.getByRole("button", { name: "Maximum loading" }).click();

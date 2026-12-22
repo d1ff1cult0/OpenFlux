@@ -38,7 +38,7 @@ in three pillars (Learn, Explore, Engineer) plus Trust:
 | Energy overview | Generation mix, prices and cross-border flows from openly licensed sources |
 | Market explorer | Day-ahead prices for bidding zones whose data may be redistributed |
 | Grid workbench | Load a case or import your own (MATPOWER `.m` or `openflux.network` JSON), edit it, solve it in the browser (engine compiled to WebAssembly, running in a Web Worker); networks built in a lesson open here with a link back |
-| Simulation lab | N-1 branch contingency screening, load-scaling sweeps and maximum loading (PV curves); results export as `openflux.experiment/v0` JSON |
+| Simulation lab | N-1 and N-2 outage screening, load-scaling sweeps and maximum loading (PV curves), on library or imported networks; an experiment is a link that others can open and run, and results export as `openflux.experiment/v0` JSON |
 | Forecasting lab | Transparent baseline forecasts (seasonal naive, profile mean, ridge regression) with rolling-origin backtests and empirical prediction intervals |
 | API | `/api/v1`: open energy data (day-ahead prices, generation, cross-border flows), the case library and the power-flow engine over HTTP; licence, attribution and changes in every response, restricted data never served; OpenAPI 3.1 at `/api/v1/openapi.json` |
 | Validation & benchmarks | The published validation report and benchmark baseline, failures included |

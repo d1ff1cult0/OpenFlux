@@ -35,7 +35,7 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
   synthetic 30 000-bus grid 0.83 s end to end, 281 MB peak heap.
 - **Web platform.** Four sections: Learn (courses), Explore (Energy
   overview, Market explorer), Engineer (Grid workbench with the engine in a
-  Web Worker and server fallback, Simulation lab with N-1, load-scaling sweep,
+  Web Worker and server fallback, Simulation lab with N-1 and N-2, load-scaling sweep,
   maximum loading and experiment export, Forecasting lab with baseline models and rolling
   backtest) and Trust (Validation & benchmarks, Data sources & licences),
   plus a landing page with a live IEEE 14-bus solve and privacy/legal/about
@@ -72,6 +72,14 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
   PQ-to-PV back-switching, and not along the PV curve; no distributed slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+- **2026-12-22** Outage screening everywhere: `openflux screen`, WebAssembly
+  `screenOutages`, documents `openflux.screening-request` and `-result` v0. An outage
+  that cuts buses off now reports their load and solves the rest. The Simulation
+  lab uses it on several Web Workers and gained N-2, network import, links that
+  run an experiment and a jump from an outage to the workbench. Checked: every
+  N-1 outage of the 118-bus case against single solves, CLI against API, seven
+  browser tests, accessibility audit without violations.
 
 - **2026-12-22** Faster engine and batches. New sparse LU for power networks
   (`lu.rs`, ADR-011): AC end to end 2.0, 2.6 and 2.8 times faster on the 118,

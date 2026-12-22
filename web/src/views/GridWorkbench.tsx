@@ -8,7 +8,7 @@ import { zoom as d3zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
 import { HANDOFF_KEY } from "@/engine/handoff";
-import { download, importMatpower, solve, type EngineLocation } from "@/engine/client";
+import { download, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 /* ───────────── layout ───────────── */
@@ -517,7 +517,7 @@ function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index:
 
 const clone = (n: NetworkDoc): NetworkDoc => structuredClone(n);
 
-export function GridWorkbenchView({ initialCase, fromLesson, lesson }: { initialCase?: string; fromLesson?: boolean; lesson?: { href: string; title: string } } = {}) {
+export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: { initialCase?: string; outages?: number[]; fromLesson?: boolean; lesson?: { href: string; title: string } } = {}) {
   const [cases, setCases] = useState<CaseInfo[]>([]);
   const [caseId, setCaseId] = useState(fromLesson ? "lesson:network" : (initialCase ?? "pglib_case118_ieee"));
   const [original, setOriginal] = useState<NetworkDoc | null>(null);
@@ -625,15 +625,21 @@ export function GridWorkbenchView({ initialCase, fromLesson, lesson }: { initial
     setEdits((e) => e + 1);
   }, []);
 
+  // Outages from a link are applied once the intact network is solved, so that it is the baseline.
+  const pendingOutages = useRef(outages ?? []);
+  useEffect(() => {
+    if (!baseline || !pendingOutages.current.length) return;
+    const out = pendingOutages.current;
+    pendingOutages.current = [];
+    edit((n) => {
+      for (const k of out) if (n.branches[k - 1]) n.branches[k - 1].in_service = false;
+    });
+    setSelection({ type: "branch", index: out[0] - 1 });
+  }, [baseline, edit]);
+
   const onUpload = async (file: File) => {
     try {
-      const text = await file.text();
-      let doc: NetworkDoc;
-      if (file.name.endsWith(".m")) doc = await importMatpower(text, file.name.replace(/\.m$/, ""));
-      else {
-        doc = JSON.parse(text);
-        if (doc.format !== "openflux.network") throw new Error("expected an openflux.network JSON document or a MATPOWER .m file");
-      }
+      const doc = await readNetworkFile(file);
       setCaseId(`upload:${file.name}`);
       loadNetwork(doc);
     } catch (e) {

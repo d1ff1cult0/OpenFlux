@@ -1,0 +1,40 @@
+import type { LoadingDirection } from "./types";
+
+/** The experiments of the Simulation lab and their settings in the address, so that a link holds a complete experiment. */
+
+export const EXPERIMENTS = {
+  "n-1": { label: "N-1 outages", id: "n-1-branch-contingency-screening" },
+  "n-2": { label: "N-2 outages", id: "n-2-branch-contingency-screening" },
+  "load-scaling": { label: "Load scaling", id: "load-scaling-sweep" },
+  "maximum-loading": { label: "Maximum loading", id: "maximum-loading" },
+} as const;
+export type Experiment = keyof typeof EXPERIMENTS;
+
+export interface LabSettings {
+  caseId: string;
+  experiment: Experiment;
+  method: "ac" | "dc";
+  direction: LoadingDirection;
+  step: number;
+}
+
+/** Only the settings that the experiment uses. */
+export function labQuery(s: LabSettings): string {
+  const q = new URLSearchParams({ case: s.caseId, experiment: s.experiment });
+  if (s.experiment === "maximum-loading") q.set("direction", s.direction);
+  else q.set("method", s.method);
+  if (s.experiment === "load-scaling") q.set("step", String(s.step));
+  return q.toString();
+}
+
+/** Reads what is valid and leaves out the rest. */
+export function parseLabQuery(get: (name: string) => string | undefined): Partial<LabSettings> {
+  const out: Partial<LabSettings> = {};
+  const [caseId, experiment, method, direction, step] = ["case", "experiment", "method", "direction", "step"].map(get);
+  if (caseId && /^[a-z0-9_]+$/i.test(caseId)) out.caseId = caseId;
+  if (experiment && Object.hasOwn(EXPERIMENTS, experiment)) out.experiment = experiment as Experiment;
+  if (method === "ac" || method === "dc") out.method = method;
+  if (direction === "load_and_generation" || direction === "load_only") out.direction = direction;
+  if (step && Number(step) >= 0.005 && Number(step) <= 0.5) out.step = Number(step);
+  return out;
+}

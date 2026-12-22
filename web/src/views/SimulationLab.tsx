@@ -1,37 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, Placeholder } from "@/components/Figure";
 import { PageHead } from "@/components/Shell";
-import { download, engineVersion, solve, solveContinuation, solveMany } from "@/engine/client";
-import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, PowerFlowRequest, PowerFlowResult } from "@/engine/types";
+import { download, engineVersion, readNetworkFile, screenOutages, solve, solveContinuation } from "@/engine/client";
+import { EXPERIMENTS, labQuery, type Experiment, type LabSettings } from "@/engine/lab";
+import { bySeverity, outageCount, outageList, summarize } from "@/engine/screening";
+import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility } from "@/engine/types";
 import { MaximumLoading } from "./MaximumLoading";
+import { OutageScreening } from "./OutageScreening";
 
-type Kind = "n1" | "sweep" | "maxload";
+/** Pairs grow with the square of the network; beyond this many a browser tab is the wrong tool. */
+const MAX_PAIRS = 100_000;
 
-interface ContingencyRow {
-  branch: number;
-  from: number;
-  to: number;
-  status: string;
-  iterations: number | null;
-  maxLoading: number | null;
-  worstBranch: string | null;
-  overloads: number;
-  /** Overloads that are not present in the base case, or worsened by > 5 percentage points. */
-  newOverloads: number;
-  vmMin: number | null;
-  vViolations: number;
-  newVViolations: number;
-  severity: number;
-}
-
-interface BaseState {
-  loading: Map<number, number>;
-  violated: Set<number>;
+interface Screening {
+  base: NetworkLimits;
+  rows: OutageRow[];
+  reproducibility?: Reproducibility;
 }
 interface SweepRow {
   scale: number;
@@ -44,145 +32,104 @@ interface SweepRow {
   iterations: number | null;
 }
 
-function violatedBuses(net: NetworkDoc, r: PowerFlowResult): Set<number> {
-  const lim = new Map(net.buses.map((b) => [b.id, b]));
-  return new Set(
-    (r.buses ?? [])
-      .filter((b) => {
-        const x = lim.get(b.id);
-        return x && ((x.vm_min_pu != null && b.vm_pu < x.vm_min_pu - 1e-9) || (x.vm_max_pu != null && b.vm_pu > x.vm_max_pu + 1e-9));
-      })
-      .map((b) => b.id),
-  );
-}
-
-function baseState(net: NetworkDoc, r: PowerFlowResult): BaseState {
-  return { loading: new Map((r.branches ?? []).map((b) => [b.index, b.loading_percent ?? 0])), violated: violatedBuses(net, r) };
-}
-
-function summarizeContingency(net: NetworkDoc, i: number, r: PowerFlowResult, base: BaseState): ContingencyRow {
-  const br = net.branches[i];
-  const ok = r.status === "converged";
-  let worst: { l: number; name: string } | null = null;
-  for (const b of r.branches ?? []) {
-    if (b.loading_percent != null && (!worst || b.loading_percent > worst.l)) worst = { l: b.loading_percent, name: `${b.from}–${b.to}` };
-  }
-  const over = (r.branches ?? []).filter((b) => (b.loading_percent ?? 0) > 100);
-  const overloads = over.length;
-  const newOverloads = over.filter((b) => {
-    const was = base.loading.get(b.index) ?? 0;
-    return was <= 100 || (b.loading_percent ?? 0) > was + 5;
-  }).length;
-  const vset = ok ? violatedBuses(net, r) : new Set<number>();
-  const vv = vset.size;
-  const newVV = [...vset].filter((id) => !base.violated.has(id)).length;
-  return {
-    branch: i + 1,
-    from: br.from,
-    to: br.to,
-    status: r.status,
-    iterations: r.convergence?.iterations ?? null,
-    maxLoading: ok ? (worst?.l ?? null) : null,
-    worstBranch: ok ? (worst?.name ?? null) : null,
-    overloads,
-    newOverloads,
-    vmMin: ok ? (r.summary?.vm_min_pu ?? null) : null,
-    vViolations: vv,
-    newVViolations: newVV,
-    // No solution ranks first; then new violations, then the worst loading.
-    severity: ok ? newOverloads * 1000 + newVV * 500 + (worst?.l ?? 0) : 1e9,
-  };
-}
-
-export function SimulationLabView() {
+/** `initial` comes from the address, so a link can hold a complete experiment; `autoRun` starts it. */
+export function SimulationLabView({ initial = {}, autoRun = false }: { initial?: Partial<LabSettings>; autoRun?: boolean }) {
   const [cases, setCases] = useState<CaseInfo[]>([]);
-  const [caseId, setCaseId] = useState("pglib_case118_ieee");
+  const [caseId, setCaseId] = useState(initial.caseId ?? "pglib_case118_ieee");
   const [net, setNet] = useState<NetworkDoc | null>(null);
-  const [kind, setKind] = useState<Kind>("n1");
-  const [method, setMethod] = useState<"ac" | "dc">("ac");
-  const [step, setStep] = useState(0.05);
+  const [kind, setKind] = useState<Experiment>(initial.experiment ?? "n-1");
+  const [method, setMethod] = useState<"ac" | "dc">(initial.method ?? "ac");
+  const [step, setStep] = useState(initial.step ?? 0.05);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [n1, setN1] = useState<ContingencyRow[] | null>(null);
+  const [screening, setScreening] = useState<Record<"n-1" | "n-2", Screening | null>>({ "n-1": null, "n-2": null });
   const [base, setBase] = useState<PowerFlowResult | null>(null);
   const [sweep, setSweep] = useState<SweepRow[] | null>(null);
-  const [direction, setDirection] = useState<LoadingDirection>("load_and_generation");
+  const [direction, setDirection] = useState<LoadingDirection>(initial.direction ?? "load_and_generation");
   const [curve, setCurve] = useState<ContinuationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [runMeta, setRunMeta] = useState<{ started: string; ms: number; engine: string } | null>(null);
-  const cancel = useRef(false);
+  const [linkNote, setLinkNote] = useState<string | null>(null);
+  const cancel = useRef<AbortController | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const uploaded = caseId.startsWith("upload:");
 
   useEffect(() => {
     fetch("/cases/index.json").then((r) => r.json()).then((d) => setCases(d.cases));
   }, []);
-  const chooseCase = (id: string) => {
-    if (id === caseId) return;
+  const chooseCase = (id: string, doc: NetworkDoc | null = null) => {
+    if (id === caseId && !doc) return;
     setError(null);
+    setLinkNote(null);
     setCaseId(id);
-    setNet(null);
-    setN1(null);
+    setNet(doc);
+    setScreening({ "n-1": null, "n-2": null });
     setSweep(null);
     setCurve(null);
     setBase(null);
     setProgress(null);
   };
   useEffect(() => {
+    if (uploaded) return;
     // A slow answer for a case that is no longer selected must not replace the network.
     const stale = new AbortController();
     fetch(`/cases/${caseId}.json`, { signal: stale.signal })
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`no case named ${caseId} in the library`))))
       .then(setNet)
       .catch((e) => {
         if (!stale.signal.aborted) setError(e.message);
       });
     return () => stale.abort();
-  }, [caseId]);
+  }, [caseId, uploaded]);
+
+  const onUpload = async (file: File) => {
+    try {
+      chooseCase(`upload:${file.name}`, await readNetworkFile(file));
+    } catch (e) {
+      setError(`import ${file.name}: ${(e as Error).message}`);
+    }
+  };
 
   const info = cases.find((c) => c.id === caseId);
   const running = progress !== null && progress.done < progress.total;
+  const pairs = net ? outageCount(net, 2) : 0;
+  const hasResult = kind === "maximum-loading" ? curve !== null : kind === "load-scaling" ? !!sweep?.length : !!screening[kind]?.rows.length;
 
   const run = async () => {
     if (!net) return;
-    cancel.current = false;
+    const control = new AbortController();
+    cancel.current = control;
     setError(null);
     const t0 = performance.now();
     const started = new Date().toISOString();
     const engine = await engineVersion().catch(() => "unknown");
     try {
-      if (kind === "maxload") {
+      if (kind === "maximum-loading") {
         setCurve(null);
         setProgress({ done: 0, total: 1 });
         const { result } = await solveContinuation({ network: net, direction });
         if (result.status !== "converged") throw new Error(`no maximum loading found (${result.status.replaceAll("_", " ")}): ${result.error?.message ?? "no details"}`);
         setCurve(result);
-      } else if (kind === "n1") {
-        setN1(null);
-        const b = await solve({ network: net, method });
-        setBase(b.result);
-        if (b.result.status !== "converged") throw new Error(`base case does not converge (${b.result.status}); contingency screening needs a solved base case`);
-        const bs = baseState(net, b.result);
-        const idx = net.branches.map((br, i) => (br.in_service !== false ? i : -1)).filter((i) => i >= 0);
-        const rows: ContingencyRow[] = [];
-        setProgress({ done: 0, total: idx.length });
-        const BATCH = net.buses.length > 1000 ? 8 : 40;
-        for (let k = 0; k < idx.length && !cancel.current; k += BATCH) {
-          const chunk = idx.slice(k, k + BATCH);
-          const reqs: PowerFlowRequest[] = chunk.map((i) => {
-            const n = structuredClone(net);
-            n.branches[i].in_service = false;
-            return { network: n, method };
-          });
-          const { result } = await solveMany(reqs);
-          result.forEach((r, j) => rows.push(summarizeContingency(net, chunk[j], r, bs)));
-          setProgress({ done: Math.min(idx.length, k + BATCH), total: idx.length });
-          setN1([...rows]);
-        }
+      } else if (kind === "n-1" || kind === "n-2") {
+        setScreening((all) => ({ ...all, [kind]: null }));
+        const outages = outageList(net, kind === "n-1" ? 1 : 2);
+        const rows: OutageRow[] = [];
+        setProgress({ done: 0, total: outages.length });
+        await screenOutages(
+          { network: net, method, outages },
+          (part) => {
+            rows.push(...(part.outages ?? []));
+            setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility } }));
+            setProgress({ done: rows.length, total: outages.length });
+          },
+          control.signal,
+        );
       } else {
         setSweep(null);
         const rows: SweepRow[] = [];
         const maxSteps = Math.ceil(3 / step);
         setProgress({ done: 0, total: maxSteps });
         let prev: PowerFlowResult | null = null;
-        for (let s = 0; s <= maxSteps && !cancel.current; s++) {
+        for (let s = 0; s <= maxSteps && !control.signal.aborted; s++) {
           const scale = +(1 + s * step).toFixed(4);
           const n = structuredClone(net);
           for (const l of n.loads) {
@@ -221,50 +168,58 @@ export function SimulationLabView() {
     }
   };
 
+  // A link that asks for it starts its experiment once the network is there.
+  const start = useRef(autoRun);
+  const runNow = useEffectEvent(() => void run());
+  useEffect(() => {
+    if (!net || !start.current) return;
+    start.current = false;
+    runNow();
+  }, [net]);
+
+  const copyLink = async () => {
+    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step })}&run=1`, window.location.href).href;
+    window.history.replaceState(null, "", url);
+    try {
+      await navigator.clipboard.writeText(url);
+      setLinkNote("Link copied");
+    } catch {
+      setLinkNote("The link is in the address bar");
+    }
+  };
+
   const exportExperiment = () => {
     if (!net) return;
-    const reproducibility = kind === "maxload" ? curve?.reproducibility : base?.reproducibility;
-    download(`openflux-${{ n1: "n-1", sweep: "loadability", maxload: "maximum-loading" }[kind]}-${caseId}.json`, {
+    const screened = kind === "n-1" || kind === "n-2" ? screening[kind] : null;
+    const reproducibility = (kind === "maximum-loading" ? curve : (screened ?? base))?.reproducibility;
+    // The record of a part names the outages of that part; the experiment lists all of them.
+    const options = { ...reproducibility?.options, outages: undefined };
+    const name = uploaded ? caseId.slice("upload:".length).replace(/\.(m|json)$/, "") : caseId;
+    download(`openflux-${kind}-${name}.json`, {
       format: "openflux.experiment/v0",
-      experiment: { n1: "n-1-branch-contingency-screening", sweep: "load-scaling-sweep", maxload: "maximum-loading" }[kind],
+      experiment: EXPERIMENTS[kind].id,
       created_at: runMeta?.started,
       engine: { name: "openflux", version: runMeta?.engine, runtime: "wasm32 (browser)" },
       case: info ? { id: info.id, name: info.name, source: info.source, license: info.license } : { id: caseId },
       network_hash: reproducibility?.network_hash,
       parameters:
-        kind === "maxload"
-          ? { method: curve?.method, direction: curve?.direction, solver_options: reproducibility?.options }
-          : kind === "n1"
-            ? { method, outages: "each in-service branch, one at a time", solver_options: reproducibility?.options }
-            : { method, step, scaling: "all loads (P and Q) and generator P setpoints scaled by the same factor", solver_options: reproducibility?.options },
-      results: kind === "maxload" ? { summary: curve?.summary, buses: curve?.buses, curve: curve?.curve } : kind === "n1" ? n1 : sweep,
+        kind === "maximum-loading"
+          ? { method: curve?.method, direction: curve?.direction, solver_options: options }
+          : screened
+            ? { method, outages: kind === "n-1" ? "each in-service branch, one at a time" : "each pair of in-service branches", solver_options: options }
+            : { method, step, scaling: "all loads (P and Q) and generator P setpoints scaled by the same factor", solver_options: options },
+      results:
+        kind === "maximum-loading"
+          ? { summary: curve?.summary, buses: curve?.buses, curve: curve?.curve }
+          : screened
+            ? { base: screened.base, summary: summarize(screened.rows), outages: [...screened.rows].sort(bySeverity) }
+            : sweep,
       runtime_ms: runMeta?.ms,
-      reproduce: "Load the case in the OpenFlux Simulation Lab with the same parameters, or replay with the openflux CLI.",
+      reproduce: uploaded
+        ? "Import the same network in the OpenFlux Simulation lab with the same parameters, or use the openflux command."
+        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step })} on an OpenFlux site, or use the openflux command.`,
     });
   };
-
-  const n1Option = useMemo(() => {
-    if (!n1?.length) return null;
-    const top = [...n1].sort((a, b) => b.severity - a.severity).slice(0, 25);
-    return {
-      grid: { left: 70, right: 20, top: 10, bottom: 30 },
-      tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-      xAxis: { type: "value", name: "max branch loading (%)", nameLocation: "middle", nameGap: 22 },
-      yAxis: { type: "category", data: top.map((r) => `${r.from}–${r.to}`), inverse: true, axisLabel: { fontFamily: "IBM Plex Mono", fontSize: 10 } },
-      series: [
-        {
-          type: "bar",
-          barWidth: "65%",
-          data: top.map((r) => ({
-            value: r.status === "converged" ? r.maxLoading : 0,
-            itemStyle: { color: r.status !== "converged" ? "#5b5f66" : (r.maxLoading ?? 0) > 100 ? "#b3261e" : (r.maxLoading ?? 0) > 90 ? "#d9772b" : "#a9a9a1" },
-            label: r.status !== "converged" ? { show: true, position: "insideLeft", formatter: r.status.replace("_", " "), color: "#fff", fontSize: 10 } : undefined,
-          })),
-          markLine: { symbol: "none", silent: true, label: { show: false }, lineStyle: { color: "#b3261e", type: "dashed" }, data: [{ xAxis: 100 }] },
-        },
-      ],
-    };
-  }, [n1]);
 
   const sweepOption = useMemo(() => {
     if (!sweep?.length) return null;
@@ -285,11 +240,6 @@ export function SimulationLabView() {
     };
   }, [sweep]);
 
-  const n1Stats = n1 && {
-    total: n1.length,
-    secure: n1.filter((r) => r.status === "converged" && r.newOverloads === 0 && r.newVViolations === 0).length,
-    failed: n1.filter((r) => r.status !== "converged").length,
-  };
   const lastOk = sweep?.filter((r) => r.status === "converged").at(-1);
 
   return (
@@ -307,23 +257,45 @@ export function SimulationLabView() {
         <div className="tool-group">
           <label htmlFor="lab-case">Network</label>
           <select id="lab-case" value={caseId} onChange={(e) => chooseCase(e.target.value)} disabled={running} style={{ maxWidth: 300 }}>
+            {uploaded && <option value={caseId}>{caseId.slice("upload:".length)}</option>}
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.description ?? c.name} · {c.buses} buses
               </option>
             ))}
           </select>
+          <button onClick={() => fileInput.current?.click()} disabled={running} title="MATPOWER .m or openflux.network .json; the file stays in your browser">Import…</button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".m,.json"
+            hidden
+            aria-label="Import a network file"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void onUpload(f);
+              e.target.value = "";
+            }}
+          />
         </div>
         <div className="sep" />
         <div className="tool-group">
           <label>Experiment</label>
           <div className="segmented" role="group" aria-label="Experiment">
-            <button aria-pressed={kind === "n1"} onClick={() => setKind("n1")} disabled={running}>N-1 contingencies</button>
-            <button aria-pressed={kind === "sweep"} onClick={() => setKind("sweep")} disabled={running}>Load scaling</button>
-            <button aria-pressed={kind === "maxload"} onClick={() => setKind("maxload")} disabled={running}>Maximum loading</button>
+            {(Object.keys(EXPERIMENTS) as Experiment[]).map((k) => (
+              <button
+                key={k}
+                aria-pressed={kind === k}
+                onClick={() => setKind(k)}
+                disabled={running || (k === "n-2" && pairs > MAX_PAIRS)}
+                title={k === "n-2" && pairs > MAX_PAIRS ? `${fmt(pairs, 0)} pairs are too many for the browser; use openflux screen --pairs` : undefined}
+              >
+                {EXPERIMENTS[k].label}
+              </button>
+            ))}
           </div>
         </div>
-        {kind === "maxload" ? (
+        {kind === "maximum-loading" ? (
           <div className="tool-group">
             <label>What grows</label>
             <div className="segmented" role="group" aria-label="What grows">
@@ -340,19 +312,21 @@ export function SimulationLabView() {
             </div>
           </div>
         )}
-        {kind === "sweep" && (
+        {kind === "load-scaling" && (
           <div className="tool-group">
             <label htmlFor="step">Step</label>
             <input id="step" type="number" min={0.005} max={0.5} step={0.005} value={step} onChange={(e) => setStep(Math.max(0.005, Number(e.target.value)))} disabled={running} />
           </div>
         )}
         <div className="tool-group" style={{ marginLeft: "auto" }}>
-          {running && kind !== "maxload" ? (
-            <button onClick={() => (cancel.current = true)}>Cancel</button>
+          {running && kind !== "maximum-loading" ? (
+            <button onClick={() => cancel.current?.abort()}>Cancel</button>
           ) : (
-            <button className="primary" onClick={run} disabled={!net || running}>Run experiment</button>
+            <button className="primary" onClick={run} disabled={!net || running || (kind === "n-2" && pairs > MAX_PAIRS)}>Run experiment</button>
           )}
-          <button onClick={exportExperiment} disabled={running || !(kind === "maxload" ? curve : kind === "n1" ? n1?.length : sweep?.length)}>Export</button>
+          <button onClick={exportExperiment} disabled={running || !hasResult}>Export</button>
+          <button onClick={copyLink} disabled={uploaded} title={uploaded ? "An imported network stays in your browser, so a link cannot contain it" : "A link that opens and runs this experiment"}>Copy link</button>
+          <span role="status" style={{ fontSize: "var(--fs-xs)", color: "var(--text-2)" }}>{linkNote}</span>
         </div>
       </div>
       <div className="content">
@@ -378,56 +352,11 @@ export function SimulationLabView() {
             </span>
           </div>
         )}
-        {kind === "n1" && (
-          <>
-            <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }}>
-              <Figure
-                title="N-1 branch contingency screening"
-                sub="each in-service branch taken out of service in turn"
-                foot={<span>A contingency counts as secure when the power flow converges and causes no new violations relative to the base case: no branch above rating A that was within rating before (or worsened by more than 5 percentage points) and no new voltage-limit violation. &ldquo;Invalid network&rdquo; usually means the outage islands part of the grid without a slack bus. No remedial actions are modelled; generator Q limits are not enforced.</span>}
-              >
-                {n1Stats ? (
-                  <div className="readings">
-                    <div className="reading"><span className="k">Contingencies</span><span className="v">{n1Stats.total}</span></div>
-                    <div className="reading"><span className="k">Secure</span><span className="v" style={{ color: "var(--ok)" }}>{n1Stats.secure}</span></div>
-                    <div className="reading"><span className="k">Insecure</span><span className="v" style={{ color: "var(--bad)" }}>{n1Stats.total - n1Stats.secure - n1Stats.failed}</span></div>
-                    <div className="reading"><span className="k">No solution</span><span className="v">{n1Stats.failed}</span></div>
-                    {base?.summary && <div className="reading"><span className="k">Base-case overloads</span><span className="v">{base.summary.overloaded_branches}</span></div>}
-                  </div>
-                ) : (
-                  <Placeholder>Choose a network and run the experiment. The IEEE 118-bus case takes about a second.</Placeholder>
-                )}
-                {n1Option && <Chart option={n1Option} height={460} ariaLabel="Worst contingencies ranked by maximum branch loading" table={false} />}
-              </Figure>
-              <Figure title="Contingency results" sub="sorted by severity">
-                {n1 ? (
-                  <DataTable<ContingencyRow>
-                    rows={n1}
-                    rowKey={(r) => String(r.branch)}
-                    initialSort={{ key: "sev", dir: "desc" }}
-                    filterPlaceholder="Filter"
-                    maxHeight={560}
-                    columns={[
-                      { key: "br", label: "Outage", value: (r) => `${r.from}–${r.to}`, title: "branch taken out of service" },
-                      { key: "st", label: "Status", value: (r) => r.status, format: (v) => <span className="status" style={{ color: v === "converged" ? "var(--ok)" : "var(--bad)" }}>{String(v).replace("_", " ")}</span> },
-                      { key: "ml", label: "Max load %", align: "r", value: (r) => r.maxLoading, format: (v) => fmt(v as number | null, 0), className: (r) => ((r.maxLoading ?? 0) > 100 ? "bad" : undefined) },
-                      { key: "wb", label: "on branch", value: (r) => r.worstBranch },
-                      { key: "nov", label: "New overloads", align: "r", value: (r) => r.newOverloads, className: (r) => (r.newOverloads ? "bad" : undefined) },
-                      { key: "ov", label: "All", align: "r", value: (r) => r.overloads },
-                      { key: "vm", label: "V min", align: "r", value: (r) => r.vmMin, format: (v) => (v === null ? "–" : (v as number).toFixed(3)) },
-                      { key: "vv", label: "New V viol.", align: "r", value: (r) => r.newVViolations, className: (r) => (r.newVViolations ? "bad" : undefined) },
-                      { key: "sev", label: "Severity", align: "r", value: (r) => r.severity, format: (v) => ((v as number) >= 1e9 ? "∞" : fmt(v as number, 0)) },
-                    ]}
-                  />
-                ) : (
-                  <Placeholder>No results yet</Placeholder>
-                )}
-              </Figure>
-            </div>
-          </>
+        {(kind === "n-1" || kind === "n-2") && (
+          <OutageScreening key={`${caseId}|${kind}`} net={net} depth={kind === "n-1" ? 1 : 2} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} caseId={uploaded ? null : caseId} />
         )}
-        {kind === "maxload" && <MaximumLoading net={net} result={curve} />}
-        {kind === "sweep" && (
+        {kind === "maximum-loading" && <MaximumLoading net={net} result={curve} />}
+        {kind === "load-scaling" && (
           <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)" }}>
             <Figure
               title="Load scaling: voltage versus total load"

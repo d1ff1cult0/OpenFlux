@@ -7,11 +7,12 @@ const CASE = "pglib_case14_ieee";
 const CLI = path.join(ROOT, "target", "release", "openflux");
 
 interface Row {
-  branch: number;
+  branches: number[];
   status: string;
-  maxLoading: number | null;
+  max_loading_percent: number | null;
   overloads: number;
-  vmMin: number | null;
+  vm_min_pu: number | null;
+  lost_buses: number[];
 }
 
 test("screens N-1 contingencies and exports the experiment", async ({ page }, info) => {
@@ -20,7 +21,7 @@ test("screens N-1 contingencies and exports the experiment", async ({ page }, in
   await page.selectOption("#lab-case", CASE);
   await page.getByRole("button", { name: "Run experiment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 20 of 20 runs completed." })).toBeAttached();
-  await expect(page.locator(".reading").filter({ hasText: "Contingencies" })).toContainText("20");
+  await expect(page.locator(".reading").filter({ hasText: "Outages" })).toContainText("20");
 
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export", exact: true }).click()]);
   expect(file.suggestedFilename()).toBe(`openflux-n-1-${CASE}.json`);
@@ -33,16 +34,18 @@ test("screens N-1 contingencies and exports the experiment", async ({ page }, in
   });
   expect(doc.case.license).toBeTruthy();
   expect(doc.network_hash).toBeTruthy();
-  const rows: Row[] = doc.results;
-  expect(rows.map((r) => r.branch).sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+  const rows: Row[] = doc.results.outages;
+  expect(doc.results.summary.outages).toBe(20);
+  expect(rows.map((r) => r.branches[0]).sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
 
   // The native engine must find the same for every outage.
   const net = readJson(ROOT, "web/public/cases", `${CASE}.json`);
   for (const row of rows) {
+    const [branch] = row.branches;
     const outage = structuredClone(net);
-    outage.branches[row.branch - 1].in_service = false;
-    const input = info.outputPath(`outage-${row.branch}.json`);
-    const output = info.outputPath(`result-${row.branch}.json`);
+    outage.branches[branch - 1].in_service = false;
+    const input = info.outputPath(`outage-${branch}.json`);
+    const output = info.outputPath(`result-${branch}.json`);
     fs.writeFileSync(input, JSON.stringify(outage));
     try {
       execFileSync(CLI, ["solve", input, "--format", "json", "--output", output], { stdio: "pipe" });
@@ -51,11 +54,42 @@ test("screens N-1 contingencies and exports the experiment", async ({ page }, in
       if (!fs.existsSync(output)) throw e;
     }
     const native = readJson(output);
-    expect(row.status, `branch ${row.branch}`).toBe(native.status);
+    if (native.status === "invalid_network") {
+      // The outage cuts buses off; the screening solves the rest.
+      expect(row.lost_buses.length, `branch ${branch}`).toBeGreaterThan(0);
+      continue;
+    }
+    expect(row.status, `branch ${branch}`).toBe(native.status);
     if (native.status !== "converged") continue;
     const loading = native.branches.map((b: { loading_percent?: number }) => b.loading_percent ?? 0);
-    expect(row.maxLoading).toBeCloseTo(Math.max(...loading), 6);
+    // The screening starts from the base solution and the command from the case data, so
+    // the two agree to the solver tolerance (1e-8 pu), not to the last digit.
+    expect(row.max_loading_percent).toBeCloseTo(Math.max(...loading), 5);
     expect(row.overloads).toBe(loading.filter((l: number) => l > 100).length);
-    expect(row.vmMin).toBeCloseTo(native.summary.vm_min_pu, 9);
+    expect(row.vm_min_pu).toBeCloseTo(native.summary.vm_min_pu, 7);
   }
+});
+
+test("a link opens and runs an experiment, and an outage opens in the workbench", async ({ page }) => {
+  await page.goto(`/engineer/lab?case=${CASE}&experiment=n-2&method=ac&run=1`);
+  await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 190 of 190 runs completed." })).toBeAttached();
+  await expect(page.getByRole("button", { name: "N-2" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page).toHaveURL(new RegExp(`case=${CASE}&experiment=n-2&method=ac&run=1$`));
+
+  await page.getByRole("searchbox", { name: "Filter" }).fill("7–8 + 7–9");
+  await page.getByRole("button", { name: "Outage 7–8 + 7–9" }).click();
+  await page.getByRole("link", { name: "Open in the workbench" }).click();
+  await expect(page).toHaveURL(/\/engineer\/grid\?case=pglib_case14_ieee&out=14,15$/);
+  await expect(page.getByText("Modified: 1 edit(s)")).toBeVisible();
+});
+
+test("screens an imported network", async ({ page }) => {
+  await page.goto("/engineer/lab");
+  await page.getByLabel("Import a network file").setInputFiles(path.join(ROOT, "validation/cases/pglib/pglib_opf_case30_as.m"));
+  await expect(page.locator("#lab-case")).toHaveValue("upload:pglib_opf_case30_as.m");
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeDisabled();
+  await page.getByRole("button", { name: "Run experiment" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 41 of 41 runs completed." })).toBeAttached();
 });
