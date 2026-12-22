@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addBranch, addBus, addShunt, fits, makeSlack, newNetwork, placeNew, removeBus, removeGenerator } from "./build";
 import { addGenerator } from "./gridLink";
 import { computeLayout } from "./forceLayout";
-import { packNetwork, unpackNetwork } from "./sharedNetwork";
+import { packNetwork, packPlaces, placesIn, unpackNetwork, unpackPlaces } from "./sharedNetwork";
 import type { PowerFlowResult } from "./types";
 
 const kinds = (n: ReturnType<typeof newNetwork>) => n.buses.map((b) => b.kind);
@@ -75,6 +75,22 @@ describe("a network in a link", () => {
     expect(fragment).toMatch(/^network=[\w-]+$/);
     expect(fragment.length).toBeLessThan(1000);
     expect(JSON.parse((await unpackNetwork(`#${fragment}`))!)).toEqual(n);
+  });
+
+  it("keeps the places of the buses", async () => {
+    const n = newNetwork();
+    addBus(n, 1);
+    const layout = new Map([[1, { x: 0, y: -12.34 }], [2, { x: 100.06, y: 7 }], [3, { x: -5, y: 0 }], [9, { x: 1, y: 1 }]]);
+    const text = packPlaces(layout, n)!;
+    expect(text).toBe("0_-123_1001_70_-50_0");
+    const fragment = `#${await packNetwork(n, text)}`;
+    expect(JSON.parse((await unpackNetwork(fragment))!)).toEqual(n);
+    expect(unpackPlaces(placesIn(fragment), n)).toEqual(new Map([[1, { x: 0, y: -12.3 }], [2, { x: 100.1, y: 7 }], [3, { x: -5, y: 0 }]]));
+    expect(placesIn("#at=1_2")).toBe("1_2");
+    expect(placesIn("#inspector-panel")).toBeUndefined();
+    // Of another network, or damaged.
+    for (const bad of ["1_2", "1_2_3_4_5_", "1_2_3_4_5_x", "", undefined]) expect(unpackPlaces(bad, n)).toBeNull();
+    expect(packPlaces(new Map([[1, { x: 0, y: 0 }]]), n)).toBeUndefined();
   });
 
   it("is refused when it is too long, damaged or a bomb", async () => {

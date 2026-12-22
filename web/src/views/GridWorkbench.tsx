@@ -19,12 +19,12 @@ import { creditText, finishSvg, svgToPng } from "@/components/chartImage";
 import { drawNetwork, LEGEND_HEIGHT, legendSvg, SvgPen, type ColorMode, type DrawFigure, type Scene, type Selection } from "@/components/networkDrawing";
 import { addBranch, addBus, addShunt, fits, makeSlack, newNetwork, placeNew, removeBus, removeGenerator } from "@/engine/build";
 import { addGenerator, addLoad, applyChanges, changesOf, gridQuery, parseGridQuery, scaleLoads, type GridLink } from "@/engine/gridLink";
-import { current, DEFAULT_CASE, isChanged, keep, kept, LOAD_SCALE, refQuery, remember, type NetworkRef } from "@/engine/current";
+import { current, DEFAULT_CASE, isChanged, keep, kept, LOAD_SCALE, MAX_LINK, refQuery, remember, type NetworkRef } from "@/engine/current";
 import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import { branchNames, busNames, endNames } from "@/engine/names";
 import { applyOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
-import { packNetwork, SHARED, unpackNetwork } from "@/engine/sharedNetwork";
+import { packNetwork, packPlaces, placesIn, SHARED, unpackNetwork, unpackPlaces } from "@/engine/sharedNetwork";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 
@@ -36,9 +36,12 @@ const SMALL = 60;
 /** Height kept free above the diagram, for the line about the selection. */
 const TOP = 60;
 
+/** Up to this many buses, the mouse moves any bus; in a denser diagram only the selected one, so that panning stays easy. */
+const LOOSE = 300;
+
 function NetworkCanvas({
   net,
-  layout,
+  layout: placed,
   arranged,
   onArrange,
   result,
@@ -49,6 +52,7 @@ function NetworkCanvas({
   values,
   onSwitch,
   onAddBus,
+  onMove,
   figure,
 }: {
   net: NetworkDoc;
@@ -65,12 +69,18 @@ function NetworkCanvas({
   /** Takes a branch out of service, or puts it back. */
   onSwitch: (branch: number) => void;
   onAddBus: (next: number) => void;
+  /** Gives a bus another place in the diagram. */
+  onMove: (bus: number, to: { x: number; y: number }) => void;
   /** Receives a function that draws what is in view as SVG elements. */
   figure: Ref<DrawFigure>;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
   const [hover, setHover] = useState<string | null>(null);
+  /** The bus that is held, from where, and whether it has moved: a click may shake a little. */
+  const held = useRef<{ bus: number; pointer: number; x: number; y: number; at: { x: number; y: number }; to: { x: number; y: number } | null } | null>(null);
+  const [moving, setMoving] = useState<{ bus: number; to: { x: number; y: number } } | null>(null);
+  const layout = useMemo(() => (moving ? new Map(placed).set(moving.bus, moving.to) : placed), [placed, moving]);
   const overlay = useRef<HTMLDivElement>(null);
   /** The last choice made in the diagram itself, which is in view already. */
   const picked = useRef<Selection>(null);
@@ -88,6 +98,8 @@ function NetworkCanvas({
     if (!el) return;
     const z = d3zoom<HTMLCanvasElement, unknown>()
       .scaleExtent([0.05, 40])
+      // The usual filter, and not while a bus is held: pointerdown comes before the events that d3 uses.
+      .filter((e) => !held.current && (!e.ctrlKey || e.type === "wheel") && !e.button)
       .on("zoom", (e) => setTransform(e.transform));
     zoomRef.current = z;
     select(el).call(z).on("dblclick.zoom", null);
@@ -118,9 +130,9 @@ function NetworkCanvas({
     // A small network that someone draws stays in view as a whole; in a large one the view stays where it is.
     if (fitted.current !== arranged || net.buses.length <= SMALL) fit();
     fitted.current = arranged;
-    // Not after other edits.
+    // Not after other edits, or when a bus is moved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, arranged]);
+  }, [net.buses.length, arranged]);
 
   // A bus or branch chosen in a table or list: move the diagram if it is out of view.
   useEffect(() => {
@@ -210,6 +222,22 @@ function NetworkCanvas({
     [net, layout, transform],
   );
 
+  /** The bus that a drag from here moves. A finger has to select it first, so that it can pan and zoom anywhere. */
+  const holds = (cx: number, cy: number, touch: boolean): number | null => {
+    const near = pick(cx, cy);
+    if (near?.type === "bus" && !touch && net.buses.length <= LOOSE) return near.id;
+    const p = selection?.type === "bus" && layout.get(selection.id);
+    if (!p) return null;
+    const [x, y] = transform.apply([p.x, p.y]);
+    return Math.hypot(x - cx, y - cy) < (touch ? 24 : 8) ? selection.id : null;
+  };
+  const release = (keep: boolean) => {
+    const h = held.current;
+    held.current = null;
+    setMoving(null);
+    if (keep && h?.to) onMove(h.bus, h.to);
+  };
+
   const describe = (s: Selection): string | null => {
     if (!s) return null;
     if (s.type === "bus") {
@@ -230,7 +258,25 @@ function NetworkCanvas({
         ref={canvas}
         role="img"
         aria-label={`Network diagram with ${net.buses.length} buses and ${net.branches.length} branches. Use the tables in the inspector for an accessible view.`}
-        style={{ cursor: hover ? "pointer" : "grab" }}
+        style={{ cursor: moving ? "grabbing" : hover ? "pointer" : "grab" }}
+        onPointerDown={(e) => {
+          if (e.button || !e.isPrimary) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const bus = holds(e.clientX - rect.left, e.clientY - rect.top, e.pointerType === "touch");
+          if (bus === null) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          held.current = { bus, pointer: e.pointerId, x: e.clientX, y: e.clientY, at: layout.get(bus)!, to: null };
+        }}
+        onPointerMove={(e) => {
+          const h = held.current;
+          if (h?.pointer !== e.pointerId) return;
+          const [dx, dy] = [e.clientX - h.x, e.clientY - h.y];
+          if (!h.to && Math.hypot(dx, dy) < 4) return;
+          h.to = { x: h.at.x + dx / transform.k, y: h.at.y + dy / transform.k };
+          setMoving({ bus: h.bus, to: h.to });
+        }}
+        onPointerUp={(e) => held.current?.pointer === e.pointerId && release(true)}
+        onPointerCancel={(e) => held.current?.pointer === e.pointerId && release(false)}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           picked.current = pick(e.clientX - rect.left, e.clientY - rect.top);
@@ -256,7 +302,7 @@ function NetworkCanvas({
       <div className="canvas-overlay" ref={overlay}>
         <Legend mode={colorMode} />
         <div style={{ marginTop: 4 }}>
-          Scroll to zoom · drag to pan · click to select · <button className="ghost" style={{ padding: "0 4px", fontSize: 11 }} onClick={fit}>fit</button>
+          Scroll to zoom · drag to pan, or to move a bus · click to select · <button className="ghost" style={{ padding: "0 4px", fontSize: 11 }} onClick={fit}>fit</button>
           <button className="ghost" style={{ padding: "0 4px", fontSize: 11 }} onClick={onArrange} title="Give all buses a new place, for example after adding some">arrange</button>
         </div>
       </div>
@@ -599,6 +645,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const [{ net, past, edits }, setWork] = useState<Work>({ net: null, past: [], edits: 0 });
   const [layout, setLayout] = useState<Layout>(new Map());
   const [arranged, setArranged] = useState(0);
+  /** Who gave the buses their places: the program, what was opened, or someone who moved a bus or pressed "arrange". */
+  const [placing, setPlacing] = useState<"program" | "opened" | "moved" | "arranged">("program");
   const [solved, setResult] = useState<PowerFlowResult | null>(null);
   const [compared, setBaseline] = useState<PowerFlowResult | null>(null);
   // Not those of a network with other buses or branches, whose positions mean something else.
@@ -637,27 +685,28 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const arranging = useRef<AbortController | null>(null);
   useEffect(() => () => arranging.current?.abort(), []);
 
-  /** Gives every bus of `n` a place. */
-  const arrange = useCallback((n: NetworkDoc) => {
+  /** Gives every bus of `n` a place, or the one in `places`. */
+  const arrange = useCallback((n: NetworkDoc, places?: Layout | null) => {
     arranging.current?.abort();
     const stop = (arranging.current = new AbortController());
     const show = (l: Layout) => {
       setLayout(l);
       setArranged((k) => k + 1);
     };
-    const positions = layoutNetwork(n, stop.signal);
+    const positions = places && n.buses.every((b) => places.has(b.id)) ? places : layoutNetwork(n, stop.signal);
     if (positions instanceof Promise) {
       setLayout(new Map());
       void positions.then((l) => !stop.signal.aborted && show(l));
     } else show(positions);
   }, []);
 
-  /** Shows the network `id`, or `edited` with `doc` as what Reset goes back to. */
-  const loadNetwork = useCallback((id: string, doc: NetworkDoc, edited?: NetworkDoc) => {
+  /** Shows the network `id`, or `edited` with `doc` as what Reset goes back to; `at` is where the buses are drawn. */
+  const loadNetwork = useCallback((id: string, doc: NetworkDoc, edited?: NetworkDoc, at?: Layout | null) => {
     setLoaded(id);
     setOriginal(doc);
     setWork({ net: clone(edited ?? doc), past: [], edits: edited ? 1 : 0 });
-    arrange(edited ?? doc);
+    arrange(edited ?? doc, at);
+    setPlacing(at ? "opened" : "program");
     setSelection(null);
     setBaseline(null);
     setResult(null);
@@ -685,7 +734,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
         .then(({ network }) => {
           if (stale) return;
           setCaseId(OWN);
-          loadNetwork(OWN, network);
+          loadNetwork(OWN, network, undefined, unpackPlaces(placesIn(hash), network));
         })
         .catch(() => {
           if (stale) return;
@@ -700,7 +749,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     if (resume.current) {
       const last = current();
       if (last) {
-        router.replace(`/engineer/grid?${refQuery(last, "load")}`);
+        router.replace(`/engineer/grid?${refQuery(last, "load")}${last.at ? `#at=${last.at}` : ""}`);
         return;
       }
       resume.current = false;
@@ -712,7 +761,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
         .then((k) => {
           if (k) {
             openedEdits.current = k.original ? 1 : 0;
-            loadNetwork(KEPT, k.original ?? k.network, k.original && k.network);
+            loadNetwork(KEPT, k.original ?? k.network, k.original && k.network, unpackPlaces(k.places, k.network));
             setImportNotes(k.notes);
             return;
           }
@@ -731,7 +780,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
       .then(async (doc: NetworkDoc) => {
         // A link from the Simulation lab may ask for the network that was screened there.
         const balanced = balance && caseId === initialCase ? await balanceGeneration(doc).catch(() => undefined) : undefined;
-        if (!stale.signal.aborted) loadNetwork(caseId, doc, balanced);
+        if (!stale.signal.aborted) loadNetwork(caseId, doc, balanced, unpackPlaces(placesIn(hash), doc));
       })
       .catch((e) => {
         if (!stale.signal.aborted) setError(`case ${caseId}: ${e.message}`);
@@ -789,6 +838,12 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     setSelection(select);
   };
 
+  const onMove = (bus: number, to: { x: number; y: number }) => {
+    setLayout(new Map(layout).set(bus, to));
+    setPlacing("moved");
+    setLinkNote("");
+  };
+
   const onAddBus = (next: number) => build((n) => ({ type: "bus", id: addBus(n, next) }));
 
   const undo = useCallback(() => {
@@ -839,15 +894,19 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const reference = useCallback((): NetworkRef | null => {
     if (!original || !net) return null;
     const changes = loaded!.includes(":") ? null : changesOf(original, net);
-    if (changes) return { caseId: loaded!, ...changes, loadScale };
-    if (loaded === KEPT && !past.length && edits === openedEdits.current) return { from, loadScale };
+    const places = packPlaces(layout, net);
+    if (changes) {
+      const own = (placing === "opened" || placing === "moved") && places && places.length < MAX_LINK;
+      return { caseId: loaded!, ...changes, loadScale, at: own ? places : undefined };
+    }
+    if (loaded === KEPT && (placing === "program" || placing === "opened") && !past.length && edits === openedEdits.current) return { from, loadScale };
     try {
-      keptAs.current = keep({ network: net, notes: importNotes, original: edits ? original : undefined }, keptAs.current ?? undefined);
+      keptAs.current = keep({ network: net, notes: importNotes, original: edits ? original : undefined, places }, keptAs.current ?? undefined);
       return { from: keptAs.current, loadScale };
     } catch {
       return null;
     }
-  }, [original, net, loaded, loadScale, importNotes, edits, past, from]);
+  }, [original, net, loaded, loadScale, importNotes, edits, past, from, layout, placing]);
 
   // The address follows what is shown, so that Back and other tools find it again.
   const followed = useRef(false);
@@ -877,7 +936,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
       remember(ref);
       if (follow && inAddress) {
         const lesson = new URLSearchParams(window.location.search).get("lesson");
-        window.history.replaceState(null, "", `/engineer/grid?${gridQuery({ ...ref, method, qLimits })}${lesson ? `&lesson=${lesson}` : ""}`);
+        window.history.replaceState(null, "", `/engineer/grid?${gridQuery({ ...ref, method, qLimits })}${lesson ? `&lesson=${lesson}` : ""}${ref.at ? `#at=${ref.at}` : ""}`);
       }
     };
     const t = setTimeout(() => unsaved.current?.(true), 250);
@@ -889,10 +948,10 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     const link = (address: string) => new URL(address, window.location.href).href;
     let url: string;
     if (ref?.caseId) {
-      url = link(`/engineer/grid?${gridQuery({ ...ref, method, qLimits })}`);
+      url = link(`/engineer/grid?${gridQuery({ ...ref, method, qLimits })}${ref.at ? `#at=${ref.at}` : ""}`);
       window.history.replaceState(null, "", url);
     } else {
-      const packed = await packNetwork(effective!).catch(() => null);
+      const packed = await packNetwork(effective!, packPlaces(layout, effective!)).catch(() => null);
       if (!packed) {
         setLinkNote("Too large for a link; use Export");
         return;
@@ -1136,7 +1195,11 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           <button onClick={undo} disabled={!past.length} title="Take back the last change (Ctrl+Z)">
             Undo
           </button>
-          <button onClick={() => original && loadNetwork(loaded!, original)} disabled={!edits && loadScale === 1} title="Take back all changes">
+          <button onClick={() => {
+              if (!original) return;
+              loadNetwork(loaded!, original, undefined, layout);
+              setPlacing(placing);
+            }} disabled={!edits && loadScale === 1} title="Take back all changes">
             Reset
           </button>
           <button onClick={() => void copyLink()} disabled={!net} title={info ? "A link that opens this case with your changes" : "A link with the network itself in it, if it is not too large. The network is not sent to this website; whoever has the link can open it."}>
@@ -1158,7 +1221,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
         <div className="canvas-area">
           {busy && <div className="loading-bar" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 }} />}
           {net && layout.size > 0 ? (
-            <NetworkCanvas figure={drawFigure} net={net} layout={layout} arranged={arranged} onArrange={() => arrange(net)} result={result} baseline={baseline} colorMode={colorMode} values={values} onSwitch={onSwitch} onAddBus={onAddBus} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
+            <NetworkCanvas figure={drawFigure} net={net} layout={layout} arranged={arranged} onMove={onMove} onArrange={() => { arrange(net); setPlacing("arranged"); }} result={result} baseline={baseline} colorMode={colorMode} values={values} onSwitch={onSwitch} onAddBus={onAddBus} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
           ) : (
             <div className="placeholder" style={{ height: "100%" }}>{net ? `Arranging ${net.buses.length.toLocaleString("en-GB")} buses. The results are already there.` : "Loading network…"}</div>
           )}

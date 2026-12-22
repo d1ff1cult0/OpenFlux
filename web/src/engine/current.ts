@@ -14,6 +14,8 @@ export interface NetworkRef {
   add?: string;
   set?: string;
   loadScale?: number;
+  /** Where the buses are drawn, if someone moved them, as in sharedNetwork.ts. */
+  at?: string;
 }
 
 /** A network that a link cannot contain. */
@@ -23,6 +25,8 @@ export interface Kept {
   notes: string[];
   /** The network before the edits, if there are any. */
   original?: NetworkDoc;
+  /** Where the buses are drawn, as in sharedNetwork.ts. */
+  places?: string;
 }
 
 /** Longer links get cut off by mail and chat programs. */
@@ -84,7 +88,7 @@ export function remember(ref: NetworkRef): void {
 export function current(): NetworkRef | null {
   const ref = JSON.parse(sessionStorage.getItem(CURRENT) ?? "null") as NetworkRef | null;
   if (!ref || (ref.from && !kept(ref.from))) return null;
-  return ref.caseId === DEFAULT_CASE && !isChanged(ref) ? null : ref;
+  return ref.caseId === DEFAULT_CASE && !isChanged(ref) && !ref.at ? null : ref;
 }
 
 export const isChanged = (ref: NetworkRef) => !!(ref.add || ref.set || (ref.loadScale ?? 1) !== 1);

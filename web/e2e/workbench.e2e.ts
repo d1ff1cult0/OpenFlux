@@ -379,3 +379,70 @@ test("the 3-bus exercise of the guide opens from its link, with the solution of 
   await page.goForward();
   await expect(page.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
 });
+
+test("buses can be moved, and a link keeps their places", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  /** Where the "Diagram (.svg)" export draws a bus, by the text of its number. */
+  const place = async (p: Page, bus: number) => {
+    await p.locator(".export-menu > summary").click();
+    const [file] = await Promise.all([p.waitForEvent("download"), p.getByText("Diagram (.svg)").click()]);
+    const svg = readFileSync(await file.path(), "utf8");
+    const m = [...svg.matchAll(/<text[^>]*? x="([-\d.]+)" y="([-\d.]+)"[^>]*>([^<]*)<\/text>/g)].find((t) => t[3] === String(bus))!;
+    return { x: Number(m[1]), y: Number(m[2]) };
+  };
+  const drag = async (p: Page, from: { x: number; y: number }, dx: number, dy: number) => {
+    const box = (await p.locator(".canvas-area canvas").boundingBox())!;
+    // The number is up and to the right of its bus.
+    const [x, y] = [box.x + from.x - 11, box.y + from.y + 11];
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.mouse.move(x + dx / 2, y + dy / 2);
+    await p.mouse.move(x + dx, y + dy);
+    await p.mouse.up();
+  };
+  await page.goto("/engineer/grid?case=pglib_case14_ieee");
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+  const [one, two] = [await place(page, 1), await place(page, 2)];
+  await drag(page, one, 60, 40);
+  await expect(inspector(page)).not.toContainText("Modified");
+  const moved = await place(page, 1);
+  expect(Math.abs(moved.x - one.x - 60)).toBeLessThan(1.5);
+  expect(Math.abs(moved.y - one.y - 40)).toBeLessThan(1.5);
+  expect(await place(page, 2)).toEqual(two);
+
+  // The address has it, for a reload and for a link.
+  await expect(page).toHaveURL(/case=pglib_case14_ieee.*#at=[-\d_]+$/);
+  const between = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.atan2(b.y - a.y, b.x - a.x);
+  const angle = between(moved, two);
+  expect(Math.abs(angle - between(one, two))).toBeGreaterThan(0.1);
+  await page.reload();
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+  expect(between(await place(page, 1), await place(page, 2))).toBeCloseTo(angle, 1);
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByText("Link copied")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("#at=");
+
+  // "arrange" gives the usual places back.
+  await page.getByRole("button", { name: "arrange" }).click();
+  await expect(page).toHaveURL(/case=pglib_case14_ieee$/);
+  const again = await place(page, 1);
+  expect(Math.hypot(again.x - one.x, again.y - one.y)).toBeLessThan(1);
+
+  // A network of your own keeps them in the link and in the tab.
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.getByRole("img", { name: "Network diagram with 2 buses" })).toBeVisible();
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+  await drag(page, await place(page, 2), 150, -90);
+  const own = between(await place(page, 1), await place(page, 2));
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByText("Link copied, with the network in it")).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const other = await context.newPage();
+  await other.goto(link);
+  await expect(inspector(other).getByText("converged", { exact: true })).toBeVisible();
+  expect(between(await place(other, 1), await place(other, 2))).toBeCloseTo(own, 1);
+  await expect(other).toHaveURL(/from=/);
+  await other.reload();
+  await expect(inspector(other).getByText("converged", { exact: true })).toBeVisible();
+  expect(between(await place(other, 1), await place(other, 2))).toBeCloseTo(own, 1);
+});
