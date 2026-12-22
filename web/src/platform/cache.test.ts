@@ -84,7 +84,34 @@ describe("cachedFetch", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("refetches an entry after its TTL has passed", async () => {
+  it("answers with a recently expired entry at once and renews it behind the answer", async () => {
+    const fetch = stubFetch(
+      () => new Response("old"),
+      () => new Response("new"),
+    );
+    const t = Date.now();
+    await cache.cachedFetch("t9:key", "https://t9.example.invalid/", 1_000);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(t + 2_000);
+    const r = await cache.cachedFetch("t9:key", "https://t9.example.invalid/", 1_000);
+    expect(r).toMatchObject({ body: "old", fromCache: true });
+    await vi.waitFor(() => expect(storedRows().find((x) => x.key === "t9:key")?.body).toBe("new"));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    clock.mockReturnValue(t + 2_500);
+    expect(await cache.cachedFetch("t9:key", "https://t9.example.invalid/", 1_000)).toMatchObject({ body: "new", fetchedAt: t + 2_000 });
+  });
+
+  it("does not show an entry that expired long ago", async () => {
+    stubFetch(
+      () => new Response("old"),
+      () => new Response("new"),
+    );
+    const t = Date.now();
+    await cache.cachedFetch("t10:key", "https://t10.example.invalid/", 1_000);
+    vi.spyOn(Date, "now").mockReturnValue(t + 7 * 3_600_000);
+    expect((await cache.cachedFetch("t10:key", "https://t10.example.invalid/", 1_000)).body).toBe("new");
+  });
+
+  it("refetches an entry after its TTL has passed, for the scheduled ingestion", async () => {
     const fetch = stubFetch(
       () => new Response("old"),
       () => new Response("new"),
@@ -92,7 +119,7 @@ describe("cachedFetch", () => {
     const t = Date.now();
     await cache.cachedFetch("t4:key", "https://t4.example.invalid/", 1_000);
     vi.spyOn(Date, "now").mockReturnValue(t + 2_000);
-    const r = await cache.cachedFetch("t4:key", "https://t4.example.invalid/", 1_000);
+    const r = await cache.waitForFresh(() => cache.cachedFetch("t4:key", "https://t4.example.invalid/", 1_000));
     expect(r).toMatchObject({ body: "new", fromCache: false });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(storedRows().find((x) => x.key === "t4:key")?.expires_at).toBe(t + 2_000 + 1_000);

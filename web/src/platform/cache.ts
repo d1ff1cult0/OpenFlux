@@ -5,12 +5,15 @@
  * keyed by a request key that never contains secrets. Each entry records when
  * it was fetched, so provenance can state the retrieval time. Historical
  * chunks (fully in the past) are kept indefinitely: this is the platform's
- * historical store. Recent chunks expire after a short TTL.
+ * historical store. Recent chunks expire after a short TTL. An entry that
+ * expired less than STALE_MS ago is still answered at once and renewed in the
+ * background, so that a visitor does not wait for a rate-limited source.
  *
  * The client limits concurrency per host, retries on 429/5xx with exponential
  * backoff (honouring Retry-After), and enforces a timeout.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
@@ -138,8 +141,18 @@ async function fetchWithRetry(url: string, timeoutMs: number): Promise<string> {
   }
 }
 
+/** How long after its expiry an entry is still shown while a new one is fetched. */
+const STALE_MS = 6 * 3_600_000;
+/** Set while the scheduled ingestion runs: it is there to renew entries, so it waits for them. */
+const waiting = new AsyncLocalStorage<true>();
+
+/** Runs `job` so that every expired entry it needs is renewed before it continues. */
+export function waitForFresh<T>(job: () => Promise<T>): Promise<T> {
+  return waiting.run(true, job);
+}
+
 /**
- * Returns the response body for `url`, from cache if fresh.
+ * Returns the response body for `url`, from cache if fresh or recently expired.
  * @param key stable cache key without secrets
  * @param url request URL (may contain secrets; never stored or logged)
  * @param ttlMs time to live, or null for immutable historical data
@@ -157,8 +170,9 @@ export async function cachedFetch(
   if (row && (row.expires_at === null || row.expires_at > now)) {
     return { body: row.body, fetchedAt: row.fetched_at, fromCache: true };
   }
+  const stale = row && !waiting.getStore() && row.expires_at! > now - STALE_MS ? { body: row.body, fetchedAt: row.fetched_at, fromCache: true } : null;
   const pending = inflight.get(key);
-  if (pending) return pending;
+  if (pending) return stale ?? pending;
   const p = (async () => {
     try {
       const body = await fetchWithRetry(url, timeoutMs);
@@ -176,7 +190,8 @@ export async function cachedFetch(
     }
   })();
   inflight.set(key, p);
-  return p;
+  // With a stored row `p` never rejects, so nobody has to wait for it.
+  return stale ?? p;
 }
 
 export function cacheStats(): { entries: number; bytes: number; permanent: number } {

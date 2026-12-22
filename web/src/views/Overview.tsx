@@ -192,10 +192,10 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
         );
       })()}
       <div className="grid" style={{ gridTemplateColumns: "minmax(0,1fr) 230px", gap: 12 }}>
-        {ready ? (
+        {ready && (latest.data || latest.error) ? (
           <Chart option={option} height={430} ariaLabel="Choropleth map of day-ahead electricity prices by bidding zone" onEvent={onEvent} table={false} credit={provenance} />
         ) : (
-          <Placeholder>Loading map…</Placeholder>
+          <Placeholder>Reading the latest prices of {OPEN_PRICE_ZONES.length} zones. This can take up to a minute if nobody asked for them recently.</Placeholder>
         )}
         <div className="table-wrap" style={{ maxHeight: 430 }}>
           <table className="data">

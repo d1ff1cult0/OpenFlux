@@ -1,3 +1,4 @@
+import { waitForFresh } from "./cache";
 import { envNumber } from "./env";
 import { MIX_COUNTRIES, OPEN_PRICE_ZONES } from "./catalog";
 import { crossBorderFlows, dayAheadPrice, publicPower } from "./sources/energyCharts";
@@ -85,7 +86,7 @@ async function refresh(): Promise<void> {
   // Sequential on purpose: politeness towards upstream is enforced per host in the cache layer as well.
   for (const [name, job] of jobs) {
     try {
-      await job();
+      await waitForFresh(job);
       ingestStatus.ok++;
     } catch (e) {
       ingestStatus.failed.push({ dataset: name, error: (e as Error).message });
@@ -111,7 +112,7 @@ async function backfill(): Promise<void> {
   for (const [name, job] of jobs) {
     const t0 = Date.now();
     try {
-      const frame = await job();
+      const frame = await waitForFresh(job);
       // A fresh download has a retrieval time after the job started; archived months return instantly.
       const downloaded = frame.provenance.some((p) => Date.parse(p.retrievedAt) >= t0 - 1_000);
       if (downloaded) {
