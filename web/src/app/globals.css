@@ -1067,6 +1067,10 @@ table.data td.ok {
   font-size: var(--fs-md);
   line-height: 1.6;
 }
+/* Text sets its own distances; the gap of .content is for panels. */
+.content.prose {
+  display: block;
+}
 .prose h2 {
   color: var(--ink);
   font-size: var(--fs-lg);
@@ -1619,6 +1623,21 @@ table.data td.ok {
 }
 .api-licences dd {
   margin: 2px 0 0;
+}
+.copy-code {
+  position: relative;
+}
+.copy-code .api-pre {
+  padding-bottom: 40px;
+}
+.copy-code-bar {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-xs);
 }
 .api-pre {
   white-space: pre-wrap;

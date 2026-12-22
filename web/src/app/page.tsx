@@ -242,7 +242,8 @@ export default function Home() {
           <div>
             <h2 id="oss-h">Open source, from the solver up</h2>
             <p>
-              The engine is a set of Rust crates that work without the website. Use it from Python, Rust, the command line, an HTTP API or JavaScript through WebAssembly. Students can
+              The engine is a set of Rust crates that work without the website. Use it from Python, Rust, the command line, an HTTP API or JavaScript through WebAssembly:{" "}
+              <Link href="/engineer/install">run it yourself</Link>. Students can
               read the solver, researchers can cite a version and reproduce a result, and developers can add models and tools.
             </p>
             <p>

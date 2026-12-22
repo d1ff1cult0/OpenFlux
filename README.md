@@ -73,6 +73,20 @@ corpus are of order 1e-9 MW/MVAr and 1e-11 degrees. The full report is
 the website is [`web/public/reports/validation.json`](web/public/reports/validation.json).
 See [`validation/README.md`](validation/README.md) for method and tolerances.
 
+## Install
+
+With [Rust](https://rustup.rs) 1.85 or later, the command and the Python package
+build from this repository in a minute or two:
+
+```sh
+cargo install --locked --git https://github.com/d1ff1cult0/OpenFlux openflux-cli
+pip install "openflux-engine @ git+https://github.com/d1ff1cult0/OpenFlux#subdirectory=crates/openflux-python"
+```
+
+Then `openflux solve case.m`, or `import openflux` in Python
+([functions](crates/openflux-python/README.md),
+[tour](examples/python-tour.ipynb)). There is no release yet.
+
 ## Quick start: engine (Rust)
 
 Requires Rust 1.85 or later.

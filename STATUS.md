@@ -73,6 +73,17 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Install page, and balancing on all of PGLib
+
+- `/engineer/install` shows how to run the engine as a command, from Python, with
+  pandapower and with Docker. All commands but the Docker ones were run as printed.
+  Both one-line installs from the repository take a little over a minute.
+- All 66 networks of PGLib-OPF v23.07 (3 to 78,484 buses; not in the repository):
+  32 solve as filed and 51 once balanced. Starting from DC angles rescues one more
+  of the other 15, too little for a solver option. Most of them have DC angle
+  spreads of 175 to 960 degrees: a proportional dispatch does not fit those grids,
+  which need an optimal power flow.
+
 ### 2026-12-22 Balancing generation
 
 - Neither OpenFlux nor PYPOWER solves seven PGLib cases of the corpus, among them

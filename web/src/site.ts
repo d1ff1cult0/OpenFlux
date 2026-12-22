@@ -60,6 +60,7 @@ export const PILLARS: Pillar[] = [
       { href: "/engineer/lab", label: "Simulation lab", summary: "N-1 and N-2 outage screening, load scaling and maximum loading (PV curves) on library or imported networks, as links and reproducible records." },
       { href: "/engineer/forecasting", label: "Forecasting lab", summary: "Baseline price and load forecasts with rolling backtests and prediction intervals." },
       { href: "/engineer/api", label: "API", summary: "Open energy data, the case library and the power-flow engine over HTTP, with licences in every response." },
+      { href: "/engineer/install", label: "Run it yourself", summary: "The engine as a command or a Python package, with pandapower, or the whole platform with Docker." },
     ],
   },
   {

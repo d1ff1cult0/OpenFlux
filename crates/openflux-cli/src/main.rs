@@ -282,8 +282,24 @@ fn summary(net: &Network, sol: &PowerFlowSolution, doc: &serde_json::Value) -> S
         s["vm_max_pu"].as_f64().unwrap_or(f64::NAN)
     );
     out += &format!("overloaded      {} branch(es)\n", s["overloaded_branches"]);
+    // A few of each kind; a large network can have hundreds.
+    const SHOWN: usize = 3;
+    let mut kinds: Vec<(&str, usize)> = Vec::new();
     for n in &sol.notices {
-        out += &format!("notice[{}]: {}\n", n.code, n.message);
+        let at = kinds.iter().position(|k| k.0 == n.code).unwrap_or_else(|| {
+            kinds.push((n.code, 0));
+            kinds.len() - 1
+        });
+        kinds[at].1 += 1;
+        if kinds[at].1 <= SHOWN {
+            out += &format!("notice[{}]: {}\n", n.code, n.message);
+        }
+    }
+    for (code, count) in kinds {
+        if count > SHOWN {
+            let more = count - SHOWN;
+            out += &format!("notice[{code}]: {more} more; --format json lists them all\n");
+        }
     }
     out
 }

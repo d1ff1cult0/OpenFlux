@@ -1,0 +1,109 @@
+import Link from "next/link";
+import { headers } from "next/headers";
+import { CopyCode } from "@/components/CopyCode";
+import { PageHead } from "@/components/Shell";
+import { pageMetadata, REPO_URL } from "@/site";
+
+export const metadata = pageMetadata("/engineer/install");
+
+const CASE = "pglib_case118_ieee";
+
+const install = `cargo install --locked --git ${REPO_URL} openflux-cli`;
+const commands = (base: string) => `# A network from the case library of this site
+curl -O ${base}/cases/${CASE}.json
+
+# AC power flow
+openflux solve ${CASE}.json
+
+# Every outage of one branch; add --pairs for two at a time
+openflux screen ${CASE}.json
+
+# Maximum loading, and the bus that limits it
+openflux cpf ${CASE}.json`;
+
+const pip = `pip install "openflux-engine @ git+${REPO_URL}#subdirectory=crates/openflux-python"`;
+const python = `import openflux
+
+net = openflux.load("${CASE}.json")
+
+result = openflux.solve(net)
+print(result.buses["vm_pu"].min())
+
+n1 = openflux.screen(net)
+print(n1.summary)
+
+limit = openflux.maximum_loading(net)
+print(limit.critical_bus)`;
+
+const pandapower = `import pandapower.networks as pn
+from openflux.pandapower import runpp
+
+result = runpp(pn.case118())
+print(result.res_bus.vm_pu)`;
+
+const docker = `git clone ${REPO_URL}
+cd OpenFlux
+docker compose up --build`;
+
+export default async function Page() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return (
+    <>
+      <PageHead
+        title="Run it yourself"
+        lead="The engine behind this site as a command, a Python package or your own copy of the whole platform. Same code, same results, Apache License 2.0."
+      />
+      <div className="content prose">
+        <p>
+          There are no ready-made downloads yet, so the command and the Python package are compiled on your computer, which takes a minute or two. That needs{" "}
+          <a href="https://rustup.rs">Rust</a> 1.85 or later and Git. File formats are at version 0 and can still change.
+        </p>
+
+        <h2 id="command-line">Command line</h2>
+        <CopyCode label="install the command">{install}</CopyCode>
+        <p>
+          It reads MATPOWER <code>.m</code>, PSS/E <code>.raw</code> and OpenFlux <code>.json</code> files; <code>openflux help</code> lists everything it can do.
+        </p>
+        <CopyCode label="first commands">{commands(`${proto}://${host}`)}</CopyCode>
+
+        <h2 id="python">Python</h2>
+        <p>Python 3.10 or later. Results are NumPy arrays; screening uses all cores.</p>
+        <CopyCode label="install the Python package">{pip}</CopyCode>
+        <CopyCode label="Python example">{python}</CopyCode>
+        <p>
+          Thousands of load and generation scenarios, PV curves and outage tables: see the <a href={`${REPO_URL}/blob/main/examples/python-tour.ipynb`}>tour with results</a> and
+          the <a href={`${REPO_URL}/blob/main/crates/openflux-python/README.md`}>list of functions</a>.
+        </p>
+
+        <h2 id="pandapower">With pandapower</h2>
+        <p>OpenFlux solves pandapower networks and returns the results under the names you know. Elements it has no model for raise an error.</p>
+        <CopyCode label="pandapower example">{pandapower}</CopyCode>
+
+        <h2 id="platform">The whole platform</h2>
+        <p>This website with its own engine, on your computer or server, with Docker. It opens at http://localhost:3000.</p>
+        <CopyCode label="start the platform">{docker}</CopyCode>
+        <p>
+          For a public address, follow the <a href={`${REPO_URL}/blob/main/deploy/README.md`}>deployment guide</a>.
+        </p>
+
+        <h2 id="other">Other ways in</h2>
+        <ul>
+          <li>
+            <Link href="/engineer/api">HTTP API</Link>: nothing to install; power flows, the case library and European energy data as JSON.
+          </li>
+          <li>
+            <Link href="/engineer/grid">Grid workbench</Link> and <Link href="/engineer/lab">Simulation lab</Link>: import a file and work in the browser; it is not uploaded.
+          </li>
+          <li>
+            Rust: the crates <code>openflux-core</code>, <code>openflux-solver</code> and <code>openflux-io</code> as Git dependencies.
+          </li>
+        </ul>
+        <p>
+          Something missing or wrong? <a href={`${REPO_URL}/issues`}>Tell us on GitHub</a>.
+        </p>
+      </div>
+    </>
+  );
+}
