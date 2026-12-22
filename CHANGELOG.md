@@ -12,6 +12,8 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Guide: a 3-bus load flow problem solved step by step, with every Newton-Raphson and Gauss-Seidel iteration.
+- Python: `net.link()` makes a link that opens the network in the Grid workbench, and `load` reads a network from such a link. The
+  network is in the link itself.
 - Grid workbench: build a network of your own, from "New" or any other network. Buses, lines, transformers, loads, generators and
   shunts can be added and removed, and every change is solved at once.
 - Grid workbench: the results as LaTeX tables, for a report.

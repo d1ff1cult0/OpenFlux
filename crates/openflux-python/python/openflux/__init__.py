@@ -14,11 +14,14 @@ result that did not converge has no values: reading them raises
 
 from __future__ import annotations
 
+import base64
+import binascii
 import csv
 import io
 import json
 import os
 import warnings
+import zlib
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
@@ -58,6 +61,11 @@ __all__ = [
 
 #: Names of the column with the labels of a profile.
 _TIME = ("time", "timestamp", "date", "datetime")
+
+
+#: How the part of a link starts that holds a network, and the longest text the website unpacks.
+_LINK = "#network="
+_LINK_LIMIT = 1_000_000
 
 
 class NotConvergedError(RuntimeError):
@@ -113,6 +121,48 @@ class Network:
     def from_psse(cls, text: str, name: str = "") -> Network:
         """Parse the text of a PSS/E RAW file (versions 32 to 35). Warns like ``from_file``."""
         return cls(NativeNetwork.from_psse(text, name))._with_warnings()
+
+    @classmethod
+    def from_link(cls, link: str) -> Network:
+        """Read the network in a link of ``link()``, or of "Copy link" on openflux.eu.
+
+        The network is in the link itself: nothing is downloaded.
+        """
+        _, found, packed = link.partition(_LINK)
+        if not found:
+            raise ValueError(
+                "there is no network in this link; one with a network has '#network=' in it. "
+                "Export a network of the library on the website as a file"
+            )
+        packed = packed.partition("&")[0]
+        try:
+            data = base64.b64decode(packed + "=" * (-len(packed) % 4), altchars=b"-_", validate=True)
+            unpack = zlib.decompressobj(-zlib.MAX_WBITS)
+            text = unpack.decompress(data, _LINK_LIMIT + 1)
+            if len(text) > _LINK_LIMIT:
+                raise ValueError("the network in this link is too large")
+            if not unpack.eof:
+                raise ValueError("the network in this link is not complete; part of it may be cut off")
+            return cls.from_json(text.decode())
+        except (binascii.Error, zlib.error, UnicodeDecodeError):
+            raise ValueError("the network in this link cannot be read; part of it may be cut off") from None
+
+    def link(self) -> str:
+        """A link that opens this network in the Grid workbench of openflux.eu.
+
+        The network is in the part of the link after "#", which browsers do not send to
+        the website. Whoever has the link can read it. Nothing is uploaded here either.
+        Raises ``ValueError`` for a network of more than about 1 MB as JSON.
+
+        The link has about 500 characters for a network of 3 buses and 7000 for one of 118.
+        Mail and chat programs may cut off links of more than about 4000.
+        """
+        text = self.to_json().encode()
+        if len(text) > _LINK_LIMIT:
+            raise ValueError("the network is too large for a link; use save() and Import on the website")
+        pack = zlib.compressobj(9, zlib.DEFLATED, -zlib.MAX_WBITS)
+        packed = base64.urlsafe_b64encode(pack.compress(text) + pack.flush()).decode().rstrip("=")
+        return f"https://openflux.eu/engineer/grid{_LINK}{packed}"
 
     def _with_warnings(self) -> Network:
         for note in self.notes:
@@ -673,10 +723,13 @@ def load(path: str | os.PathLike[str]) -> Network:
     """Read a ``.m`` (MATPOWER), ``.raw`` (PSS/E) or ``.json`` (openflux.network) file.
 
     ``"example:ieee14"``, ``"example:epri39"`` and ``"example:ieee118"`` are networks of
-    PGLib-OPF that are part of the package.
+    PGLib-OPF that are part of the package. A link from "Copy link" on openflux.eu that has
+    the network in it works too; see ``Network.from_link``.
 
     Warns if the file holds something the network cannot represent; see ``Network.notes``.
     """
+    if isinstance(path, str) and path.startswith(("https://", "http://")):
+        return Network.from_link(path)
     return Network.from_file(path)
 
 

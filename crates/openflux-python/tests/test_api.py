@@ -1,8 +1,10 @@
 """Behaviour of the Python package on small networks."""
 
+import base64
 import json
 import math
 import pickle
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -224,3 +226,34 @@ def test_connection_capacity_after_outages():
     for wrong in ({"direction": "both"}, {"buses": [99]}, {"max_mw": -1}, {"balance": "x"}):
         with pytest.raises(ValueError):
             openflux.connection_capacity(network, **wrong)
+
+
+def test_a_network_travels_in_a_link(net):
+    link = net.link()
+    assert link.startswith("https://openflux.eu/engineer/grid#network=")
+    assert openflux.load(link).to_dict() == net.to_dict()
+    # The website adds where the buses are drawn.
+    assert openflux.load(link + "&at=1_2_-3_4").to_dict() == net.to_dict()
+    assert len(openflux.load("example:ieee118").link()) < 10_000
+
+
+def test_a_link_of_the_website_is_read():
+    guide = Path(__file__).parents[3] / "content/learn/guides/chapters/three-bus-load-flow.md"
+    if not guide.exists():
+        pytest.skip("only in the repository")
+    path = guide.read_text(encoding="utf-8").split('href="/engineer/grid#')[1].split('"')[0]
+    net = openflux.load("https://openflux.eu/engineer/grid#" + path)
+    assert openflux.solve(net).buses["vm_pu"].round(5).tolist() == [1.04, 1.02, 0.99549]
+
+
+def test_a_link_that_cannot_be_read_says_why(net):
+    link = net.link()
+    with pytest.raises(ValueError, match="no network in this link"):
+        openflux.load("https://openflux.eu/engineer/grid?case=pglib_case14_ieee")
+    for bad in (link[:-20], link.split("=")[0] + "=", link.split("=")[0] + "=AAAA", link.split("=")[0] + "=%%"):
+        with pytest.raises(ValueError, match="cannot be read|not complete"):
+            openflux.load(bad)
+    bomb = zlib.compressobj(9, zlib.DEFLATED, -15)
+    packed = base64.urlsafe_b64encode(bomb.compress(b" " * 5_000_000) + bomb.flush()).decode()
+    with pytest.raises(ValueError, match="too large"):
+        openflux.load("https://openflux.eu/engineer/grid#network=" + packed)

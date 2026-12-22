@@ -74,6 +74,9 @@ Last updated: 2026-12-22. Version: 0.6.1.
 
 ## Log
 
+- 2026-12-23: Python `net.link()` and `load(link)`: the same links as the workbench, checked in a browser in both directions, up to
+  the 1354-bus case (73,000 characters).
+
 - 2026-12-23: The workbench exports its results as LaTeX tables (`web/src/engine/latex.ts`); compiled with pdflatex for the
   118-bus case and for bus names with every special character.
 
