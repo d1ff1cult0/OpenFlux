@@ -68,6 +68,7 @@ definition of done in addition to the general one in [AGENTS.md](AGENTS.md).
 - Validated against MATPOWER/PYPOWER-compatible CPF results on at least the
   IEEE 14, 30 and 118-bus cases (maximum loading parameter within 1e-4).
 - The Simulation lab sweep can use it instead of fixed steps.
+- Done 2026-12-22 (reactive limits along the curve are not enforced).
 
 ### M4: Python bindings (PyO3)
 - `openflux` Python package exposing load, solve (AC/DC), check and convert,
