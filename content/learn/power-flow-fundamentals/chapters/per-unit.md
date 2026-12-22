@@ -150,6 +150,11 @@ on the system base $45/225 = 0.2$ pu.
 
 ::interactive[Converting a rating-based reactance to the system base.]{component="per-unit" sbase=100 vbase=150 srated=50 zrated=0.1 changebase}
 
+A datasheet gives a transformer as a short-circuit voltage and losses, and a line in ohm per kilometre.
+The calculator for lines and transformers turns those into the values of a network file.
+
+::tool[Calculate the per-unit data of a line or transformer]{href="/engineer/per-unit"}
+
 ## Per unit in OpenFlux
 
 Network files for the OpenFlux engine store branch resistance, reactance and

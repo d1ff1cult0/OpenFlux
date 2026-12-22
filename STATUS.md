@@ -74,6 +74,9 @@ Last updated: 2026-12-22. Version: 0.6.1.
 
 ## Log
 
+- 2026-12-23: Per-unit calculator at `/engineer/per-unit`: datasheet values of a line or transformer to branch data and a MATPOWER row
+  (`web/src/engine/parameters.ts`, tested against pandapower's internal case), and a change of base.
+
 - 2026-12-22: Results of the pandapower and PyPSA modules print a few lines instead of all their tables.
 
 - 2026-12-22: Version 0.6.1: the README's first Python example needed a file that a new user does not have. The three examples of

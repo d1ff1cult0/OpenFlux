@@ -86,6 +86,7 @@ const AUDIENCES = [
       { href: "/learn/power-flow-fundamentals", label: "Course: power flow fundamentals" },
       { href: "/learn/power-flow-fundamentals/power-flow", label: "How Newton-Raphson works" },
       { href: "/engineer/grid?case=pglib_case14_ieee", label: "Solve the IEEE 14-bus system" },
+      { href: "/engineer/per-unit", label: "Per-unit calculator" },
     ],
   },
   {

@@ -2111,3 +2111,97 @@ table.data td.ok {
   font-size: var(--fs-sm);
   color: var(--ink-2);
 }
+
+/* ───────────── per-unit calculator ───────────── */
+
+.per-unit-page > section + section {
+  margin-top: 56px;
+}
+.per-unit-page h2 {
+  font-size: var(--fs-xl);
+  margin: 0 0 16px;
+}
+.calculator {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  max-width: 1040px;
+  margin-bottom: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.calculator-in,
+.calculator-out {
+  padding: 20px 24px;
+  min-width: 0;
+}
+.calculator-out {
+  border-left: 1px solid var(--rule);
+}
+.calculator-in > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px 48px;
+  gap: 10px;
+  align-items: center;
+  padding: 3px 0;
+}
+.calculator-in input {
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.calculator-in input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.calculator-in span {
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.calculator dl {
+  margin: 0;
+}
+.calculator dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.calculator dt {
+  color: var(--ink-2);
+}
+.calculator dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.calculator-out p {
+  margin: 12px 0 0;
+}
+.calculator-out .copy-code {
+  margin: 16px 0 0;
+}
+/* A row of a table, which must stay on one line. */
+.calculator-out .copy-code pre {
+  font-size: 11px;
+  white-space: pre;
+  overflow-x: auto;
+}
+/* The shades that show that a wide formula scrolls are made for a white page. */
+.per-unit-page .math-display {
+  background: none;
+}
+@media (max-width: 860px) {
+  .calculator {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calculator-out {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .calculator-in,
+  .calculator-out {
+    padding: 16px;
+  }
+}

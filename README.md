@@ -23,7 +23,8 @@ command, and a website that runs the same engine in your browser.
 | Convert PSS/E RAW to MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 
 Also on the website: a [course on power flow](https://openflux.eu/learn/power-flow-fundamentals)
-with figures that compute, [34 test networks](https://openflux.eu/engineer/networks) with their
+with figures that compute, a [per-unit calculator](https://openflux.eu/engineer/per-unit) for lines
+and transformers, [34 test networks](https://openflux.eu/engineer/networks) with their
 solutions, which can be embedded in your own pages, [European prices, generation and
 flows](https://openflux.eu/explore/overview), and an [HTTP API](https://openflux.eu/engineer/api).
 

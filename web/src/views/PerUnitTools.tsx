@@ -1,0 +1,192 @@
+"use client";
+
+import { useId, useState, type ReactNode } from "react";
+import { CopyCode } from "@/components/CopyCode";
+import { lineData, matpowerRow, short, transformerData } from "@/engine/parameters";
+import { changeBase, iBaseKA, zBase } from "@/learn/physics";
+
+interface Field {
+  label: string;
+  unit: string;
+  start: number;
+  /** What the value must be: above 0, 0 or more, a whole number above 0, or any number. */
+  must?: "positive" | "zero" | "count" | "any";
+}
+
+type Values<F> = { [K in keyof F]: number };
+
+const RULE = { positive: "must be a number above 0", zero: "must be 0 or more", count: "must be a whole number above 0", any: "must be a number" };
+
+function wrong({ must = "positive" }: Field, text: string): string | null {
+  const x = Number(text);
+  const ok = text.trim() !== "" && Number.isFinite(x) && (must === "any" || (must === "zero" ? x >= 0 : x > 0)) && (must !== "count" || Number.isInteger(x));
+  return ok ? null : RULE[must];
+}
+
+/** Inputs on the left and what follows from them on the right, updated as you type. */
+function Calculator<F extends Record<string, Field>>({ name, fields, children }: { name: string; fields: F; children: (values: Values<F>) => ReactNode }) {
+  const id = useId();
+  const [texts, setTexts] = useState(() => Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, String(f.start)])));
+  const errors = Object.entries(fields).flatMap(([k, f]) => {
+    const e = wrong(f, texts[k]);
+    return e ? [`${f.label} ${e}.`] : [];
+  });
+  return (
+    <div className="calculator">
+      <div className="calculator-in" role="group" aria-label={`${name}: values`}>
+        {Object.entries(fields).map(([k, f]) => (
+          <div key={k}>
+            <label htmlFor={`${id}${k}`}>{f.label}</label>
+            <input
+              id={`${id}${k}`}
+              type="number"
+              step="any"
+              value={texts[k]}
+              aria-invalid={wrong(f, texts[k]) !== null}
+              onChange={(e) => setTexts({ ...texts, [k]: e.target.value })}
+            />
+            <span>{f.unit}</span>
+          </div>
+        ))}
+      </div>
+      <div className="calculator-out" role="group" aria-label={`${name}: results`}>
+        {errors.length ? (
+          <p role="alert">{errors[0]}</p>
+        ) : (
+          children(Object.fromEntries(Object.entries(texts).map(([k, t]) => [k, Number(t)])) as Values<F>)
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Results({ rows }: { rows: [label: string, value: number | null, unit: string][] }) {
+  return (
+    <dl>
+      {rows.map(([label, value, unit]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value === null ? "none" : `${short(value, 5)} ${unit}`}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const LINE = {
+  v: { label: "Nominal voltage", unit: "kV", start: 110 },
+  km: { label: "Length", unit: "km", start: 60 },
+  r: { label: "Resistance", unit: "Ω/km", start: 0.12, must: "zero" },
+  x: { label: "Reactance", unit: "Ω/km", start: 0.39 },
+  c: { label: "Capacitance", unit: "nF/km", start: 9, must: "zero" },
+  amps: { label: "Largest current", unit: "A", start: 645 },
+  circuits: { label: "Parallel circuits", unit: "", start: 1, must: "count" },
+  hz: { label: "Frequency", unit: "Hz", start: 50 },
+  sbase: { label: "Base power", unit: "MVA", start: 100 },
+} satisfies Record<string, Field>;
+
+export function LineCalculator() {
+  return (
+    <Calculator name="Line" fields={LINE}>
+      {(values) => {
+        const line = lineData(values);
+        const change = Math.max(Math.abs(line.long.x / line.x - 1), line.b > 0 ? Math.abs(line.long.b / line.b - 1) : 0);
+        return (
+          <>
+            <Results
+              rows={[
+                ["Resistance r", line.r, "pu"],
+                ["Reactance x", line.x, "pu"],
+                ["Charging b, whole line", line.b, "pu"],
+                ["Rating", line.rate, "MVA"],
+                ["Impedance", line.rOhm, `+ j${short(line.xOhm, 5)} Ω`],
+                ["Reactive power it produces", line.charging, "Mvar"],
+                ["Natural load", line.naturalLoad, "MW"],
+                ["Losses at the largest current", line.fullLoadLoss, "MW"],
+              ]}
+            />
+            {change > 0.005 && (
+              <p>
+                Over this length the simple π-model is up to {short(change * 100, 2)} % off. Exact at the ends of the line: r = {short(line.long.r, 5)}, x = {short(line.long.x, 5)}, b ={" "}
+                {short(line.long.b, 5)} pu.
+              </p>
+            )}
+            <CopyCode label="the line for MATPOWER">{matpowerRow(line)}</CopyCode>
+          </>
+        );
+      }}
+    </Calculator>
+  );
+}
+
+const TRANSFORMER = {
+  sn: { label: "Rated power", unit: "MVA", start: 40 },
+  vn1: { label: "Rated voltage, high side", unit: "kV", start: 115 },
+  vn2: { label: "Rated voltage, low side", unit: "kV", start: 21 },
+  uk: { label: "Short-circuit voltage", unit: "%", start: 16.2 },
+  pk: { label: "Load losses", unit: "kW", start: 136, must: "zero" },
+  p0: { label: "No-load losses", unit: "kW", start: 18, must: "zero" },
+  i0: { label: "No-load current", unit: "%", start: 0.05, must: "zero" },
+  tapPos: { label: "Tap steps from neutral", unit: "", start: 0, must: "any" },
+  tapStep: { label: "Voltage per tap step", unit: "%", start: 1.25, must: "zero" },
+  vb1: { label: "Base voltage, high side", unit: "kV", start: 110 },
+  vb2: { label: "Base voltage, low side", unit: "kV", start: 20 },
+  sbase: { label: "Base power", unit: "MVA", start: 100 },
+} satisfies Record<string, Field>;
+
+export function TransformerCalculator() {
+  return (
+    <Calculator name="Transformer" fields={TRANSFORMER}>
+      {(values) => {
+        if (values.pk / 1000 / values.sn > values.uk / 100)
+          return <p role="alert">These load losses need a short-circuit voltage of at least {short(values.pk / 10 / values.sn, 3)} %.</p>;
+        const t = transformerData(values);
+        if (!(t.tap > 0)) return <p role="alert">This tap position leaves no voltage.</p>;
+        return (
+          <>
+            <Results
+              rows={[
+                ["Resistance r", t.r, "pu"],
+                ["Reactance x", t.x, "pu"],
+                ["Tap ratio, high side", t.tap, ""],
+                ["Rating", t.rate, "MVA"],
+                ["Core as a shunt, Gs", t.gs, "MW"],
+                ["Core as a shunt, Bs", t.bs, "Mvar"],
+                ["Impedance, high side", t.z1Ohm, "Ω"],
+                ["Impedance, low side", t.z2Ohm, "Ω"],
+              ]}
+            />
+            <CopyCode label="the transformer for MATPOWER">{matpowerRow(t)}</CopyCode>
+          </>
+        );
+      }}
+    </Calculator>
+  );
+}
+
+const BASE = {
+  z: { label: "Impedance", unit: "pu", start: 0.1, must: "any" },
+  s1: { label: "On base power", unit: "MVA", start: 50 },
+  v1: { label: "and base voltage", unit: "kV", start: 150 },
+  s2: { label: "To base power", unit: "MVA", start: 100 },
+  v2: { label: "and base voltage", unit: "kV", start: 150 },
+} satisfies Record<string, Field>;
+
+export function BaseCalculator() {
+  return (
+    <Calculator name="Change of base" fields={BASE}>
+      {({ z, s1, v1, s2, v2 }) => (
+        <Results
+          rows={[
+            ["On the new base", changeBase(z, s1, v1, s2, v2), "pu"],
+            ["In ohm", z * zBase(v1, s1), "Ω"],
+            ["Old base impedance", zBase(v1, s1), "Ω"],
+            ["New base impedance", zBase(v2, s2), "Ω"],
+            ["Old base current", iBaseKA(v1, s1) * 1000, "A"],
+            ["New base current", iBaseKA(v2, s2) * 1000, "A"],
+          ]}
+        />
+      )}
+    </Calculator>
+  );
+}

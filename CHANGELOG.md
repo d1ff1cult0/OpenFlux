@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Website: a per-unit calculator for lines and transformers, from datasheet values to a MATPOWER row, and for a change of base.
 - Results of `openflux.pandapower.runpp` print their main values with the numbers of the net's own buses and lines. In a
   notebook they, and networks from pandapower and PyPSA, show one line instead of all their tables.
 - A printed power-flow result names the power of shunts, where there is any.
