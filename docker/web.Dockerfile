@@ -9,6 +9,8 @@ RUN rustup target add wasm32-unknown-unknown \
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
+# The example cases built into the command.
+COPY validation/cases/pglib ./validation/cases/pglib
 RUN cargo build --release --locked -p openflux-cli \
  && cargo build --release --locked -p openflux-wasm --target wasm32-unknown-unknown \
  && wasm-bindgen --target web --no-typescript --out-dir /out/engine \
