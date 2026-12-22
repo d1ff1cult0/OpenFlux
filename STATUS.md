@@ -74,6 +74,10 @@ Last updated: 2026-12-22. Version: 0.6.1.
 
 ## Log
 
+- 2026-12-23: `solve` in the browser uses the engine server only for library networks. An imported one went there too without
+  WebAssembly, against the privacy notice and ARCHITECTURE.md. The workbench has a heading, structured data and text below the
+  tool, as nothing that ranks for "online load flow calculator" is one.
+
 - 2026-12-23: Buses can be dragged in the Grid workbench. Their places are in the fragment of the address (`#at=`), also after a
   library case, and in the networks that the tab keeps.
 

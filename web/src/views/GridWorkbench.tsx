@@ -802,7 +802,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     if (!effective) return;
     let cancelled = false;
     const t = setTimeout(() => {
-      solve({ network: effective, method, options: { enforce_q_limits: method === "ac" && qLimits } })
+      solve({ network: effective, method, options: { enforce_q_limits: method === "ac" && qLimits } }, { library: !loaded!.includes(":") })
         .then(({ result, ms, where }) => {
           if (cancelled) return;
           setResult(result);
@@ -817,7 +817,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
       cancelled = true;
       clearTimeout(t);
     };
-  }, [effective, method, qLimits]);
+  }, [effective, method, qLimits, loaded]);
 
   const edit = useCallback((f: (n: NetworkDoc) => void) => {
     setWork((w) => {
@@ -1107,6 +1107,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
 
   return (
     <div className="workbench-page">
+      <h1 className="sr-only">Grid workbench: online load flow calculator</h1>
       {lesson && (
         <p className="lesson-return">
           Opened from the lesson <Link href={lesson.href}>{lesson.title}</Link>. Changes here stay in the workbench.

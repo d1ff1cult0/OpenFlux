@@ -72,7 +72,7 @@ export function LiveNetwork({ caseUrl = "/cases/pglib_case14_ieee.json" }: { cas
   useEffect(() => {
     if (!scaled) return;
     const id = ++latest.current;
-    solve({ network: scaled, method: "ac" })
+    solve({ network: scaled, method: "ac" }, { library: true })
       .then((r) => {
         if (id !== latest.current) return; // a newer solve superseded this one
         setResult(r.result);

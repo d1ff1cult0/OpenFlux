@@ -23,6 +23,11 @@ Numerical-behaviour changes must state before/after validation numbers
   notebook they, and networks from pandapower and PyPSA, show one line instead of all their tables.
 - A printed power-flow result names the power of shunts, where there is any.
 
+### Fixed
+
+- Without WebAssembly in the browser, an imported network was solved by the server, against what the privacy notice says. Now only
+  networks from the library are, and a network of your own gets a message instead.
+
 ## [0.6.1] - 2026-12-22
 
 The solvers and their results are those of 0.6.0.

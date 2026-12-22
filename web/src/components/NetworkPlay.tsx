@@ -59,7 +59,7 @@ export function NetworkPlay({ caseId, title, placing, balance, outages = [], loa
     }
     for (const k of out) if (n.branches[k - 1]) n.branches[k - 1].in_service = false;
     const turn = ++latest.current;
-    solve({ network: n, method: "ac" })
+    solve({ network: n, method: "ac" }, { library: true })
       .then((r) => {
         // A newer change overtook this one.
         if (turn !== latest.current) return;

@@ -166,7 +166,7 @@ The route `app/api/forecast/backtest` and the Forecasting lab view use it.
   (batches for contingency screening), `importMatpower` and `version`.
 - Solving happens off the main thread. Imported networks never leave the
   browser.
-- If the worker cannot load (no WebAssembly), `solve` falls back to
+- If the worker cannot load (no WebAssembly), `solve` of a library network (never of an own or imported one) falls back to
   `POST /api/engine/v0/powerflow`, which proxies to `openflux-server`
   (`OPENFLUX_ENGINE_URL`). The proxy forwards only an allowlist of endpoints
   (health, case list, case, power flow, benchmark baseline) with an 8 MiB

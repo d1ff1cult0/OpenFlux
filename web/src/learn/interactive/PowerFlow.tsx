@@ -95,7 +95,7 @@ export function PowerFlow(props: InteractiveProps) {
   useEffect(() => {
     if (!net) return;
     const id = ++seq.current;
-    solve({ network: net, method: "ac", options: { flat_start: flat } })
+    solve({ network: net, method: "ac", options: { flat_start: flat } }, { library: true })
       .then((r) => {
         if (id !== seq.current) return;
         setRes(r.result);

@@ -2222,3 +2222,17 @@ table.data td.ok {
   width: 76px;
   margin-left: 4px;
 }
+
+/* What the workbench is, below the tool. */
+.about-workbench {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 0 56px;
+  max-width: 1240px;
+  padding: 28px var(--page-pad) 48px;
+  font-size: 15px;
+}
+.about-workbench .prose {
+  background: none;
+  padding: 0;
+}

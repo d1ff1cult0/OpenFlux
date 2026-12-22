@@ -17,7 +17,7 @@ export default async function Page() {
           <li>No cookies, no local storage of identifiers, no analytics, no tracking pixels, no advertising.</li>
           <li>No user accounts.</li>
           <li>No third-party requests from your browser: fonts, map geometry and the simulation engine are served from this website. Energy data is fetched by the server, never with your personal data.</li>
-          <li>Network files you import into the Grid Workbench are processed in your browser only and are not uploaded. If you copy a link to a network of your own, the network is in the part of the link after the &ldquo;#&rdquo;, which browsers do not send to this website. Whoever has the link can open it.</li>
+          <li>Networks that you import or build are processed in your browser only and are not uploaded. (If your browser cannot run WebAssembly, the server solves networks from the library of this website instead, with your changes to them, and does not store them.) If you copy a link to a network of your own, the network is in the part of the link after the &ldquo;#&rdquo;, which browsers do not send to this website. Whoever has the link can open it.</li>
         </ul>
         <h2>What is processed</h2>
         <p>

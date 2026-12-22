@@ -148,7 +148,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <main className="main" id="main">
         {children}
       </main>
-      {!app && <SiteFooter />}
+      <SiteFooter />
     </div>
   );
 }

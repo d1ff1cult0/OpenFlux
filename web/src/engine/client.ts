@@ -6,8 +6,8 @@ import type { BalanceResult, CapacityRequest, CapacityResult, ContinuationReques
 
 /**
  * Browser client for the OpenFlux engine. Runs the Rust engine compiled to
- * WebAssembly in a Web Worker; falls back to the engine server (through the
- * /api/engine proxy) when WebAssembly is unavailable.
+ * WebAssembly in a Web Worker. Without WebAssembly, power flows of library networks
+ * are solved by the engine server (through the /api/engine proxy).
  */
 type Answer<T> = { result: T; ms: number };
 type Pending = { resolve: (v: Answer<unknown>) => void; reject: (e: Error) => void };
@@ -70,12 +70,17 @@ function call<T>(msg: Record<string, unknown>): Promise<Answer<T>> {
 
 export type EngineLocation = "browser" | "server";
 
-export async function solve(request: PowerFlowRequest): Promise<{ result: PowerFlowResult; ms: number; where: EngineLocation }> {
+/**
+ * Solves a power flow. Only with `library`, for a network from the case library, may the server do it
+ * when the browser cannot: other networks never leave the browser, as the privacy notice says.
+ */
+export async function solve(request: PowerFlowRequest, { library = false } = {}): Promise<{ result: PowerFlowResult; ms: number; where: EngineLocation }> {
   try {
     const r = await call<PowerFlowResult>({ op: "solve", request });
     return { ...r, where: "browser" };
   } catch (e) {
-    if (!workerFailed) throw e;
+    if (!workerFailed && getWorker()) throw e;
+    if (!library) throw new Error("This browser cannot run the calculation engine (WebAssembly), and a network of your own is not sent to the server. Try another browser.");
     const t0 = performance.now();
     const res = await fetch("/api/engine/v0/powerflow", { method: "POST", body: JSON.stringify(request) });
     if (!res.ok && res.status !== 200) throw new Error(`engine server: HTTP ${res.status}`);

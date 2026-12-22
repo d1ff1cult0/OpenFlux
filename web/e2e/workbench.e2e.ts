@@ -446,3 +446,20 @@ test("buses can be moved, and a link keeps their places", async ({ page, context
   await expect(inspector(other).getByText("converged", { exact: true })).toBeVisible();
   expect(between(await place(other, 1), await place(other, 2))).toBeCloseTo(own, 1);
 });
+
+test("a network of your own is never sent to the server, also not when the browser cannot solve it", async ({ page }) => {
+  const sent: string[] = [];
+  await page.route("**/engine/worker.js*", (r) => r.fulfill({ contentType: "text/javascript", body: "throw new Error('no engine');" }));
+  await page.route("**/api/engine/**", (r) => {
+    sent.push(r.request().postDataJSON().network.name);
+    return r.fulfill({ json: { status: "diverged", buses: [], branches: [] } });
+  });
+  await page.goto("/engineer/grid?case=pglib_case14_ieee");
+  await expect.poll(() => sent.length).toBe(1);
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.getByText("a network of your own is not sent to the server")).toBeVisible();
+  await page.getByRole("button", { name: "Add connected bus" }).click();
+  await expect(page.getByRole("img", { name: "Network diagram with 3 buses" })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(sent).toHaveLength(1);
+});

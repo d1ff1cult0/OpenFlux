@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "OpenFlux: power flow and power-system analysis in your browser", template: "%s · OpenFlux" },
   description:
-    "Free and open source: solve AC power flows, screen N-1 outages and draw PV curves in your browser, learn the theory in an interactive course, and explore European electricity data.",
+    "Free and open source: solve load flows (AC power flow), screen N-1 outages and draw PV curves in your browser, learn the theory in an interactive course, and explore European electricity data.",
   openGraph: { type: "website", siteName: "OpenFlux" },
   twitter: { card: "summary_large_image" },
 };
