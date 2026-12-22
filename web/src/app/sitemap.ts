@@ -1,0 +1,14 @@
+import type { MetadataRoute } from "next";
+import { listCourses } from "@/learn/store";
+import { requestSiteUrl } from "@/platform/siteUrl";
+import { PILLARS } from "@/site";
+
+/** Every public page: the pillars, their tools and the open courses. Private courses are never listed. */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const base = await requestSiteUrl();
+  const pages = ["/", ...PILLARS.flatMap((p) => [p.href, ...p.items.filter((i) => !i.planned).map((i) => i.href)]), "/about"];
+  const lessons = listCourses()
+    .filter((c) => c.meta.visibility === "public")
+    .flatMap((c) => [`/learn/${c.meta.id}`, ...c.meta.chapters.map((x) => `/learn/${c.meta.id}/${x.id}`)]);
+  return [...new Set([...pages, ...lessons])].map((path) => ({ url: `${base}${path}` }));
+}

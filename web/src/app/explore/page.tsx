@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Hub } from "@/components/Hub";
+import { pageMetadata } from "@/site";
 
-export const metadata: Metadata = { title: "Explore" };
+export const metadata: Metadata = pageMetadata("/explore");
 
 export default function Page() {
   return (

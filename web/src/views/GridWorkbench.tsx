@@ -505,7 +505,7 @@ function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index:
             <Prop k="P from → to" v={`${fmt(r.p_from_mw, 2)} MW`} />
             <Prop k="Q from" v={`${fmt(r.q_from_mvar, 2)} MVAr`} />
             <Prop k="Losses" v={`${fmt(r.p_loss_mw, 3)} MW`} />
-            <Prop k="Loading" v={r.loading_percent == null ? "no rating" : `${fmt(r.loading_percent, 1)} %`} cls={(r.loading_percent ?? 0) > 100 ? "bad" : undefined} />
+            <Prop k="Loading" v={!r.in_service ? "out of service" : r.loading_percent == null ? "no rating" : `${fmt(r.loading_percent, 1)} %`} cls={(r.loading_percent ?? 0) > 100 ? "bad" : undefined} />
           </>
         )}
       </dl>

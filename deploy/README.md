@@ -28,6 +28,7 @@ cp .env.example .env && chmod 600 .env
 | Variable | For a public instance |
 |---|---|
 | `OPENFLUX_DOMAIN` | Your domain, for example `grid.example.org` |
+| `OPENFLUX_SITE_URL` | The address with `https://`, for link previews and the sitemap. Set it before building the image |
 | `OPENFLUX_OPERATOR_NAME`, `_ADDRESS`, `_EMAIL` | Required: who runs the site. Shown on `/legal` and `/privacy`, which display a warning while they are missing |
 | `OPENFLUX_OPERATOR_EXTRA` | Further details your law asks for, such as a company or VAT number |
 | `OPENFLUX_DATA_MODE` | `public`, or leave it out |

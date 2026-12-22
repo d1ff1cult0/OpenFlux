@@ -7,12 +7,15 @@ services:
     build:
       context: .
       dockerfile: docker/web.Dockerfile
+      args:
+        OPENFLUX_SITE_URL: ${OPENFLUX_SITE_URL:-}
     image: openflux-web
     ports:
       - "${OPENFLUX_PORT:-3000}:3000"
     environment:
       OPENFLUX_ENGINE_URL: http://engine:8650
       OPENFLUX_DATA_MODE: ${OPENFLUX_DATA_MODE:-public}
+      OPENFLUX_SITE_URL: ${OPENFLUX_SITE_URL:-}
     env_file:
       - path: .env
         required: false

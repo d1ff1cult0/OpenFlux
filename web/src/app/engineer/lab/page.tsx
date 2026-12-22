@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { parseLabQuery } from "@/engine/lab";
+import { pageMetadata } from "@/site";
 import { SimulationLabView } from "@/views/SimulationLab";
 
-export const metadata: Metadata = { title: "Simulation lab" };
+export const metadata: Metadata = pageMetadata("/engineer/lab");
 
 /** Query parameters: `case`, `experiment`, `method`, `direction` and `step` preselect; `run=1` also starts the experiment. */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

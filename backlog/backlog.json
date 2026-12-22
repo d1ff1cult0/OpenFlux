@@ -514,7 +514,7 @@
         "public instance in public data mode",
         "two demos with downloadable openflux.experiment/v0 files"
       ],
-      "notes": "ROADMAP Phase 2"
+      "notes": "ROADMAP Phase 2. 2026-12-22: the landing page links to ready-made experiments that run in the browser and export openflux.experiment/v0 files, which covers the demos. Left: the maintainer has to update the public instance and confirm its data mode."
     },
     {
       "id": "websocket-live",

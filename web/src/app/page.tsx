@@ -27,6 +27,30 @@ function reports() {
   }
 }
 
+const LAB = "/engineer/lab?case=pglib_case118_ieee&experiment=";
+const EXPERIMENTS = [
+  {
+    href: `${LAB}n-2&method=ac&run=1`,
+    title: "Lose any two lines at once",
+    text: "All 17,205 pairs of branches, each a full AC power flow, ranked by what they overload. Takes a few seconds.",
+  },
+  {
+    href: `${LAB}maximum-loading&direction=load_and_generation&run=1`,
+    title: "Load the grid until it collapses",
+    text: "The PV curve up to the largest load the network can carry, and the bus where the voltage gives way.",
+  },
+  {
+    href: "/engineer/grid?case=pglib_case118_ieee&out=96",
+    title: "Switch off a critical line",
+    text: "Without the line between buses 38 and 65, sixteen branches are overloaded instead of ten, and three more voltages leave their limits. Look for a way out.",
+  },
+  {
+    href: "/engineer/lab",
+    title: "Bring your own network",
+    text: "Import a MATPOWER case and screen its outages. The file stays in your browser.",
+  },
+];
+
 const GH = (p: string) => `${REPO_URL}/blob/main/${p}`;
 
 export default function Home() {
@@ -171,6 +195,23 @@ export default function Home() {
         <Image className="pillar-shot" src="/screens/grid-workbench.png" alt="The grid workbench: the IEEE 118-bus network coloured by voltage, with the inspector listing overloaded branches." width={1280} height={800} />
       </section>
 
+      <section className="band try-band" aria-labelledby="try-h">
+        <div className="band-inner">
+          <h2 id="try-h">Run an experiment now</h2>
+          <p>Each link opens a study of the IEEE 118-bus test network and computes it on your own machine, in this browser. Nothing to install, no account.</p>
+          <ul className="starts">
+            {EXPERIMENTS.map((x) => (
+              <li key={x.href}>
+                <Link href={x.href} prefetch={false}>
+                  {x.title}
+                </Link>
+                <p>{x.text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <section className="band path-band" aria-labelledby="path-h">
         <div className="band-inner">
           <h2 id="path-h">From a lesson to a simulation</h2>
@@ -200,7 +241,7 @@ export default function Home() {
           <div>
             <h2 id="oss-h">Open source, from the solver up</h2>
             <p>
-              The engine is a set of Rust crates that work without the website. Use it from Rust, the command line, an HTTP API or JavaScript through WebAssembly. Students can
+              The engine is a set of Rust crates that work without the website. Use it from Python, Rust, the command line, an HTTP API or JavaScript through WebAssembly. Students can
               read the solver, researchers can cite a version and reproduce a result, and developers can add models and tools.
             </p>
             <p>
@@ -232,6 +273,12 @@ export default function Home() {
             <div>
               <dt>openflux-cli, -server, -wasm</dt>
               <dd>The engine as a command-line tool, an HTTP service and a WebAssembly module</dd>
+            </div>
+            <div>
+              <dt>openflux for Python</dt>
+              <dd>
+                Results as NumPy arrays, exchange with pandapower. <a href={GH("examples/python-tour.ipynb")}>Tour with results</a>
+              </dd>
             </div>
             <div>
               <dt>Documentation</dt>

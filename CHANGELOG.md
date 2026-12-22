@@ -39,6 +39,9 @@ Content of the first release, 0.1.0.
   2,896 outages of the 2,383-bus network in 4 seconds on a 6-core desktop,
   17,205 double outages of the IEEE 118-bus network in 1.4. The exported N-1 record
   now holds the engine's `openflux.screening-result` rows.
+- Website: experiments that run from a link on the landing page, a preview image
+  and description for every shared link, `sitemap.xml` and `robots.txt`.
+  `OPENFLUX_SITE_URL` sets the address of the site.
 - Release workflow: a version tag builds static programs for Linux, and programs
   for macOS and Windows, with wheels, licence texts and checksums as a draft release.
 - Python: `openflux.screen` (outage screening against the limits) and a tour

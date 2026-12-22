@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { findCourse } from "@/learn/store";
+import { pageMetadata } from "@/site";
 import { GridWorkbenchView } from "@/views/GridWorkbench";
 
-export const metadata: Metadata = { title: "Grid workbench" };
+export const metadata: Metadata = pageMetadata("/engineer/grid");
 
 const CASE_ID = /^[a-z0-9_]+$/i;
 

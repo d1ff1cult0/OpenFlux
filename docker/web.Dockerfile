@@ -23,6 +23,8 @@ COPY web/ ./
 COPY validation /repo/validation
 COPY --from=rust /out/engine/ ./public/engine/
 COPY --from=rust /src/target/release/openflux /usr/local/bin/openflux
+# Address in link previews (src/site.ts); most pages are built once, here.
+ARG OPENFLUX_SITE_URL=
 RUN node scripts/build-cases.mjs /usr/local/bin/openflux /repo \
  && NEXT_TELEMETRY_DISABLED=1 npm run build
 

@@ -73,6 +73,13 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+- **2026-12-22** Easier to find and to try. Landing page with four experiments that
+  run from a link; preview image, description, sitemap and robots.txt (checked for
+  every page of the sitemap by a browser test). `examples/python-tour.ipynb` with
+  results, run as a test. `release.yml`: a version tag builds programs and wheels
+  into a draft release; tried by hand without a tag. Publishing one is for the
+  maintainer.
+
 - **2026-12-22** Outage screening everywhere: `openflux screen`, WebAssembly
   `screenOutages`, documents `openflux.screening-request` and `-result` v0. An outage
   that cuts buses off now reports their load and solves the rest. The Simulation

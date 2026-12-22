@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHead } from "@/components/Shell";
 
-export const metadata: Metadata = { title: "About" };
+export const metadata: Metadata = {
+  title: "About",
+  description: "OpenFlux is an open-source engineering platform for understanding, analysing and simulating energy systems.",
+};
 
 export default function Page() {
   return (

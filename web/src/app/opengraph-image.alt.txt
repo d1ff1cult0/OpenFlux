@@ -1,0 +1,1 @@
+OpenFlux: power systems you can change and solve in your browser. Beside it, the IEEE 14-bus network with its solved voltages.

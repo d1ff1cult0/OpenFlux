@@ -13,7 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: python-${{ github.ref }}
+  # The Release workflow calls this one: its runs must not cancel those of a push.
+  group: python-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

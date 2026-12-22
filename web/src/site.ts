@@ -6,6 +6,12 @@
 
 export const REPO_URL = "https://github.com/d1ff1cult0/OpenFlux";
 
+/**
+ * Address used in the page metadata (absolute links to the preview image).
+ * Fixed when the site is built, because most pages are built once.
+ */
+export const SITE_URL = process.env.OPENFLUX_SITE_URL?.trim() || "https://openflux.eu";
+
 export type PillarId = "learn" | "explore" | "engineer" | "trust";
 
 export interface Destination {
@@ -67,6 +73,16 @@ export const PILLARS: Pillar[] = [
     ],
   },
 ];
+
+/** Title and description of a pillar or tool, for search results and link previews. */
+export function pageMetadata(href: string): { title: string; description: string } {
+  for (const p of PILLARS) {
+    if (p.href === href) return { title: p.label, description: p.tagline };
+    const item = p.items.find((i) => i.href === href);
+    if (item) return { title: item.label, description: item.summary };
+  }
+  throw new Error(`no page ${href} in the site map`);
+}
 
 /** The pillar a path belongs to, if any. */
 export function pillarOf(path: string): Pillar | undefined {
