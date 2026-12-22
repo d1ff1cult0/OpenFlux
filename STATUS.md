@@ -73,6 +73,15 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 PSS/E reader hardened with damaged files
+
+- Ran about 280,000 randomly damaged RAW files through import, JSON round trip,
+  network check and balancing. No crash in the reader itself, but absurd numbers
+  (1e308, 1e-320) could overflow to infinity in a unit conversion and give a
+  network that did not survive the JSON round trip. The reader now rejects them
+  with the line and field; a repeat of the run found nothing.
+- The program that damages the files is not in the repository.
+
 ### 2026-12-22 Results as CSV, and a README that shows the product
 
 - `openflux solve --format csv --table buses|branches|generators`, and a CSV button

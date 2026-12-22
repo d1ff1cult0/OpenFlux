@@ -174,10 +174,11 @@ impl Record {
             .replace(['d', 'D'], "E")
             .parse()
             .map_err(|_| self.error(format!("{name}: expected a number, found '{text}'")))?;
-        if value.is_finite() {
+        // Larger numbers mean nothing here and could overflow in a conversion.
+        if value.abs() < 1e100 {
             Ok(Some(value))
         } else {
-            Err(self.error(format!("{name}: '{text}' is not a finite number")))
+            Err(self.error(format!("{name}: '{text}' is not a usable number")))
         }
     }
 
@@ -237,7 +238,7 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
         ));
     }
     let base_mva = id.number(1, "SBASE", 100.0)?;
-    if base_mva <= 0.0 {
+    if base_mva < 1e-6 {
         return Err(id.error(format!("SBASE must be positive, found {base_mva}")));
     }
     let version = match id.optional(2, "REV")? {
@@ -634,7 +635,7 @@ impl RawCase {
             (_, Some(v)) => v,
             (_, None) => 1.0,
         };
-        if ratio <= 0.0 {
+        if ratio < 1e-6 {
             return Err(r.error(format!("winding ratio must be positive, found {ratio}")));
         }
         Ok(Winding {
@@ -1279,6 +1280,8 @@ mod tests {
             bad("2,'B',x"),
             "line 5: BASKV: expected a number, found 'x'"
         );
+        assert!(bad("2,'B',1e308").contains("not a usable number"));
+        assert!(bad("2,'B',NaN").contains("not a usable number"));
         assert_eq!(bad("2,'B',1,7"), "line 5: unknown bus type code 7");
         assert!(bad("1,'B',1,1").starts_with("line 5: "));
         let load = "0,100,33\n\n\n1,'A',400,3\n0\n9,'1',1\n0\n";

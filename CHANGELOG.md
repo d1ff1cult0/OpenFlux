@@ -15,6 +15,8 @@ Content of the first release, 0.1.0.
 
 - Page "Run it yourself" (`/engineer/install`): the command, the Python package,
   pandapower and Docker, with examples to copy. The README has the same commands.
+- The PSS/E reader rejects numbers of 1e100 and above, system bases below 1e-6 MVA
+  and winding ratios below 1e-6, which could overflow to infinity in a conversion.
 - Results as CSV: `openflux solve --format csv --table buses|branches|generators`,
   and a CSV button on the bus, branch and outage tables of the web app.
 - `openflux solve` prints at most three notices of each kind in its summary.
