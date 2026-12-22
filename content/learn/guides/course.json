@@ -1,0 +1,29 @@
+{
+  "format": "openflux.course/v0",
+  "id": "guides",
+  "title": "Guides: power-flow studies in practice",
+  "subject": "power-systems",
+  "summary": "Short guides that each answer one practical question: drawing a PV curve, N-1 analysis in Python, distribution factors, and working with MATPOWER, PSS/E, PyPSA and pandapower networks, with code that runs and its output.",
+  "level": "For people who know what a power flow is; the Python guides assume basic Python.",
+  "authors": ["OpenFlux contributors"],
+  "licence": { "id": "CC-BY-4.0", "name": "Creative Commons Attribution 4.0", "url": "https://creativecommons.org/licenses/by/4.0/" },
+  "visibility": "public",
+  "related": [
+    { "href": "/engineer/lab", "label": "Simulation lab: outages, load scaling and maximum loading" },
+    { "href": "/engineer/grid", "label": "Grid workbench: open and change a network" },
+    { "href": "/engineer/convert", "label": "Convert PSS/E RAW files to MATPOWER" },
+    { "href": "/engineer/install", "label": "Install the command and the Python package" },
+    { "href": "/learn/power-flow-fundamentals", "label": "The theory: power flow fundamentals" }
+  ],
+  "updated": "2026-12-22",
+  "chapters": [
+    { "id": "pv-curve", "number": 1, "title": "How to draw a PV curve and find the maximum loading", "summary": "Draw the PV curve of a power network and find its maximum loading with a continuation power flow, in the browser or in a few lines of Python." },
+    { "id": "n-1-python", "number": 2, "title": "N-1 contingency analysis in Python", "summary": "Run an AC N-1 contingency analysis of a pandapower or MATPOWER network in Python, rank the outages and allow for short-time ratings." },
+    { "id": "ptdf-lodf-python", "number": 3, "title": "PTDF and LODF matrices in Python", "summary": "Compute PTDF and LODF matrices in Python, predict flows after an outage, and see how far the linear estimate is from full AC power flows on 118 buses." },
+    { "id": "matpower-without-matlab", "number": 4, "title": "Run a MATPOWER case without MATLAB", "summary": "Solve a MATPOWER .m case file without MATLAB in the browser, on the command line or in Python, and know which parts of the file are read." },
+    { "id": "psse-raw", "number": 5, "title": "Open a PSS/E RAW file without PSS/E and convert it to MATPOWER", "summary": "Read PSS/E RAW files of versions 32 to 35 without a PSS/E licence, solve them, convert them to MATPOWER, and check what the conversion approximates." },
+    { "id": "pypsa-ac-power-flow", "number": 6, "title": "AC power flow for many PyPSA snapshots", "summary": "Check an optimised PyPSA dispatch with an AC power flow of every snapshot, solved together, and spread the losses over all generators." },
+    { "id": "pandapower-from-ppc", "number": 7, "title": "Why pandapower and MATPOWER give different results for the same case", "summary": "Five ways in which pandapower's from_ppc converter changes a MATPOWER or PYPOWER case, how large each effect is, and how to check your own case." },
+    { "id": "ieee-14-bus", "number": 8, "title": "IEEE 14-bus system: power flow solution with all voltages and angles", "summary": "The textbook power flow solution of the IEEE 14-bus system: voltages, angles, generator outputs and losses, with a link and a script that reproduce it." }
+  ]
+}

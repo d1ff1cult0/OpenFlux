@@ -20,6 +20,14 @@ Numerical-behaviour changes must state before/after validation numbers
 - The IEEE 14, 30, 57 and 118-bus networks with the original set points of the published
   cases, in one click in the Grid workbench and as a link on the page of the network. The
   solutions equal those of the cases PYPOWER ships.
+- Outage screening of generators: `openflux screen --outages generators` (or `all`, or
+  `--list FILE.json` with named sets of branches and generators), `openflux.screen(net,
+  "generators")` and the `outages` of a screening request. The other generators take over
+  what a lost one produced, up to their limits; `lost_generation` can leave it to the slack
+  bus.
+- Eight guides on the site: PV curves, N-1 in Python, PTDF and LODF, MATPOWER cases without
+  MATLAB, PSS/E RAW files, PyPSA snapshots, differences between pandapower and MATPOWER, and
+  the IEEE 14-bus solution.
 - "Screen outages" in the Grid workbench takes the network as shown, also an imported or
   changed one, to the Simulation lab; outages of an imported network open in the workbench.
 
