@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
@@ -9,14 +9,16 @@ import { Changes } from "@/components/Changes";
 import { Chart } from "@/components/Chart";
 import { recordsTable } from "@/components/chartTable";
 import { DataTable, fmt } from "@/components/DataTable";
+import { BeyondLimits } from "@/components/BeyondLimits";
 import { DispatchNotice } from "@/components/DispatchNotice";
+import { MissingNetwork } from "@/components/MissingNetwork";
 import { ExportMenu } from "@/components/ExportMenu";
 import { Ends } from "@/components/Ends";
 import { ImportNotes } from "@/components/ImportNotes";
 import { creditText, finishSvg, svgToPng } from "@/components/chartImage";
 import { drawNetwork, LEGEND_HEIGHT, legendSvg, SvgPen, type ColorMode, type DrawFigure, type Scene, type Selection } from "@/components/networkDrawing";
-import { addGenerator, addLoad, applyChanges, gridQuery, LOAD_SCALE, type GridLink } from "@/engine/gridLink";
-import { handOver, readHandoff } from "@/engine/handoff";
+import { addGenerator, addLoad, applyChanges, changesOf, gridQuery, parseGridQuery, scaleLoads, type GridLink } from "@/engine/gridLink";
+import { current, DEFAULT_CASE, isChanged, keep, kept, LOAD_SCALE, refQuery, remember, type NetworkRef } from "@/engine/current";
 import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import { branchNames, busNames, endNames } from "@/engine/names";
@@ -452,12 +454,31 @@ const ROWS = 500;
 
 const clone = (n: NetworkDoc): NetworkDoc => structuredClone(n);
 
-export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: GridLink; handedOver?: boolean; lesson?: { href: string; title: string } } = {}) {
-  const { caseId: initialCase, balance } = link;
+/** Edits that can be undone. */
+const UNDO = 50;
+
+/** What `caseId` is for a network that the tab keeps (engine/current.ts). */
+const KEPT = "kept:network";
+
+/** The network with what was changed since it was opened. */
+interface Work {
+  net: NetworkDoc | null;
+  /** The states before each edit, oldest first. */
+  past: NetworkDoc[];
+  edits: number;
+}
+
+export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: string } }) {
+  // Not from the server: for the Back button it has the address before edits changed it.
+  const address = useSearchParams();
+  const [link] = useState(() => parseGridQuery((name) => address.get(name) ?? undefined));
+  const { caseId: initialCase, from, balance } = link;
   const [cases, setCases] = useState<CaseInfo[]>([]);
-  const [caseId, setCaseId] = useState(handedOver ? "handoff:network" : (initialCase ?? "pglib_case118_ieee"));
+  const [caseId, setCaseId] = useState(from ? KEPT : (initialCase ?? DEFAULT_CASE));
   const [original, setOriginal] = useState<NetworkDoc | null>(null);
-  const [net, setNet] = useState<NetworkDoc | null>(null);
+  /** The network that `original` and `net` belong to: `caseId` changes before its network is there. */
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [{ net, past, edits }, setWork] = useState<Work>({ net: null, past: [], edits: 0 });
   const [layout, setLayout] = useState<Layout>(new Map());
   const [result, setResult] = useState<PowerFlowResult | null>(null);
   const [baseline, setBaseline] = useState<PowerFlowResult | null>(null);
@@ -470,10 +491,11 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
   const [tab, setTab] = useState<InspectorTab>("inspect");
   const [solveInfo, setSolveInfo] = useState<{ ms: number; where: EngineLocation } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The address names a network that this tab does not have. */
+  const [missing, setMissing] = useState(false);
   const [importNotes, setImportNotes] = useState<string[]>([]);
   const [linkNote, setLinkNote] = useState("");
   const [solvedFor, setSolvedFor] = useState<{ net: NetworkDoc; method: string } | null>(null);
-  const [edits, setEdits] = useState(0);
   const [loadScale, setLoadScale] = useState(1);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -487,10 +509,11 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
   const arranging = useRef<AbortController | null>(null);
   useEffect(() => () => arranging.current?.abort(), []);
 
-  /** Shows `doc`, or `edited` with `doc` as what Reset goes back to. */
-  const loadNetwork = useCallback((doc: NetworkDoc, edited?: NetworkDoc) => {
+  /** Shows the network `id`, or `edited` with `doc` as what Reset goes back to. */
+  const loadNetwork = useCallback((id: string, doc: NetworkDoc, edited?: NetworkDoc) => {
+    setLoaded(id);
     setOriginal(doc);
-    setNet(clone(edited ?? doc));
+    setWork({ net: clone(edited ?? doc), past: [], edits: edited ? 1 : 0 });
     arranging.current?.abort();
     const stop = (arranging.current = new AbortController());
     const positions = layoutNetwork(doc, stop.signal);
@@ -501,24 +524,44 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
     setSelection(null);
     setBaseline(null);
     setResult(null);
-    setEdits(edited ? 1 : 0);
     setLoadScale(1);
     setImportNotes([]);
     setLinkNote("");
     setError(null);
   }, [setSelection]);
 
+  const router = useRouter();
+  // The changes of a link are made once the case itself is solved, so that it is the baseline.
+  const pending = useRef<GridLink | null>(link.outages || isChanged(link) ? link : null);
+  /** The edits that a kept network came with. */
+  const openedEdits = useRef(0);
+  /** Without a network in the address, the one that was open last in this tab. */
+  const resume = useRef(!from && !initialCase);
   useEffect(() => {
-    if (caseId === "handoff:network") {
-      // From a lesson's interactive power flow or the converter.
+    if (resume.current) {
+      const last = current();
+      if (last) {
+        router.replace(`/engineer/grid?${refQuery(last, "load")}`);
+        return;
+      }
+      resume.current = false;
+    }
+    if (caseId === KEPT) {
       Promise.resolve()
-        .then(readHandoff)
-        .then((h) => {
-          if (!h) throw new Error("no network was handed over");
-          loadNetwork(h.network);
-          setImportNotes(h.notes);
-        })
-        .catch(() => setCaseId(initialCase ?? "pglib_case118_ieee"));
+        .then(() => kept(from!))
+        .catch(() => null)
+        .then((k) => {
+          if (k) {
+            openedEdits.current = k.original ? 1 : 0;
+            loadNetwork(KEPT, k.original ?? k.network, k.original && k.network);
+            setImportNotes(k.notes);
+            return;
+          }
+          pending.current = null;
+          window.history.replaceState(null, "", window.location.pathname);
+          setMissing(true);
+          setCaseId(DEFAULT_CASE);
+        });
       return;
     }
     if (caseId.includes(":")) return;
@@ -529,23 +572,20 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
       .then(async (doc: NetworkDoc) => {
         // A link from the Simulation lab may ask for the network that was screened there.
         const balanced = balance && caseId === initialCase ? await balanceGeneration(doc).catch(() => undefined) : undefined;
-        if (!stale.signal.aborted) loadNetwork(doc, balanced);
+        if (!stale.signal.aborted) loadNetwork(caseId, doc, balanced);
       })
       .catch((e) => {
         if (!stale.signal.aborted) setError(`case ${caseId}: ${e.message}`);
       });
     return () => stale.abort();
-  }, [caseId, loadNetwork, initialCase, balance]);
+  }, [caseId, loadNetwork, initialCase, balance, from, router]);
 
   /** Effective network = edited network with load scaling applied. */
   const effective = useMemo(() => {
     if (!net) return null;
     if (loadScale === 1) return net;
     const n = clone(net);
-    for (const l of n.loads) {
-      l.p_mw *= loadScale;
-      if (l.q_mvar !== undefined) l.q_mvar *= loadScale;
-    }
+    scaleLoads(n, loadScale);
     return n;
   }, [net, loadScale]);
 
@@ -572,20 +612,41 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
   }, [effective, method, qLimits]);
 
   const edit = useCallback((f: (n: NetworkDoc) => void) => {
-    setNet((n) => {
-      if (!n) return n;
-      const c = clone(n);
-      f(c);
-      return c;
+    setWork((w) => {
+      if (!w.net) return w;
+      const next = clone(w.net);
+      f(next);
+      return { net: next, past: [...w.past.slice(1 - UNDO), w.net], edits: w.edits + 1 };
     });
-    setEdits((e) => e + 1);
     setLinkNote("");
   }, []);
 
+  const undo = useCallback(() => {
+    if (!past.length) return;
+    setWork({ net: past.at(-1)!, past: past.slice(0, -1), edits: edits - 1 });
+    // The baseline may be from set points that this takes back.
+    if (edits === 1 && loadScale === 1) setBaseline(null);
+    setLinkNote("");
+  }, [past, edits, loadScale]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const field = e.target instanceof HTMLElement && e.target.closest("input:not([type=checkbox]):not([type=range]), textarea, [contenteditable]");
+      if (field || e.shiftKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
+      e.preventDefault();
+      undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo]);
+
+  /** Other set points to start from: what follows is compared with them. */
+  const startFrom = (f: (n: NetworkDoc) => void) => {
+    edit(f);
+    setBaseline(null);
+  };
+
   const onSwitch = (branch: number) => edit((n) => void (n.branches[branch].in_service = n.branches[branch].in_service === false));
 
-  // The changes of a link are made once the case itself is solved, so that it is the baseline.
-  const pending = useRef<GridLink | null>(link.outages || link.add || link.set || link.loadScale ? link : null);
   useEffect(() => {
     if (!result || !net || !pending.current) return;
     const { outages = [], add, set, loadScale: scale } = pending.current;
@@ -596,19 +657,62 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
     for (const k of outages) if (changed.branches[k - 1]) changed.branches[k - 1].in_service = false;
     const unfit = applyChanges(changed, { add, set });
     edit((n) => Object.assign(n, changed));
+    if (caseId in ORIGINAL_CASES && set === ORIGINAL_CASES[caseId].set && !outages.length && !add) setBaseline(null);
     if (unfit) setLinkNote(`${unfit} change(s) of this link do not fit this network`);
     const branch = outages[0] ?? Number(/^b(\d+)/.exec(set ?? "")?.[1]);
     if (changed.branches[branch - 1]) setSelection({ type: "branch", index: branch - 1 });
-  }, [result, net, edit]);
+  }, [result, net, edit, caseId]);
+
+  /** The id under which the tab keeps this network, once it does. */
+  const keptAs = useRef<string | null>(null);
+  /** This network as a reference that other tools and the address can use; null if it is too large to keep. */
+  const reference = useCallback((): NetworkRef | null => {
+    if (!original || !net) return null;
+    const changes = loaded!.includes(":") ? null : changesOf(original, net);
+    if (changes) return { caseId: loaded!, ...changes, loadScale };
+    if (loaded === KEPT && !past.length && edits === openedEdits.current) return { from, loadScale };
+    try {
+      keptAs.current = keep({ network: net, notes: importNotes, original: edits ? original : undefined }, keptAs.current ?? undefined);
+      return { from: keptAs.current, loadScale };
+    } catch {
+      return null;
+    }
+  }, [original, net, loaded, loadScale, importNotes, edits, past, from]);
+
+  // The address follows what is shown, so that Back and other tools find it again.
+  const followed = useRef(false);
+  /** Remembers the last change; until the pause after it, leaving the page has to do it. */
+  const unsaved = useRef<(() => void) | null>(null);
+  useEffect(() => () => unsaved.current?.(), []);
+  useEffect(() => {
+    if (!net || loaded !== caseId || pending.current) return;
+    // An address that was opened stays as it is until something changes.
+    const follow = followed.current || loaded.startsWith("upload:");
+    followed.current = true;
+    unsaved.current = () => {
+      const ref = reference();
+      if (ref) remember(ref);
+    };
+    const t = setTimeout(() => {
+      unsaved.current = null;
+      const ref = reference();
+      if (!ref) return;
+      remember(ref);
+      if (follow) {
+        const lesson = new URLSearchParams(window.location.search).get("lesson");
+        window.history.replaceState(null, "", `/engineer/grid?${gridQuery({ ...ref, method, qLimits })}${lesson ? `&lesson=${lesson}` : ""}`);
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [net, loaded, caseId, reference, method, qLimits]);
 
   const copyLink = async () => {
-    if (!original || !net) return;
-    const query = gridQuery({ caseId, original, edited: net, loadScale, method, qLimits });
-    if (!query) {
+    const ref = reference();
+    if (!ref?.caseId) {
       setLinkNote("Too many changes for a link; use Export");
       return;
     }
-    const url = new URL(`/engineer/grid?${query}`, window.location.href).href;
+    const url = new URL(`/engineer/grid?${gridQuery({ ...ref, method, qLimits })}`, window.location.href).href;
     window.history.replaceState(null, "", url);
     try {
       await navigator.clipboard.writeText(url);
@@ -619,35 +723,31 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
   };
 
   /** The outage screening of the Simulation lab, on the network as it is now. */
-  const router = useRouter();
   const screen = () => {
-    if (!effective) return;
-    const settings = `experiment=n-1&method=${method}&run=1`;
-    if (info && !edits && loadScale === 1) {
-      router.push(`/engineer/lab?case=${caseId}&${settings}`);
-      return;
-    }
-    try {
-      handOver({ ...effective, name: `${effective.name || "network"}${edits || loadScale !== 1 ? " (changed)" : ""}` }, importNotes);
-    } catch {
+    const ref = reference();
+    if (!ref) {
       setError("This network is too large to hand over; export it and use Import in the Simulation lab.");
       return;
     }
-    router.push(`/engineer/lab?from=handoff&${settings}`);
+    remember(ref);
+    router.push(`/engineer/lab?${refQuery(ref, "scale")}&experiment=n-1&method=${method}${method === "ac" && qLimits ? "&qlimits=1" : ""}&run=1`);
   };
 
-  /** The address may hold a link to another network. */
-  const forgetLink = () => {
-    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+  /** Before another network: this one keeps its place in the tab, and the address no longer names it. */
+  const leave = () => {
+    keptAs.current = null;
+    pending.current = null;
+    setMissing(false);
+    window.history.replaceState(null, "", window.location.pathname);
   };
 
   const onUpload = async (file: File) => {
     try {
       const { network, notes } = await readNetworkFile(file);
+      leave();
       setCaseId(`upload:${file.name}`);
-      loadNetwork(network);
+      loadNetwork(`upload:${file.name}`, network);
       setImportNotes(notes);
-      forgetLink();
     } catch (e) {
       setError(`import ${file.name}: ${(e as Error).message}`);
     }
@@ -657,7 +757,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
     if (!effective) return;
     try {
       const balanced = await balanceGeneration(effective);
-      edit((n) => n.generators.forEach((g, i) => (g.p_mw = balanced.generators[i].p_mw)));
+      startFrom((n) => n.generators.forEach((g, i) => (g.p_mw = balanced.generators[i].p_mw)));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -679,6 +779,12 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
     [result, limits],
   );
   const violated = useMemo(() => new Set(vViol), [vViol]);
+  /** The buses with the lowest and the highest voltage. */
+  const extremes = useMemo(() => {
+    const live = (result?.buses ?? []).filter((b) => b.kind !== "isolated");
+    const pick = (better: (a: BusResult, b: BusResult) => boolean) => live.reduce<BusResult | null>((m, b) => (!m || better(b, m) ? b : m), null);
+    return [pick((a, b) => a.vm_pu < b.vm_pu), pick((a, b) => a.vm_pu > b.vm_pu)];
+  }, [result]);
   const names = useMemo(() => busNames(net), [net]);
   const branches = useMemo(() => branchNames(net), [net]);
 
@@ -745,12 +851,13 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
             value={caseId}
             style={{ maxWidth: 250 }}
             onChange={(e) => {
+              leave();
+              followed.current = true;
               setCaseId(e.target.value);
-              forgetLink();
             }}
           >
             {caseId.startsWith("upload:") && <option value={caseId}>{caseId.slice(7)} (imported)</option>}
-            {caseId === "handoff:network" && <option value={caseId}>{net?.name ?? "Network"}</option>}
+            {caseId === KEPT && <option value={caseId}>{net?.name ?? "Network"}</option>}
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.description ?? c.name} · {c.buses} buses
@@ -805,7 +912,10 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
           <button onClick={() => result?.status === "converged" && setBaseline(result)} disabled={result?.status !== "converged"} title="Use the current result as the comparison baseline">
             Set baseline
           </button>
-          <button onClick={() => original && loadNetwork(original)} disabled={!edits && loadScale === 1}>
+          <button onClick={undo} disabled={!past.length} title="Take back the last change (Ctrl+Z)">
+            Undo
+          </button>
+          <button onClick={() => original && loadNetwork(loaded!, original)} disabled={!edits && loadScale === 1} title="Take back all changes">
             Reset
           </button>
           <button onClick={() => void copyLink()} disabled={!info || !net} title={info ? "A link that opens this case with your changes" : "A network that is not in the library stays in your browser, so a link cannot contain it"}>
@@ -851,7 +961,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
             {ORIGINAL_CASES[caseId] && !edits && (
               <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }}>
                 The set points are not those of the original IEEE case.{" "}
-                <button onClick={() => edit((n) => applyOriginal(n, caseId))} title="Generator voltages and outputs as published, to compare with a textbook">
+                <button onClick={() => startFrom((n) => applyOriginal(n, caseId))} title="Generator voltages and outputs as published, to compare with a textbook">
                   Use the original set points
                 </button>
               </div>
@@ -861,7 +971,9 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                 {result.convergence.iterations} it · ‖F‖ {result.convergence.max_mismatch_pu.toExponential(1)} · {solveInfo.ms.toFixed(1)} ms in {solveInfo.where === "browser" ? "browser (WASM)" : "server"}
               </div>
             )}
+            {missing && <MissingNetwork />}
             {error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{error}</div>}
+            <BeyondLimits net={effective} result={result} onEnforce={method === "ac" && !qLimits ? () => setQLimits(true) : undefined} />
             <ImportNotes notes={importNotes} />
             {result && result.status !== "converged" && result.error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{String(result.error.message)}</div>}
             <DispatchNotice net={effective}>
@@ -871,7 +983,9 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
               <div className="readings" style={{ gap: "2px 18px" }}>
                 <div className="reading"><span className="k">Load</span><span className="v">{fmt(s.load_mw, 0)}<small>MW</small></span>{was && <span className="was">was {fmt(was.load_mw, 0)}</span>}</div>
                 <div className="reading"><span className="k">Losses</span><span className="v">{fmt(s.branch_losses_mw, 1)}<small>MW</small></span>{was && <span className="was">was {fmt(was.branch_losses_mw, 1)}</span>}</div>
-                <div className="reading"><span className="k">V min</span><span className="v" style={{ color: vViol.length ? "var(--bad)" : undefined }}>{fmt(s.vm_min_pu, 3)}</span>{was && <span className="was">was {fmt(was.vm_min_pu, 3)}</span>}</div>
+                {method === "ac" && ([["V min", "vm_min_pu", extremes[0]], ["V max", "vm_max_pu", extremes[1]]] as const).map(([label, field, bus]) => (
+                  <div key={field} className="reading"><span className="k">{label}</span><span className="v" style={{ color: bus && violated.has(bus) ? "var(--bad)" : undefined }}>{fmt(s[field], 3)}<small>{bus ? `bus ${bus.id}` : ""}</small></span>{was && <span className="was">was {fmt(was[field], 3)}</span>}</div>
+                ))}
                 <div className="reading"><span className="k">Overloads</span><span className="v" style={{ color: overloaded.length ? "var(--bad)" : undefined }}>{overloaded.length}</span>{was && <span className="was">was {(baseline?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > 100).length}</span>}</div>
               </div>
             )}

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ImportNotes } from "@/components/ImportNotes";
 import { download, matpowerCase, NETWORK_FILES, readNetworkFile } from "@/engine/client";
-import { handOver } from "@/engine/handoff";
+import { keep } from "@/engine/current";
 import type { NetworkDoc } from "@/engine/types";
 
 interface Converted {
@@ -48,12 +48,10 @@ export function ConverterView() {
   const openInWorkbench = () => {
     if (!done) return;
     try {
-      handOver(done.network, done.notes);
+      router.push(`/engineer/grid?from=${keep(done)}`);
     } catch {
       setError("This network is too large to hand over; download it and use Import in the Grid workbench.");
-      return;
     }
-    router.push("/engineer/grid?from=handoff");
   };
 
   return (

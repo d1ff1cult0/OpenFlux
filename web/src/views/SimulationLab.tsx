@@ -1,17 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, Placeholder } from "@/components/Figure";
 import { DispatchNotice } from "@/components/DispatchNotice";
 import { ImportNotes } from "@/components/ImportNotes";
+import { MissingNetwork } from "@/components/MissingNetwork";
 import { PageHead } from "@/components/Shell";
 import { balanceGeneration, download, engineVersion, NETWORK_FILES, readNetworkFile, readText, screenOutages, solve, solveContinuation, solveSeries } from "@/engine/client";
 import { COUNTRIES, countryName, fetchCountryLoad, monthName, pastMonths, type CountryMonth } from "@/engine/countryLoad";
-import { readHandoff } from "@/engine/handoff";
-import { EXPERIMENTS, labQuery, OVERLOAD, type Experiment, type LabSettings } from "@/engine/lab";
+import { current, DEFAULT_CASE, isChanged, keep, kept, refQuery, remember, type NetworkRef } from "@/engine/current";
+import { applyChanges, scaleLoads } from "@/engine/gridLink";
+import { EXPERIMENTS, labQuery, OVERLOAD, parseLabQuery, type Experiment } from "@/engine/lab";
+import { ORIGINAL_CASES } from "@/engine/originalCases";
 import { bySeverity, ELEMENTS, outageList, pairCount, summarize, type Elements } from "@/engine/screening";
 import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility, SeriesRequest } from "@/engine/types";
 import { bySeverity as byStepSeverity, exampleYear, finished, join, stepCount, summarize as summarizeSeries, type Profile, type SeriesRun } from "@/engine/series";
@@ -31,10 +35,11 @@ interface Screening {
   method: "ac" | "dc";
   overload: number;
   elements: Elements;
+  qLimits: boolean;
 }
 
-/** The network that the workbench left in this tab (engine/handoff.ts). */
-const HANDOFF = "upload:handoff";
+/** What `caseId` is for a network that the tab keeps (engine/current.ts). */
+const KEPT = "upload:kept";
 
 interface SweepRow {
   scale: number;
@@ -47,10 +52,18 @@ interface SweepRow {
   iterations: number | null;
 }
 
-/** `initial` comes from the address, so a link can hold a complete experiment; `autoRun` starts it. */
-export function SimulationLabView({ initial = {}, autoRun = false, handedOver = false }: { initial?: Partial<LabSettings>; autoRun?: boolean; handedOver?: boolean }) {
+/** The address can hold a complete experiment, and `run=1` starts it (engine/lab.ts). */
+export function SimulationLabView() {
+  // Not from the server: for the Back button it has the address before `run` changed it.
+  const address = useSearchParams();
+  const [{ initial, autoRun }] = useState(() => ({ initial: parseLabQuery((name) => address.get(name) ?? undefined), autoRun: address.get("run") === "1" }));
   const [cases, setCases] = useState<CaseInfo[]>([]);
-  const [caseId, setCaseId] = useState(handedOver ? HANDOFF : (initial.caseId ?? "pglib_case118_ieee"));
+  const [caseId, setCaseId] = useState(initial.from ? KEPT : (initial.caseId ?? DEFAULT_CASE));
+  /** Id of the network in this tab, if it is not a library case. */
+  const [from, setFrom] = useState(initial.from);
+  /** What was changed about the network in the workbench. */
+  const [changes, setChanges] = useState<NetworkRef>({ add: initial.add, set: initial.set, loadScale: initial.loadScale });
+  const [missing, setMissing] = useState(false);
   const [net, setNet] = useState<NetworkDoc | null>(null);
   const [kind, setKind] = useState<Experiment>(initial.experiment ?? "n-1");
   const [method, setMethod] = useState<"ac" | "dc">(initial.method ?? "ac");
@@ -58,6 +71,7 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
   const [overload, setOverload] = useState(initial.overload ?? 100);
   const [elements, setElements] = useState<Elements>(initial.elements ?? "branches");
   const [balance, setBalance] = useState(initial.balance ?? false);
+  const [qLimits, setQLimits] = useState(initial.qLimits ?? false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [screening, setScreening] = useState<Record<"n-1" | "n-2", Screening | null>>({ "n-1": null, "n-2": null });
   const [base, setBase] = useState<PowerFlowResult | null>(null);
@@ -79,7 +93,10 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
   const fileInput = useRef<HTMLInputElement>(null);
   const uploaded = caseId.startsWith("upload:");
   /** What the list calls a network that is not in the library. */
-  const fileName = caseId === HANDOFF ? (net?.name ?? "network") : caseId.slice("upload:".length);
+  const fileName = caseId === KEPT ? `${net?.name ?? "network"}${isChanged(changes) ? " (changed)" : ""}` : caseId.slice("upload:".length);
+  /** The network in an address; null for a file that is too large to keep. */
+  const ref = useMemo<NetworkRef | null>(() => (uploaded ? (from ? { ...changes, from } : null) : { ...changes, caseId }), [uploaded, from, changes, caseId]);
+  const query = () => labQuery({ ...(ref ?? { caseId }), experiment: kind, method, direction, step, overload, elements, qLimits, follow, load: country, balance });
 
   useEffect(() => {
     fetch("/cases/index.json").then((r) => r.json()).then((d) => setCases(d.cases));
@@ -94,9 +111,13 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
     setError(null);
   };
   const chooseCase = (id: string, doc: NetworkDoc | null = null) => {
-    if (id === caseId && !doc) return;
+    if (id === caseId && !doc && !isChanged(changes)) return;
     // The address may hold a link to an experiment on the other network.
     if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+    start.current = false;
+    setMissing(false);
+    setChanges({});
+    setFrom(undefined);
     setError(null);
     setImportNotes([]);
     setLinkNote(null);
@@ -104,16 +125,42 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
     setNet(doc);
     clearResults();
   };
+  // A link that asks for it starts its experiment once the network is there.
+  const start = useRef(autoRun);
+  const router = useRouter();
+  /** Without a network in the address, the one that was open last in this tab. */
+  const resume = useRef(!initial.from && !initial.caseId);
   useEffect(() => {
-    if (caseId === HANDOFF) {
+    if (resume.current) {
+      const last = current();
+      if (last) {
+        const settings = new URLSearchParams(window.location.search).toString();
+        router.replace(`/engineer/lab?${refQuery(last, "scale")}${settings && `&${settings}`}`);
+        return;
+      }
+      resume.current = false;
+    }
+    const change = (doc: NetworkDoc) => {
+      applyChanges(doc, changes);
+      if (changes.loadScale) scaleLoads(doc, changes.loadScale);
+      return doc;
+    };
+    if (caseId === KEPT) {
       Promise.resolve()
-        .then(readHandoff)
-        .then((h) => {
-          if (!h) throw new Error("no network was handed over");
-          setNet(h.network);
-          setImportNotes(h.notes);
-        })
-        .catch(() => setCaseId("pglib_case118_ieee"));
+        .then(() => kept(from!))
+        .catch(() => null)
+        .then((k) => {
+          if (k) {
+            setNet(change(k.network));
+            setImportNotes(k.notes);
+            return;
+          }
+          window.history.replaceState(null, "", window.location.pathname);
+          setMissing(true);
+          setChanges({});
+          setFrom(undefined);
+          setCaseId(DEFAULT_CASE);
+        });
       return;
     }
     if (uploaded) return;
@@ -121,18 +168,34 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
     const stale = new AbortController();
     fetch(`/cases/${caseId}.json`, { signal: stale.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`no case named ${caseId} in the library`))))
-      .then(setNet)
+      .then((doc: NetworkDoc) => setNet(change(doc)))
       .catch((e) => {
         if (!stale.signal.aborted) setError(e.message);
       });
     return () => stale.abort();
-  }, [caseId, uploaded]);
+  }, [caseId, uploaded, from, changes, router]);
+  useEffect(() => {
+    if (net && ref) remember(ref);
+  }, [net, ref]);
+
+  /** Other changes to the library case: what the original set points or none make of it. */
+  const change = (to: NetworkRef) => {
+    clearResults();
+    setLinkNote(null);
+    setNet(null);
+    setChanges(to);
+  };
 
   const onUpload = async (file: File) => {
     try {
       const { network, notes } = await readNetworkFile(file);
       chooseCase(`upload:${file.name}`, network);
       setImportNotes(notes);
+      try {
+        setFrom(keep({ network, notes }));
+      } catch {
+        // Too large to keep in the tab: it stays here only.
+      }
     } catch (e) {
       setError(`import ${file.name}: ${(e as Error).message}`);
     }
@@ -160,6 +223,8 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
     const control = new AbortController();
     cancel.current = control;
     setError(null);
+    // So that Back and a reload come to the same experiment.
+    if (ref && !(kind === "load-profile" && profile)) window.history.replaceState(null, "", `/engineer/lab?${query()}&run=1`);
     const t0 = performance.now();
     const started = new Date().toISOString();
     const engine = await engineVersion().catch(() => "unknown");
@@ -195,10 +260,10 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
         const rows: OutageRow[] = [];
         setProgress({ done: 0, total: outages.length });
         await screenOutages(
-          { network, method, outages, overload_percent: overload },
+          { network, method, outages, overload_percent: overload, options: { enforce_q_limits: method === "ac" && qLimits } },
           (part) => {
             rows.push(...(part.outages ?? []));
-            setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility, network, method, overload, elements } }));
+            setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility, network, method, overload, elements, qLimits } }));
             setProgress({ done: rows.length, total: outages.length });
           },
           control.signal,
@@ -249,17 +314,17 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
     }
   };
 
-  // A link that asks for it starts its experiment once the network is there.
-  const start = useRef(autoRun);
-  const runNow = useEffectEvent(() => void run());
-  useEffect(() => {
-    if (!net || !start.current) return;
+  const runNow = useEffectEvent(() => {
+    if (!start.current || missing) return;
     start.current = false;
-    runNow();
+    void run();
+  });
+  useEffect(() => {
+    if (net) runNow();
   }, [net]);
 
   const copyLink = async () => {
-    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, overload, elements, follow, load: country, balance })}&run=1`, window.location.href).href;
+    const url = new URL(`/engineer/lab?${query()}&run=1`, window.location.href).href;
     window.history.replaceState(null, "", url);
     try {
       await navigator.clipboard.writeText(url);
@@ -304,7 +369,7 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
       runtime_ms: runMeta?.ms,
       reproduce: uploaded || (kind === "load-profile" && profile)
         ? "Import the same files in the OpenFlux Simulation lab with the same parameters, or use the openflux command."
-        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, overload, elements, follow, load: country, balance })} on an OpenFlux site, or use the openflux command.`,
+        : `Open /engineer/lab?${query()} on an OpenFlux site, or use the openflux command.`,
     });
   };
 
@@ -350,7 +415,7 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
             {uploaded && <option value={caseId}>{fileName}</option>}
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.description ?? c.name} · {c.buses} buses
+                {c.description ?? c.name} · {c.buses} buses{c.id === caseId && isChanged(changes) ? " (changed)" : ""}
               </option>
             ))}
           </select>
@@ -502,6 +567,20 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
             <span>%</span>
           </div>
         )}
+        {(kind === "n-1" || kind === "n-2") && (
+          <label className="tool-group" title="Holds a generator that reaches a reactive limit there, before and after the outage; its bus then no longer keeps its voltage. AC only.">
+            <input
+              type="checkbox"
+              checked={qLimits}
+              disabled={running || method !== "ac"}
+              onChange={(e) => {
+                clearResults();
+                setQLimits(e.target.checked);
+              }}
+            />
+            Q limits
+          </label>
+        )}
         <label className="tool-group" title="Raises or lowers every generator in proportion to the room it has left within its limits, until they cover the load and the losses. Costs play no part.">
           <input
             type="checkbox"
@@ -521,13 +600,28 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
             <button className="primary" onClick={() => void run()} disabled={!net || running || (kind === "n-2" && pairs > MAX_PAIRS)}>Run experiment</button>
           )}
           <button onClick={exportExperiment} disabled={running || !hasResult}>Export</button>
-          <button onClick={copyLink} disabled={uploaded || (kind === "load-profile" && !!profile)} title={uploaded || (kind === "load-profile" && profile) ? "An imported file stays in your browser, so a link cannot contain it" : "A link that opens and runs this experiment"}>Copy link</button>
+          <button onClick={copyLink} disabled={uploaded || (kind === "load-profile" && !!profile)} title={uploaded || (kind === "load-profile" && profile) ? "This network or profile is only in your browser, so a link cannot contain it" : "A link that opens and runs this experiment"}>Copy link</button>
           <span role="status" style={{ fontSize: "var(--fs-xs)", color: "var(--text-2)" }}>{linkNote}</span>
         </div>
       </div>
       <div className="content">
+        {missing && <MissingNetwork />}
         {error && <div className="notice bad" role="alert">{error}</div>}
         <ImportNotes notes={importNotes} />
+        {!uploaded && isChanged(changes) ? (
+          <p className="violations-note">
+            {changes.set === ORIGINAL_CASES[caseId]?.set && !changes.add && !changes.loadScale ? "With the set points of the original IEEE case." : "With the changes made in the Grid workbench."}{" "}
+            <Link href={`/engineer/grid?${refQuery({ ...changes, caseId }, "load")}`}>Open in the workbench</Link>{" "}
+            <button disabled={running} onClick={() => change({})}>Use the case of the library</button>
+          </p>
+        ) : (
+          ORIGINAL_CASES[caseId] && (
+            <p className="violations-note">
+              This is the case of the Power Grid Library. Its generator voltages and outputs are not those of the original IEEE case, so results differ from textbooks.{" "}
+              <button disabled={running} onClick={() => change({ set: ORIGINAL_CASES[caseId].set })}>Use the original set points</button>
+            </p>
+          )
+        )}
         {!balance && (
           <DispatchNotice net={net}>
             <button
@@ -564,7 +658,7 @@ export function SimulationLabView({ initial = {}, autoRun = false, handedOver = 
           </div>
         )}
         {(kind === "n-1" || kind === "n-2") && (
-          <OutageScreening key={`${caseId}|${kind}`} net={net} screened={screening[kind]?.network ?? null} method={screening[kind]?.method ?? method} overload={screening[kind]?.overload ?? overload} depth={kind === "n-1" ? 1 : 2} elements={kind === "n-1" ? elements : "branches"} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} caseId={uploaded ? null : caseId} balance={balance} />
+          <OutageScreening key={`${caseId}|${kind}`} net={net} screened={screening[kind]?.network ?? null} method={screening[kind]?.method ?? method} overload={screening[kind]?.overload ?? overload} depth={kind === "n-1" ? 1 : 2} elements={kind === "n-1" ? elements : "branches"} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} network={ref} balance={balance} qLimits={screening[kind]?.qLimits ?? qLimits} />
         )}
         {kind === "load-profile" && <LoadProfile key={caseId} run={series?.run ?? null} request={series?.request ?? null} profile={series?.profile ?? null} />}
         {kind === "maximum-loading" && <MaximumLoading net={net} result={curve} />}

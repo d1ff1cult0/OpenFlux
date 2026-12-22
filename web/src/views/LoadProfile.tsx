@@ -7,7 +7,7 @@ import { DataTable, fmt } from "@/components/DataTable";
 import { Ends } from "@/components/Ends";
 import { Figure, Placeholder } from "@/components/Figure";
 import { networkAtStep } from "@/engine/client";
-import { handOver } from "@/engine/handoff";
+import { keep } from "@/engine/current";
 import { busNames, endNames } from "@/engine/names";
 import { bySeverity, summarize, withinLimits, type Profile, type SeriesRun } from "@/engine/series";
 import type { SeriesBranch, SeriesBus, SeriesRequest, SeriesStep } from "@/engine/types";
@@ -65,12 +65,11 @@ export function LoadProfile({ run, request, profile }: { run: SeriesRun | null; 
     setError(null);
     try {
       const network = await networkAtStep(request!, s.step);
-      handOver({ ...network, name: `${network.name || "network"}, ${s.time}` });
+      const id = keep({ network: { ...network, name: `${network.name || "network"}, ${s.time}` }, notes: [] });
+      router.push(`/engineer/grid?from=${id}`);
     } catch (e) {
       setError(`This step cannot be opened in the workbench: ${(e as Error).message}`);
-      return;
     }
-    router.push("/engineer/grid?from=handoff");
   };
   const when = (step: number | null) => (step === null ? null : (at.get(step) ?? String(step)));
 

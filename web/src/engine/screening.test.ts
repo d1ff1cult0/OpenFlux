@@ -11,6 +11,8 @@ const row = (over: Partial<OutageRow>): OutageRow => ({
   max_loading_branch: 2,
   overloads: 0,
   new_overloads: 0,
+  worse_overloads: 0,
+  affected_branches: [],
   vm_min_pu: 0.98,
   vm_min_bus: 4,
   vm_max_pu: 1.02,
@@ -20,6 +22,7 @@ const row = (over: Partial<OutageRow>): OutageRow => ({
   islands: 1,
   lost_buses: [],
   lost_load_mw: 0,
+  missing_generation_mw: 0,
   secure: true,
   ...over,
 });
@@ -56,17 +59,20 @@ describe("severity", () => {
   const failed = row({ status: "diverged", max_loading_percent: null, secure: false });
   const violations = row({ new_overloads: 1, new_voltage_violations: 1, secure: false });
   const dark = row({ lost_load_mw: 12, lost_buses: [7], secure: false });
+  const short = row({ missing_generation_mw: 9, secure: false });
   const loaded = row({ max_loading_percent: 95 });
-  it("ranks failures, then violations, then lost load, then loading", () => {
-    expect([row({}), loaded, dark, violations, failed].sort(bySeverity)).toEqual([failed, violations, dark, loaded, row({})]);
+  it("ranks failures, then violations, then load without supply, then loading", () => {
+    expect([row({}), loaded, short, dark, violations, failed].sort(bySeverity)).toEqual([failed, violations, dark, short, loaded, row({})]);
+    expect(bySeverity(row({ worse_overloads: 1 }), row({}))).toBeLessThan(0);
   });
   it("names and counts the outcomes", () => {
-    expect([failed, violations, dark, loaded].map(outcome)).toEqual(["no solution", "new violations", "load lost", "secure"]);
-    expect(summarize([failed, violations, dark, loaded, row({})])).toEqual({
-      outages: 5,
+    expect([failed, violations, dark, short, loaded].map(outcome)).toEqual(["no solution", "new violations", "load lost", "too little generation", "secure"]);
+    expect(summarize([failed, violations, dark, short, loaded, row({})])).toEqual({
+      outages: 6,
       secure: 2,
       with_new_violations: 1,
       with_lost_load: 1,
+      with_missing_generation: 1,
       without_solution: 1,
     });
   });

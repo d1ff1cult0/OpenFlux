@@ -36,23 +36,25 @@ export function plan(buses: number, outages: number, processors: number): { work
   return { workers, chunk: Math.max(1, Math.min(Math.ceil(outages / (workers * 8)), Math.ceil(400_000 / buses))) };
 }
 
-export const hasNewViolation = (r: OutageRow) => r.new_overloads + r.new_voltage_violations > 0;
+/** New and worse violations together. */
+export const violations = (r: OutageRow) => r.new_overloads + r.worse_overloads + r.new_voltage_violations;
 
-export type Outcome = "no solution" | "new violations" | "load lost" | "secure";
+export type Outcome = "no solution" | "new violations" | "load lost" | "too little generation" | "secure";
 
 /** The most serious thing that happens in an outage. */
 export function outcome(r: OutageRow): Outcome {
   if (r.status !== "converged") return "no solution";
-  if (hasNewViolation(r)) return "new violations";
-  return r.lost_load_mw !== 0 ? "load lost" : "secure";
+  if (violations(r)) return "new violations";
+  if (r.lost_load_mw !== 0) return "load lost";
+  return r.missing_generation_mw ? "too little generation" : "secure";
 }
 
 /** Most severe first, in the same order as `openflux screen`. */
 export function bySeverity(a: OutageRow, b: OutageRow): number {
   return (
     Number(b.status !== "converged") - Number(a.status !== "converged") ||
-    b.new_overloads + b.new_voltage_violations - (a.new_overloads + a.new_voltage_violations) ||
-    b.lost_load_mw - a.lost_load_mw ||
+    violations(b) - violations(a) ||
+    b.lost_load_mw + b.missing_generation_mw - (a.lost_load_mw + a.missing_generation_mw) ||
     (b.max_loading_percent ?? 0) - (a.max_loading_percent ?? 0)
   );
 }
@@ -62,13 +64,14 @@ export function summarize(rows: OutageRow[]): NonNullable<ScreeningResult["summa
   return {
     outages: rows.length,
     secure: count((r) => r.secure),
-    with_new_violations: count(hasNewViolation),
+    with_new_violations: count((r) => violations(r) > 0),
     with_lost_load: count((r) => r.lost_load_mw !== 0),
+    with_missing_generation: count((r) => r.missing_generation_mw !== 0),
     without_solution: count((r) => r.status !== "converged"),
   };
 }
 
-/** An overload of the base case counts as new if it grows by more than this, as in the engine. */
+/** An overload of the base case counts as worse if it grows by more than this, as in the engine. */
 const WORSE_LOADING = 5;
 const VOLTAGE_MARGIN = 1e-9;
 

@@ -154,11 +154,18 @@ export interface OutageRow extends NetworkLimits {
   lost_generation_mw?: number;
   status: PowerFlowResult["status"];
   iterations: number | null;
+  /** Overloaded here and not in the base case. */
   new_overloads: number;
+  /** Overloaded in the base case too, and clearly more so here. */
+  worse_overloads: number;
+  /** The branches of both, highest loading first. */
+  affected_branches: number[];
   new_voltage_violations: number;
   islands: number;
   lost_buses: number[];
   lost_load_mw: number;
+  /** What the remaining generators would have to produce beyond their limits. */
+  missing_generation_mw: number;
   secure: boolean;
 }
 
@@ -170,7 +177,7 @@ export interface ScreeningResult {
   method?: string;
   status: PowerFlowResult["status"];
   base?: NetworkLimits;
-  summary?: { outages: number; secure: number; with_new_violations: number; with_lost_load: number; without_solution: number };
+  summary?: { outages: number; secure: number; with_new_violations: number; with_lost_load: number; with_missing_generation: number; without_solution: number };
   outages?: OutageRow[];
   validation?: PowerFlowResult["validation"];
   error?: { message: string; [k: string]: unknown };

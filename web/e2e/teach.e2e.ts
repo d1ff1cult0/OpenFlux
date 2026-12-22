@@ -28,7 +28,7 @@ async function expectAnswers(page: Page, key: Row) {
   const reading = (name: string) => inspector.locator(".reading").filter({ hasText: name }).locator(".v");
   await expect(inspector).toContainText(`loads × ${(Number(key.load_percent) / 100).toFixed(2)}`);
   await expect(reading("Losses")).toHaveText(`${Number(key.losses_mw).toFixed(1)}MW`);
-  await expect(reading("V min")).toHaveText(Number(key.lowest_voltage_pu).toFixed(3));
+  await expect(reading("V min")).toContainText(Number(key.lowest_voltage_pu).toFixed(3));
   await expect(reading("Overloads")).toHaveText(key.overloaded_branches);
   // Sorted by loading, the first row is the heaviest branch, apart from the line that is out and selected.
   await page.getByRole("tab", { name: "Branches" }).click();

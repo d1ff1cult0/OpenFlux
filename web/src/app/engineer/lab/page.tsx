@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import { parseLabQuery } from "@/engine/lab";
 import { pageMetadata } from "@/site";
 import { SimulationLabView } from "@/views/SimulationLab";
 
 export const metadata: Metadata = pageMetadata("/engineer/lab");
 
-/** Query parameters: `case`, `experiment`, `method`, `direction`, `step`, `generation` and `balance=1` preselect; `overload` is the loading above which a branch counts as overloaded; `run=1` also starts the experiment; `from=handoff` takes the network that the workbench left in this tab. */
+/** Query parameters, which the view reads itself: `case`, `experiment`, `method`, `direction`, `step`, `generation` and `balance=1` preselect; `overload` is the loading above which a branch counts as overloaded; `run=1` also starts the experiment; `from` names a network that another tool left in this tab, and `add`, `set` and `scale` hold the changes made to it (engine/current.ts). */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const q = await searchParams;
-  const one = (name: string) => [q[name]].flat()[0];
-  return <SimulationLabView key={JSON.stringify(q)} initial={parseLabQuery(one)} autoRun={one("run") === "1"} handedOver={one("from") === "handoff"} />;
+  return <SimulationLabView key={JSON.stringify(await searchParams)} />;
 }

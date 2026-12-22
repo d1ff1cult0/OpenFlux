@@ -5,23 +5,16 @@
  * (positions count from 1 and include what was added).
  */
 
+import { MAX_LINK, parseRef, refQuery, type NetworkRef } from "./current";
 import type { NetworkDoc } from "./types";
 
-export interface GridLink {
-  caseId?: string;
+export interface GridLink extends NetworkRef {
   /** Branches to take out of service, 1-based. */
   outages?: number[];
   balance?: boolean;
-  add?: string;
-  set?: string;
-  loadScale?: number;
   method?: "ac" | "dc";
   qLimits?: boolean;
 }
-
-/** Longer links get cut off by mail and chat programs. */
-export const MAX_LINK = 4000;
-export const LOAD_SCALE = { min: 0.5, max: 1.6 };
 
 /** The edits the workbench offers, by the code of the element and of the field. */
 const FIELDS = {
@@ -75,12 +68,19 @@ function same(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(b).length && keys.every((k) => same((a as Row)[k], (b as Row)[k]));
 }
 
+/** The loads of a network times `factor`. */
+export function scaleLoads(n: NetworkDoc, factor: number): void {
+  for (const l of n.loads) {
+    l.p_mw *= factor;
+    if (l.q_mvar !== undefined) l.q_mvar *= factor;
+  }
+}
+
 /**
- * The query of a link that rebuilds `edited` from the library case `original`,
- * or null if a link cannot: too many changes, or one it has no code for.
+ * The changes that rebuild `edited` from `original` in a link, or null if a link
+ * cannot: too many of them, or one it has no code for.
  */
-export function gridQuery(s: { caseId: string; original: NetworkDoc; edited: NetworkDoc; loadScale: number; method: "ac" | "dc"; qLimits: boolean }): string | null {
-  const { original, edited } = s;
+export function changesOf(original: NetworkDoc, edited: NetworkDoc): Pick<NetworkRef, "add" | "set"> | null {
   const add = [
     ...edited.loads.slice(original.loads.length).map((l) => `l${l.bus}`),
     ...edited.generators.slice(original.generators.length).map((g) => `g${g.bus}`),
@@ -101,28 +101,20 @@ export function gridQuery(s: { caseId: string; original: NetworkDoc; edited: Net
   }
   const set = changes.join(",");
   if (applyChanges(rebuilt, { set: set || undefined }) > 0 || !same(rebuilt, edited)) return null;
-  const query = [
-    `case=${s.caseId}`,
-    add && `add=${add}`,
-    set && `set=${set}`,
-    s.loadScale !== 1 && `load=${s.loadScale}`,
-    s.method === "dc" && "method=dc",
-    s.qLimits && "qlimits=1",
-  ]
-    .filter(Boolean)
-    .join("&");
-  return query.length <= MAX_LINK ? query : null;
+  if (add.length + set.length > MAX_LINK - 200) return null;
+  return { ...(add && { add }), ...(set && { set }) };
+}
+
+/** The query of a state of the workbench. */
+export function gridQuery({ method, qLimits, ...ref }: NetworkRef & { method: "ac" | "dc"; qLimits: boolean }): string {
+  return [refQuery(ref, "load"), method === "dc" && "method=dc", qLimits && "qlimits=1"].filter(Boolean).join("&");
 }
 
 export function parseGridQuery(get: (name: string) => string | undefined): GridLink {
-  const out: GridLink = {};
-  const [caseId, outages, add, set, load, method] = ["case", "out", "add", "set", "load", "method"].map(get);
-  if (caseId && /^[a-z0-9_]+$/i.test(caseId)) out.caseId = caseId;
+  const out: GridLink = parseRef(get, "load");
+  const [outages, method] = ["out", "method"].map(get);
   if (outages && /^[1-9]\d{0,6}(,[1-9]\d{0,6}){0,9}$/.test(outages)) out.outages = outages.split(",").map(Number);
   if (get("balance") === "1") out.balance = true;
-  if (add && add.length <= MAX_LINK) out.add = add;
-  if (set && set.length <= MAX_LINK) out.set = set;
-  if (load && Number(load) >= LOAD_SCALE.min && Number(load) <= LOAD_SCALE.max) out.loadScale = Number(load);
   if (method === "dc") out.method = method;
   if (get("qlimits") === "1") out.qLimits = true;
   return out;

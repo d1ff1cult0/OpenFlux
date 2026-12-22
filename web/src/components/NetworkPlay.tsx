@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { balanceGeneration, solve } from "@/engine/client";
 import { embedCode } from "@/engine/embed";
-import { LOAD_SCALE } from "@/engine/gridLink";
+import { LOAD_SCALE } from "@/engine/current";
 import type { Placing } from "@/engine/placing";
 import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
 import { CopyCode } from "./CopyCode";

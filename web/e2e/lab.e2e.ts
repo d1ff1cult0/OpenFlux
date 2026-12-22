@@ -138,7 +138,7 @@ test("solves an imported load profile like the command, and opens a step in the 
   await page.getByRole("searchbox", { name: "Filter steps" }).fill("h31");
   await page.getByRole("button", { name: "Step h31", exact: true }).click();
   await page.getByRole("button", { name: "Open this step in the workbench" }).click();
-  await expect(page).toHaveURL(/from=handoff$/);
+  await expect(page).toHaveURL(/\/engineer\/grid\?from=[a-z0-9]+$/);
   await expect(page.locator(".inspector")).toContainText("pglib_opf_case14_ieee, h31");
   await expect(page.locator(".reading").filter({ hasText: "Load" }).first()).toContainText(expected.steps[31].load_mw.toFixed(0));
 });
@@ -195,7 +195,7 @@ test("screens the network of the workbench as it is, and names what an outage vi
   await page.goto(`/engineer/grid?case=${CASE}&set=b3s:0&load=1.1`);
   await expect(page.locator(".inspector")).toContainText("Load285MW");
   await page.getByRole("button", { name: "Screen outages" }).click();
-  await expect(page.locator("#lab-case option:checked")).toHaveText("pglib_opf_case14_ieee (changed)");
+  await expect(page.locator("#lab-case option:checked")).toHaveText(/14.* \(changed\)$/);
   // Branch 3 is out already.
   await expect(page.locator(".reading").filter({ hasText: "Outages" })).toContainText("19");
 
@@ -204,24 +204,24 @@ test("screens the network of the workbench as it is, and names what an outage vi
   await expect(list.getByRole("row", { name: "Loading of 1–5" })).toContainText("126 %100 %");
   // As many as the row counts.
   const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Outage 2–4", exact: true }) });
-  const [overloads, voltages] = [await row.getByRole("cell").nth(4).textContent(), await row.getByRole("cell").nth(6).textContent()];
+  const [overloads, voltages] = [await row.getByRole("cell").nth(3).textContent(), await row.getByRole("cell").nth(5).textContent()];
   await expect(list.locator("tbody tr")).toHaveCount(Number(overloads) + Number(voltages));
 
-  await page.getByRole("button", { name: "Open in the workbench" }).click();
-  await expect(page).toHaveURL(/\/engineer\/grid\?from=handoff&out=4$/);
+  await page.getByRole("status").getByRole("link", { name: "Open in the workbench" }).click();
+  await expect(page).toHaveURL(/\/engineer\/grid\?case=pglib_case14_ieee&set=b3s:0&load=1\.1&out=4$/);
   await expect(page.getByLabel("Branch 4 in service")).not.toBeChecked();
-  await expect(page.locator(".inspector")).toContainText("pglib_opf_case14_ieee (changed)");
+  await expect(page.locator(".inspector")).toContainText("Load285MW");
 });
 
 test("a higher overload limit is in the link and leaves fewer violations", async ({ page }) => {
   await page.goto("/engineer/lab?case=pglib_case118_ieee&experiment=n-1&method=ac&run=1");
   const secure = page.locator(".reading").filter({ hasText: "Secure" }).locator(".v");
   await expect(page.getByRole("status").filter({ hasText: "Experiment finished" })).toBeAttached();
-  await expect(secure).toHaveText("135");
+  await expect(secure).toHaveText("131");
   await page.getByLabel("Overload above").fill("120");
   await page.getByRole("button", { name: "Run experiment" }).click();
-  await expect(secure).not.toHaveText("135");
-  await expect.poll(async () => Number(await secure.textContent())).toBeGreaterThan(135);
+  await expect(secure).not.toHaveText("131");
+  await expect.poll(async () => Number(await secure.textContent())).toBeGreaterThan(131);
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page).toHaveURL(/overload=120/);
 });
@@ -237,8 +237,8 @@ test("takes out generators, and shows such an outage with the output shared over
   const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Outage Generator at 69", exact: true }) });
   await page.getByRole("button", { name: "Outage Generator at 69", exact: true }).click();
   await expect(page.getByText(/the other generators take over [\d.,]+ MW/)).toBeVisible();
-  const lowest = (await row.getByRole("cell").nth(5).textContent())!;
-  const [loading, branch] = [await row.getByRole("cell").nth(2).textContent(), await row.getByRole("cell").nth(3).textContent()];
+  const lowest = (await row.getByRole("cell").nth(4).textContent())!;
+  const [loading, branch] = (await row.getByRole("cell").nth(2).textContent())!.split(" % on ");
   await page.getByRole("button", { name: "Open in the workbench" }).click();
   await expect(page).toHaveURL(/case=pglib_case118_ieee&set=.*g\d+s:0.*&balance=1/);
   const inspector = page.locator(".inspector");

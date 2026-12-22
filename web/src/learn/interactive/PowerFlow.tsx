@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { solve } from "@/engine/client";
-import { handOver } from "@/engine/handoff";
+import { keep } from "@/engine/current";
 import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
 import { ybus } from "../physics";
 import { fmt } from "./PerUnit";
@@ -181,10 +181,10 @@ export function PowerFlow(props: InteractiveProps) {
           type="button"
           className="pf-open"
           onClick={() => {
-            handOver({ ...net, name: `${net.name ?? caseId} (from a lesson)` });
+            const id = keep({ network: { ...net, name: `${net.name ?? caseId} (from a lesson)` }, notes: [] });
             // Link back to the lesson this figure sits in (the workbench resolves and checks it).
             const m = window.location.pathname.match(/^\/learn\/([a-z0-9-]+)\/([a-z0-9-]+)/);
-            router.push(`/engineer/grid?from=handoff${m ? `&lesson=${m[1]}/${m[2]}` : ""}`);
+            router.push(`/engineer/grid?from=${id}${m ? `&lesson=${m[1]}/${m[2]}` : ""}`);
           }}
         >
           Open this network in the grid workbench

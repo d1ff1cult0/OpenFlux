@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addGenerator, addLoad, applyChanges, gridQuery, parseGridQuery } from "./gridLink";
+import { addGenerator, addLoad, applyChanges, changesOf, gridQuery, parseGridQuery } from "./gridLink";
 import type { NetworkDoc } from "./types";
 
 const net = (): NetworkDoc => ({
@@ -20,7 +20,10 @@ const net = (): NetworkDoc => ({
   shunts: [],
 });
 
-const link = (edited: NetworkDoc, settings = {}) => gridQuery({ caseId: "x", original: net(), edited, loadScale: 1, method: "ac", qLimits: false, ...settings });
+const link = (edited: NetworkDoc, settings = {}) => {
+  const changes = changesOf(net(), edited);
+  return changes && gridQuery({ caseId: "x", ...changes, loadScale: 1, method: "ac", qLimits: false, ...settings });
+};
 const parse = (q: string) => {
   const p = new URLSearchParams(q);
   return parseGridQuery((name) => p.get(name) ?? undefined);

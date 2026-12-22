@@ -666,6 +666,15 @@ input[type="range"] {
   }
 }
 
+.cols-outages {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+}
+@media (max-width: 1240px) {
+  .cols-outages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* A figure is a titled visualisation with a source line. */
 .figure {
   background: var(--paper);
@@ -1025,6 +1034,9 @@ table.data td.ok {
   border-bottom: 1px solid var(--rule);
   font-weight: 400;
   text-align: left;
+}
+.changes th {
+  white-space: normal !important;
 }
 .changes .bad {
   color: var(--bad);

@@ -1,4 +1,5 @@
 import { parseCountryMonth, type CountryMonth } from "./countryLoad";
+import { parseRef, refQuery, type NetworkRef } from "./current";
 import { ELEMENTS, type Elements } from "./screening";
 import type { LoadingDirection } from "./types";
 
@@ -16,8 +17,7 @@ export type Experiment = keyof typeof EXPERIMENTS;
 /** Percent of rating A. */
 export const OVERLOAD = { min: 50, max: 300 };
 
-export interface LabSettings {
-  caseId: string;
+export interface LabSettings extends NetworkRef {
   experiment: Experiment;
   method: "ac" | "dc";
   direction: LoadingDirection;
@@ -30,13 +30,15 @@ export interface LabSettings {
   elements: Elements;
   /** Outages: loading in percent above which a branch counts as overloaded. */
   overload: number;
+  /** Outages: hold generators at their reactive limits. */
+  qLimits: boolean;
   /** Share the difference between generation and load over all generators first. */
   balance: boolean;
 }
 
 /** Only the settings that the experiment uses. */
 export function labQuery(s: LabSettings): string {
-  const q = new URLSearchParams({ case: s.caseId, experiment: s.experiment });
+  const q = new URLSearchParams({ experiment: s.experiment });
   if (s.experiment === "maximum-loading") q.set("direction", s.direction);
   else if (s.experiment === "load-profile") {
     if (s.load) {
@@ -49,15 +51,15 @@ export function labQuery(s: LabSettings): string {
   if (s.experiment === "load-scaling") q.set("step", String(s.step));
   if (s.experiment === "n-1" && s.elements !== "branches") q.set("elements", s.elements);
   if ((s.experiment === "n-1" || s.experiment === "n-2") && s.overload !== 100) q.set("overload", String(s.overload));
+  if ((s.experiment === "n-1" || s.experiment === "n-2") && s.method === "ac" && s.qLimits) q.set("qlimits", "1");
   if (s.balance) q.set("balance", "1");
-  return q.toString();
+  return `${refQuery(s, "scale")}&${q}`;
 }
 
 /** Reads what is valid and leaves out the rest. */
 export function parseLabQuery(get: (name: string) => string | undefined): Partial<LabSettings> {
-  const out: Partial<LabSettings> = {};
-  const [caseId, experiment, method, direction, step] = ["case", "experiment", "method", "direction", "step"].map(get);
-  if (caseId && /^[a-z0-9_]+$/i.test(caseId)) out.caseId = caseId;
+  const out: Partial<LabSettings> = parseRef(get, "scale");
+  const [experiment, method, direction, step] = ["experiment", "method", "direction", "step"].map(get);
   if (experiment && Object.hasOwn(EXPERIMENTS, experiment)) out.experiment = experiment as Experiment;
   if (method === "ac" || method === "dc") out.method = method;
   if (direction === "load_and_generation" || direction === "load_only") out.direction = direction;
@@ -70,6 +72,7 @@ export function parseLabQuery(get: (name: string) => string | undefined): Partia
   if (load) out.load = load;
   const generation = get("generation");
   if (generation === "follows" || generation === "fixed") out.follow = generation === "follows";
+  if (get("qlimits") === "1") out.qLimits = true;
   if (get("balance") === "1") out.balance = true;
   return out;
 }

@@ -21,6 +21,7 @@ const LAB_EXAMPLE = `/engineer/lab?${labQuery({
   elements: "branches",
   follow: true,
   load: null,
+  qLimits: false,
   balance: false,
 })}&run=1`;
 

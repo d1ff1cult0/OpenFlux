@@ -11,12 +11,13 @@ import type { NetworkDoc, OutageRow } from "@/engine/types";
 const SHOWN = 6;
 
 /** The branches and buses behind the numbers of one outage, from a power flow with and without it. */
-export function ViolationList({ net, row, method, overload, name }: { net: NetworkDoc; row: OutageRow; method: "ac" | "dc"; overload: number; name: (branch: number) => string | null }) {
+export function ViolationList({ net, row, method, qLimits, overload, name }: { net: NetworkDoc; row: OutageRow; method: "ac" | "dc"; qLimits: boolean; overload: number; name: (branch: number) => string | null }) {
   const [found, setFound] = useState<Violations | "none" | null>(null);
   useEffect(() => {
     let stale = false;
-    solve({ network: net, method })
-      .then(async (before) => [before, await solve({ network: withOutage(net, before.result, row), method })])
+    const options = { enforce_q_limits: method === "ac" && qLimits };
+    solve({ network: net, method, options })
+      .then(async (before) => [before, await solve({ network: withOutage(net, before.result, row), method, options })])
       .then(([before, after]) => {
         if (stale) return;
         const solved = before.result.status === "converged" && after.result.status === "converged";
@@ -26,7 +27,7 @@ export function ViolationList({ net, row, method, overload, name }: { net: Netwo
     return () => {
       stale = true;
     };
-  }, [net, row, method, overload]);
+  }, [net, row, method, qLimits, overload]);
 
   if (!found) return <p className="violations-note">Solving this outage…</p>;
   // A part that is cut off has no solution of its own; the screening leaves it out.

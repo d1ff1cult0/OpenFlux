@@ -1,4 +1,4 @@
-import { MAX_LINK } from "./gridLink";
+import { MAX_LINK } from "./current";
 import type { NetworkDoc, OutageRow, PowerFlowResult } from "./types";
 
 /**
