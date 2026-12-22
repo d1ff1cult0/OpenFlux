@@ -1009,6 +1009,20 @@
         "map computed in the browser, tested against the engine"
       ],
       "notes": "Done 2026-12-22: `content/learn/guides/chapters/load-flow-fractal.md`."
+    },
+    {
+      "id": "pandapower-time-series",
+      "title": "Time series of pandapower nets",
+      "area": "python",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "profiles as SimBench gives them, and ConstControl",
+        "compared with pandapower on SimBench networks",
+        "guide and benchmark script"
+      ],
+      "notes": "Done 2026-12-22. Not done: state of charge of storage units, other controllers."
     }
   ]
 }

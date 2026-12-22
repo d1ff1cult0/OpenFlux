@@ -80,6 +80,7 @@ const AUDIENCES = [
     links: [
       { href: "/engineer/networks", label: "Test networks with solutions" },
       { href: "/engineer/install", label: "Python, pandapower and PyPSA" },
+      { href: "/learn/guides/pandapower-time-series", label: "A year on a pandapower net in seconds" },
       { href: "/learn/guides", label: "Guides: PV curves, N-1, PTDF and LODF" },
       { href: "/trust/validation", label: "Validation against PYPOWER" },
     ],

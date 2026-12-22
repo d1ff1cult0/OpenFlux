@@ -58,10 +58,15 @@ case = from_pypsa(n, n.snapshots[0])   # one snapshot, for the other studies
 print(openflux.screen(case.network).summary)`;
 
 const pandapower = `import pandapower.networks as pn
-from openflux.pandapower import runpp
+from openflux.pandapower import run_timeseries, runpp
 
-result = runpp(pn.case118())
-print(result.res_bus.vm_pu)`;
+net = pn.case118()
+result = runpp(net)
+print(result.res_bus.vm_pu)
+
+# A power flow for every time step of your profiles
+year = run_timeseries(net, {("load", "p_mw"): load_p_mw})
+print(year["res_bus.vm_pu"].max())`;
 
 const docker = `git clone ${REPO_URL}
 cd OpenFlux
@@ -154,6 +159,10 @@ export default async function Page() {
         <h2 id="pandapower">With pandapower</h2>
         <p>OpenFlux solves pandapower networks and returns the results under the names you know. Elements it has no model for raise an error.</p>
         <CopyCode label="pandapower example">{pandapower}</CopyCode>
+        <p>
+          A year of quarter-hours on a SimBench network of 97 buses takes 1.4 s instead of 3.2 minutes. How to do that is in the{" "}
+          <Link href="/learn/guides/pandapower-time-series">guide on time series</Link>.
+        </p>
 
         <p>
           Guides with complete examples: <Link href="/learn/guides/n-1-python">N-1 analysis</Link>, <Link href="/learn/guides/ptdf-lodf-python">PTDF and LODF</Link>,{" "}

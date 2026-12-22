@@ -108,10 +108,15 @@ Time per outage in an N-1 analysis from Python, every outage a full AC solution:
 A month of hours on PyPSA's German example network (585 buses): 0.73 s with
 `openflux.pypsa.pf(n)` instead of 12.2 s with `n.pf()`, with the same result tables.
 
+A year of quarter-hours (35,136 power flows) on a 97-bus SimBench network: 1.4 s with
+`openflux.pandapower.run_timeseries(net, profiles)` instead of 3.2 minutes with pandapower's
+own, with voltages within 1e-8 pu ([guide](https://openflux.eu/learn/guides/pandapower-time-series)).
+
 Intel i5-8400 (2017), pandapower 3.5.6, lightsim2grid 0.13.1, PyPSA 1.4.0, tolerance 1e-8 pu,
 outages that do not split the network. The time of `runpp` includes building its model and
 result tables. Measure it yourself: [`n_minus_1.py`](crates/openflux-python/benchmarks/n_minus_1.py),
-[`pypsa_series.py`](crates/openflux-python/benchmarks/pypsa_series.py).
+[`pypsa_series.py`](crates/openflux-python/benchmarks/pypsa_series.py),
+[`simbench_series.py`](crates/openflux-python/benchmarks/simbench_series.py).
 
 Tried it on a network of your own? [Tell us how it went](https://github.com/d1ff1cult0/OpenFlux/issues/1),
 also if everything was fine.

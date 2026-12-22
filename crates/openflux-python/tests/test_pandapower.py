@@ -10,9 +10,11 @@ import pytest
 
 pp = pytest.importorskip("pandapower")
 import pandapower.networks as nw  # noqa: E402
+import pandas as pd  # noqa: E402
 from openflux.pandapower import (  # noqa: E402
     UnsupportedElementsError,
     from_pandapower,
+    run_timeseries,
     runpp,
     to_pandapower,
 )
@@ -266,3 +268,113 @@ def test_matrices_agree_with_pypower():
             assert abs(a - b).max() <= 1e-12 * abs(b).max()
         compared += 1
     assert compared >= 20
+
+
+def profiles_of(net, steps, seed=1):
+    """Made-up values around those of the net, for everything that can change."""
+    rng = np.random.default_rng(seed)
+    index = pd.RangeIndex(100, 100 + steps)
+    keys = [(e, c) for e in ("load", "sgen", "storage") for c in ("p_mw", "q_mvar")] + [("gen", "p_mw")]
+    return {
+        (element, column): pd.DataFrame(
+            net[element][column].fillna(0.0).to_numpy() * rng.uniform(0.6, 1.1, (steps, len(net[element]))),
+            index=index,
+            columns=net[element].index,
+        )
+        for element, column in keys
+        if len(net[element])
+    }
+
+
+def test_a_time_series_equals_one_power_flow_per_step():
+    net = nw.example_multivoltage()
+    pp.create_storage(net, net.load.bus.iloc[0], p_mw=0.5, max_e_mwh=1.0, q_mvar=0.1, scaling=0.5)
+    net.load.loc[net.load.index[1], "in_service"] = False
+    net.load.loc[net.load.index[2], "scaling"] = 0.7
+    net.sgen.loc[net.sgen.index[0], "in_service"] = False
+    before = net.load.copy()
+    profiles = profiles_of(net, 6)
+    assert set(profiles) == {(e, c) for e in ("load", "sgen", "storage") for c in ("p_mw", "q_mvar")} | {("gen", "p_mw")}
+    log = [
+        ("res_bus", "vm_pu"), ("res_bus", "va_degree"), ("res_line", "loading_percent"), ("res_line", "pl_mw"),
+        ("res_trafo", "loading_percent"), ("res_trafo3w", "loading_percent"), ("res_trafo3w", "i_mv_ka"),
+        ("res_ext_grid", "p_mw"), ("res_gen", "q_mvar"),
+    ]  # fmt: skip
+    ours = run_timeseries(net, profiles, log_variables=log)
+    assert ours.converged.all() and list(ours.converged.index) == list(range(100, 106))
+    pd.testing.assert_frame_equal(net.load, before)
+    for step in ours.converged.index:
+        for (element, column), table in profiles.items():
+            net[element][column] = table.loc[step]
+        solve_pandapower(net)
+        for table, column in log:
+            expected = net[table][column]
+            got = ours[f"{table}.{column}"].loc[step]
+            assert list(got.index) == list(expected.index)
+            assert got.to_numpy() == pytest.approx(expected.to_numpy(float), abs=1e-5, nan_ok=True), (table, column)
+
+    some = run_timeseries(net, profiles, [103, 101])
+    assert some["res_bus.vm_pu"].loc[101].to_numpy() == pytest.approx(
+        ours["res_bus.vm_pu"].loc[101].to_numpy(), abs=1e-7, nan_ok=True
+    )
+    with pytest.raises(KeyError, match="log_variables"):
+        some["res_line.pl_mw"]
+
+
+def test_a_time_series_uses_the_controllers_of_the_net():
+    from pandapower.control import ConstControl, DiscreteTapControl
+    from pandapower.timeseries import DFData
+
+    net = nw.example_simple()
+    profile = pd.DataFrame({"evening": [0.5, 1.0, 1.5], "wind": [0.2, 0.9, 0.0]})
+    data = DFData(profile)
+    load, sgen = net.load.index[0], net.sgen.index[0]
+    ConstControl(net, "load", "p_mw", load, profile_name="evening", data_source=data, scale_factor=2.0)
+    ConstControl(net, "sgen", "p_mw", [sgen], profile_name=["wind"], data_source=data)
+    ours = run_timeseries(net, log_variables=[("res_bus", "vm_pu")])
+    same = run_timeseries(
+        net,
+        {("load", "p_mw"): 2 * profile[["evening"]].set_axis([load], axis=1), ("sgen", "p_mw"): profile[["wind"]].set_axis([sgen], axis=1)},
+        log_variables=[("res_bus", "vm_pu")],
+    )
+    pd.testing.assert_frame_equal(ours["res_bus.vm_pu"], same["res_bus.vm_pu"])
+    net.load.loc[load, "p_mw"], net.sgen.loc[sgen, "p_mw"] = 2.0, 0.9
+    solve_pandapower(net)
+    assert ours["res_bus.vm_pu"].loc[1].to_numpy() == pytest.approx(net.res_bus.vm_pu.to_numpy(), abs=1e-6, nan_ok=True)
+
+    DiscreteTapControl(net, net.trafo.index[0], 0.98, 1.02)
+    with pytest.raises(ValueError, match="DiscreteTapControl"):
+        run_timeseries(net)
+
+
+def test_a_time_series_says_what_is_wrong_with_the_profiles():
+    net = nw.example_simple()
+    load = net.load.index[0]
+    ok = pd.DataFrame({load: [1.0, 2.0]})
+    for profiles, message in (
+        ({}, "no profiles"),
+        ({("line", "in_service"): ok}, "line.in_service is not supported"),
+        ({("load", "p_mw"): ok.set_axis([99], axis=1)}, "no load 99"),
+        ({("load", "p_mw"): ok, ("load", "q_mvar"): ok.iloc[:1]}, "no time step 1"),
+        ({("load", "p_mw"): pd.DataFrame({load: [1.0, np.nan]})}, "load.p_mw is nan at time step 1"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            run_timeseries(net, profiles)
+    with pytest.raises(ValueError, match="no ConstControl"):
+        run_timeseries(net)
+    with pytest.raises(ValueError, match="res_bus.p_mw is not a result"):
+        run_timeseries(net, {("load", "p_mw"): ok}, log_variables=[("res_bus", "p_mw")])
+    with pytest.warns(UserWarning, match="1 of 2 time steps have no solution"):
+        result = run_timeseries(net, {("load", "p_mw"): pd.DataFrame({load: [1.0, 1e5]})})
+    assert list(result.converged) == [True, False]
+    assert result["res_line.loading_percent"].loc[1].isna().all()
+
+
+def test_a_time_series_does_not_need_a_solution_for_the_net_itself():
+    net = nw.example_simple()
+    load = net.load.index[0]
+    small = float(net.load.p_mw[load])
+    profiles = {("load", "p_mw"): pd.DataFrame({load: [small]})}
+    expected = run_timeseries(net, profiles)["res_bus.vm_pu"]
+    net.load.loc[load, "p_mw"] = 1e5
+    assert np.allclose(run_timeseries(net, profiles)["res_bus.vm_pu"], expected, atol=1e-8, equal_nan=True)

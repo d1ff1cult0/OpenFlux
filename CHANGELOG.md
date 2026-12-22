@@ -15,6 +15,10 @@ Validation is unchanged: 99 of 99 scored checks, with the same largest errors as
 
 ### Added
 
+- Python: `openflux.pandapower.run_timeseries(net, profiles)` solves a power flow for every time step,
+  with profiles as SimBench gives them or from the `ConstControl` controllers of the net, and returns the
+  tables of pandapower's `OutputWriter`. A year of quarter-hours on a 97-bus network takes 1.4 s. Voltages
+  agree with pandapower within 1e-8 pu on ten SimBench networks. With a guide.
 - Python: `from_pandapower(net).screen()` is an N-1 table with the names of the elements, such as
   `line 7 (North)`, and the lines that each outage overloads. Results for pandapower nets also
   have `res_trafo3w`, `res_ext_grid` and `res_gen`, and options stored with

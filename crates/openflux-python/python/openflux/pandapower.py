@@ -4,6 +4,7 @@
 >>> result = runpp(net)              # solve a pandapower net with OpenFlux
 >>> result.res_bus.vm_pu             # same index and column names as net.res_bus
 >>> case = from_pandapower(net)      # or keep the converted network
+>>> year = run_timeseries(net, profiles)     # a power flow for every row of the profiles
 >>> net2 = to_pandapower(openflux.load("case118.m"))
 
 The import reads the bus and branch model that pandapower builds for its own
@@ -18,12 +19,15 @@ from __future__ import annotations
 
 import copy
 import math
+import warnings
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from . import Network, NotConvergedError, PowerFlowResult, _columns, screen, solve
+from . import Network, NotConvergedError, PowerFlowResult, _columns, screen, solve, solve_scenarios
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -33,6 +37,8 @@ __all__ = [
     "PandapowerResult",
     "UnsupportedElementsError",
     "from_pandapower",
+    "TimeseriesResult",
+    "run_timeseries",
     "runpp",
     "to_pandapower",
 ]
@@ -53,6 +59,20 @@ _CHANGES_THE_MODEL = {
     "consider_line_temperature", "distributed_slack", "neglect_open_switch_branches",
     "switch_rx_ratio", "tdpf",
 }  # fmt: skip
+# Results that run_timeseries can keep, and what it needs for them.
+_FLOWS = ("p_{}_mw", "q_{}_mvar", "pl_mw", "ql_mvar", "i_{}_ka")
+_LOGGED = {
+    "res_bus": {"vm_pu", "va_degree"},
+    "res_line": {n.format(s) for n in _FLOWS for s in ("from", "to")} | {"i_ka", "loading_percent"},
+    "res_trafo": {n.format(s) for n in _FLOWS for s in ("hv", "lv")} | {"loading_percent"},
+    "res_trafo3w": {n.format(s) for n in _FLOWS for s in ("hv", "mv", "lv")} | {"loading_percent"},
+    "res_ext_grid": {"p_mw", "q_mvar"},
+    "res_gen": {"p_mw", "q_mvar"},
+}
+_BATCH_OUTPUTS = (
+    "vm_pu", "va_deg", "p_from_mw", "q_from_mvar", "p_to_mw", "q_to_mvar",
+    "generator_p_mw", "generator_q_mvar",
+)  # fmt: skip
 # pandapower's stand-in for "no limit" is 1e9; from_ppc writes 99999 kA.
 _UNLIMITED, _UNLIMITED_KA = 1e8, 9e4
 
@@ -87,6 +107,10 @@ class PandapowerCase:
     generators: list[tuple[str, int]] = field(repr=False)
     _net: Any = field(repr=False)
     _model: dict[str, Any] = field(repr=False)
+
+    @cached_property
+    def _document(self) -> dict[str, Any]:
+        return self.network.to_dict()
 
     def solve(self, **options: Any) -> PandapowerResult:
         """AC power flow; ``options`` as for :func:`openflux.solve`."""
@@ -167,85 +191,95 @@ class PandapowerCase:
 
         if not result.converged:
             raise NotConvergedError(result.status, result.document["error"]["message"])
-        ids = result.buses["id"]
-        row = {int(b): i for i, b in enumerate(ids)}
-        energized = result.buses["kind"] != "isolated"
-        vm = np.where(energized, result.buses["vm_pu"], np.nan)
-        va = np.where(energized, result.buses["va_deg"], np.nan)
-        va = (va + 180.0) % 360.0 - 180.0
-        at = self.buses.map(row).to_numpy()
-        res_bus = pd.DataFrame({"vm_pu": vm[at], "va_degree": va[at]}, index=self.buses.index)
+        b, g = result.branches, result.generators
+        tables = self._express(
+            np.where(result.buses["kind"] != "isolated", result.buses["vm_pu"], np.nan),
+            result.buses["va_deg"],
+            b["p_from_mw"] + 1j * b["q_from_mvar"],
+            b["p_to_mw"] + 1j * b["q_to_mvar"],
+            g["p_mw"] + 1j * g["q_mvar"],
+        )
+        frames = {name: pd.DataFrame(columns, index=self._index(name)) for name, columns in tables.items()}
+        return PandapowerResult(**frames, result=result, case=self)
+
+    def _index(self, table: str) -> pd.Index:
+        return self.buses.index if table == "res_bus" else self._net[table.removeprefix("res_")].index
+
+    def _express(
+        self, vm: np.ndarray, va: np.ndarray, s_f: np.ndarray, s_t: np.ndarray, s_gen: np.ndarray
+    ) -> dict[str, dict[str, np.ndarray]]:
+        """Result tables of pandapower from values per bus, branch and generator of the network.
+
+        The last axis has the buses, branches and generators, so this takes one power flow or
+        many. Angles are in degrees and powers in MVA; ``vm`` is NaN at buses without supply.
+        """
+        m = self._model
+        position = {bus["id"]: i for i, bus in enumerate(self._document["buses"])}
+        va = np.where(np.isnan(vm), np.nan, (va + 180.0) % 360.0 - 180.0)
+        at = self.buses.map(position).to_numpy(int)
+        out = {"res_bus": {"vm_pu": vm[..., at], "va_degree": va[..., at]}}
 
         # Flows including the part of the branch model that was moved to bus shunts.
-        m, b = self._model, result.branches
-        f = np.array([row[int(i)] for i in b["from"]], dtype=int)
-        t = np.array([row[int(i)] for i in b["to"]], dtype=int)
-        v2f, v2t = np.nan_to_num(vm[f]) ** 2, np.nan_to_num(vm[t]) ** 2
-        s_f = b["p_from_mw"] + 1j * b["q_from_mvar"] + v2f * np.conj(m["y_from"])
-        s_t = b["p_to_mw"] + 1j * b["q_to_mvar"] + v2t * np.conj(m["y_to"])
+        f = np.array([position[b["from"]] for b in self._document["branches"]], dtype=int)
+        t = np.array([position[b["to"]] for b in self._document["branches"]], dtype=int)
+        s_f = s_f + np.nan_to_num(vm[..., f]) ** 2 * np.conj(m["y_from"])
+        s_t = s_t + np.nan_to_num(vm[..., t]) ** 2 * np.conj(m["y_to"])
         with np.errstate(invalid="ignore", divide="ignore"):
-            i_f = np.abs(s_f) / (math.sqrt(3) * vm[f] * m["kv"][f])
-            i_t = np.abs(s_t) / (math.sqrt(3) * vm[t] * m["kv"][t])
+            i_f = np.abs(s_f) / (math.sqrt(3) * vm[..., f] * m["kv"][f])
+            i_t = np.abs(s_t) / (math.sqrt(3) * vm[..., t] * m["kv"][t])
 
-        def table(element: str, a: str, z: str) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
-            start, stop = m["lookup"].get(element, (0, 0))
-            s = slice(start, stop)
-            frame = pd.DataFrame(
-                {
-                    f"p_{a}_mw": s_f[s].real,
-                    f"q_{a}_mvar": s_f[s].imag,
-                    f"p_{z}_mw": s_t[s].real,
-                    f"q_{z}_mvar": s_t[s].imag,
-                    "pl_mw": (s_f + s_t)[s].real,
-                    "ql_mvar": (s_f + s_t)[s].imag,
-                    f"i_{a}_ka": i_f[s],
-                    f"i_{z}_ka": i_t[s],
-                },
-                index=self._net[element].index,
-            )
-            return frame, i_f[s], i_t[s]
+        def flows(element: str, a: str, z: str) -> tuple[dict[str, np.ndarray], np.ndarray, np.ndarray]:
+            s = (..., slice(*m["lookup"].get(element, (0, 0))))
+            columns = {
+                f"p_{a}_mw": s_f[s].real,
+                f"q_{a}_mvar": s_f[s].imag,
+                f"p_{z}_mw": s_t[s].real,
+                f"q_{z}_mvar": s_t[s].imag,
+                "pl_mw": (s_f[s] + s_t[s]).real,
+                "ql_mvar": (s_f[s] + s_t[s]).imag,
+                f"i_{a}_ka": i_f[s],
+                f"i_{z}_ka": i_t[s],
+            }
+            return columns, i_f[s], i_t[s]
 
-        line, trafo = self._net.line, self._net.trafo
-        res_line, i_from, i_to = table("line", "from", "to")
-        res_line["i_ka"] = np.fmax(i_from, i_to)
+        line, trafo, trafo3w = self._net.line, self._net.trafo, self._net.trafo3w
+        out["res_line"], i_from, i_to = flows("line", "from", "to")
         limit = (line.max_i_ka * line.df * line.parallel).to_numpy(float)
-        res_line["loading_percent"] = 100 * res_line["i_ka"] / limit
-        res_trafo, i_hv, i_lv = table("trafo", "hv", "lv")
+        out["res_line"]["i_ka"] = np.fmax(i_from, i_to)
+        out["res_line"]["loading_percent"] = 100 * out["res_line"]["i_ka"] / limit
+        out["res_trafo"], i_hv, i_lv = flows("trafo", "hv", "lv")
         limit = (trafo.sn_mva * trafo.df * trafo.parallel).to_numpy(float) / math.sqrt(3)
-        worst = np.fmax(i_hv * trafo.vn_hv_kv.to_numpy(), i_lv * trafo.vn_lv_kv.to_numpy())
-        res_trafo["loading_percent"] = 100 * worst / limit
+        worst = np.fmax(i_hv * trafo.vn_hv_kv.to_numpy(float), i_lv * trafo.vn_lv_kv.to_numpy(float))
+        out["res_trafo"]["loading_percent"] = 100 * worst / limit
 
-        res_trafo3w = pd.DataFrame(index=self._net.trafo3w.index)
+        out["res_trafo3w"] = {}
         if "trafo3w" in m["lookup"]:
             # Three branches each, all from hv to star point, then to mv, then to lv.
-            start, stop = m["lookup"]["trafo3w"]
-            hv, mv, lv = np.split(np.arange(start, stop), 3)
-            sides = {"hv": (s_f[hv], i_f[hv]), "mv": (s_t[mv], i_t[mv]), "lv": (s_t[lv], i_t[lv])}
+            hv, mv, lv = np.split(np.arange(*m["lookup"]["trafo3w"]), 3)
+            sides = {
+                "hv": (s_f[..., hv], i_f[..., hv]),
+                "mv": (s_t[..., mv], i_t[..., mv]),
+                "lv": (s_t[..., lv], i_t[..., lv]),
+            }
+            columns = out["res_trafo3w"]
             for side, (power, _) in sides.items():
-                res_trafo3w[f"p_{side}_mw"], res_trafo3w[f"q_{side}_mvar"] = power.real, power.imag
+                columns[f"p_{side}_mw"], columns[f"q_{side}_mvar"] = power.real, power.imag
             total = sum(power for power, _ in sides.values())
-            res_trafo3w["pl_mw"], res_trafo3w["ql_mvar"] = total.real, total.imag
+            columns["pl_mw"], columns["ql_mvar"] = total.real, total.imag
             loading = []
             for side, (_, current) in sides.items():
-                res_trafo3w[f"i_{side}_ka"] = current
-                kv = self._net.trafo3w[f"vn_{side}_kv"].to_numpy(float)
-                mva = self._net.trafo3w[f"sn_{side}_mva"].to_numpy(float)
+                columns[f"i_{side}_ka"] = current
+                kv = trafo3w[f"vn_{side}_kv"].to_numpy(float)
+                mva = trafo3w[f"sn_{side}_mva"].to_numpy(float)
                 loading.append(100 * current * kv * math.sqrt(3) / mva)
-            res_trafo3w["loading_percent"] = np.max(loading, axis=0)
+            columns["loading_percent"] = np.max(loading, axis=0)
 
-        def units(element: str) -> pd.DataFrame:
-            index = self._net[element].index
+        for element in ("ext_grid", "gen"):
             rows = m["generators"].get(element, {})
-            at = np.array([rows.get(i, -1) for i in index], dtype=int)
-            frame = {
-                column: np.where(at >= 0, result.generators[column][at], np.nan)
-                for column in ("p_mw", "q_mvar")
-            }
-            return pd.DataFrame(frame, index=index)
-
-        return PandapowerResult(
-            res_bus, res_line, res_trafo, res_trafo3w, units("ext_grid"), units("gen"), result, self
-        )
+            k = np.array([rows.get(i, -1) for i in self._net[element].index], dtype=int)
+            power = np.where(k >= 0, s_gen[..., k], complex(np.nan, np.nan)) if len(k) else s_gen[..., k]
+            out[f"res_{element}"] = {"p_mw": power.real, "q_mvar": power.imag}
+        return out
 
 
 @dataclass(frozen=True)
@@ -281,6 +315,210 @@ def runpp(net: Any, *, ignore_unsupported: bool = False, **options: Any) -> Pand
     )
     model = {k: options.pop(k) for k in ("trafo_model", "calculate_voltage_angles") if k in options}
     return from_pandapower(net, ignore_unsupported=ignore_unsupported, **model).solve(**options)
+
+
+@dataclass(frozen=True)
+class TimeseriesResult:
+    """Results of :func:`run_timeseries`: ``result["res_bus.vm_pu"]`` is a table with a row
+    per time step and a column per element, as pandapower's ``OutputWriter`` has it.
+
+    Steps without a solution are NaN, and False in ``converged``.
+    """
+
+    tables: dict[str, pd.DataFrame]
+    converged: pd.Series
+    case: PandapowerCase
+
+    def __getitem__(self, name: str) -> pd.DataFrame:
+        if name not in self.tables:
+            raise KeyError(f"no {name!r}; add it to log_variables. There is: {', '.join(self.tables)}")
+        return self.tables[name]
+
+    def __repr__(self) -> str:
+        count = f"{int(self.converged.sum())} of {len(self.converged)}"
+        return f"<TimeseriesResult: {count} steps converged; {', '.join(self.tables)}>"
+
+
+# What a profile can change, with its sign as a load.
+_VARIES = {"load": 1.0, "storage": 1.0, "sgen": -1.0}
+
+
+def run_timeseries(
+    net: Any,
+    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,
+    time_steps: Iterable[Any] | None = None,
+    *,
+    log_variables: Iterable[tuple[str, str]] = (
+        ("res_bus", "vm_pu"),
+        ("res_line", "loading_percent"),
+        ("res_trafo", "loading_percent"),
+    ),
+    trafo_model: str | None = None,
+    calculate_voltage_angles: bool | str | None = None,
+    ignore_unsupported: bool = False,
+    **options: Any,
+) -> TimeseriesResult:
+    """A power flow for every time step, in parallel; the net itself is not modified.
+
+    ``profiles`` maps ``(element, column)`` to a table with a row per time step and a column per
+    element, such as ``{("load", "p_mw"): df}``. That is what SimBench's ``get_absolute_values``
+    returns. Without ``profiles`` the ``ConstControl`` controllers of the net are used, as in
+    ``pandapower.timeseries.run_timeseries``. ``p_mw`` and ``q_mvar`` of loads, static generators
+    and storage units can change, and ``p_mw`` of generators. Whatever has no profile
+    keeps its value, and ``scaling`` applies as always.
+
+    ``time_steps`` picks rows by their label (default: all). ``log_variables`` are the results
+    to keep, as for pandapower's ``OutputWriter``. The other options are those of
+    :func:`from_pandapower` and :func:`openflux.solve_scenarios`; every step starts from the
+    solution for the mean of the profiles.
+    """
+    import pandas as pd
+
+    given = _controlled(net) if profiles is None else dict(profiles)
+    given = {key: table for key, table in given.items() if table.shape[1]}
+    if not given or not len(next(iter(given.values()))):
+        raise ValueError("there are no profiles, and the net has no ConstControl with a data source")
+    allowed = {(e, c) for e in _VARIES for c in ("p_mw", "q_mvar")} | {("gen", "p_mw")}
+    for element, column in given:
+        if (element, column) not in allowed:
+            raise ValueError(f"a profile for {element}.{column} is not supported")
+    index = next(iter(given.values())).index if time_steps is None else pd.Index(time_steps)
+    for (element, column), table in given.items():
+        if missing := [i for i in table.columns if i not in net[element].index]:
+            raise ValueError(f"the profile {element}.{column} has no {element} {missing[0]} in the net")
+        if not table.index.is_unique or not table.columns.is_unique:
+            raise ValueError(f"the profile {element}.{column} has a time step or element twice")
+        if len(missing := index.difference(table.index)):
+            raise ValueError(f"the profile {element}.{column} has no time step {missing[0]}")
+        table = table if table.index.equals(index) else table.loc[index]
+        values = table.to_numpy(float)
+        if not np.isfinite(values).all():
+            step, k = np.argwhere(~np.isfinite(values))[0]
+            raise ValueError(
+                f"the profile {element}.{column} is {values[step, k]} at time step {index[step]}, "
+                f"{element} {table.columns[k]}"
+            )
+        given[element, column] = table
+
+    # Every step starts from the solution for the mean of the profiles, or without them if that
+    # has none: a flat start does not know the phase shifts of the transformers.
+    net = copy.deepcopy(net)
+    for share in (1.0, 0.0):
+        for (element, column), table in given.items():
+            net[element][column] = net[element][column].astype(float)
+            net[element].loc[table.columns, column] = share * table.mean()
+        case = from_pandapower(
+            net,
+            trafo_model=trafo_model,
+            calculate_voltage_angles=calculate_voltage_angles,
+            ignore_unsupported=ignore_unsupported,
+        )
+        if solve(case.network).converged:
+            break
+    wanted = [(str(table), str(column)) for table, column in log_variables]
+    for table, column in wanted:
+        if column not in _LOGGED.get(table, ()):
+            raise ValueError(f"{table}.{column} is not a result of run_timeseries")
+
+    # Changes of static generators and storage units are one more load at each of their buses.
+    doc = case.network.to_dict()
+    own = len(net.load)
+    changing = {}
+    for element, _ in given:
+        if element in ("sgen", "storage"):
+            for i in net[element].index:
+                changing.setdefault(int(case.buses[net[element].bus[i]]), own + len(changing))
+    base_loads = doc["loads"][:own]
+    others = doc["loads"][own:]
+    doc["loads"] = base_loads + [{"bus": bus, "p_mw": 0.0, "q_mvar": 0.0} for bus in changing] + others
+    network = Network.from_dict(doc)
+    generators = case._model["generators"].get("gen", {})
+
+    def tables_of(rows: slice) -> tuple[dict[str, np.ndarray], np.ndarray]:
+        """Power of every load and generator of the network in these time steps."""
+        count = len(index[rows])
+        power = {c: np.tile([load[c] for load in doc["loads"]], (count, 1)) for c in ("p_mw", "q_mvar")}
+        generation = np.tile([g["p_mw"] for g in doc["generators"]], (count, 1))
+        for (element, column), table in given.items():
+            units = net[element].loc[table.columns]
+            values = table.iloc[rows].to_numpy(float) * units.scaling.to_numpy(float)
+            if element == "load":
+                power[column][:, net.load.index.get_indexer(table.columns)] = values
+            elif element == "gen":
+                known = [k for k, i in enumerate(table.columns) if i in generators]
+                generation[:, [generators[table.columns[k]] for k in known]] = values[:, known]
+            else:
+                before = np.nan_to_num(units[column].to_numpy(float) * units.scaling.to_numpy(float))
+                change = _VARIES[element] * units.in_service.to_numpy(bool) * (values - before)
+                buses = [changing[int(case.buses[bus])] for bus in units.bus]
+                np.add.at(power[column], (slice(None), buses), change)
+        return power, generation
+
+    # In pieces, because a year of quarter-hours of a large net does not fit in memory at once.
+    numbers = 4 * len(doc["branches"]) + 2 * len(doc["buses"]) + 2 * len(doc["loads"])
+    size = max(64, 20_000_000 // max(numbers, 1))
+
+    parts: dict[tuple[str, str], list[np.ndarray]] = {key: [] for key in wanted}
+    converged = []
+    for at in range(0, len(index), size):
+        rows = slice(at, at + size)
+        power, generation = tables_of(rows)
+        batch = solve_scenarios(
+            network,
+            load_p_mw=power["p_mw"],
+            load_q_mvar=power["q_mvar"],
+            generator_p_mw=generation if generation.shape[1] else None,
+            outputs=_BATCH_OUTPUTS,
+            **options,
+        )
+        converged.append(batch.converged)
+        tables = case._express(
+            batch.vm_pu,
+            batch.va_deg,
+            batch.p_from_mw + 1j * batch.q_from_mvar,
+            batch.p_to_mw + 1j * batch.q_to_mvar,
+            batch.generator_p_mw + 1j * batch.generator_q_mvar,
+        )
+        for table, column in wanted:
+            parts[table, column].append(tables[table][column])
+
+    frames = {
+        f"{table}.{column}": pd.DataFrame(
+            np.concatenate(pieces), index=index, columns=case._index(table)
+        )
+        for (table, column), pieces in parts.items()
+    }
+    solved = pd.Series(np.concatenate(converged), index=index, name="converged")
+    if not solved.all():
+        warnings.warn(f"{int((~solved).sum())} of {len(solved)} time steps have no solution", stacklevel=2)
+    return TimeseriesResult(frames, solved, case)
+
+
+def _controlled(net: Any) -> dict[tuple[str, str], pd.DataFrame]:
+    """The profiles of the ``ConstControl`` controllers of a net."""
+    import pandas as pd
+    from pandapower.control import ConstControl
+
+    found: dict[tuple[str, str], pd.DataFrame] = {}
+    for i, row in net.controller.iterrows():
+        control = row.object
+        if not row.in_service:
+            continue
+        source = getattr(control, "data_source", None)
+        if type(control) is not ConstControl or not isinstance(getattr(source, "df", None), pd.DataFrame):
+            raise ValueError(
+                f"controller {i} ({type(control).__name__}) cannot be run; "
+                "only ConstControl with a table (DFData) can"
+            )
+        elements = np.atleast_1d(control.element_index)
+        values = source.df[np.atleast_1d(control.profile_name)] * control.scale_factor
+        values = values.set_axis(elements, axis=1)
+        key = (control.element, control.variable)
+        if key in found:
+            # As in pandapower, the later controller wins.
+            values = pd.concat([found[key].drop(columns=elements, errors="ignore"), values], axis=1)
+        found[key] = values
+    return found
 
 
 def from_pandapower(

@@ -171,7 +171,7 @@ of the validation corpus ([test](https://github.com/d1ff1cult0/OpenFlux/blob/mai
 ## With pandapower
 
 ```python
-from openflux.pandapower import from_pandapower, runpp, to_pandapower
+from openflux.pandapower import from_pandapower, run_timeseries, runpp, to_pandapower
 
 result = runpp(net)                    # solve a pandapower net with OpenFlux
 result.res_bus.vm_pu                   # same index as net.res_bus; also res_line, res_trafo, res_gen, ...
@@ -182,8 +182,17 @@ case.screen([("line", 3), ("trafo", 0)])
 openflux.maximum_loading(case.network)
 case.notes                             # what is represented differently, if anything
 
+factors = np.linspace(0.6, 1.1, 96)    # one per time step
+profiles = {("load", "p_mw"): pd.DataFrame(np.outer(factors, net.load.p_mw), columns=net.load.index)}
+year = run_timeseries(net, profiles)   # without profiles: the ConstControl controllers of the net
+year["res_bus.vm_pu"]                  # a row per time step, a column per bus
+
 net = to_pandapower(openflux.load("case118.m"))
 ```
+
+`run_timeseries` solves a year of quarter-hours on a 97-bus SimBench network in 1.4 s, where
+pandapower's own takes 3.2 minutes ([guide](https://openflux.eu/learn/guides/pandapower-time-series),
+[script](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/simbench_series.py)).
 
 The import takes over the circuit that pandapower builds for its own solver, so
 transformer models, three-winding transformers, wards, switches and fused buses
