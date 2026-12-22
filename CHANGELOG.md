@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Guide: PV hosting capacity of a pandapower net with 10,000 random build-outs, and the largest plant at every bus.
+
 ## [0.4.0] - 2026-12-22
 
 Validation is unchanged: 99 of 99 scored checks, with the same largest errors as 0.3.0.

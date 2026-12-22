@@ -74,6 +74,9 @@ Last updated: 2026-12-22. Version: 0.4.0.
 
 ## Log
 
+- 2026-12-22: Guide on PV hosting capacity, after pandapower's tutorial, with 10,000 random build-outs. All 50 build-outs
+  compared with `pandapower.runpp` end at the same total and the same limit (`benchmarks/hosting_capacity.py`).
+
 - 2026-12-22: Version 0.4.0: N-1 for every time step, loading by current, corrections to the pandapower import, and a
   course chapter with fourteen exercises whose results a test computes again. Results: 142 Rust tests, 292 Python
   tests, validation 99/99 without regressions, 61 browser tests, no accessibility violations.

@@ -1068,6 +1068,21 @@
         "learning outcomes and estimated hours per chapter"
       ],
       "notes": "Done 2026-12-22: chapter `exercises.md`, checked by `crates/openflux-python/tests/test_course.py`. The hours are an estimate, not measured with students."
+    },
+    {
+      "id": "hosting-capacity-guide",
+      "title": "Guide on PV hosting capacity",
+      "area": "content",
+      "priority": 2,
+      "status": "done",
+      "depends_on": [
+        "pandapower-time-series"
+      ],
+      "acceptance": [
+        "same study as pandapower's tutorial, compared sample by sample",
+        "script for the comparison"
+      ],
+      "notes": "Done 2026-12-22: 50 of 50 build-outs end at the same total and limit as with pandapower.runpp (`crates/openflux-python/benchmarks/hosting_capacity.py`)."
     }
   ]
 }

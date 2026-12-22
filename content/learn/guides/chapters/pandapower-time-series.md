@@ -113,7 +113,8 @@ for factor in (0.5, 1.0, 1.5, 2.0):
 
 A single power flow for the worst hour only says that the limit is exceeded. The year says
 for how long, which helps to choose between a new cable, another tap position and a turbine
-that is turned down now and then.
+that is turned down now and then. Where the new plants could go is the subject of the guide on
+[PV hosting capacity](/learn/guides/hosting-capacity).
 
 ## What it does and does not do
 
