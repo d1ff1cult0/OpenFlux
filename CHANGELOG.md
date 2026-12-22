@@ -9,6 +9,17 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- The connection capacity in many scenarios, in parallel: `openflux.capacity_scenarios`, and
+  `openflux.pandapower.capacity_timeseries` for every time step of a pandapower net with profiles.
+- Guide: the energy that a wind farm with a flexible connection loses, from an N-1 study of every windy hour of a year.
+
+### Changed
+
+- Connection capacity after outages is 2 to 9 times faster: the outages share their lowest answer, and their prepared
+  solvers are used again.
+
 ## [0.5.0] - 2026-12-22
 
 Validation is unchanged: 99 of 99 scored checks, with the same largest errors as 0.4.0.

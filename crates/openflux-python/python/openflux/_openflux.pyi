@@ -90,6 +90,29 @@ class NativeNetwork:
         flat_start: bool,
         enforce_q_limits: bool,
     ) -> str: ...
+    def capacity_scenarios(
+        self,
+        count: int,
+        load_p_mw: bytes | None,
+        load_q_mvar: bytes | None,
+        generator_p_mw: bytes | None,
+        direction: str,
+        buses: list[int] | None,
+        q_per_p: float,
+        max_mw: float | None,
+        balance: str,
+        outages: str,
+        list: list[tuple[str | None, list[int], list[int]]] | None,
+        overload_percent: float,
+        loading: str,
+        threads: int,
+        tolerance_pu: float,
+        max_iterations: int,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> tuple[
+        list[str], dict[str, tuple[int, bytearray]], list[int], list[tuple[list[int], list[int]]]
+    ]: ...
     def screen_scenarios(
         self,
         count: int,

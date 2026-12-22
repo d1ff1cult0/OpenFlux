@@ -144,6 +144,33 @@ fn rules(overload_percent: f64, loading: &str, lost_generation: &str) -> PyResul
     })
 }
 
+/// A study of connection capacities: what to connect, the outages (a name, or a
+/// list instead) and what counts as an overload.
+fn capacity_study(
+    net: &Network,
+    (direction, buses, q_per_p, max_mw, balance): (&str, Option<Vec<u64>>, f64, Option<f64>, &str),
+    (outages, list): (&str, Option<Vec<OutageEntry>>),
+    (overload_percent, loading): (f64, &str),
+) -> PyResult<capacity::Study> {
+    let none = list.is_none() && outages == "none";
+    let study = capacity::Study {
+        direction: capacity::Direction::from_name(direction).map_err(PyValueError::new_err)?,
+        q_per_p,
+        max_mw,
+        buses,
+        balance: capacity::Balance::from_name(balance).map_err(PyValueError::new_err)?,
+        outages: if none {
+            None
+        } else {
+            Some(outage_set(net, outages, list)?)
+        },
+        overload_percent,
+        loading: Loading::from_name(loading).map_err(PyValueError::new_err)?,
+    };
+    capacity::check(&study, net).map_err(PyValueError::new_err)?;
+    Ok(study)
+}
+
 fn initialization(flat_start: bool) -> Initialization {
     if flat_start {
         Initialization::Flat
@@ -372,6 +399,30 @@ type ScreeningTables<'py> = (
     Bound<'py, PyDict>,
     Vec<(Vec<usize>, Vec<usize>)>,
 );
+
+/// Status per scenario, tables, numbers of the buses (the columns), and branches and
+/// generators of every outage.
+type CapacityTables<'py> = (
+    Vec<&'static str>,
+    Bound<'py, PyDict>,
+    Vec<u64>,
+    Vec<(Vec<usize>, Vec<usize>)>,
+);
+
+/// The capacity of one bus as numbers: the power, what limits it (0 for nothing, 1 for a
+/// loading, 2 for a voltage, 3 for the generators, 4 for no solution), at which branch (from
+/// 0) or bus, and after which outage (from 0, or -1).
+fn capacity_cells(row: &capacity::BusCapacity) -> [f64; 4] {
+    let (kind, at) = match &row.limit {
+        None => (0.0, -1.0),
+        Some(capacity::Reason::Loading { branch }) => (1.0, *branch as f64 - 1.0),
+        Some(capacity::Reason::Voltage { bus, .. }) => (2.0, *bus as f64),
+        Some(capacity::Reason::Generation) => (3.0, -1.0),
+        Some(capacity::Reason::NoSolution) => (4.0, -1.0),
+    };
+    let outage = row.outage.map_or(-1.0, |k| k as f64 - 1.0);
+    [row.max_mw, kind, at, outage]
+}
 
 type BatchTables<'py> = (Vec<&'static str>, Vec<usize>, Bound<'py, PyDict>);
 
@@ -654,22 +705,12 @@ impl NativeNetwork {
         enforce_q_limits: bool,
     ) -> PyResult<String> {
         check_tolerance(tolerance_pu)?;
-        let none = list.is_none() && outages == "none";
-        let study = capacity::Study {
-            direction: capacity::Direction::from_name(direction).map_err(PyValueError::new_err)?,
-            q_per_p,
-            max_mw,
-            buses,
-            balance: capacity::Balance::from_name(balance).map_err(PyValueError::new_err)?,
-            outages: if none {
-                None
-            } else {
-                Some(outage_set(&self.net, outages, list)?)
-            },
-            overload_percent,
-            loading: Loading::from_name(loading).map_err(PyValueError::new_err)?,
-        };
-        capacity::check(&study, &self.net).map_err(PyValueError::new_err)?;
+        let study = capacity_study(
+            &self.net,
+            (direction, buses, q_per_p, max_mw, balance),
+            (outages, list),
+            (overload_percent, loading),
+        )?;
         let options = AcOptions {
             tolerance_pu,
             max_iterations,
@@ -680,6 +721,80 @@ impl NativeNetwork {
             let (doc, _) = capacity::run_capacity(&self.net, &study, &options, threads);
             doc.to_string()
         }))
+    }
+
+    /// The study of [`Self::capacity`] in every scenario of [`Self::solve_scenarios`].
+    #[allow(clippy::too_many_arguments)]
+    fn capacity_scenarios<'py>(
+        &self,
+        py: Python<'py>,
+        count: usize,
+        load_p_mw: Option<&[u8]>,
+        load_q_mvar: Option<&[u8]>,
+        generator_p_mw: Option<&[u8]>,
+        direction: &str,
+        buses: Option<Vec<u64>>,
+        q_per_p: f64,
+        max_mw: Option<f64>,
+        balance: &str,
+        outages: &str,
+        list: Option<Vec<OutageEntry>>,
+        overload_percent: f64,
+        loading: &str,
+        threads: usize,
+        tolerance_pu: f64,
+        max_iterations: usize,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> PyResult<CapacityTables<'py>> {
+        check_tolerance(tolerance_pu)?;
+        let net = &self.net;
+        let study = capacity_study(
+            net,
+            (direction, buses, q_per_p, max_mw, balance),
+            (outages, list),
+            (overload_percent, loading),
+        )?;
+        let scenarios = scenarios(net, count, load_p_mw, load_q_mvar, generator_p_mw)?;
+        let options = AcOptions {
+            tolerance_pu,
+            max_iterations,
+            initialization: initialization(flat_start),
+            enforce_q_limits,
+        };
+        let mut rows: Vec<Result<Vec<[f64; 4]>, &'static str>> = vec![Err(""); count];
+        let buses = py.detach(|| {
+            capacity::capacity_scenarios(net, &scenarios, &study, &options, threads, |i, r| {
+                rows[i] = match r {
+                    Ok(c) => Ok(c.buses.iter().map(capacity_cells).collect()),
+                    Err(e) => Err(results::error_status(&e)),
+                };
+            })
+        });
+        let statuses = rows
+            .iter()
+            .map(|r| r.as_ref().err().copied().unwrap_or("converged"));
+        let statuses = statuses.collect();
+        let tables = ["max_mw", "kind", "at", "outage"].into_iter().enumerate();
+        let tables = tables.map(|(k, name)| {
+            let values = rows.iter().flat_map(|row| match row {
+                Ok(cells) => cells.iter().map(|c| c[k]).collect(),
+                Err(_) => vec![f64::NAN; buses.len()],
+            });
+            (name.to_string(), buses.len(), values.collect())
+        });
+        let tables = table_dict(py, tables.collect())?;
+        let entries = study
+            .outages
+            .as_ref()
+            .map_or(Vec::new(), |set| set.outages(net));
+        let entries = entries.iter().map(|o| {
+            (
+                o.branches.iter().map(|b| b.index()).collect(),
+                o.generators.iter().map(|g| g.index()).collect(),
+            )
+        });
+        Ok((statuses, tables, buses, entries.collect()))
     }
 
     /// The outages of [`Self::screen`] in every scenario of [`Self::solve_scenarios`].

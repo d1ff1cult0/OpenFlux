@@ -293,3 +293,29 @@ def test_screening_options():
         openflux.screen(net, [20])
     with pytest.raises(ValueError, match="unknown method"):
         openflux.screen(net, method="xx")
+
+
+def test_capacity_in_scenarios_equals_single_studies():
+    net = openflux.load(CASES / "pglib_opf_case14_ieee.m")
+    doc = net.to_dict()
+    load = np.array([l["p_mw"] for l in doc["loads"]])
+    factors = np.array([0.4, 50.0, 0.8])
+    options = {"buses": [9, 14, 4], "outages": "branches", "q_per_p": 0.1, "max_mw": 400}
+    together = openflux.capacity_scenarios(net, "load", load_p_mw=np.outer(factors, load), **options, threads=2)
+    assert "3 buses in 3 scenarios" in repr(together)
+    assert list(together.converged) == [True, False, True] and list(together.buses) == [9, 14, 4]
+    assert np.isnan(together.max_mw[1]).all() and (together.outage[1] == -1).all()
+    for row in (0, 2):
+        for unit, p in zip(doc["loads"], factors[row] * load, strict=True):
+            unit["p_mw"] = p
+        alone = openflux.connection_capacity(openflux.Network.from_dict(doc), "load", **options)
+        for name in ("limit", "branch", "limit_bus", "outage"):
+            assert (getattr(together, name)[row] == alone.buses[name]).all()
+        np.testing.assert_allclose(together.max_mw[row], alone.buses["max_mw"], rtol=1e-9)
+    assert (together.outage[[0, 2]] >= 0).any() and len(together.outages) == len(doc["branches"])
+    # The load of the network, not of each scenario, is the largest power by default.
+    given = openflux.capacity_scenarios(net, load_p_mw=0.5 * load[None], max_mw=load.sum())
+    default = openflux.capacity_scenarios(net, load_p_mw=0.5 * load[None])
+    np.testing.assert_allclose(default.max_mw, given.max_mw, rtol=1e-12)
+    with pytest.raises(ValueError, match="no bus 99"):
+        openflux.capacity_scenarios(net, load_p_mw=load[None], buses=[99])

@@ -14,6 +14,7 @@ import pandapower.networks as nw  # noqa: E402
 import pandas as pd  # noqa: E402
 from openflux.pandapower import (  # noqa: E402
     UnsupportedElementsError,
+    capacity_timeseries,
     from_pandapower,
     run_timeseries,
     screen_timeseries,
@@ -549,6 +550,28 @@ def test_capacity_holds_in_pandapower():
         mw = table.max_mw[bus]
         assert within_limits(net_with(mw, bus)), bus
         assert not table.limit[bus] or not within_limits(net_with(1.0012 * mw, bus)), bus
+
+
+def test_capacity_in_time_steps_equals_that_of_each_step():
+    net = nw.mv_oberrhein()
+    profiles = profiles_of(net, 3)
+    buses = [143, 58, 39]
+    result = capacity_timeseries(net, profiles, buses=buses, outages=[("line", 193)], max_mw=200)
+    assert repr(result) == "<TimeseriesCapacity: 3 buses in 3 time steps>"
+    assert list(result.max_mw.columns) == buses and list(result.max_mw.index) == [100, 101, 102]
+    for step in result.max_mw.index:
+        now = copy.deepcopy(net)
+        for (element, column), table in profiles.items():
+            now[element][column] = table.loc[step]
+        alone = from_pandapower(now).capacity(buses=buses, outages=[("line", 193)], max_mw=200)
+        np.testing.assert_allclose(result.max_mw.loc[step], alone.max_mw, rtol=1e-6)
+        assert list(result.limit.loc[step]) == list(alone.limit)
+        assert list(result.outage.loc[step]) == list(alone.outage)
+    # Bus 58 is at the grid above, where nothing sets a limit.
+    assert (result.max_mw[[143, 39]].nunique() == 3).all()
+    assert (result.max_mw[58] == 200).all() and (result.limit[58] == "").all()
+    assert result.reproducibility["study"] == "capacity_timeseries"
+    assert capacity_timeseries(net, profiles, [101], buses=[58]).max_mw.shape == (1, 1)
 
 
 def test_capacity_names_the_elements_of_the_net():

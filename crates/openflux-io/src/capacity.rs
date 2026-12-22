@@ -22,8 +22,8 @@
 //! limits.
 //!
 //! With outages, the same must hold after each of them, compared with that outage
-//! without the addition, and the power reported was solved in all of them. What an outage violates by itself is not held against the
-//! bus. An outage that separates the bus from its slack bus is not counted either:
+//! without the addition, and the power reported was solved in all of them. What an
+//! outage violates by itself is not held against the bus. An outage that separates the bus from its slack bus is not counted either:
 //! whatever is connected there is lost with it, or left with an island of its own.
 
 use std::ops::Range;
@@ -34,7 +34,9 @@ use serde_json::{Value, json};
 use openflux_core::topology::islands;
 use openflux_core::{BusId, BusKind, GenId, Load, LoadId, Network, missing_ratings, validate};
 use openflux_solver::balance::share;
-use openflux_solver::batch::{Outage, Prepared, parallel_map, screen_outages};
+use openflux_solver::batch::{
+    Outage, Prepared, Scenarios, map_scenarios, parallel_map, screen_outages,
+};
 use openflux_solver::{AcOptions, Method, PowerFlowError, PowerFlowSolution, solve_ac};
 
 use crate::api::{RequestOptions, ac_options, fnv1a64, reproducibility_record};
@@ -60,6 +62,9 @@ pub const WORSE_VOLTAGE: f64 = 0.005;
 const SMALLEST_PART: f64 = 1e-5;
 /// The first power tried is the largest one divided by 2 to this power.
 const DOUBLINGS: i32 = 7;
+/// Number of outages that are tried first; every later group is about as large as all
+/// before it together.
+const FIRST_GROUP: usize = 6;
 
 /// A request for connection capacities.
 #[derive(Deserialize, Debug)]
@@ -283,21 +288,22 @@ impl<'a> Trial<'a> {
     fn new(
         net: &Network,
         solution: &'a PowerFlowSolution,
+        prepared: Prepared,
         study: &'a Study,
         options: &'a AcOptions,
         first_load: usize,
-    ) -> Result<Self, PowerFlowError> {
-        Ok(Self {
+    ) -> Self {
+        Self {
             study,
             options,
-            prepared: Prepared::new(net, solution, options)?,
+            prepared,
             before: measure(net, solution, study.overload_percent, study.loading).1,
             before_solution: solution,
             missing: missing_generation(net, solution),
             surplus: surplus_generation(net, solution),
             island_of: islands(net).island_of,
             first_load,
-        })
+        }
     }
 
     /// Lets the other generators compensate `power` (pu) of additional load at `bus`.
@@ -404,15 +410,16 @@ impl<'a> Trial<'a> {
             })
     }
 
-    /// Narrows `range` (pu), whose start keeps the limits and whose end violates one,
-    /// and returns the last power without a violation and what follows on it.
+    /// Halves the range from 0 or more to `range.end` (pu) until the last power that
+    /// keeps the limits is known, and returns it and what follows on it. The start of
+    /// the range keeps the limits; `known`, which is not above its end, violates one for
+    /// the given reason, and so does everything above it.
     fn narrow(
         &self,
         net: &mut Network,
-        index: usize,
-        bus: BusId,
+        (index, bus): (usize, BusId),
         range: Range<f64>,
-        mut reason: Reason,
+        (known, mut reason): (f64, Reason),
         smallest: f64,
     ) -> (f64, Reason) {
         let Range {
@@ -421,12 +428,55 @@ impl<'a> Trial<'a> {
         } = range;
         while too_much - fits > (RELATIVE_TOLERANCE * too_much).max(smallest) {
             let middle = 0.5 * (fits + too_much);
+            if middle >= known {
+                too_much = middle;
+                continue;
+            }
             match self.violation(net, index, bus, middle) {
                 Some(r) => (too_much, reason) = (middle, r),
                 None => fits = middle,
             }
         }
         (fits, reason)
+    }
+}
+
+/// The largest power considered (pu): that of the study, or the load of the network.
+fn largest_power(net: &Network, study: &Study) -> f64 {
+    let loads = net.loads().iter().filter(|l| l.in_service);
+    let total = loads.fold(0.0, |sum, l| sum + l.p_pu.max(0.0));
+    match study.max_mw {
+        Some(mw) => mw / net.base_mva(),
+        None if total > 0.0 => total,
+        None => 1.0,
+    }
+}
+
+/// The buses of the study: those asked for, or all that are not isolated.
+fn study_buses(net: &Network, study: &Study) -> Vec<BusId> {
+    match &study.buses {
+        Some(numbers) => numbers
+            .iter()
+            .map(|&n| net.bus_by_external_id(n).expect("the bus exists"))
+            .collect(),
+        None => (0..net.buses().len())
+            .map(BusId::new)
+            .filter(|&b| net.bus(b).kind != BusKind::Isolated)
+            .collect(),
+    }
+}
+
+/// Takes over what is lower than the answers so far; `rows` has one entry per open bus.
+fn keep_lowest(
+    found: &mut [(f64, Option<Reason>, Option<usize>)],
+    open: &[usize],
+    rows: Vec<Option<(f64, Reason)>>,
+    outage: Option<usize>,
+) {
+    for (&i, row) in open.iter().zip(rows) {
+        if let Some((fits, reason)) = row.filter(|r| r.0 < found[i].0) {
+            found[i] = (fits, Some(reason), outage);
+        }
     }
 }
 
@@ -444,29 +494,9 @@ pub fn capacities(
     threads: usize,
 ) -> Result<Capacities, PowerFlowError> {
     let base = net.base_mva();
-    let total: f64 = net
-        .loads()
-        .iter()
-        .filter(|l| l.in_service)
-        .map(|l| l.p_pu.max(0.0))
-        .fold(0.0, |sum, p| sum + p);
-    let largest = match study.max_mw {
-        Some(mw) => mw / base,
-        None if total > 0.0 => total,
-        None => 1.0,
-    };
+    let largest = largest_power(net, study);
     let smallest = SMALLEST_PART * largest;
-
-    let buses: Vec<BusId> = match &study.buses {
-        Some(numbers) => numbers
-            .iter()
-            .map(|&n| net.bus_by_external_id(n).expect("the bus exists"))
-            .collect(),
-        None => (0..net.buses().len())
-            .map(BusId::new)
-            .filter(|&b| net.bus(b).kind != BusKind::Isolated)
-            .collect(),
-    };
+    let buses = study_buses(net, study);
     // One load per bus stands for the addition, so that the structure stays the same.
     let mut net = net.clone();
     let first_load = net.loads().len();
@@ -487,7 +517,8 @@ pub fn capacities(
             part.iter().find(slack).map(|b| b.index())
         })
         .collect();
-    let trial = Trial::new(&net, &solution, study, options, first_load)?;
+    let prepared = Prepared::new(&net, &solution, options)?;
+    let trial = Trial::new(&net, &solution, prepared, study, options, first_load);
     let mut found: Vec<(f64, Option<Reason>, Option<usize>)> =
         parallel_map(buses.len(), threads, |i| {
             let (net, bus) = (&mut net.clone(), buses[i]);
@@ -498,7 +529,8 @@ pub fn capacities(
             for k in (0..=DOUBLINGS).rev() {
                 let power = largest / f64::from(1 << k);
                 if let Some(reason) = trial.violation(net, i, bus, power) {
-                    let (fits, reason) = trial.narrow(net, i, bus, fits..power, reason, smallest);
+                    let (fits, reason) =
+                        trial.narrow(net, (i, bus), fits..power, (power, reason), smallest);
                     return (fits, Some(reason), None);
                 }
                 fits = power;
@@ -514,56 +546,79 @@ pub fn capacities(
         // other outages have not seen, so it goes round again until nothing changes.
         let mut open: Vec<usize> = (0..buses.len()).filter(|&i| found[i].0 > 0.0).collect();
         let mut first = true;
+        // The powers that every group of outages has seen last, per bus.
+        let mut tried: Vec<Vec<f64>> = Vec::new();
         while first || !open.is_empty() {
-            let lower = |trial: &Trial<'_>, net: &mut Network, i: usize| {
-                let (bus, upper) = (buses[i], found[i].0);
-                let reason = trial.violation(net, i, bus, upper)?;
-                Some(trial.narrow(net, i, bus, 0.0..upper, reason, smallest))
-            };
-            let base: Vec<Option<(f64, Reason)>> = if first {
-                vec![None; open.len()]
-            } else {
-                parallel_map(open.len(), threads, |at| {
-                    lower(&trial, &mut net.clone(), open[at])
-                })
-            };
-            let rows = screen_outages(
-                &net,
-                &outages,
-                Some(&solution),
-                Method::AcNewtonRaphson,
-                options,
-                threads,
-                |case| {
-                    let solution = case.result.as_ref().ok()?;
-                    let trial =
-                        Trial::new(case.network, solution, study, options, first_load).ok()?;
-                    let mut net = case.network.clone();
-                    let connected = |i: usize| {
-                        let part = trial.island_of[buses[i].index()];
-                        part.is_some() && source[i].is_some_and(|s| part == trial.island_of[s])
-                    };
-                    let row = open.iter().map(|&i| {
-                        if connected(i) {
-                            lower(&trial, &mut net, i)
-                        } else {
-                            None
-                        }
-                    });
-                    Some(row.collect::<Vec<_>>())
-                },
-            );
             let before: Vec<f64> = found.iter().map(|f| f.0).collect();
-            if first {
-                let none = |(k, row): (usize, &Option<_>)| row.is_none().then_some(k + 1);
-                unsolved = rows.iter().enumerate().filter_map(none).collect();
+            // What is left at a bus in one state, if that is less than `now`, the lowest
+            // answer so far. All answers of a round halve the same range, so that they do
+            // not depend on the order of the outages.
+            let lower = |trial: &Trial<'_>, net: &mut Network, i: usize, now: f64| {
+                let reason = trial.violation(net, i, buses[i], now)?;
+                let (at, range) = ((i, buses[i]), 0.0..before[i]);
+                Some(trial.narrow(net, at, range, (now, reason), smallest))
+            };
+            if !first {
+                let rows = parallel_map(open.len(), threads, |at| {
+                    lower(&trial, &mut net.clone(), open[at], before[open[at]])
+                });
+                keep_lowest(&mut found, &open, rows, None);
             }
-            let rows = rows.into_iter().enumerate();
-            let rows = rows.filter_map(|(k, row)| Some((Some(k + 1), row?)));
-            for (outage, row) in std::iter::once((None, base)).chain(rows) {
-                for (&i, lower) in open.iter().zip(row) {
-                    if let Some((fits, reason)) = lower.filter(|l| l.0 < found[i].0) {
-                        found[i] = (fits, Some(reason), outage);
+            // In groups that grow, since the answers of one spare the next much of the search.
+            let mut done = 0;
+            for number in 0.. {
+                if done == outages.len() {
+                    break;
+                }
+                let group = done..outages.len().min(2 * done + FIRST_GROUP);
+                let now: Vec<f64> = found.iter().map(|f| f.0).collect();
+                done = group.end;
+                if first {
+                    tried.push(vec![f64::NAN; buses.len()]);
+                }
+                let seen = std::mem::replace(&mut tried[number], now.clone());
+                let asked = |i: usize| now[i] > 0.0 && now[i] != seen[i];
+                if !first && !open.iter().any(|&i| asked(i)) {
+                    continue;
+                }
+                let rows = screen_outages(
+                    &net,
+                    &outages[group.clone()],
+                    Some(&solution),
+                    Method::AcNewtonRaphson,
+                    options,
+                    threads,
+                    |mut case| {
+                        let prepared = case.prepare(options)?;
+                        let solution = case.result.as_ref().ok()?;
+                        let trial = Trial::new(
+                            case.network,
+                            solution,
+                            prepared,
+                            study,
+                            options,
+                            first_load,
+                        );
+                        let mut net = case.network.clone();
+                        let connected = |i: usize| {
+                            let part = trial.island_of[buses[i].index()];
+                            part.is_some() && source[i].is_some_and(|s| part == trial.island_of[s])
+                        };
+                        let row = open.iter().map(|&i| {
+                            if asked(i) && connected(i) {
+                                lower(&trial, &mut net, i, now[i])
+                            } else {
+                                None
+                            }
+                        });
+                        Some(row.collect::<Vec<_>>())
+                    },
+                );
+                for (k, row) in group.clone().zip(rows) {
+                    match row {
+                        Some(row) => keep_lowest(&mut found, &open, row, Some(k + 1)),
+                        None if first => unsolved.push(k + 1),
+                        None => {}
                     }
                 }
             }
@@ -590,6 +645,35 @@ pub fn capacities(
         outages: list,
         unsolved,
     })
+}
+
+/// Finds the capacities in every scenario, such as every hour of a year, and calls
+/// `sink(index, result)` on the calling thread, in no particular order. `threads = 0`
+/// uses all processors. Every result is that of [`capacities`] on the network with the
+/// set points of the scenario. Without [`Study::max_mw`], the largest power
+/// considered is the load of `net` in all of them.
+///
+/// Returns the numbers of the buses, in the order of the rows of every result.
+///
+/// # Panics
+/// If a table of `scenarios` does not have `count` rows of the right width, or a bus
+/// of the study is not in the network.
+pub fn capacity_scenarios(
+    net: &Network,
+    scenarios: &Scenarios,
+    study: &Study,
+    options: &AcOptions,
+    threads: usize,
+    sink: impl FnMut(usize, Result<Capacities, PowerFlowError>),
+) -> Vec<u64> {
+    let study = Study {
+        max_mw: Some(largest_power(net, study) * net.base_mva()),
+        ..study.clone()
+    };
+    let one = |net: &Network, threads: usize| capacities(net, &study, options, threads);
+    map_scenarios(net, scenarios, threads, one, sink);
+    let buses = study_buses(net, &study).into_iter();
+    buses.map(|b| net.bus(b).external_id).collect()
 }
 
 /// Runs a study and returns its document, reproducibility record included, next to

@@ -60,6 +60,7 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
 | `solve_outages(net, outages=None, outputs=("vm_pu", "va_deg", "loading_percent"), threads=0, ...)` | `BatchResult`, one row per outage |
 | `solve_scenarios(net, load_p_mw=None, load_q_mvar=None, generator_p_mw=None, outputs=..., threads=0, ...)` | `BatchResult`, one row per scenario |
 | `screen_scenarios(net, outages=None, load_p_mw=None, load_q_mvar=None, generator_p_mw=None, ...)` | `ScenarioScreening`: the same outages in every scenario, such as N-1 for every hour of a year |
+| `capacity_scenarios(net, direction="generation", load_p_mw=None, ..., buses=None, outages=None, ...)` | `ScenarioCapacity`: the connection capacity in every scenario |
 | `solve_profile(net, profile, generation_follows_load=True, threads=0, ...)` | `ProfileResult`: a power flow for every step of a CSV file or `DataFrame` |
 | `network_at(net, profile, step)` | `Network` with the loads and generation of one step |
 | `maximum_loading(net, direction="load_and_generation", tolerance_pu=1e-8, max_iterations=20, flat_start=False)` | `ContinuationResult` |
@@ -173,7 +174,9 @@ of the validation corpus ([test](https://github.com/d1ff1cult0/OpenFlux/blob/mai
 ## With pandapower
 
 ```python
-from openflux.pandapower import from_pandapower, run_timeseries, runpp, screen_timeseries, to_pandapower
+from openflux.pandapower import (
+    capacity_timeseries, from_pandapower, run_timeseries, runpp, screen_timeseries, to_pandapower,
+)
 
 result = runpp(net)                    # solve a pandapower net with OpenFlux
 result.res_bus.vm_pu                   # same index as net.res_bus; also res_line, res_trafo, res_gen, ...
@@ -193,6 +196,9 @@ year["res_bus.vm_pu"]                  # a row per time step, a column per bus
 
 n_1 = screen_timeseries(net, profiles) # every line and transformer outage in every time step
 n_1.summary                            # in how many steps each line is overloaded, and by which outage
+
+room = capacity_timeseries(net, profiles, buses=[0], outages="branches")
+room.max_mw                            # the largest plant at bus 0 in every time step, with N-1
 
 net = to_pandapower(openflux.load("case118.m"))
 ```

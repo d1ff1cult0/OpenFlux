@@ -343,11 +343,11 @@ impl<'a> Outages<'a> {
     fn solve(
         &self,
         net: &Network,
-        reused: Option<AcPowerFlow>,
+        reused: Option<&AcPowerFlow>,
     ) -> Result<PowerFlowSolution, PowerFlowError> {
         let start = self.start.as_ref();
         match reused {
-            Some(solver) => solve_from(&solver, net, self.options, start, true),
+            Some(solver) => solve_from(solver, net, self.options, start, true),
             None => AcPowerFlow::new(net)
                 .and_then(|solver| solve_from(&solver, net, self.options, start, false)),
         }
@@ -397,7 +397,7 @@ pub fn solve_outages(
         || net.clone(),
         |net, s| {
             let before = switch_off(net, outages[s].iter().copied());
-            let result = shared.solve(net, shared.reused(net, &outages[s]));
+            let result = shared.solve(net, shared.reused(net, &outages[s]).as_ref());
             switch_back(net, &before);
             result
         },
@@ -472,6 +472,28 @@ pub struct OutageCase<'a> {
     pub islands: usize,
     /// Outcome for the supplied parts.
     pub result: Result<PowerFlowSolution, PowerFlowError>,
+    /// The solver of this outage, if it has the structure of the whole network.
+    solver: Option<AcPowerFlow>,
+    /// Factors of the whole network.
+    factors: Option<&'a LuFactors>,
+}
+
+impl OutageCase<'_> {
+    /// Prepares the network of this outage to be solved again with other loads and
+    /// generation, starting from its solution. `None` if it has none.
+    pub fn prepare(&mut self, options: &AcOptions) -> Option<Prepared> {
+        let solution = self.result.as_ref().ok()?;
+        match self.solver.take() {
+            Some(solver) => Some(Prepared {
+                solver,
+                start: Start {
+                    voltages: solution.voltages(),
+                    factors: self.factors.cloned(),
+                },
+            }),
+            None => Prepared::new(self.network, solution, options).ok(),
+        }
+    }
 }
 
 /// Solves the network once per entry of `outages` and returns what `map` makes
@@ -547,7 +569,7 @@ pub fn screen_outages<T: Send>(
                 before.extend(switch_off(net, dead.into_iter()));
             }
             let result = match method {
-                Method::AcNewtonRaphson => shared.solve(net, reused),
+                Method::AcNewtonRaphson => shared.solve(net, reused.as_ref()),
                 Method::Dc => solve_dc(net),
             };
             let mapped = map(OutageCase {
@@ -556,6 +578,8 @@ pub fn screen_outages<T: Send>(
                 unsupplied: &unsupplied,
                 islands: parts,
                 result,
+                solver: reused,
+                factors: shared.start.as_ref().and_then(|s| s.factors.as_ref()),
             });
             for (&b, &kind) in unsupplied.iter().zip(&kinds) {
                 net.update_bus(b, |bus| bus.kind = kind);

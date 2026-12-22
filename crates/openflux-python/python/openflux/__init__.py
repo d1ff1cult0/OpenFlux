@@ -34,10 +34,12 @@ __all__ = [
     "NotConvergedError",
     "PowerFlowResult",
     "ProfileResult",
+    "ScenarioCapacity",
     "ScenarioScreening",
     "ScreeningResult",
     "__version__",
     "balance",
+    "capacity_scenarios",
     "check",
     "connection_capacity",
     "convert",
@@ -571,6 +573,53 @@ class ScenarioScreening:
         )
 
 
+class ScenarioCapacity:
+    """The power that can be connected in many scenarios, from :func:`capacity_scenarios`.
+
+    ``status`` and ``converged`` have one entry per scenario, for the network without an
+    addition. These arrays have a row per scenario and a column per bus; ``buses`` has the
+    numbers of the buses:
+
+    * ``max_mw``: the largest power without a new violation; NaN if the scenario has no solution
+    * ``limit``: what a little more would violate, as in :attr:`CapacityResult.buses`:
+      ``"loading"`` of ``branch``, ``"voltage"`` at ``limit_bus``, ``"generation"``, ``"no_solution"``
+      or ``""``
+    * ``outage``: the position in ``outages`` of the outage in which that happens, or -1 with
+      everything in service
+
+    Branches count from 0, with -1 where there is none.
+    """
+
+    def __init__(
+        self,
+        statuses: list[str],
+        tables: dict[str, tuple[int, bytearray]],
+        buses: list[int],
+        outages: list[tuple[list[int], list[int]]],
+    ) -> None:
+        def table(name: str) -> np.ndarray:
+            return np.frombuffer(tables[name][1], dtype=np.float64).reshape(len(statuses), len(buses))
+
+        self.status = np.array(statuses, dtype=object)
+        self.converged: np.ndarray = self.status == "converged"
+        self.buses = np.array(buses, dtype=np.int64)
+        self.outages = [{"branches": b, "generators": g} for b, g in outages]
+        self.max_mw = table("max_mw")
+        kinds = np.array(["", "loading", "voltage", "generation", "no_solution"], dtype=object)
+        kind = np.nan_to_num(table("kind")).astype(np.int64)
+        at = np.nan_to_num(table("at"), nan=-1.0).astype(np.int64)
+        self.limit: np.ndarray = kinds[kind]
+        self.branch = np.where(kind == 1, at, -1)
+        self.limit_bus = np.where(kind == 2, at, -1)
+        self.outage = np.nan_to_num(table("outage"), nan=-1.0).astype(np.int64)
+
+    def __len__(self) -> int:
+        return len(self.status)
+
+    def __repr__(self) -> str:
+        return f"<openflux.ScenarioCapacity: {len(self.buses)} buses in {len(self)} scenarios>"
+
+
 _OUTPUTS = (
     "vm_pu",
     "va_deg",
@@ -881,6 +930,56 @@ def connection_capacity(
     result = CapacityResult(json.loads(text))
     _warn_without_ratings(result)
     return result
+
+
+def capacity_scenarios(
+    network: Network,
+    direction: str = "generation",
+    *,
+    load_p_mw: Any = None,
+    load_q_mvar: Any = None,
+    generator_p_mw: Any = None,
+    buses: Iterable[int] | None = None,
+    q_per_p: float = 0.0,
+    max_mw: float | None = None,
+    balance: str = "slack",
+    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,
+    overload_percent: float = 100.0,
+    loading: str = "power",
+    threads: int = 0,
+    tolerance_pu: float = 1e-8,
+    max_iterations: int = 10,
+    flat_start: bool = False,
+    enforce_q_limits: bool = False,
+) -> ScenarioCapacity:
+    """What can be connected at a bus in many scenarios, such as every hour of a year.
+
+    The tables with set points are those of :func:`solve_scenarios`, and all other options those
+    of :func:`connection_capacity`; every scenario gives what that function gives for a network
+    with its set points. Scenarios are solved in parallel. By default powers up to the
+    load of ``network`` are tried in all of them.
+    """
+    native = _native(network)
+    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw)
+    return ScenarioCapacity(
+        *native.capacity_scenarios(
+            count,
+            *tables,
+            direction,
+            None if buses is None else [int(b) for b in buses],
+            q_per_p,
+            max_mw,
+            balance,
+            *(("none", None) if outages is None else _outage_choice(outages)),
+            overload_percent,
+            loading,
+            threads,
+            tolerance_pu,
+            max_iterations,
+            flat_start,
+            enforce_q_limits,
+        )
+    )
 
 
 def screen_scenarios(

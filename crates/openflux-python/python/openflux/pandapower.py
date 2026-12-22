@@ -6,6 +6,7 @@
 >>> case = from_pandapower(net)      # or keep the converted network
 >>> year = run_timeseries(net, profiles)     # a power flow for every row of the profiles
 >>> n_1 = screen_timeseries(net, profiles)   # and every outage in every row
+>>> room = capacity_timeseries(net, profiles, buses=[53])   # what can be connected at a bus in every row
 >>> net2 = to_pandapower(openflux.load("case118.m"))
 
 The import reads the bus and branch model that pandapower builds for its own
@@ -36,6 +37,7 @@ from . import (
     NotConvergedError,
     PowerFlowResult,
     _columns,
+    capacity_scenarios,
     connection_capacity,
     screen,
     screen_scenarios,
@@ -52,7 +54,9 @@ __all__ = [
     "UnsupportedElementsError",
     "from_pandapower",
     "TimeseriesResult",
+    "TimeseriesCapacity",
     "TimeseriesScreening",
+    "capacity_timeseries",
     "run_timeseries",
     "runpp",
     "screen_timeseries",
@@ -191,29 +195,38 @@ class PandapowerCase:
         import pandas as pd
 
         options = {"loading": "current"} | _options(self._net, options)
-        wanted = self.buses if options.get("buses") is None else self.buses.loc[list(options["buses"])]
-        alive = {b["id"] for b in self._document["buses"] if b["kind"] != "isolated"}
-        wanted = wanted[wanted.isin(alive)]
+        wanted = self._supplied(options.get("buses"))
         options["buses"] = list(dict.fromkeys(wanted))
         if outages is not None:
             options["outages"] = self._outages(outages)
         result = connection_capacity(self.network, direction, **options)
         t = result.buses
-        index = {number: at for at, number in reversed(list(self.buses.items()))}
-        texts = {"": "", "generation": "limits of the generators", "no_solution": "no solution"}
-        limit = [
-            self._label(self.branches[k])
-            if kind == "loading"
-            else f"voltage at bus {index.get(b, '(auxiliary)')}"
-            if kind == "voltage"
-            else texts[kind]
-            for kind, k, b in zip(t["limit"], t["branch"], t["limit_bus"], strict=True)
-        ]
+        limit = self._limits(t["limit"], t["branch"], t["limit_bus"])
         names = [self._name(o["branches"], o["generators"]) for o in result.outages]
         columns = {"max_mw": t["max_mw"], "limit": limit, "outage": [names[k] if k >= 0 else "" for k in t["outage"]]}
         frame = pd.DataFrame(columns, index=t["bus"]).loc[wanted.to_numpy()].set_index(wanted.index)
         frame.attrs["result"] = result
         return frame
+
+    def _supplied(self, buses: Iterable[int] | None) -> pd.Series:
+        """The numbers in ``network`` of these buses of the net, or all, without dead ones."""
+        wanted = self.buses if buses is None else self.buses.loc[list(buses)]
+        alive = {b["id"] for b in self._document["buses"] if b["kind"] != "isolated"}
+        return wanted[wanted.isin(alive)]
+
+    def _limits(self, kinds: Any, branches: Any, buses: Any) -> list[str]:
+        """What sets each limit, such as ``line 7 (North)`` or ``voltage at bus 3``."""
+        index = {number: at for at, number in reversed(list(self.buses.items()))}
+        texts = {"": "", "generation": "limits of the generators", "no_solution": "no solution"}
+        known: dict[tuple[str, int, int], str] = {}
+        for kind, k, b in set(zip(kinds, branches, buses, strict=True)):
+            if kind == "loading":
+                known[kind, k, b] = self._label(self.branches[k])
+            elif kind == "voltage":
+                known[kind, k, b] = f"voltage at bus {index.get(b, '(auxiliary)')}"
+            else:
+                known[kind, k, b] = texts[kind]
+        return [known[key] for key in zip(kinds, branches, buses, strict=True)]
 
     def _label(self, element: tuple[str, int]) -> str:
         """Like ``line 7 (North)``."""
@@ -522,6 +535,14 @@ class _Series:
     #: Identifies the profiles in the reproducibility record.
     profile_hash: str
 
+    def check_outages(self, outages: Any) -> None:
+        lost = {k for o in outages if isinstance(o, Mapping) for k in o.get("generators", ())}
+        if self.varies_sgen and any(self.case.generators[k][0] == "sgen" for k in lost):
+            raise ValueError(
+                "static generators with a profile cannot be an outage; list the others, "
+                'as in [("gen", 0), ("line", 7)]'
+            )
+
     def record(self, study: str, options: dict[str, Any]) -> dict[str, Any]:
         """What someone needs to repeat the study: versions, options and hashes."""
         import pandapower
@@ -662,6 +683,105 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
 
 
 @dataclass(frozen=True)
+class TimeseriesCapacity:
+    """Results of :func:`capacity_timeseries`: tables with a row per time step and a column per
+    bus of the net.
+
+    * ``max_mw``: the largest power without a new violation
+    * ``limit``: what a little more would violate, such as ``line 7 (North)``
+    * ``outage``: the outage in which that happens, empty with everything in service
+
+    ``converged``, ``case`` and ``reproducibility`` are as in :class:`TimeseriesResult`. Steps
+    without a solution are NaN and empty.
+    """
+
+    max_mw: pd.DataFrame
+    limit: pd.DataFrame
+    outage: pd.DataFrame
+    converged: pd.Series
+    case: PandapowerCase
+    reproducibility: dict[str, Any] = field(repr=False)
+
+    def __repr__(self) -> str:
+        steps, buses = self.max_mw.shape
+        return f"<TimeseriesCapacity: {buses} {'bus' if buses == 1 else 'buses'} in {steps} time steps>"
+
+
+def capacity_timeseries(
+    net: Any,
+    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,
+    time_steps: Iterable[Any] | None = None,
+    buses: Iterable[int] | None = None,
+    direction: str = "generation",
+    *,
+    outages: Any = None,
+    max_mw: float | None = None,
+    trafo_model: str | None = None,
+    calculate_voltage_angles: bool | str | None = None,
+    ignore_unsupported: bool = False,
+    **options: Any,
+) -> TimeseriesCapacity:
+    """How much generation or ``"load"`` can be connected at a bus in every time step, in parallel.
+
+    ``profiles`` and ``time_steps`` are those of :func:`run_timeseries`. The rest is as for
+    :meth:`PandapowerCase.capacity`: ``buses`` are indices of ``net.bus`` (default: all), and
+    ``outages="branches"`` asks that every step also survives each outage (N-1). Powers up to
+    ``max_mw`` are tried, by default the load of the net for the mean of the profiles. The other
+    options are those of :func:`openflux.capacity_scenarios`.
+
+    The smallest value over the year is a firm connection. A plant that may be larger and curtails
+    in the other hours has a flexible, or non-firm, one.
+    """
+    import pandas as pd
+
+    options = {"loading": "current"} | _options(net, options)
+    model = {
+        "trafo_model": trafo_model,
+        "calculate_voltage_angles": calculate_voltage_angles,
+        "ignore_unsupported": ignore_unsupported,
+    }
+    series = _prepare(net, profiles, time_steps, model)
+    case, index = series.case, series.index
+    wanted = case._supplied(buses)
+    numbers = list(dict.fromkeys(wanted))
+    if max_mw is None:
+        load = sum(max(x["p_mw"], 0.0) for x in case._document["loads"] if x.get("in_service", True))
+        max_mw = load or None
+    if outages is not None:
+        outages = case._outages(outages)
+        series.check_outages(outages)
+    of = [numbers.index(n) for n in wanted]
+    parts: dict[str, list[np.ndarray]] = {}
+    names: list[str] = []
+    for set_points in series.pieces(numbers=4 * len(numbers)):
+        batch = capacity_scenarios(
+            series.network, direction, **set_points, buses=numbers, outages=outages, max_mw=max_mw, **options
+        )
+        names = [case._name(o["branches"], o["generators"]) for o in batch.outages]
+        for name in ("converged", "max_mw", "limit", "branch", "limit_bus", "outage"):
+            parts.setdefault(name, []).append(getattr(batch, name))
+    whole = {name: np.concatenate(pieces) for name, pieces in parts.items()}
+    solved = pd.Series(whole["converged"], index=index, name="converged")
+    if not solved.all():
+        warnings.warn(f"{int((~solved).sum())} of {len(solved)} time steps have no solution", stacklevel=2)
+    shape = (len(index), len(numbers))
+    limit = case._limits(*(whole[name].ravel() for name in ("limit", "branch", "limit_bus")))
+
+    def frame(values: np.ndarray) -> pd.DataFrame:
+        return pd.DataFrame(values[:, of], index=index, columns=wanted.index)
+
+    record = {"direction": direction, "buses": list(wanted.index), "outages": names, "max_mw": max_mw}
+    return TimeseriesCapacity(
+        max_mw=frame(whole["max_mw"]),
+        limit=frame(np.array(limit, dtype=object).reshape(shape)),
+        outage=frame(np.array([*names, ""], dtype=object)[whole["outage"]]),
+        converged=solved,
+        case=case,
+        reproducibility=series.record("capacity_timeseries", record | options),
+    )
+
+
+@dataclass(frozen=True)
 class TimeseriesScreening:
     """Results of :func:`screen_timeseries`, as tables with a row per time step.
 
@@ -742,12 +862,7 @@ def screen_timeseries(
     series = _prepare(net, profiles, time_steps, model)
     case, index = series.case, series.index
     outages = case._outages(outages)
-    lost = {k for o in outages if isinstance(o, Mapping) for k in o.get("generators", ())}
-    if series.varies_sgen and any(case.generators[k][0] == "sgen" for k in lost):
-        raise ValueError(
-            "static generators with a profile cannot be an outage; list the others, "
-            'as in [("gen", 0), ("line", 7)]'
-        )
+    series.check_outages(outages)
 
     branch = [case._label(e) for e in case.branches]
     # The branches of every line and transformer: three for one with three windings.

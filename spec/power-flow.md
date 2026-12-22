@@ -335,11 +335,14 @@ power reported was solved in each. Close to voltage collapse the equations can h
 search starts from the solution without the addition, and may stop where it meets another one. The
 buses are also independent questions: the capacities of two buses cannot be added.
 
+With many scenarios, such as the hours of a year, the capacity is found in each on its own, exactly as for a
+network with those loads and generation. The smallest one is that of a connection that may be used in every hour.
+
 The answers for the 14-, 24- and 30-bus PGLib cases, for generation and load, with and without outages, were
 compared with 190,095 power flows of PYPOWER. None of the 340 answers violates a limit there, nor does any of 24
 smaller powers per answer. With 0.11 % more power the named limit is violated, with one exception: a plant at bus 6
-of the 24-bus case after the outage of 6-10, which leaves that bus at 0.62 pu. There OpenFlux meets a second solution at
-267.6 MW, as PYPOWER does from the same starting point; from another one the capacity is higher.
+of the 24-bus case after the outage of 6-10, which leaves that bus at 0.62 pu. There OpenFlux meets a second solution at about
+268 MW, as PYPOWER does from the same starting point; from another one the capacity is higher.
 
 In 120 power flows of pandapower for its Oberrhein network, with the iron losses of the transformers set to
 zero, the answers and their limits hold too. OpenFlux puts those losses at the bus instead of in the loading of the
