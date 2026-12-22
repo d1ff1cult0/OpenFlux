@@ -29,3 +29,28 @@ test("the tool links of the security chapter show the numbers it quotes", async 
   await page.getByRole("link", { name: "Trace the PV curves of the IEEE 14-bus network" }).click();
   await expect(page.locator("main")).toContainText(/943(\.\d+)? ?MW/);
 });
+
+test("the load-flow fractal shows where a start ends, and zooms", async ({ page }) => {
+  await page.goto("/learn/guides/load-flow-fractal");
+  const map = page.locator("figure.interactive");
+  await expect(map.getByText("0.885 pu at -12.7° in 4 iterations, the high solution")).toBeVisible();
+  await map.getByRole("slider", { name: "Start angle" }).fill("-60");
+  await map.getByRole("slider", { name: "Start magnitude" }).fill("0.4");
+  await expect(map.getByText("0.237 pu at -54.9° in 5 iterations, the low solution")).toBeVisible();
+
+  // The colour under the start agrees: more red than green for the low solution.
+  const colour = () =>
+    map.locator("canvas").evaluate((c: HTMLCanvasElement) => [...c.getContext("2d")!.getImageData(c.width / 3, c.height * 0.75, 1, 1).data]);
+  const [red, green] = await colour();
+  expect(red).toBeGreaterThan(green);
+
+  const area = map.locator(".newton-map-hit");
+  const { width, height } = (await area.boundingBox())!;
+  await area.click({ position: { x: width / 2, y: height * 0.375 } });
+  await expect(map.getByText(/in 4 iterations, the high solution/)).toBeVisible();
+  await map.getByRole("button", { name: "Zoom in on the start" }).click();
+  await expect(map.getByRole("img", { name: /angle from -4[45] to 4[45] degrees/ })).toBeVisible();
+  await map.getByRole("button", { name: "Whole map" }).click();
+  await map.getByRole("slider", { name: "Load P" }).fill("3");
+  await expect(map.getByText("no convergence")).toBeVisible();
+});

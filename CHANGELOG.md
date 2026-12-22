@@ -16,6 +16,8 @@ Numerical-behaviour changes must state before/after validation numbers
 - Guide: feeder reconfiguration, with all 50,751 radial layouts of the 33-bus network of Baran
   and Wu solved in under a second, also as a notebook.
 - Guide: a Newton-Raphson power flow in less than 60 lines of NumPy, checked against the engine.
+- Guide with an interactive map of where Newton-Raphson ends for every starting voltage of a two-bus
+  network: the load-flow fractal.
 - The notebooks open in Google Colab and set themselves up there.
 - Code in lessons and guides has a copy button.
 - Every lesson and guide has its own preview picture when a link to it is shared, and the site has a
