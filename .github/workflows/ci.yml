@@ -103,10 +103,12 @@ jobs:
         working-directory: web
       - name: Install the browser
         working-directory: web
-        # The download has stalled for a quarter of an hour; try again instead.
+        # Without --with-deps: the runner has Chrome, and with it the libraries that
+        # Chromium needs. Installing them again took minutes on a slow mirror, and a
+        # stopped apt-get kept its lock. The browser download has stalled too.
         run: |
           for attempt in 1 2 3; do
-            timeout 240 npx playwright install --with-deps --only-shell chromium && exit 0
+            timeout 240 npx playwright install --only-shell chromium && exit 0
           done
           exit 1
       - run: npm run build
