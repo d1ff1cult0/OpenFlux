@@ -1,26 +1,56 @@
 #!/usr/bin/env node
 /**
- * Refreshes the screenshots on the landing page (public/screens/) from a
- * running server: npm start, then
- *   node scripts/screenshots.mjs [base URL, default http://localhost:3000]
+ * Refreshes the pictures on the landing page and the pillar pages (public/screens/)
+ * from a running server: npm start, then
+ *   node scripts/screenshots.mjs [base URL, default http://localhost:3000] [part of a file name]
  */
 import { chromium } from "playwright";
+import sharp from "sharp";
 
 const BASE = (process.argv[2] || "http://localhost:3000").replace(/\/$/, "");
+const LAB = "/engineer/lab?run=1&experiment=";
+
+/**
+ * `at` is the element whose top left corner the picture starts at (default: the page
+ * below the navigation), `width` how much of the page it shows (default: the width of
+ * the element), `out` its size in pixels, `window` the height of the window.
+ */
+const STUDY = { out: [960, 540], at: ".figure [role=img]" };
+const TOOL = { out: [800, 450], width: 1100 };
 const SHOTS = [
-  { path: "/explore/overview", file: "explore-overview.png" },
-  { path: "/engineer/grid", file: "grid-workbench.png" },
-];
+  { file: "grid-workbench", path: "/engineer/grid?case=pglib_case118_ieee", out: [1280, 800], width: 1280, window: 894 },
+  { file: "explore-overview", path: "/explore/overview", out: [1280, 800], width: 1280 },
+  { ...STUDY, file: "study-outages", path: `${LAB}n-2&case=pglib_case118_ieee&method=ac` },
+  { ...STUDY, file: "study-year", path: `${LAB}load-profile&case=pglib_case39_epri&balance=1` },
+  { ...STUDY, file: "study-collapse", path: `${LAB}maximum-loading&case=pglib_case118_ieee&direction=load_and_generation` },
+  { ...STUDY, file: "study-line", path: "/engineer/grid?case=pglib_case118_ieee&out=96", at: ".canvas-area", window: 780 },
+  { ...TOOL, file: "tool-grid", path: "/engineer/grid?case=pglib_case118_ieee", width: 1280, window: 814 },
+  { ...TOOL, file: "tool-lab", path: `${LAB}load-profile&case=pglib_case39_epri&balance=1`, at: ".content" },
+  { ...TOOL, file: "tool-networks", path: "/engineer/networks/pglib_case118_ieee" },
+  { ...TOOL, file: "tool-forecasting", path: "/engineer/forecasting", at: ".content" },
+  { ...TOOL, file: "tool-convert", path: "/engineer/convert" },
+  { ...TOOL, file: "tool-api", path: "/engineer/api" },
+  { ...TOOL, file: "tool-install", path: "/engineer/install" },
+  { ...TOOL, file: "tool-overview", path: "/explore/overview", at: ".content" },
+  { ...TOOL, file: "tool-markets", path: "/explore/markets", at: ".content" },
+  { ...TOOL, file: "tool-validation", path: "/trust/validation" },
+  { ...TOOL, file: "tool-sources", path: "/trust/sources" },
+].filter((s) => s.file.includes(process.argv[3] ?? ""));
 
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1600 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
   for (const s of SHOTS) {
+    await page.setViewportSize({ width: 1280, height: s.window ?? 1600 });
     await page.goto(BASE + s.path, { waitUntil: "load", timeout: 90_000 });
     await page.waitForFunction(() => !document.querySelector(".loading-bar") && !/Loading[^\n]*…/.test(document.body.innerText), null, { timeout: 90_000 }).catch(() => {});
-    await page.waitForTimeout(4000);
-    await page.screenshot({ path: new URL(`../public/screens/${s.file}`, import.meta.url).pathname });
-    console.log(`public/screens/${s.file}`);
+    await page.waitForTimeout(5000);
+    const box = await page.locator(s.at ?? "#main").first().boundingBox();
+    const width = s.width ?? box.width;
+    const height = (width * s.out[1]) / s.out[0];
+    const shot = await page.screenshot({ clip: { x: box.x, y: box.y, width, height } });
+    await sharp(shot).resize(...s.out).webp({ quality: 84 }).toFile(new URL(`../public/screens/${s.file}.webp`, import.meta.url).pathname);
+    console.log(`public/screens/${s.file}.webp`);
   }
 } finally {
   await browser.close();

@@ -1,0 +1,50 @@
+{
+  "measured_on": "2026-12-22",
+  "machine": "Intel Core i5-8400 (6 cores, 2017), Linux",
+  "versions": "pandapower 3.5.6, lightsim2grid 0.13.1, PyPSA 1.4.0",
+  "commands": [
+    "python crates/openflux-python/benchmarks/n_minus_1.py",
+    "python crates/openflux-python/benchmarks/pypsa_series.py --hours 744"
+  ],
+  "groups": [
+    {
+      "title": "One outage of the IEEE 118-bus system, from Python",
+      "note": "Every outage a full AC solution. The time of runpp includes building its model and result tables. On the 1,354-bus PEGASE network, OpenFlux on one thread is level with lightsim2grid: 2.0 against 2.1 ms.",
+      "timings": [
+        {
+          "label": "OpenFlux, 6 cores",
+          "seconds": 3e-05,
+          "ours": true
+        },
+        {
+          "label": "OpenFlux, 1 thread",
+          "seconds": 0.00013,
+          "ours": true
+        },
+        {
+          "label": "pandapower with lightsim2grid, bulk analysis, 1 thread",
+          "seconds": 0.00037
+        },
+        {
+          "label": "pandapower, runpp in a loop",
+          "seconds": 0.01945
+        }
+      ]
+    },
+    {
+      "title": "A month of hours on PyPSA's German network, 585 buses",
+      "note": "744 AC power flows with the same result tables. Voltages agree within 1e-10 pu.",
+      "timings": [
+        {
+          "label": "OpenFlux for PyPSA, 6 cores",
+          "seconds": 0.56,
+          "ours": true
+        },
+        {
+          "label": "PyPSA, n.pf()",
+          "seconds": 12.12
+        }
+      ]
+    }
+  ]
+}

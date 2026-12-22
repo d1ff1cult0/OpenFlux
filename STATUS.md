@@ -74,6 +74,17 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Website and README
+
+- The website has one light header, one centred column and thin rules everywhere (ADR-010).
+  The front page shows four studies with pictures of their results, a start for each kind
+  of visitor, measured times against pandapower and PyPSA and a BibTeX entry. The pillar
+  pages show a picture of every tool; Learn lists the chapters.
+- `npm run screenshots` takes all pictures from a running server.
+- The README is less than half as long. The command-line reference is now in
+  `crates/openflux-cli/README.md`, the repository map in CONTRIBUTING, the principles in
+  ARCHITECTURE and the WebAssembly build without Docker in `web/README.md`.
+
 ### 2026-12-22 Networks to embed, and an update of openflux.eu
 
 - Networks of up to 300 buses are interactive on their page, and `/embed/<network>` puts

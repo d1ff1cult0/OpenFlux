@@ -452,6 +452,21 @@
       "notes": "Done 2026-12-22: /embed/<network> for up to 300 buses, web/src/components/NetworkPlay.tsx, also on the page of the network."
     },
     {
+      "id": "site-redesign",
+      "title": "A calmer website and README that show results first",
+      "area": "web",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "Front page leads students, researchers, engineers and teachers to a tool in one click",
+        "Pictures come from the running site, numbers from committed reports",
+        "No accessibility violations; works on phones",
+        "README is a front door, reference text sits in the guides"
+      ],
+      "notes": "Done 2026-12-22 at the maintainer's request. ADR-010 updated; web/public/reports/comparison.json holds the measured times."
+    },
+    {
       "id": "difficult-corpus",
       "title": "Known-difficult case collection (tier 'difficult')",
       "area": "validation",

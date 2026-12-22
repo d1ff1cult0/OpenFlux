@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PILLARS, type PillarId } from "@/site";
@@ -14,7 +15,11 @@ export function Hub({ pillar, intro, children }: { pillar: PillarId; intro: Reac
           .filter((it) => it.href !== p.href)
           .map((it) => (
             <li key={it.href}>
-              <Link href={it.href}>{it.label}</Link>
+              {/* A picture of the page behind the link, which the text describes. */}
+              <Image src={`/screens/tool-${it.href.split("/").pop()}.webp`} alt="" width={800} height={450} />
+              <h2>
+                <Link href={it.href}>{it.label}</Link>
+              </h2>
               <p>{it.summary}</p>
             </li>
           ))}

@@ -54,6 +54,9 @@ const nextConfig: NextConfig = {
   // route handlers do their own caching in the platform cache (SQLite).
   cacheComponents: false,
   poweredByHeader: false,
+  // The screenshots have their final size and format (scripts/screenshots.mjs); a server with a
+  // read-only file system could not keep the results of converting them.
+  images: { unoptimized: true },
   // web/AGENTS.md is maintained by hand (project style rules, e.g. no em-dashes);
   // stop `next dev` from rewriting its managed block.
   agentRules: false,

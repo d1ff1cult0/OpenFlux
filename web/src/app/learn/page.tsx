@@ -24,8 +24,8 @@ export default async function LearnPage() {
       <header className="learn-head">
         <h1>Learn</h1>
         <p>
-          Courses on how energy systems work, written for reading on screen. Equations are typeset, worked examples show every step, and the figures compute: the
-          per-unit calculator does the arithmetic, the phasor diagram follows the sliders, and the networks are solved by the same engine as the grid workbench.
+          Courses on how energy systems work. Worked examples show every step, and the figures compute: the phasors follow the sliders, and the networks are solved by
+          the same engine as the grid workbench.
         </p>
       </header>
 
@@ -50,8 +50,16 @@ export default async function LearnPage() {
                     </h3>
                     <p>{c.meta.summary}</p>
                     <p className="course-meta">
-                      {c.meta.chapters.length} chapters, about {mins} minutes of reading. {c.meta.licence.name}.
+                      {c.meta.chapters.length} chapters, about {mins} minutes of reading. {c.meta.level} {c.meta.licence.name}.
                     </p>
+                    <ol className="course-chapters">
+                      {c.meta.chapters.map((ch) => (
+                        <li key={ch.id}>
+                          <Link href={`/learn/${c.meta.id}/${ch.id}`}>{ch.title}</Link>
+                          {ch.summary && <p>{ch.summary}</p>}
+                        </li>
+                      ))}
+                    </ol>
                   </li>
                 );
               })}

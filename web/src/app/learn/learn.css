@@ -14,15 +14,13 @@
 .learn-index,
 .course-page {
   width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
   padding: clamp(24px, 5vw, 56px) var(--page-pad) 64px;
 }
 
 .learn-head h1,
 .course-head h1 {
   font-size: var(--fs-display);
-  font-stretch: 78%;
+  font-stretch: 88%;
   font-weight: 700;
   margin: 0 0 16px;
   letter-spacing: -0.02em;
@@ -41,7 +39,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 24px 48px;
-  border-top: 2px solid var(--ink);
+  border-top: 1px solid var(--rule-strong);
   margin-top: 56px;
   padding-top: 20px;
 }
@@ -85,6 +83,35 @@
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+.course-chapters {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: chapter;
+}
+.course-list .course-chapters li {
+  counter-increment: chapter;
+  position: relative;
+  margin: 0;
+  padding: 14px 0 14px 36px;
+  border-top: 1px solid var(--rule);
+}
+.course-chapters li::before {
+  content: counter(chapter);
+  position: absolute;
+  left: 0;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.course-chapters a {
+  font-weight: 600;
+}
+.course-list .course-chapters p {
+  font-family: var(--font-sans);
+  font-size: var(--fs);
+  color: var(--ink-2);
+  margin: 2px 0 0;
 }
 .learn-private {
   border-top-color: var(--warn);
@@ -145,7 +172,7 @@
 
 .course-head {
   padding-bottom: 32px;
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--rule-strong);
 }
 .course-notice {
   font-family: var(--font-sans);
@@ -199,7 +226,7 @@
 .chapter-num {
   font-size: 40px;
   font-weight: 700;
-  font-stretch: 78%;
+  font-stretch: 88%;
   line-height: 1;
   color: var(--ink-3);
 }
@@ -517,7 +544,7 @@
   vertical-align: baseline;
 }
 .lesson-table th {
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--rule-strong);
   font-weight: 600;
 }
 .lesson-table tbody th {
@@ -795,7 +822,7 @@
   font-size: var(--fs);
   margin-top: 56px;
   padding-top: 24px;
-  border-top: 2px solid var(--ink);
+  border-top: 1px solid var(--rule-strong);
 }
 .lesson-foot > button {
   min-height: 40px;

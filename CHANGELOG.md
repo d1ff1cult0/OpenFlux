@@ -27,6 +27,10 @@ Content of the first release, 0.1.0.
 - A page for every network of the case library (`/engineer/networks`): bus and branch
   data, the solved AC power flow, a diagram, what to cite, and downloads as MATPOWER,
   JSON and CSV.
+- A calmer design for the website, with one header and one column width, and a new front
+  page: studies to run with pictures of their results, starting points for students,
+  researchers, engineers and teachers, measured times against pandapower and PyPSA, a
+  Python example and how to cite.
 - Networks of up to 300 buses can be played with on their page (take lines out, scale the
   load) and put on other sites with an `<iframe>` of `/embed/<network>`. These are the only
   pages that other sites may frame.
