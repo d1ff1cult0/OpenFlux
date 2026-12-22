@@ -13,9 +13,18 @@ Content of the first release, 0.1.0.
 
 ### Added
 
-- Continuation power flow in the engine (`openflux_solver::solve_cpf`):
-  maximum loading and PV curve along load (and generation) growth. Not yet
-  exposed in the API, CLI or web app (work in progress).
+- Continuation power flow: maximum loading, critical bus and PV curve when
+  loads, or loads and generation, grow together (spec/power-flow.md section
+  6b). `openflux_solver::solve_cpf`, `openflux cpf` (JSON, CSV or summary),
+  `POST /v0/continuation`, WebAssembly `solveContinuation`; documents
+  `openflux.continuation-request` and `openflux.continuation-result` v0.
+- Validation: reference set `validation/references/cpf/` (point-of-collapse
+  Newton on PYPOWER, `generate_references.py --set cpf`) with `cpf` and
+  `cpf-load` checks per case. Before: score 100.0 % (61/61 scored). After:
+  100.0 % (99/99: `cpf` 19/19, `cpf-load` 19/19, 14 unscored whose base case
+  fails in both); largest error in the maximum loading 5.7e-11, in the
+  voltages at the nose 3.5e-10 pu. AC, DC and `ac-qlim` results
+  unchanged.
 - `openflux solve --format json` carries the same reproducibility record as
   the request API, also for failed solves.
 - Generator reactive-limit enforcement with PV-to-PQ switching, off by

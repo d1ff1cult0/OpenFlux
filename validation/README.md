@@ -12,6 +12,7 @@ directory holds its inputs.
 | `oracle/` | `generate_references.py` and pinned `requirements.txt` |
 | `references/` | One `openflux.reference/v0` file per case. **Protected: generated only.** |
 | `references/qlim/` | One `openflux.reference-qlim/v0` file per case: AC with generator reactive limits enforced. **Protected: generated only.** |
+| `references/cpf/` | One `openflux.reference-cpf/v0` file per case: maximum loading and the state at the nose. **Protected: generated only.** |
 | `baseline.json` | Committed check statuses for regression detection |
 | `reports/` | Generated reports (gitignored) |
 
@@ -57,9 +58,20 @@ least one scored check fails; 5 regression against the baseline.
   equivalent case; pandapower never moves the slack, so it differs exactly
   where MATPOWER switches the slack bus.
 
+- **Maximum loading (`cpf`, `cpf-load`).** References for the continuation
+  power flow. PYPOWER 5.1.21's own `runcpf` fails with the pinned scipy
+  (`cpf_predictor.py` line 40), so `run_nose` finds the nose without any
+  continuation: Newton's method on the point-of-collapse equations
+  $F(x, \lambda) = 0$, $J^\top w = 0$, $b^\top w = 1$ (Cañizares and Alvarado,
+  1993), built from PYPOWER's unmodified `makeYbus`, `makeSbus`, `dSbus_dV`
+  and `d2Sbus_dV2`. Its starting point is the end of a bisection on the
+  loading with PYPOWER's `newtonpf`, which is also an independent lower
+  bound: a reference is written only if both agree to 1e-6, and on every
+  converged case they agree to 2e-9.
+
 All versions are pinned in `oracle/requirements.txt` (with numpy 2.4.6, scipy
-1.18.1, pandas 2.3.3). References were generated with Python 3.12.11; the
-versions are recorded in every reference file.
+1.18.1, pandas 2.3.3). References were generated with Python 3.12.11, those in
+`references/cpf/` with Python 3.14.4; the versions are recorded in every reference file.
 
 ### Regenerating references
 
@@ -69,11 +81,14 @@ python3 -m venv .venv-oracle
 .venv-oracle/bin/python -I validation/oracle/generate_references.py               # all cases
 .venv-oracle/bin/python -I validation/oracle/generate_references.py --only of_2bus # selected ids
 .venv-oracle/bin/python -I validation/oracle/generate_references.py --set qlim     # only references/qlim/
+.venv-oracle/bin/python -I validation/oracle/generate_references.py --set cpf      # only references/cpf/
 ```
 
 The harness adds an `ac-qlim` check for every case that has a file in
 `references/qlim/` (same name as its main reference), solved with
-`enforce_q_limits` and compared with the AC tolerances.
+`enforce_q_limits` and compared with the AC tolerances. A file in
+`references/cpf/` adds `cpf` (loads and generation grow together) and
+`cpf-load` (loads only).
 
 Each reference stores the SHA-256 of its case file. If a case file changes
 (even a comment), the harness reports `harness_error: stale reference` until
@@ -107,12 +122,21 @@ below 1e-8.
 | AC | reactive power (bus generation totals, branch flows both ends) | 1e-4 MVAr |
 | DC | voltage angle | 1e-8 degrees |
 | DC | active power | 1e-6 MW |
+| Maximum loading | loading parameter $\lambda_\max$ | 1e-6 |
+| Maximum loading | voltage magnitude at the nose | 1e-6 pu |
+| Maximum loading | voltage angle at the nose | 1e-4 degrees |
+| Maximum loading | voltage direction at the nose (`nose_dvm`, largest entry 1) | 1e-5 |
 
 The AC tolerances leave about two orders of magnitude of margin while still
 detecting modelling differences (a wrong tap convention or shunt sign moves
 voltages by more than 1e-3 pu). DC is a single linear solve, so its
 tolerances are close to round-off. Generator quantities are compared as bus
 totals because the split among several generators at one bus is a convention.
+
+$\lambda$ is stationary at the nose, so $\lambda_\max$ is insensitive to where
+exactly the nose is located, while the state there is not; the angle and
+direction tolerances are therefore ten times wider than the AC angle and
+voltage ones.
 
 Changing a tolerance requires maintainer review and an updated `rationale`
 in `corpus.json`.
@@ -135,9 +159,9 @@ of correctness, so such checks are reported but not counted. A regression is
 a check that was `pass` in the baseline and is not now, a check that
 disappeared, or a lower score.
 
-## Current results (2026-12-09)
+## Current results (2026-12-22)
 
-Score 100.0 % (61/61 scored). AC: 26 checks, 19 scored and passed, 7
+Score 100.0 % (99/99 scored). AC: 26 checks, 19 scored and passed, 7
 `both_nonconvergent` (pglib case3_lmbd, case39_epri, case162_ieee_dtc,
 case179_goc, case240_pserc, case300_ieee, case500_goc). PGLib-OPF cases are
 OPF benchmarks, so their stored set points need not give a power flow that
@@ -155,6 +179,11 @@ Va 4.0e-11 degrees, Vm 1.2e-13 pu. Largest `ac-qlim` errors (all in
 case57_ieee): Qg 2.8e-8 MVAr, Qf/Qt 1.5e-8 MVAr, Pg 1.4e-8 MW, Pf/Pt 1.0e-8
 MW, Va 7.9e-9 degrees, Vm 1.3e-10 pu. Largest DC errors: Pg 8.2e-10 MW,
 Pf 8.1e-10 MW, Va 5.7e-11 degrees.
+
+Maximum loading: `cpf` and `cpf-load` 19/19 each; the seven cases whose base
+power flow does not converge are `both_nonconvergent`. Largest errors:
+$\lambda_\max$ 5.7e-11, nose voltage 3.5e-10 pu and
+6.5e-08 degrees, voltage direction 6.3e-10.
 
 **pandapower cross-check.** With `from_ppc` applied to the case file as it
 is, pandapower differed from PYPOWER on six cases in maximum |ΔVm|:

@@ -7,7 +7,7 @@ matrices, internal indices, solver state) are never part of a format.
 Two identification styles exist for historical reasons:
 
 - `"format": "openflux.network", "version": 0` (separate fields): network
-  and power-flow result documents;
+  and power-flow and continuation result documents;
 - `"format": "openflux.experiment/v0"` or `"schema": "openflux.corpus/v0"`
   (version in the string): all other documents.
 
@@ -166,6 +166,49 @@ load of 3.5 MW stays 3.5, not 3.5000000000000004), which makes
 `openflux convert` idempotent and the hash the same whether a network was
 loaded from a MATPOWER file or from its converted JSON.
 
+## `openflux.continuation-request` v0
+
+Defined in `crates/openflux-io/src/continuation.rs`. Accepted by
+`POST /v0/continuation` (`openflux-server`), the WebAssembly function
+`solveContinuation` and the web worker (`op: "continuation"`). Strict.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `network` | required | An `openflux.network` v0 document, the base loading |
+| `direction` | `"load_and_generation"` | What grows: `"load_and_generation"` or `"load_only"` (`spec/power-flow.md` section 6b) |
+| `options.tolerance_pu` | `1e-8` | Tolerance of the base case and of every corrector |
+| `options.max_iterations` | `20` | Newton limit of the base case and of each corrector, capped at 100 |
+| `options.flat_start` | `false` | Flat start of the base case |
+
+## `openflux.continuation-result` v0
+
+Written by the continuation request and by `openflux cpf --format json`.
+Every document has `format`, `version` (0) and `status`, and except for
+`bad_request` also `case`, `method` (`"cpf-pseudo-arc-length"`), `direction` and
+`reproducibility` (as in power-flow results, with
+`request_format: "openflux.continuation-request/v0"` and every step-control
+setting in `options`).
+
+`status` is `converged`, `continuation_failed` (the curve could not be traced
+to its nose), `bad_request`, or a power-flow status when the base case fails.
+Only `converged` documents carry values:
+
+- `summary`: `lambda_max` (loads at the limit are `1 + lambda_max` times the
+  base), `base_load_mw`, `max_load_mw`, `margin_mw` (their difference),
+  `critical_bus` (bus number, `null` if no bus has a free voltage), `steps`,
+  `corrector_iterations`
+- `buses[]`: `id`, `kind`, `vm_base_pu`, `vm_nose_pu`, `nose_dvm` (voltage
+  direction at the nose, largest entry in magnitude −1; 0 at PV, slack and
+  isolated buses)
+- `curve[]`, the PV curve from the base case to the nose, both included:
+  `lambda`, `load_mw`, `vm_pu[]` in the order of `buses[]`
+- `base`, `nose`: complete `openflux.powerflow-result` documents at
+  `lambda = 0` and at the nose
+- `validation[]`: warnings, as in power-flow results
+
+`openflux cpf --format csv` writes `curve[]` as a table with the columns
+`lambda`, `load_mw` and one `vm_<bus number>` per bus.
+
 The web worker adds `wall_ms` (browser wall time) to each result of a
 `solveMany` batch; it is not produced by the engine.
 
@@ -210,7 +253,7 @@ factor in steps of `step` up to 3× or the first non-converged step.
 - `schema`, `description`
 - `solver_options`: `tolerance_pu`, `max_iterations`, `initialization`, `rationale`
 - `tolerances`: `ac` {`vm_pu`, `va_deg`, `p_mw`, `q_mvar`}, `dc` {`va_deg`,
-  `p_mw`} (absolute), `rationale`
+  `p_mw`}, `cpf` {`lambda`, `vm_pu`, `va_deg`, `dvm`} (absolute), `rationale`
 - `cases[]`: `id` (stable), `path` and `reference` (relative to
   `validation/`), `format` (`"matpower"`), `source` (with version/commit),
   `license` (SPDX), `tier` (`"core"`), `tags[]`
@@ -246,12 +289,22 @@ has `passes` (Newton solves), and if converged `limited_generators`,
 `enforce_q_lims=True`; pandapower never moves the slack, so it differs where
 MATPOWER does.
 
+## `openflux.reference-cpf/v0`
+
+`validation/references/cpf/<id>.json`, written only by
+`generate_references.py --set cpf`: the maximum loading in both directions of
+growth. Header fields as in `openflux.reference/v0`, then
+`load_and_generation` and `load_only`, each with `converged`,
+`oracle_runtime_s` and, if converged, `lambda_max`, `lambda_lower_bound`
+(bisection), `iterations`, `residual`, `critical_bus` and `bus` {`id[]`,
+`vm_pu[]`, `va_deg[]`, `dvm[]`} at the nose, otherwise `reason`.
+
 ## `openflux.validation-report/v0` and `openflux.validation-baseline/v0`
 
 Report (`validation/reports/latest.json`, published as
 `web/public/reports/validation.json` with an added `published_at`):
 `format`, `score` (100 × passed / scored), `passed`, `scored`,
-`formulations` {`ac`, `dc`, `ac-qlim`: `checks`, `scored`, `passed`, `failed`,
+`formulations` {`ac`, `dc`, `ac-qlim`, `cpf`, `cpf-load`: `checks`, `scored`, `passed`, `failed`,
 `both_nonconvergent`, `reference_nonconvergent`, `convergence_rate`,
 `max_errors` {quantity: [value, location]}, `mean_solve_seconds`},
 `tolerances`, `cases[]` {`id`, `buses`, `branches`, `load_seconds`,
@@ -265,7 +318,7 @@ Check `status` values: `pass`, `mismatch`, `solver_failed`,
 `reference_nonconvergent` (not scored).
 
 Baseline (`validation/baseline.json`): `format`, `score`, `checks`
-{`"<case>/<ac|dc>"`: status}.
+{`"<case>/<formulation>"`: status}.
 
 ## `openflux.bench-report/v0`
 

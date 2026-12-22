@@ -1,8 +1,8 @@
 # Power-flow formulation
 
 This document specifies what OpenFlux computes. The implementation is in
-`crates/openflux-solver` (`ybus.rs`, `ac.rs`, `dc.rs`, `problem.rs`,
-`solution.rs`) and `crates/openflux-core` (`units.rs`, `topology.rs`). The
+`crates/openflux-solver` (`ybus.rs`, `ac.rs`, `cpf.rs`, `dc.rs`,
+`problem.rs`, `solution.rs`) and `crates/openflux-core` (`units.rs`, `topology.rs`). The
 conventions are those of MATPOWER [2] so that imported cases need no sign or
 unit changes.
 
@@ -142,7 +142,8 @@ as the oracle. The comparison is written so that NaN counts as not converged.
 | Validation errors | `InvalidNetwork` | `invalid_network` |
 | Reactive limits enforced and none can be met (section 6a) | `ReactiveLimitsInfeasible` | `reactive_limits_infeasible` |
 
-No step-size control or continuation is applied.
+No step-size control or continuation is applied (section 6b describes the
+separate continuation power flow).
 
 ## 6. Post-processing (generator dispatch)
 
@@ -199,6 +200,64 @@ well-defined for several. Validation: the `ac-qlim` checks compare with
 references from MATPOWER's loop around PYPOWER's Newton solver (see
 `validation/README.md`).
 
+## 6b. Continuation power flow (maximum loading)
+
+`solve_cpf` (`crates/openflux-solver/src/cpf.rs`), `openflux cpf` and the
+continuation request (`spec/formats.md`) answer: how far can the loading grow
+before the power flow has no solution? The specified injections grow linearly
+with a loading parameter $\lambda$,
+
+$$S^\text{spec}(\lambda) = S_\text{base} + \lambda S_x,$$
+
+in one of two directions:
+
+| `direction` | What is multiplied by $1 + \lambda$ |
+|---|---|
+| `load_and_generation` (default) | P and Q of every in-service load, P of every in-service generator; the slack covers the change in losses |
+| `load_only` | P and Q of every in-service load; the slack covers the whole increase |
+
+The solutions form a curve $F(x, \lambda) = 0$. Its point of largest
+$\lambda$, the *nose*, is a saddle-node bifurcation: $J$ is singular there and
+$\lambda_\max$ is the maximum loading along the direction.
+
+**Method.** Predictor-corrector continuation with pseudo-arc-length
+parameterisation [5], as MATPOWER `runcpf` with parameterisation 3:
+
+1. The unit tangent $t$ spans the null space of $[J\;\; -s_x]$, where $s_x$
+   holds the parts of $S_x$ that belong to the kept equations, and points
+   towards the previous tangent (at the base case, towards growing $\lambda$).
+2. Predict $y + \sigma t$ with $y = (x, \lambda)$, then correct with Newton on
+   $F(y) = 0$ and $t^\top (y - y_\text{prev}) = \sigma$ until both residuals are
+   below the tolerance.
+3. Adapt $\sigma$ to a predictor error of $10^{-3}$, between $10^{-6}$ and 0.5;
+   halve it when the corrector fails.
+4. When $d\lambda/ds$ (the last component of $t$) changes sign, find its zero on
+   that step by regula falsi until $|d\lambda/ds| < 10^{-10}$. $\lambda$ is
+   stationary there, so an error $\delta$ in the location changes
+   $\lambda_\max$ only by $O(\delta^2)$.
+
+The arc-length condition is a dense matrix row, which would make the sparse LU
+fill in completely. OpenFlux factors the system with the sparse row
+$e_k^\top$ instead, $k$ being the unknown that dominates the tangent, and
+obtains the arc-length step from two solves with that factorization (module
+documentation of `cpf.rs`).
+
+**Critical bus.** At the nose $t$ is the right null vector of $J$. Its voltage
+part, scaled so that its largest entry in magnitude is $-1$, is reported as
+`nose_dvm`; the bus with the smallest value, where the voltage falls fastest,
+is the critical bus.
+
+**Limits of the result.** Generator reactive limits are not enforced along the
+curve, so $\lambda_\max$ assumes unlimited reactive support at PV buses and is
+usually optimistic; branch ratings and voltage limits play no part. The curve
+ends at the nose; the lower branch is not traced. Failures are reported with
+the status of the base case, or `continuation_failed` (no load to scale,
+corrector failure at the smallest step, no nose within 1000 steps).
+
+Validation: the `cpf` and `cpf-load` checks compare $\lambda_\max$, the state at
+the nose and `nose_dvm` with a point-of-collapse solution [6] built on
+PYPOWER, a different method (see `validation/README.md`).
+
 ## 7. DC power flow
 
 Assumptions: $|V| = 1$ pu, $r \ll x$ (lossless), small angle differences
@@ -252,3 +311,9 @@ not computed.
    Transactions on Power Systems*, vol. 33, no. 6, pp. 6510–6521, 2018.
 4. S. Babaeinejadsarookolaee et al., "The Power Grid Library for
    benchmarking AC optimal power flow algorithms," arXiv:1908.02788, 2019.
+5. V. Ajjarapu and C. Christy, "The continuation power flow: a tool for
+   steady state voltage stability analysis," *IEEE Transactions on Power
+   Systems*, vol. 7, no. 1, pp. 416–423, 1992.
+6. C. A. Cañizares and F. L. Alvarado, "Point of collapse and continuation
+   methods for large AC/DC systems," *IEEE Transactions on Power Systems*,
+   vol. 8, no. 1, pp. 1–8, 1993.
