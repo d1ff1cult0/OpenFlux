@@ -1,7 +1,7 @@
 "use client";
 
 import { plan } from "./screening";
-import type { ContinuationRequest, ContinuationResult, NetworkDoc, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult } from "./types";
+import type { BalanceResult, ContinuationRequest, ContinuationResult, NetworkDoc, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult } from "./types";
 
 /**
  * Browser client for the OpenFlux engine. Runs the Rust engine compiled to
@@ -120,6 +120,13 @@ export async function screenOutages(
 /** Maximum loading and PV curve; browser only, like the other batch studies. */
 export async function solveContinuation(request: ContinuationRequest): Promise<{ result: ContinuationResult; ms: number }> {
   return call<ContinuationResult>({ op: "continuation", request });
+}
+
+/** The network with the difference between generation and load shared over all generators, in proportion to the room they have. */
+export async function balanceGeneration(network: NetworkDoc): Promise<NetworkDoc> {
+  const { result } = await call<BalanceResult>({ op: "balance", request: { network, options: { max_iterations: 20 } } });
+  if (!result.network) throw new Error(`generation cannot be balanced: ${result.error?.message ?? result.status}`);
+  return result.network;
 }
 
 /** File types of `readNetworkFile`, for the `accept` attribute of a file input. */

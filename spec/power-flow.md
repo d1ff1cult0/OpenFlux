@@ -261,6 +261,32 @@ Validation: the `cpf` and `cpf-load` checks compare $\lambda_\max$, the state at
 the nose and `nose_dvm` with a point-of-collapse solution [6] built on
 PYPOWER, a different method (see `validation/README.md`).
 
+## 6c. Balancing generation (distributed slack)
+
+A power flow takes the active set points as given, except at the slack bus, which
+supplies the losses and any difference between set points and load. Benchmarks
+for optimal power flow store placeholder set points, and with those the
+difference can be so large that the power flow cannot be solved. `openflux balance`
+(`crates/openflux-solver/src/balance.rs`) shares it over the generators of each
+island in proportion to the room each has within its limits:
+
+$$P_g = P_g^0 + D\,\frac{h_g}{\sum_k h_k}, \qquad h_g = \begin{cases} P_g^{\max} - P_g^0 & D > 0 \\ P_g^0 - P_g^{\min} & D < 0 \end{cases}$$
+
+`D` starts as load minus set points. A surplus below 10 % counts as losses at
+first, so that a balanced network keeps its set points. After each AC power flow
+`D` grows by the difference between the output of the slack bus and its set
+point, until that is below 1e-6 pu. The error shrinks by the marginal losses in
+each pass.
+
+No generator is moved outside its limits. Generators without a limit in the
+direction of `D` stay where they are while the others have room, and share the
+rest equally. If the limits leave no balanced dispatch, the result is an error.
+Costs play no part: this is not an economic dispatch.
+
+Of the 23 PGLib cases in the corpus, neither OpenFlux nor PYPOWER solves seven
+with the set points in the file. Once balanced, OpenFlux solves all 23, and
+PYPOWER solves those seven to the same voltages within 1e-13 pu.
+
 ## 7. DC power flow
 
 Assumptions: $|V| = 1$ pu, $r \ll x$ (lossless), small angle differences
@@ -293,12 +319,14 @@ not computed.
 - Reactive limits are reported, and enforced only on request (section 6a);
   held generators are not released again if their bus voltage later moves
   back (MATPOWER behaviour, no PQ→PV back-switching).
-- Single or multiple fixed slack buses; no distributed slack.
+- Single or multiple fixed slack buses. A distributed slack is a separate step
+  that changes the set points (section 6c), not part of the power flow.
 - No automatic tap-changer, phase-shifter or remote voltage control.
-- No HVDC, no FACTS devices, balanced positive-sequence model only.
+- No HVDC or FACTS models (a two-terminal DC line of a PSS/E file is imported as
+  fixed loads); balanced positive-sequence model only.
 - Newton's method converges locally; heavily loaded cases or poor initial
   points may fail. Seven PGLib-OPF cases do not converge from case data in
-  either OpenFlux or PYPOWER.
+  either OpenFlux or PYPOWER; they do with balanced generation (section 6c).
 
 ## References
 

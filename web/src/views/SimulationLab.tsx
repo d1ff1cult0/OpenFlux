@@ -5,9 +5,10 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, Placeholder } from "@/components/Figure";
+import { DispatchNotice } from "@/components/DispatchNotice";
 import { ImportNotes } from "@/components/ImportNotes";
 import { PageHead } from "@/components/Shell";
-import { download, engineVersion, NETWORK_FILES, readNetworkFile, screenOutages, solve, solveContinuation } from "@/engine/client";
+import { balanceGeneration, download, engineVersion, NETWORK_FILES, readNetworkFile, screenOutages, solve, solveContinuation } from "@/engine/client";
 import { EXPERIMENTS, labQuery, type Experiment, type LabSettings } from "@/engine/lab";
 import { bySeverity, outageCount, outageList, summarize } from "@/engine/screening";
 import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility } from "@/engine/types";
@@ -41,6 +42,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   const [kind, setKind] = useState<Experiment>(initial.experiment ?? "n-1");
   const [method, setMethod] = useState<"ac" | "dc">(initial.method ?? "ac");
   const [step, setStep] = useState(initial.step ?? 0.05);
+  const [balance, setBalance] = useState(initial.balance ?? false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [screening, setScreening] = useState<Record<"n-1" | "n-2", Screening | null>>({ "n-1": null, "n-2": null });
   const [base, setBase] = useState<PowerFlowResult | null>(null);
@@ -58,6 +60,14 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   useEffect(() => {
     fetch("/cases/index.json").then((r) => r.json()).then((d) => setCases(d.cases));
   }, []);
+  const clearResults = () => {
+    setScreening({ "n-1": null, "n-2": null });
+    setSweep(null);
+    setCurve(null);
+    setBase(null);
+    setProgress(null);
+    setError(null);
+  };
   const chooseCase = (id: string, doc: NetworkDoc | null = null) => {
     if (id === caseId && !doc) return;
     setError(null);
@@ -65,11 +75,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
     setLinkNote(null);
     setCaseId(id);
     setNet(doc);
-    setScreening({ "n-1": null, "n-2": null });
-    setSweep(null);
-    setCurve(null);
-    setBase(null);
-    setProgress(null);
+    clearResults();
   };
   useEffect(() => {
     if (uploaded) return;
@@ -99,7 +105,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   const pairs = net ? outageCount(net, 2) : 0;
   const hasResult = kind === "maximum-loading" ? curve !== null : kind === "load-scaling" ? !!sweep?.length : !!screening[kind]?.rows.length;
 
-  const run = async () => {
+  const run = async (balanced = balance) => {
     if (!net) return;
     const control = new AbortController();
     cancel.current = control;
@@ -108,10 +114,11 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
     const started = new Date().toISOString();
     const engine = await engineVersion().catch(() => "unknown");
     try {
+      const network = balanced ? await balanceGeneration(net) : net;
       if (kind === "maximum-loading") {
         setCurve(null);
         setProgress({ done: 0, total: 1 });
-        const { result } = await solveContinuation({ network: net, direction });
+        const { result } = await solveContinuation({ network, direction });
         if (result.status !== "converged") throw new Error(`no maximum loading found (${result.status.replaceAll("_", " ")}): ${result.error?.message ?? "no details"}`);
         setCurve(result);
       } else if (kind === "n-1" || kind === "n-2") {
@@ -120,7 +127,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
         const rows: OutageRow[] = [];
         setProgress({ done: 0, total: outages.length });
         await screenOutages(
-          { network: net, method, outages },
+          { network, method, outages },
           (part) => {
             rows.push(...(part.outages ?? []));
             setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility } }));
@@ -136,7 +143,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
         let prev: PowerFlowResult | null = null;
         for (let s = 0; s <= maxSteps && !control.signal.aborted; s++) {
           const scale = +(1 + s * step).toFixed(4);
-          const n = structuredClone(net);
+          const n = structuredClone(network);
           for (const l of n.loads) {
             l.p_mw *= scale;
             if (l.q_mvar !== undefined) l.q_mvar *= scale;
@@ -167,6 +174,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
       }
     } catch (e) {
       setError((e as Error).message);
+      setProgress(null);
     } finally {
       setProgress((p) => (p ? { done: p.total, total: p.total } : p));
       setRunMeta({ started, ms: performance.now() - t0, engine });
@@ -183,7 +191,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
   }, [net]);
 
   const copyLink = async () => {
-    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step })}&run=1`, window.location.href).href;
+    const url = new URL(`/engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, balance })}&run=1`, window.location.href).href;
     window.history.replaceState(null, "", url);
     try {
       await navigator.clipboard.writeText(url);
@@ -206,6 +214,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
       created_at: runMeta?.started,
       engine: { name: "openflux", version: runMeta?.engine, runtime: "wasm32 (browser)" },
       case: info ? { id: info.id, name: info.name, source: info.source, license: info.license } : { id: caseId, import_notes: importNotes },
+      generation: balance ? "set points shared over all generators to cover load and losses (openflux balance)" : "as in the case",
       network_hash: reproducibility?.network_hash,
       parameters:
         kind === "maximum-loading"
@@ -222,7 +231,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
       runtime_ms: runMeta?.ms,
       reproduce: uploaded
         ? "Import the same network in the OpenFlux Simulation lab with the same parameters, or use the openflux command."
-        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step })} on an OpenFlux site, or use the openflux command.`,
+        : `Open /engineer/lab?${labQuery({ caseId, experiment: kind, method, direction, step, balance })} on an OpenFlux site, or use the openflux command.`,
     });
   };
 
@@ -323,11 +332,23 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
             <input id="step" type="number" min={0.005} max={0.5} step={0.005} value={step} onChange={(e) => setStep(Math.max(0.005, Number(e.target.value)))} disabled={running} />
           </div>
         )}
+        <label className="tool-group" title="Raises or lowers every generator in proportion to the room it has left within its limits, until they cover the load and the losses. Costs play no part.">
+          <input
+            type="checkbox"
+            checked={balance}
+            disabled={running}
+            onChange={(e) => {
+              clearResults();
+              setBalance(e.target.checked);
+            }}
+          />
+          Balance generation
+        </label>
         <div className="tool-group" style={{ marginLeft: "auto" }}>
           {running && kind !== "maximum-loading" ? (
             <button onClick={() => cancel.current?.abort()}>Cancel</button>
           ) : (
-            <button className="primary" onClick={run} disabled={!net || running || (kind === "n-2" && pairs > MAX_PAIRS)}>Run experiment</button>
+            <button className="primary" onClick={() => void run()} disabled={!net || running || (kind === "n-2" && pairs > MAX_PAIRS)}>Run experiment</button>
           )}
           <button onClick={exportExperiment} disabled={running || !hasResult}>Export</button>
           <button onClick={copyLink} disabled={uploaded} title={uploaded ? "An imported network stays in your browser, so a link cannot contain it" : "A link that opens and runs this experiment"}>Copy link</button>
@@ -337,6 +358,20 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
       <div className="content">
         {error && <div className="notice bad" role="alert">{error}</div>}
         <ImportNotes notes={importNotes} />
+        {!balance && (
+          <DispatchNotice net={net}>
+            <button
+              disabled={running}
+              onClick={() => {
+                clearResults();
+                setBalance(true);
+                void run(true);
+              }}
+            >
+              Balance generation and run
+            </button>
+          </DispatchNotice>
+        )}
         <span className="sr-only" role="status">
           {running ? "Running experiment" : progress && runMeta ? `Experiment finished: ${progress.done} of ${progress.total} runs completed.` : ""}
         </span>
@@ -359,7 +394,7 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
           </div>
         )}
         {(kind === "n-1" || kind === "n-2") && (
-          <OutageScreening key={`${caseId}|${kind}`} net={net} depth={kind === "n-1" ? 1 : 2} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} caseId={uploaded ? null : caseId} />
+          <OutageScreening key={`${caseId}|${kind}`} net={net} depth={kind === "n-1" ? 1 : 2} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} caseId={uploaded ? null : caseId} balance={balance} />
         )}
         {kind === "maximum-loading" && <MaximumLoading net={net} result={curve} />}
         {kind === "load-scaling" && (

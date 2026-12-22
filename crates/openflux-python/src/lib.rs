@@ -14,6 +14,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyDict};
 
 use openflux_core::{BranchId, Network};
+use openflux_io::balance::run_balance;
 use openflux_io::screening::{OutageSet, run_screening};
 use openflux_io::{
     Import, IoError, api, continuation, import_network, json, matpower, psse, results,
@@ -290,6 +291,27 @@ impl NativeNetwork {
                 .0
                 .to_string()
         }))
+    }
+
+    /// The network with balanced generation, and the `openflux.balance-result`
+    /// document as JSON text. The network is `None` if that failed.
+    fn balance(
+        &self,
+        py: Python<'_>,
+        tolerance_pu: f64,
+        max_iterations: usize,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> PyResult<(Option<Self>, String)> {
+        check_tolerance(tolerance_pu)?;
+        let options = AcOptions {
+            tolerance_pu,
+            max_iterations,
+            initialization: initialization(flat_start),
+            enforce_q_limits,
+        };
+        let (doc, result) = py.detach(|| run_balance(&self.net, &options));
+        Ok((result.ok().map(|b| b.network.into()), doc.to_string()))
     }
 
     /// Many power flows with other set points; tables are bytes of row-major

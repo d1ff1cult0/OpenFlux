@@ -13,6 +13,12 @@ Content of the first release, 0.1.0.
 
 ### Added
 
+- Balancing generation: `openflux balance`, `openflux.balance` in Python,
+  `POST /v0/balance`, WebAssembly `balanceGeneration` and a button in the Grid
+  workbench and the Simulation lab. The difference between generation and load
+  goes to all generators instead of the slack bus (spec/power-flow.md section 6c).
+  Seven PGLib cases that neither OpenFlux nor PYPOWER solves as filed, among them
+  the IEEE 300-bus system, solve after it. A failed solve of such a case now says so.
 - PSS/E RAW import, versions 32 to 35: `openflux convert grid.raw` and every other
   command, `openflux.load` and `Network.from_psse` in Python, and Import in the
   web app. Three-winding transformers become a star, two-terminal DC lines fixed

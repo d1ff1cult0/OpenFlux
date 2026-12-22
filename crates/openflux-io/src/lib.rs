@@ -17,6 +17,7 @@
 //! network alone.
 
 pub mod api;
+pub mod balance;
 pub mod continuation;
 pub mod json;
 pub mod matpower;

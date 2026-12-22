@@ -207,7 +207,7 @@ export function ValidationView() {
         {r && (
           <Figure title={`Per-case results (${FORM_LABEL[form] ?? form})`} sub="click a column to sort" actions={<FormSwitch forms={forms} form={form} setForm={setForm} />} foot={
             <span>
-              &ldquo;Both diverge&rdquo; means the reference implementation fails as well; these PGLib cases are OPF benchmarks whose stored dispatch has no power-flow solution from the given starting point. They are reported but not scored. Cross-check columns compare pandapower with the reference.
+              &ldquo;Both diverge&rdquo; means the reference implementation fails as well; these PGLib cases are OPF benchmarks whose stored dispatch has no power-flow solution from the given starting point. They are reported but not scored, and solve once their generation is balanced. Cross-check columns compare pandapower with the reference.
               &ldquo;AC, Q limits&rdquo; enforces generator reactive limits by switching buses from PV to PQ, as MATPOWER does with <code className="mono">ENFORCE_Q_LIMS</code>; its reference runs MATPOWER&apos;s loop around PYPOWER&apos;s solver, with the same AC tolerances.
               &ldquo;Max. loading&rdquo; compares the nose of the PV curve with a point-of-collapse solution built on PYPOWER, a different method from the engine&apos;s continuation.
             </span>

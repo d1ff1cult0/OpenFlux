@@ -93,3 +93,18 @@ test("screens an imported network", async ({ page }) => {
   await page.getByRole("button", { name: "Run experiment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 41 of 41 runs completed." })).toBeAttached();
 });
+
+test("screens a case that only has a solution with balanced generation", async ({ page }) => {
+  await page.goto("/engineer/lab?case=pglib_case39_epri&experiment=n-1&method=ac&run=1");
+  await expect(page.getByRole("alert").filter({ hasText: "the base case has no solution" })).toBeVisible();
+  await expect(page.getByText(/Experiment finished/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Balance generation and run" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 46 of 46 runs completed." })).toBeAttached();
+  await expect(page.getByRole("checkbox", { name: "Balance generation" })).toBeChecked();
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page).toHaveURL(/case=pglib_case39_epri&experiment=n-1&method=ac&balance=1&run=1$/);
+  await page.getByRole("button", { name: /^Outage / }).first().click();
+  await page.getByRole("link", { name: "Open in the workbench" }).click();
+  await expect(page).toHaveURL(/&balance=1$/);
+  await expect(page.getByText("Modified: 2 edit(s)")).toBeVisible();
+});

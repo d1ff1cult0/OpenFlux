@@ -177,6 +177,19 @@ export interface ContinuationRequest {
 }
 
 /** openflux.continuation-result v0: maximum loading and PV curve (see spec/formats.md). */
+/** `openflux.balance-result`: the network with set points that cover the load and the losses. */
+export interface BalanceResult {
+  format: "openflux.balance-result";
+  version: 0;
+  case?: string;
+  method?: string;
+  status: PowerFlowResult["status"] | "generation_limits";
+  summary?: { generation_before_mw: number; generation_mw: number; load_mw: number; branch_losses_mw: number; power_flows: number };
+  network?: NetworkDoc;
+  reproducibility?: Reproducibility;
+  error?: { message: string; details?: Record<string, unknown> };
+}
+
 export interface ContinuationResult {
   format: "openflux.continuation-result";
   version: 0;

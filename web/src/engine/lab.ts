@@ -16,6 +16,8 @@ export interface LabSettings {
   method: "ac" | "dc";
   direction: LoadingDirection;
   step: number;
+  /** Share the difference between generation and load over all generators first. */
+  balance: boolean;
 }
 
 /** Only the settings that the experiment uses. */
@@ -24,6 +26,7 @@ export function labQuery(s: LabSettings): string {
   if (s.experiment === "maximum-loading") q.set("direction", s.direction);
   else q.set("method", s.method);
   if (s.experiment === "load-scaling") q.set("step", String(s.step));
+  if (s.balance) q.set("balance", "1");
   return q.toString();
 }
 
@@ -36,5 +39,6 @@ export function parseLabQuery(get: (name: string) => string | undefined): Partia
   if (method === "ac" || method === "dc") out.method = method;
   if (direction === "load_and_generation" || direction === "load_only") out.direction = direction;
   if (step && Number(step) >= 0.005 && Number(step) <= 0.5) out.step = Number(step);
+  if (get("balance") === "1") out.balance = true;
   return out;
 }

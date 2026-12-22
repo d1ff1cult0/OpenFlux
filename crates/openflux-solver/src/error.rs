@@ -77,6 +77,12 @@ pub enum PowerFlowError {
         /// Explanation.
         reason: String,
     },
+    /// The generators' active limits leave no balanced dispatch.
+    #[error("generation cannot follow the load: {reason}")]
+    GenerationLimits {
+        /// Explanation.
+        reason: String,
+    },
     /// The continuation power flow could not trace the curve to its nose.
     #[error("continuation power flow failed: {reason}")]
     Continuation {

@@ -62,7 +62,8 @@ by PYPOWER 5.1.21 (tolerance 1e-10 pu on both sides).
 
 Validation score: **100 % (99/99 scored checks)**. A check is scored only when
 the reference solver converged; cases on which neither PYPOWER nor OpenFlux
-converges are reported but not counted. The maximum loading is checked against
+converges are reported but not counted (their stored generation does not cover
+the load; `openflux balance` fixes that). The maximum loading is checked against
 a different method, point-of-collapse Newton on PYPOWER's derivatives. Eight
 [difficult cases](validation/README.md#difficult-cases) (99.99 % of the way to
 voltage collapse, negative reactances, two islands and others) are reported apart
@@ -88,6 +89,9 @@ cargo run --release -p openflux-cli -- solve validation/cases/pglib/pglib_opf_ca
 
 # Maximum loading and PV curve (continuation power flow); --format json or csv for the curve
 cargo run --release -p openflux-cli -- cpf validation/cases/pglib/pglib_opf_case118_ieee.m
+
+# Share the difference between generation and load over all generators, for cases whose set points do not cover it
+cargo run --release -p openflux-cli -- balance validation/cases/pglib/pglib_opf_case300_ieee.m -o case300.json
 
 # Every single-branch outage (N-1; --pairs for N-2): overloads, voltages, load cut off
 cargo run --release -p openflux-cli -- screen validation/cases/pglib/pglib_opf_case118_ieee.m

@@ -31,6 +31,13 @@ pub fn solve_continuation_json(request: &str) -> String {
     openflux_io::continuation::handle_continuation_json(request)
 }
 
+/// Runs an `openflux.balance-request` given as JSON text and returns an
+/// `openflux.balance-result` document as JSON text. Never panics on bad
+/// input; errors are reported in the result document.
+pub fn balance_generation_json(request: &str) -> String {
+    openflux_io::balance::handle_balance_json(request)
+}
+
 /// Runs an `openflux.screening-request` given as JSON text and returns an
 /// `openflux.screening-result` document as JSON text. Never panics on bad
 /// input; errors are reported in the result document.
@@ -76,6 +83,12 @@ mod bindings {
         super::solve_continuation_json(request)
     }
 
+    /// JavaScript: `balanceGeneration(requestJson: string): string`.
+    #[wasm_bindgen(js_name = balanceGeneration)]
+    pub fn balance_generation(request: &str) -> String {
+        super::balance_generation_json(request)
+    }
+
     /// JavaScript: `screenOutages(requestJson: string): string`.
     #[wasm_bindgen(js_name = screenOutages)]
     pub fn screen_outages(request: &str) -> String {
@@ -104,6 +117,8 @@ mod tests {
         let out = super::screen_outages_json("not json");
         assert!(out.contains("bad_request"));
         let out = super::solve_continuation_json("not json");
+        assert!(out.contains("bad_request"));
+        let out = super::balance_generation_json("not json");
         assert!(out.contains("bad_request"));
     }
 

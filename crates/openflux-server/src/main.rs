@@ -131,6 +131,10 @@ fn handle(root: &Path, mut req: Request) {
             ),
             Err(e) => error(req, 413, &e),
         },
+        (Method::Post, "/v0/balance") => match read_body(&mut req) {
+            Ok(body) => respond(req, 200, openflux_io::balance::handle_balance_json(&body)),
+            Err(e) => error(req, 413, &e),
+        },
         (Method::Post, "/v0/validation/run") => match run_validation(root) {
             Ok(text) => respond(req, 200, text),
             Err(e) => error(req, 500, &e),

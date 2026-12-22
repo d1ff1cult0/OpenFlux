@@ -135,3 +135,19 @@ def test_a_psse_file_says_what_it_leaves_out():
     assert openflux.Network.from_dict(net.to_dict()).notes == []
     with pytest.raises(ValueError, match="version 30"):
         openflux.Network.from_psse("0,100,30\n\n\n1,'A',400,3\n0\n")
+
+
+def test_balance_makes_an_unsolvable_dispatch_solvable():
+    path = Path(__file__).parents[3] / "validation/cases/pglib/pglib_opf_case300_ieee.m"
+    net = openflux.load(path)
+    assert not openflux.solve(net).converged
+    balanced = openflux.balance(net)
+    r = openflux.solve(balanced)
+    assert r.converged
+    set_points = sum(g["p_mw"] for g in balanced.to_dict()["generators"] if g["in_service"])
+    assert set_points == pytest.approx(r.summary["generation_mw"], abs=1e-3)
+    with pytest.raises(openflux.NotConvergedError, match="generation_limits"):
+        doc = net.to_dict()
+        for g in doc["generators"]:
+            g["p_max_mw"] = min(g["p_max_mw"], g["p_mw"])
+        openflux.balance(openflux.Network.from_dict(doc))

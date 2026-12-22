@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand, ValueEnum};
 use openflux_core::{Network, validate};
 use openflux_io::screening::{self, OutageRow, OutageSet, Screening};
-use openflux_io::{api, continuation, import_network, json, results};
+use openflux_io::{api, balance, continuation, import_network, json, results};
 use openflux_solver::{
     AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError, PowerFlowSolution,
 };
@@ -192,6 +192,30 @@ enum Command {
         /// Output format.
         #[arg(long, value_enum, default_value = "text")]
         format: CheckFormat,
+    },
+    /// Share the difference between generation and load over all generators.
+    ///
+    /// Writes the network with new active set points as OpenFlux JSON. Use it
+    /// when a power flow has no solution because the set points in the file do
+    /// not cover the load, which leaves the whole difference to the slack bus.
+    Balance {
+        /// Input case file.
+        case: PathBuf,
+        /// Convergence tolerance on the largest power mismatch, per unit.
+        #[arg(long, default_value_t = 1e-8)]
+        tol: f64,
+        /// Maximum Newton iterations of each power flow.
+        #[arg(long, default_value_t = 20)]
+        max_iter: usize,
+        /// Start from 1 pu and zero angles instead of the voltages in the case.
+        #[arg(long)]
+        flat_start: bool,
+        /// Enforce generator reactive limits.
+        #[arg(long)]
+        enforce_q_limits: bool,
+        /// Output .json file (standard output if omitted).
+        #[arg(short, long)]
+        output: Option<PathBuf>,
     },
     /// Convert a case to the native OpenFlux JSON network format.
     Convert {
@@ -402,7 +426,7 @@ fn percent(v: Option<f64>) -> String {
 }
 
 /// Reports a solver error on standard error and returns its exit code.
-fn report_failure(err: &PowerFlowError) -> ExitCode {
+fn report_failure(net: &Network, err: &PowerFlowError) -> ExitCode {
     let code = match err {
         PowerFlowError::InvalidNetwork { errors } => {
             for e in errors {
@@ -413,6 +437,18 @@ fn report_failure(err: &PowerFlowError) -> ExitCode {
         _ => 2,
     };
     eprintln!("error: {err}");
+    let unsolved = matches!(
+        err,
+        PowerFlowError::NotConverged { .. } | PowerFlowError::Diverged { .. }
+    );
+    let (generation, load) = balance::set_points_mw(net);
+    if unsolved && (generation - load).abs() > 0.1 * load.abs() {
+        eprintln!(
+            "hint: the generators' set points add up to {generation:.0} MW for a load of {load:.0} MW, \
+             and the slack bus has to make up the difference; `openflux balance` shares it over \
+             all generators"
+        );
+    }
     ExitCode::from(code)
 }
 
@@ -450,6 +486,41 @@ fn main() -> ExitCode {
             } else {
                 println!("ok: no errors ({} warning(s))", report.warnings().count());
                 ExitCode::SUCCESS
+            }
+        }
+        Command::Balance {
+            case,
+            tol,
+            max_iter,
+            flat_start,
+            enforce_q_limits,
+            output,
+        } => {
+            let net = match load(&case) {
+                Ok(n) => n,
+                Err(c) => return c,
+            };
+            let options = ac_options(tol, max_iter, flat_start, enforce_q_limits);
+            let (doc, result) = balance::run_balance(&net, &options);
+            let balanced = match result {
+                Ok(b) => b.network,
+                Err(e) => return report_failure(&net, &e),
+            };
+            let mw = |key: &str| doc["summary"][key].as_f64().unwrap_or(f64::NAN);
+            eprintln!(
+                "generation {:.1} MW, was {:.1} MW: load {:.1} MW, branch losses {:.1} MW, shunts {:.1} MW",
+                mw("generation_mw"),
+                mw("generation_before_mw"),
+                mw("load_mw"),
+                mw("branch_losses_mw"),
+                mw("generation_mw") - mw("load_mw") - mw("branch_losses_mw")
+            );
+            match write_out(output.as_deref(), &(json::to_json_string(&balanced) + "\n")) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    ExitCode::from(1)
+                }
             }
         }
         Command::Convert { case, output } => {
@@ -495,7 +566,7 @@ fn main() -> ExitCode {
             let (doc, result) = continuation::run_continuation(&net, &options);
             let code = match &result {
                 Ok(_) => ExitCode::SUCCESS,
-                Err(err) => report_failure(err),
+                Err(err) => report_failure(&net, err),
             };
             let text = match (format, result.is_ok()) {
                 (CurveFormat::Json, _) => {
@@ -538,7 +609,7 @@ fn main() -> ExitCode {
                 screening::run_screening(&net, &outages, method.into(), &options, threads);
             let code = match &result {
                 Ok(_) => ExitCode::SUCCESS,
-                Err(err) => report_failure(err),
+                Err(err) => report_failure(&net, err),
             };
             let text = match (format, &result) {
                 (ScreenFormat::Json, _) => {
@@ -572,7 +643,7 @@ fn main() -> ExitCode {
             let (doc, result) = api::run_powerflow(&net, method.into(), &options);
             let code = match &result {
                 Ok(_) => ExitCode::SUCCESS,
-                Err(err) => report_failure(err),
+                Err(err) => report_failure(&net, err),
             };
             let text = match (format, &result) {
                 (Format::Json, _) => {

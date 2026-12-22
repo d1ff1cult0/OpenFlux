@@ -94,3 +94,15 @@ test("imports a PSS/E file and says what it approximates", async ({ page }) => {
   await page.selectOption("#case", "pglib_case14_ieee");
   await expect(page.getByText("The file holds more than")).toHaveCount(0);
 });
+
+test("finds a solution for IEEE 300 by balancing its generation", async ({ page }) => {
+  await page.goto("/engineer/grid?case=pglib_case300_ieee");
+  await expect(inspector(page).getByText(/Newton-Raphson diverged/)).toBeVisible();
+  await expect(inspector(page)).toContainText(/The generators are set to 18,03[89] MW and the load is 23,526 MW\./);
+  await inspector(page).getByRole("button", { name: "Balance generation" }).click();
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+  await expect(inspector(page)).toContainText("Modified: 1 edit(s)");
+  await expect(inspector(page).getByText("The generators are set to")).toHaveCount(0);
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(inspector(page).getByText(/Newton-Raphson diverged/)).toBeVisible();
+});

@@ -79,6 +79,7 @@ jobs:
   e2e:
     name: End-to-end browser tests
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -100,8 +101,14 @@ jobs:
           node web/scripts/build-cases.mjs
       - run: npm ci --no-audit --no-fund
         working-directory: web
-      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Install the browser
         working-directory: web
+        # The download has stalled for a quarter of an hour; try again instead.
+        run: |
+          for attempt in 1 2 3; do
+            timeout 240 npx playwright install --with-deps --only-shell chromium && exit 0
+          done
+          exit 1
       - run: npm run build
         working-directory: web
         env:

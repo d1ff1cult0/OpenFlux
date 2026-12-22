@@ -7,7 +7,7 @@ const parse = (q: string) => {
 };
 
 describe("lab links", () => {
-  const settings: LabSettings = { caseId: "pglib_case14_ieee", experiment: "n-1", method: "dc", direction: "load_only", step: 0.02 };
+  const settings: LabSettings = { caseId: "pglib_case14_ieee", experiment: "n-1", method: "dc", direction: "load_only", step: 0.02, balance: true };
   it("survive the round trip with the settings that matter", () => {
     const used: Record<Experiment, (keyof LabSettings)[]> = {
       "n-1": ["method"],
@@ -16,11 +16,11 @@ describe("lab links", () => {
       "maximum-loading": ["direction"],
     };
     for (const experiment of Object.keys(EXPERIMENTS) as Experiment[]) {
-      const expected = Object.fromEntries((["caseId", "experiment", ...used[experiment]] as const).map((k) => [k, { ...settings, experiment }[k]]));
+      const expected = Object.fromEntries((["caseId", "experiment", "balance", ...used[experiment]] as const).map((k) => [k, { ...settings, experiment }[k]]));
       expect(parse(labQuery({ ...settings, experiment }))).toEqual(expected);
     }
   });
   it("ignore anything invalid", () => {
-    expect(parse("case=../../etc&experiment=toString&method=xx&direction=up&step=9")).toEqual({});
+    expect(parse("case=../../etc&experiment=toString&method=xx&direction=up&step=9&balance=yes")).toEqual({});
   });
 });

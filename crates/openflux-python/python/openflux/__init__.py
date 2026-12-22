@@ -32,6 +32,7 @@ __all__ = [
     "PowerFlowResult",
     "ScreeningResult",
     "__version__",
+    "balance",
     "check",
     "convert",
     "load",
@@ -383,6 +384,31 @@ def convert(
 def check(network: Network) -> dict[str, Any]:
     """Validate a network; ``ok`` is false if it has errors, all findings are in ``issues``."""
     return json.loads(_native(network).check())
+
+
+def balance(
+    network: Network,
+    *,
+    tolerance_pu: float = 1e-8,
+    max_iterations: int = 20,
+    flat_start: bool = False,
+    enforce_q_limits: bool = False,
+) -> Network:
+    """Share the difference between generation and load over all generators.
+
+    Returns the network with new active set points that cover the load and the
+    losses, each generator moving in proportion to the room it has left within
+    its limits. Use it when a power flow has no solution because the set points
+    in the file do not cover the load. Raises ``NotConvergedError`` if the limits
+    leave no such dispatch or the power flow fails.
+    """
+    native, text = _native(network).balance(
+        tolerance_pu, max_iterations, flat_start, enforce_q_limits
+    )
+    if native is None:
+        document = json.loads(text)
+        raise NotConvergedError(document["status"], document["error"]["message"])
+    return Network(native)
 
 
 def solve(

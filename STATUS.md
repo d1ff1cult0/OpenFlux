@@ -73,6 +73,22 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Balancing generation
+
+- Neither OpenFlux nor PYPOWER solves seven PGLib cases of the corpus, among them
+  IEEE 300. The cause is their data: the stored set points do
+  not cover the load, so the slack bus would have to supply the rest. Better
+  starting points (flat, DC angles, scaled-down cases) do not help.
+- `openflux balance` shares the difference over all generators within their
+  limits (spec/power-flow.md section 6c). All 23 PGLib cases then solve.
+  PYPOWER solves the seven balanced networks to the same voltages (within
+  4e-14 pu), and their slack buses produce their set points within 1e-4 MW.
+- Also in Python, the server, WebAssembly, the Grid workbench and the Simulation
+  lab, where it is offered if set points and load differ by more than 10 %. The
+  corpus, its references and the validation score are unchanged.
+- The Simulation lab no longer reports an experiment as finished if its base case
+  failed. The installation of the browser in CI is retried when it stalls.
+
 ### 2026-12-22 PSS/E RAW import
 
 - `openflux-io` reads PSS/E RAW files, versions 32 to 35 (`psse.rs`). It is

@@ -235,6 +235,7 @@ pub(crate) fn error_parts(err: &PowerFlowError) -> (&'static str, Value) {
         PowerFlowError::ReactiveLimitsInfeasible { .. } => {
             ("reactive_limits_infeasible", json!({}))
         }
+        PowerFlowError::GenerationLimits { .. } => ("generation_limits", json!({})),
         PowerFlowError::Continuation { .. } => ("continuation_failed", json!({})),
         _ => ("error", json!({})),
     }

@@ -142,13 +142,18 @@ pub fn reproducibility(net: &openflux_core::Network, method: &str, options: &AcO
         net,
         "openflux.powerflow-request/v0",
         method,
-        json!({
-            "tolerance_pu": options.tolerance_pu,
-            "max_iterations": options.max_iterations,
-            "initialization": options.initialization.as_str(),
-            "enforce_q_limits": options.enforce_q_limits,
-        }),
+        options_json(options),
     )
+}
+
+/// The effective options of the AC power flow in a reproducibility record.
+pub(crate) fn options_json(options: &AcOptions) -> Value {
+    json!({
+        "tolerance_pu": options.tolerance_pu,
+        "max_iterations": options.max_iterations,
+        "initialization": options.initialization.as_str(),
+        "enforce_q_limits": options.enforce_q_limits,
+    })
 }
 
 /// The record with its engine version and network hash, shared by every

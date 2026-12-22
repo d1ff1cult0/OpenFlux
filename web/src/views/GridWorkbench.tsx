@@ -7,9 +7,10 @@ import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
+import { DispatchNotice } from "@/components/DispatchNotice";
 import { ImportNotes } from "@/components/ImportNotes";
 import { HANDOFF_KEY } from "@/engine/handoff";
-import { download, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
+import { balanceGeneration, download, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 /* ───────────── layout ───────────── */
@@ -518,7 +519,7 @@ function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index:
 
 const clone = (n: NetworkDoc): NetworkDoc => structuredClone(n);
 
-export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: { initialCase?: string; outages?: number[]; fromLesson?: boolean; lesson?: { href: string; title: string } } = {}) {
+export function GridWorkbenchView({ initialCase, outages, balance, fromLesson, lesson }: { initialCase?: string; outages?: number[]; balance?: boolean; fromLesson?: boolean; lesson?: { href: string; title: string } } = {}) {
   const [cases, setCases] = useState<CaseInfo[]>([]);
   const [caseId, setCaseId] = useState(fromLesson ? "lesson:network" : (initialCase ?? "pglib_case118_ieee"));
   const [original, setOriginal] = useState<NetworkDoc | null>(null);
@@ -546,14 +547,15 @@ export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: 
       .catch((e) => setError(`case index: ${e.message}`));
   }, []);
 
-  const loadNetwork = useCallback((doc: NetworkDoc) => {
+  /** Shows `doc`, or `edited` with `doc` as what Reset goes back to. */
+  const loadNetwork = useCallback((doc: NetworkDoc, edited?: NetworkDoc) => {
     setOriginal(doc);
-    setNet(clone(doc));
+    setNet(clone(edited ?? doc));
     setLayout(computeLayout(doc));
     setSelection(null);
     setBaseline(null);
     setResult(null);
-    setEdits(0);
+    setEdits(edited ? 1 : 0);
     setLoadScale(1);
     setImportNotes([]);
     setError(null);
@@ -576,14 +578,16 @@ export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: 
     const stale = new AbortController();
     fetch(`/cases/${encodeURIComponent(caseId)}.json`, { signal: stale.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`no case named ${caseId} in the library`))))
-      .then((doc) => {
-        if (!stale.signal.aborted) loadNetwork(doc);
+      .then(async (doc: NetworkDoc) => {
+        // A link from the Simulation lab may ask for the network that was screened there.
+        const balanced = balance && caseId === initialCase ? await balanceGeneration(doc).catch(() => undefined) : undefined;
+        if (!stale.signal.aborted) loadNetwork(doc, balanced);
       })
       .catch((e) => {
         if (!stale.signal.aborted) setError(`case ${caseId}: ${e.message}`);
       });
     return () => stale.abort();
-  }, [caseId, loadNetwork, initialCase]);
+  }, [caseId, loadNetwork, initialCase, balance]);
 
   /** Effective network = edited network with load scaling applied. */
   const effective = useMemo(() => {
@@ -649,6 +653,16 @@ export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: 
       setImportNotes(notes);
     } catch (e) {
       setError(`import ${file.name}: ${(e as Error).message}`);
+    }
+  };
+
+  const onBalance = async () => {
+    if (!effective) return;
+    try {
+      const balanced = await balanceGeneration(effective);
+      edit((n) => n.generators.forEach((g, i) => (g.p_mw = balanced.generators[i].p_mw)));
+    } catch (e) {
+      setError((e as Error).message);
     }
   };
 
@@ -787,6 +801,9 @@ export function GridWorkbenchView({ initialCase, outages, fromLesson, lesson }: 
             {error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{error}</div>}
             <ImportNotes notes={importNotes} />
             {result && result.status !== "converged" && result.error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{String(result.error.message)}</div>}
+            <DispatchNotice net={effective}>
+              <button onClick={onBalance} title="Raises or lowers every generator in proportion to the room it has left within its limits, until they cover the load and the losses">Balance generation</button>
+            </DispatchNotice>
             {s && (
               <div className="readings" style={{ gap: "2px 18px" }}>
                 <div className="reading"><span className="k">Load</span><span className="v">{fmt(s.load_mw, 0)}<small>MW</small></span></div>

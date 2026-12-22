@@ -256,6 +256,24 @@ Only `converged` documents carry values:
 `openflux cpf --format csv` writes `curve[]` as a table with the columns
 `lambda`, `load_mw` and one `vm_<bus number>` per bus.
 
+## `openflux.balance-request` and `openflux.balance-result` v0
+
+Balancing generation (spec/power-flow.md section 6c), defined in
+`crates/openflux-io/src/balance.rs`. Accepted by `POST /v0/balance` and the
+WebAssembly function `balanceGeneration`; `openflux balance` and
+`openflux.balance` in Python return the network itself.
+
+The request has `network` and the `options` of a power-flow request. The result
+has `status`, `case`, `method` (`"headroom-proportional"`), `reproducibility` and,
+only with `status: "converged"`:
+
+- `network`: the `openflux.network` document with new active set points
+- `summary`: `generation_before_mw` and `generation_mw` (sums of the set points),
+  `load_mw`, `branch_losses_mw`, `power_flows` (number solved)
+
+If the limits of the generators leave no balanced dispatch, `status` is
+`"generation_limits"`.
+
 ## `openflux.screening-request` v0
 
 Defined in `crates/openflux-io/src/screening.rs`. Accepted by the WebAssembly

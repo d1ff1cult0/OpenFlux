@@ -18,7 +18,7 @@ const words = (status: string) => status.replaceAll("_", " ");
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Result of the N-1 and N-2 experiments: totals, the worst outages, and all of them. */
-export function OutageScreening({ net, depth, base, rows, caseId }: { net: NetworkDoc | null; depth: OutageDepth; base: NetworkLimits | null; rows: OutageRow[] | null; caseId: string | null }) {
+export function OutageScreening({ net, depth, base, rows, caseId, balance }: { net: NetworkDoc | null; depth: OutageDepth; base: NetworkLimits | null; rows: OutageRow[] | null; caseId: string | null; balance: boolean }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const ranked = useMemo(() => (rows ? [...rows].sort(bySeverity) : []), [rows]);
   const rank = useMemo(() => new Map(ranked.map((r, i) => [r, i + 1])), [ranked]);
@@ -93,7 +93,7 @@ export function OutageScreening({ net, depth, base, rows, caseId }: { net: Netwo
               {selected && (
                 <>
                   <strong>{name(selected)}</strong>: {describe(selected, ends)}{" "}
-                  {caseId && <Link href={`/engineer/grid?case=${caseId}&out=${selected.branches.join(",")}`}>Open in the workbench</Link>}
+                  {caseId && <Link href={`/engineer/grid?case=${caseId}&out=${selected.branches.join(",")}${balance ? "&balance=1" : ""}`}>Open in the workbench</Link>}
                 </>
               )}
             </div>

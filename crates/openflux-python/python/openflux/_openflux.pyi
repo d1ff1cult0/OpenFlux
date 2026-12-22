@@ -28,6 +28,13 @@ class NativeNetwork:
         flat_start: bool,
         enforce_q_limits: bool,
     ) -> str: ...
+    def balance(
+        self,
+        tolerance_pu: float,
+        max_iterations: int,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> tuple[NativeNetwork | None, str]: ...
     def solve_scenarios(
         self,
         count: int,

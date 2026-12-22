@@ -5,7 +5,7 @@ import { SimulationLabView } from "@/views/SimulationLab";
 
 export const metadata: Metadata = pageMetadata("/engineer/lab");
 
-/** Query parameters: `case`, `experiment`, `method`, `direction` and `step` preselect; `run=1` also starts the experiment. */
+/** Query parameters: `case`, `experiment`, `method`, `direction`, `step` and `balance=1` preselect; `run=1` also starts the experiment. */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const q = await searchParams;
   const one = (name: string) => [q[name]].flat()[0];
