@@ -191,7 +191,7 @@ export default async function Page() {
           </li>
         </ul>
         <p>
-          Something missing or wrong? <a href={`${REPO_URL}/issues`}>Tell us on GitHub</a>.
+          Tried it on a network of your own? <a href={`${REPO_URL}/issues/1`}>Tell us how it went</a>, also if everything was fine.
         </p>
       </div>
     </>

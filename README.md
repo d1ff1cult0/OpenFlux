@@ -107,6 +107,9 @@ outages that do not split the network. The time of `runpp` includes building its
 result tables. Measure it yourself: [`n_minus_1.py`](crates/openflux-python/benchmarks/n_minus_1.py),
 [`pypsa_series.py`](crates/openflux-python/benchmarks/pypsa_series.py).
 
+Tried it on a network of your own? [Tell us how it went](https://github.com/d1ff1cult0/OpenFlux/issues/1),
+also if everything was fine.
+
 ## What it does not do
 
 - Generator reactive limits are reported by default. `--enforce-q-limits` enforces them
