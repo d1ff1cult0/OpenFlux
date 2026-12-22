@@ -312,7 +312,8 @@ export function SimulationLabView({ initial = {}, autoRun = false }: { initial?:
           <>
             Experiments on a network, computed in your browser by the OpenFlux engine and exported as a self-describing, reproducible JSON record. The power-flow
             equations behind them are explained in the lesson <Link href="/learn/power-flow-fundamentals/power-flow">Power flow</Link>, outages and
-            maximum loading in <Link href="/learn/power-flow-fundamentals/security">Security and voltage collapse</Link>.
+            maximum loading in <Link href="/learn/power-flow-fundamentals/security">Security and voltage collapse</Link>, load profiles in{" "}
+            <Link href="/learn/power-flow-fundamentals/year-of-operation">A year of operation</Link>.
           </>
         }
       />

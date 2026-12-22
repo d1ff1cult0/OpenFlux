@@ -63,6 +63,40 @@ power flow would have missed them.
 
 ::tool[See the network without branch 1-2]{href="/engineer/grid?case=pglib_case14_ieee&out=1&lesson=power-flow-fundamentals/security"}
 
+### Where the flow goes
+
+In the DC approximation all flows are linear in the injections. The share of the
+flow of branch $o$ that moves to branch $k$ when $o$ trips is therefore a fixed
+number, the *line outage distribution factor* (LODF), whatever the load is:
+
+$$
+P_k^\text{after} = P_k + \text{LODF}_{k,o}\,P_o.
+$$
+
+In the three-bus network the flow of branch 1-3 has only one other path, so its
+factors are $+1$ for branches 1-2 and 2-3. In a meshed network the flow divides. The
+factors follow from a second table, the *power transfer distribution factors* (PTDF):
+the change of every flow when 1 MW more enters at one bus and leaves at the slack bus.
+
+The factors are quick to use, and markets and operators work with them. They are also
+an approximation. Take the outage of branch 1-2 in the IEEE 14-bus network, starting
+from the flows of the AC solution:
+
+| Branch | Before | LODF | Estimate | AC power flow |
+|:--|--:|--:|--:|--:|
+| 1-5 | 77.2 MW | 1.000 | 246.2 MW | 291.2 MW |
+| 4-5 | -60.8 MW | -0.493 | -144.2 MW | -139.4 MW |
+| 2-5 | 40.2 MW | -0.478 | -40.5 MW | -37.8 MW |
+| 2-4 | 55.1 MW | -0.353 | -4.7 MW | -2.8 MW |
+
+Most estimates are a few megawatts off. The one for branch 1-5 misses 45 MW: it is the
+line from the slack bus, and the factors know nothing of the losses that the slack
+bus has to supply. A common way of working is to let the factors point out the outages
+that matter, and to solve the full equations for those. If the whole AC screening takes
+less than a second, as it does here, the first step can be left out.
+
+In Python, `openflux.matrices.lodf(net)` and `ptdf(net)` give the complete tables.
+
 :::note[What follows after an outage]
 An overloaded line heats up over minutes, so there is some time to act: move
 generation, switch lines, or shed load as a last resort. If nobody does, its

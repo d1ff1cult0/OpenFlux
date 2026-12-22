@@ -23,6 +23,10 @@ Content of the first release, 0.1.0.
 - `openflux mcp`: power flow with what-if changes, outage screening, maximum loading and
   load profiles as tools for AI assistants (Model Context Protocol, revisions 2024-11-05
   to 2026-07-28, over standard input and output).
+- Course chapter 6, "A year of operation": load duration curves, losses over a year and
+  hours of overload; chapter 5 explains outage distribution factors.
+- `openflux.matrices` in Python: power transfer and line outage distribution factors
+  (PTDF, LODF), the admittance matrices and the Jacobian of the power flow.
 - Built-in cases for every command: `example:ieee14`, `example:epri39`, `example:ieee118`.
 - A page for every network of the case library (`/engineer/networks`): bus and branch
   data, the solved AC power flow, a diagram, what to cite, and downloads as MATPOWER,

@@ -3,14 +3,14 @@
   "id": "power-flow-fundamentals",
   "title": "Power flow fundamentals",
   "subject": "power-systems",
-  "summary": "From per-unit quantities and three-phase phasors to the admittance matrix, the Newton-Raphson power flow, outages and voltage collapse, with every example computed live and every network solvable in the grid workbench.",
+  "summary": "From per-unit quantities and three-phase phasors to the admittance matrix, the Newton-Raphson power flow, outages, voltage collapse and a year of hourly power flows, with networks you can solve yourself in the browser.",
   "level": "Bachelor level; assumes complex numbers and basic circuit theory.",
   "authors": ["OpenFlux contributors"],
   "licence": { "id": "CC-BY-4.0", "name": "Creative Commons Attribution 4.0", "url": "https://creativecommons.org/licenses/by/4.0/" },
   "visibility": "public",
   "related": [
     { "href": "/engineer/grid?case=pglib_case14_ieee", "label": "Grid workbench with the IEEE 14-bus network" },
-    { "href": "/engineer/lab", "label": "Simulation lab: N-1 and load scaling" },
+    { "href": "/engineer/lab", "label": "Simulation lab: outages, load scaling and load profiles" },
     { "href": "/trust/validation", "label": "How the engine is validated" }
   ],
   "updated": "2026-12-22",
@@ -19,6 +19,7 @@
     { "id": "three-phase", "number": 2, "title": "Balanced three-phase systems", "summary": "Phasors, complex power, line and phase quantities, and a first look at unbalance." },
     { "id": "network-model", "number": 3, "title": "Lines, transformers and the admittance matrix", "summary": "The branch pi model, off-nominal taps and the bus admittance matrix." },
     { "id": "power-flow", "number": 4, "title": "The power-flow problem", "summary": "Bus types, the power balance equations, Newton-Raphson and the DC approximation." },
-    { "id": "security", "number": 5, "title": "Security and voltage collapse", "summary": "The N-1 criterion, outage screening, PV curves and the largest load a network can carry." }
+    { "id": "security", "number": 5, "title": "Security and voltage collapse", "summary": "The N-1 criterion, outage screening, PV curves and the largest load a network can carry." },
+    { "id": "year-of-operation", "number": 6, "title": "A year of operation", "summary": "Load profiles, the load duration curve, losses over a year, hours of overload and what an hourly series leaves out." }
   ]
 }

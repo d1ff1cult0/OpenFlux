@@ -74,6 +74,23 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 A course chapter on a year of operation
+
+- Chapter 6 of Power flow fundamentals: load profiles, the load duration curve, losses at
+  average load against average losses, hours of overload and expected overload hours, and
+  what an hourly series leaves out. All numbers come from the engine on a synthetic year
+  and were computed twice, with the command and with the Python package.
+- Chapter 5 compares outage distribution factors with the full AC solution.
+
+### 2026-12-22 Matrices for people who write their own method
+
+- `openflux.matrices` (Python) gives PTDF, LODF, Ybus/Yf/Yt and the Jacobian. The factors
+  come from `openflux_solver::sensitivity`, one sparse solve per row or column, in
+  parallel, and only for the branches asked for.
+- Checked against differences of DC power flows, a numerical derivative of the injections
+  and PYPOWER's functions on 23 networks of the corpus (largest differences: PTDF 8e-13,
+  LODF 3e-12). An outage that cuts buses off has NaN factors, found from the topology.
+
 ### 2026-12-22 Website and README
 
 - The website has one light header, one centred column and thin rules everywhere (ADR-010).
