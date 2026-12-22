@@ -14,7 +14,9 @@
 //! Formulations: `ac` and `dc` for every case, and `ac-qlim` (AC with
 //! generator reactive limits enforced) for every case that has a reference
 //! in the `references/qlim/` set, found by the file name of its main
-//! reference.
+//! reference. Cases with a file in `references/cpf/` also get `cpf` and
+//! `cpf-load`: the maximum loading (nose of the PV curve) when loads and
+//! generation, or loads only, grow together.
 //!
 //! The validation score is `100 × passed / scored`. It is deliberately simple
 //! so that it cannot be improved by anything other than fixing real
@@ -30,7 +32,10 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use openflux_core::{BusKind, Network};
-use openflux_solver::{AcOptions, Initialization, PowerFlowSolution, solve_ac, solve_dc};
+use openflux_solver::{
+    AcOptions, CpfDirection, CpfOptions, CpfSolution, Initialization, PowerFlowError,
+    PowerFlowSolution, solve_ac, solve_cpf, solve_dc,
+};
 
 /// The corpus manifest (`validation/corpus.json`).
 #[derive(Deserialize, Debug, Clone)]
@@ -74,6 +79,19 @@ pub struct DcTolerances {
     pub p_mw: f64,
 }
 
+/// Comparison tolerances of the maximum loading (absolute).
+#[derive(Deserialize, Serialize, Debug, Clone, Copy)]
+pub struct CpfTolerances {
+    /// Maximum loading parameter.
+    pub lambda: f64,
+    /// Voltage magnitude at the nose (pu).
+    pub vm_pu: f64,
+    /// Voltage angle at the nose (degrees).
+    pub va_deg: f64,
+    /// Voltage direction at the nose (largest entry scaled to 1).
+    pub dvm: f64,
+}
+
 /// All tolerances.
 #[derive(Deserialize, Serialize, Debug, Clone, Copy)]
 pub struct Tolerances {
@@ -81,6 +99,8 @@ pub struct Tolerances {
     pub ac: AcTolerances,
     /// DC.
     pub dc: DcTolerances,
+    /// Maximum loading (continuation power flow).
+    pub cpf: CpfTolerances,
 }
 
 /// One corpus entry.
@@ -131,11 +151,49 @@ pub struct QLimitReference {
     pub ac: RefSolution,
 }
 
-/// Path of the reactive-limit reference that belongs to a main reference
-/// path: `references/x.json` gives `references/qlim/x.json`.
-pub fn q_limit_reference_path(reference: &Path) -> Option<PathBuf> {
+/// A reference file of the `references/cpf/` set: the maximum loading in both
+/// directions of growth.
+#[derive(Deserialize, Debug, Clone)]
+pub struct CpfReference {
+    /// SHA-256 of the case file the reference was computed from.
+    pub case_sha256: String,
+    /// Oracle description (name, version, options).
+    pub oracle: serde_json::Value,
+    /// Loads and generator active power grow together.
+    pub load_and_generation: RefNose,
+    /// Only the loads grow.
+    pub load_only: RefNose,
+}
+
+/// Reference nose point of one direction of growth.
+#[derive(Deserialize, Debug, Clone)]
+pub struct RefNose {
+    /// Whether the oracle found the nose.
+    pub converged: bool,
+    /// Maximum loading parameter (present if converged).
+    pub lambda_max: Option<f64>,
+    /// State at the nose (present if converged).
+    pub bus: Option<RefNoseBus>,
+}
+
+/// Reference state at the nose in case-file order.
+#[derive(Deserialize, Debug, Clone)]
+pub struct RefNoseBus {
+    /// External bus numbers.
+    pub id: Vec<u64>,
+    /// Voltage magnitudes.
+    pub vm_pu: Vec<f64>,
+    /// Voltage angles (degrees).
+    pub va_deg: Vec<f64>,
+    /// Voltage part of the null vector of the Jacobian, largest entry −1.
+    pub dvm: Vec<f64>,
+}
+
+/// Path of the file in the reference set `set` that belongs to a main
+/// reference path: `references/x.json` gives `references/<set>/x.json`.
+pub fn reference_set_path(reference: &Path, set: &str) -> Option<PathBuf> {
     let name = reference.file_name()?;
-    Some(reference.parent()?.join("qlim").join(name))
+    Some(reference.parent()?.join(set).join(name))
 }
 
 /// One formulation's reference solution.
@@ -231,7 +289,7 @@ impl Status {
 pub struct CheckResult {
     /// Case id.
     pub case: String,
-    /// `"ac"`, `"dc"` or `"ac-qlim"`.
+    /// `"ac"`, `"dc"`, `"ac-qlim"`, `"cpf"` or `"cpf-load"`.
     pub formulation: String,
     /// Outcome.
     pub status: Status,
@@ -240,7 +298,7 @@ pub struct CheckResult {
     pub detail: Option<String>,
     /// Per-quantity errors (if both converged).
     pub errors: Vec<QuantityError>,
-    /// OpenFlux Newton iterations.
+    /// OpenFlux Newton iterations (all correctors for `cpf`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub iterations: Option<usize>,
     /// Wall time of the OpenFlux solve, including validation and assembly (s).
@@ -427,6 +485,123 @@ fn compare_solution(
     Ok(c.errors)
 }
 
+fn compare_nose(
+    net: &Network,
+    sol: &CpfSolution,
+    r: &RefNose,
+    tol: &CpfTolerances,
+) -> Result<Vec<QuantityError>, String> {
+    let (Some(lambda_max), Some(rb)) = (r.lambda_max, &r.bus) else {
+        return Err("reference marked converged but has no data".into());
+    };
+    let ids: Vec<u64> = net.buses().iter().map(|b| b.external_id).collect();
+    if ids != rb.id {
+        return Err("bus order or numbering differs between case and reference".into());
+    }
+    let bus_loc = |k: usize| format!("bus {}", ids[k]);
+    let va: Vec<f64> = sol.nose.va_rad.iter().map(|a| a.to_degrees()).collect();
+    let mut c = Comparator { errors: Vec::new() };
+    c.compare(
+        "lambda_max",
+        &[sol.lambda_max],
+        &[lambda_max],
+        tol.lambda,
+        |_| "nose".into(),
+        false,
+    );
+    c.compare(
+        "nose_vm_pu",
+        &sol.nose.vm_pu,
+        &rb.vm_pu,
+        tol.vm_pu,
+        bus_loc,
+        false,
+    );
+    c.compare("nose_va_deg", &va, &rb.va_deg, tol.va_deg, bus_loc, true);
+    c.compare("nose_dvm", &sol.nose_dvm, &rb.dvm, tol.dvm, bus_loc, false);
+    Ok(c.errors)
+}
+
+/// Status, explanation and errors of a check from the OpenFlux result, the
+/// reference's convergence and the comparison of the two.
+fn judge<T>(
+    result: &Result<T, PowerFlowError>,
+    reference_converged: bool,
+    compare: impl FnOnce(&T) -> Result<Vec<QuantityError>, String>,
+) -> (Status, Option<String>, Vec<QuantityError>) {
+    match (result, reference_converged) {
+        (Ok(sol), true) => match compare(sol) {
+            Ok(errors) => {
+                let bad: Vec<String> = errors
+                    .iter()
+                    .filter(|e| !(e.max_abs_error <= e.tolerance))
+                    .map(|e| {
+                        format!(
+                            "{} error {:.3e} > {:.1e} at {}",
+                            e.quantity, e.max_abs_error, e.tolerance, e.location
+                        )
+                    })
+                    .collect();
+                if bad.is_empty() {
+                    (Status::Pass, None, errors)
+                } else {
+                    (Status::Mismatch, Some(bad.join("; ")), errors)
+                }
+            }
+            Err(e) => (Status::HarnessError, Some(e), vec![]),
+        },
+        (Err(e), true) => (Status::SolverFailed, Some(e.to_string()), vec![]),
+        (Err(e), false) => (
+            Status::BothNonconvergent,
+            Some(format!("reference did not converge; OpenFlux: {e}")),
+            vec![],
+        ),
+        (Ok(_), false) => (
+            Status::ReferenceNonconvergent,
+            Some("OpenFlux converged but the reference did not; result is unverified".into()),
+            vec![],
+        ),
+    }
+}
+
+fn read_reference<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
+    std::fs::read_to_string(path)
+        .map_err(|e| e.to_string())
+        .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
+        .map_err(|e| format!("cannot read reference {}: {e}", path.display()))
+}
+
+/// The references of one case.
+struct References {
+    main: Reference,
+    q_limits: Option<QLimitReference>,
+    cpf: Option<CpfReference>,
+}
+
+/// Reads the references of a case and checks that they belong to its file.
+fn read_references(
+    main: &Path,
+    q_limits: Option<&Path>,
+    cpf: Option<&Path>,
+    case_path: &Path,
+) -> Result<References, String> {
+    let refs = References {
+        main: read_reference(main)?,
+        q_limits: q_limits.map(read_reference).transpose()?,
+        cpf: cpf.map(read_reference).transpose()?,
+    };
+    let hash = sha256_file(case_path)
+        .map_err(|e| format!("cannot read case {}: {e}", case_path.display()))?;
+    let fresh = refs.main.case_sha256 == hash
+        && refs.q_limits.as_ref().is_none_or(|r| r.case_sha256 == hash)
+        && refs.cpf.as_ref().is_none_or(|r| r.case_sha256 == hash);
+    if fresh {
+        Ok(refs)
+    } else {
+        Err("stale reference: case file changed since the reference was generated".into())
+    }
+}
+
 /// Runs all checks of one case. `root` is the manifest directory.
 pub fn run_case(
     root: &Path,
@@ -434,12 +609,15 @@ pub fn run_case(
     entry: &CaseEntry,
 ) -> (Option<CaseInfo>, Vec<CheckResult>) {
     let ref_path: PathBuf = root.join(&entry.reference);
-    let qlim_path = q_limit_reference_path(&ref_path).filter(|p| p.exists());
-    let formulations: Vec<&str> = if qlim_path.is_some() {
-        vec!["ac", "dc", "ac-qlim"]
-    } else {
-        vec!["ac", "dc"]
-    };
+    let qlim_path = reference_set_path(&ref_path, "qlim").filter(|p| p.exists());
+    let cpf_path = reference_set_path(&ref_path, "cpf").filter(|p| p.exists());
+    let mut formulations = vec!["ac", "dc"];
+    if qlim_path.is_some() {
+        formulations.push("ac-qlim");
+    }
+    if cpf_path.is_some() {
+        formulations.extend(["cpf", "cpf-load"]);
+    }
     let harness_error = |msg: String| {
         formulations
             .iter()
@@ -456,52 +634,16 @@ pub fn run_case(
             .collect::<Vec<_>>()
     };
     let case_path: PathBuf = root.join(&entry.path);
-    let reference: Reference = match std::fs::read_to_string(&ref_path)
-        .map_err(|e| e.to_string())
-        .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
-    {
+    let references = match read_references(
+        &ref_path,
+        qlim_path.as_deref(),
+        cpf_path.as_deref(),
+        &case_path,
+    ) {
         Ok(r) => r,
-        Err(e) => {
-            return (
-                None,
-                harness_error(format!("cannot read reference {}: {e}", ref_path.display())),
-            );
-        }
+        Err(e) => return (None, harness_error(e)),
     };
-    let qlim_reference: Option<QLimitReference> = match &qlim_path {
-        None => None,
-        Some(p) => match std::fs::read_to_string(p)
-            .map_err(|e| e.to_string())
-            .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
-        {
-            Ok(r) => Some(r),
-            Err(e) => {
-                return (
-                    None,
-                    harness_error(format!("cannot read reference {}: {e}", p.display())),
-                );
-            }
-        },
-    };
-    match sha256_file(&case_path) {
-        Ok(h)
-            if h == reference.case_sha256
-                && qlim_reference.as_ref().is_none_or(|q| q.case_sha256 == h) => {}
-        Ok(_) => {
-            return (
-                None,
-                harness_error(
-                    "stale reference: case file changed since the reference was generated".into(),
-                ),
-            );
-        }
-        Err(e) => {
-            return (
-                None,
-                harness_error(format!("cannot read case {}: {e}", case_path.display())),
-            );
-        }
-    }
+    let reference = &references.main;
     let t0 = Instant::now();
     let net = match openflux_io::load_network(&case_path) {
         Ok(n) => n,
@@ -529,7 +671,7 @@ pub fn run_case(
         ("ac", &reference.ac, Some(&options)),
         ("dc", &reference.dc, None),
     ];
-    if let Some(q) = &qlim_reference {
+    if let Some(q) = &references.q_limits {
         runs.push(("ac-qlim", &q.ac, Some(&qlim_options)));
     }
     let mut checks = Vec::new();
@@ -543,47 +685,52 @@ pub fn run_case(
         };
         let solve_seconds = t.elapsed().as_secs_f64();
         let peak_heap_bytes = alloc::peak_bytes();
-        let iterations = result.as_ref().ok().map(|s| s.convergence.iterations);
-        let (status, detail, errors) = match (&result, r.converged) {
-            (Ok(sol), true) => match compare_solution(&net, sol, r, &corpus.tolerances, is_ac) {
-                Ok(errors) => {
-                    let bad: Vec<String> = errors
-                        .iter()
-                        .filter(|e| !(e.max_abs_error <= e.tolerance))
-                        .map(|e| {
-                            format!(
-                                "{} error {:.3e} > {:.1e} at {}",
-                                e.quantity, e.max_abs_error, e.tolerance, e.location
-                            )
-                        })
-                        .collect();
-                    if bad.is_empty() {
-                        (Status::Pass, None, errors)
-                    } else {
-                        (Status::Mismatch, Some(bad.join("; ")), errors)
-                    }
-                }
-                Err(e) => (Status::HarnessError, Some(e), vec![]),
-            },
-            (Err(e), true) => (Status::SolverFailed, Some(e.to_string()), vec![]),
-            (Err(e), false) => (
-                Status::BothNonconvergent,
-                Some(format!("reference did not converge; OpenFlux: {e}")),
-                vec![],
-            ),
-            (Ok(_), false) => (
-                Status::ReferenceNonconvergent,
-                Some("OpenFlux converged but the reference did not; result is unverified".into()),
-                vec![],
-            ),
-        };
+        let (status, detail, errors) = judge(&result, r.converged, |sol| {
+            compare_solution(&net, sol, r, &corpus.tolerances, is_ac)
+        });
         checks.push(CheckResult {
             case: entry.id.clone(),
             formulation: name.into(),
             status,
             detail,
             errors,
-            iterations,
+            iterations: result.as_ref().ok().map(|s| s.convergence.iterations),
+            solve_seconds,
+            peak_heap_bytes,
+        });
+    }
+    let noses = references.cpf.iter().flat_map(|r| {
+        [
+            (
+                "cpf",
+                CpfDirection::LoadAndGeneration,
+                &r.load_and_generation,
+            ),
+            ("cpf-load", CpfDirection::LoadOnly, &r.load_only),
+        ]
+    });
+    for (name, direction, r) in noses {
+        let cpf_options = CpfOptions {
+            direction,
+            tolerance_pu: corpus.solver_options.tolerance_pu,
+            max_iterations: corpus.solver_options.max_iterations,
+            ..CpfOptions::default()
+        };
+        alloc::reset_peak();
+        let t = Instant::now();
+        let result = solve_cpf(&net, &cpf_options);
+        let solve_seconds = t.elapsed().as_secs_f64();
+        let peak_heap_bytes = alloc::peak_bytes();
+        let (status, detail, errors) = judge(&result, r.converged, |sol| {
+            compare_nose(&net, sol, r, &corpus.tolerances.cpf)
+        });
+        checks.push(CheckResult {
+            case: entry.id.clone(),
+            formulation: name.into(),
+            status,
+            detail,
+            errors,
+            iterations: result.as_ref().ok().map(|s| s.corrector_iterations),
             solve_seconds,
             peak_heap_bytes,
         });

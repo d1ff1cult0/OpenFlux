@@ -185,21 +185,24 @@ pub fn markdown(r: &Report) -> String {
             s += &format!("| {name} | {q} | {e:.3e} | {loc} |\n");
         }
     }
-    s += "\n## Checks\n\n| case | buses | ac | dc | ac-qlim | ac solve (ms) | ac iters |\n|---|---:|---|---|---|---:|---:|\n";
+    s += "\n## Checks\n\n| case | buses | ac | dc | ac-qlim | cpf | cpf-load | ac solve (ms) | ac iters |\n|---|---:|---|---|---|---|---|---:|---:|\n";
     for c in &r.cases {
         let find = |f: &str| {
             r.checks
                 .iter()
                 .find(|k| k.case == c.id && k.formulation == f)
         };
-        let (ac, dc, qlim) = (find("ac"), find("dc"), find("ac-qlim"));
+        let status = |f: &str| find(f).map_or("-", |k| status_str(k.status));
+        let ac = find("ac");
         s += &format!(
-            "| {} | {} | {} | {} | {} | {:.2} | {} |\n",
+            "| {} | {} | {} | {} | {} | {} | {} | {:.2} | {} |\n",
             c.id,
             c.buses,
-            ac.map_or("-", |k| status_str(k.status)),
-            dc.map_or("-", |k| status_str(k.status)),
-            qlim.map_or("-", |k| status_str(k.status)),
+            status("ac"),
+            status("dc"),
+            status("ac-qlim"),
+            status("cpf"),
+            status("cpf-load"),
             ac.map_or(0.0, |k| 1e3 * k.solve_seconds),
             ac.and_then(|k| k.iterations)
                 .map_or("-".into(), |i| i.to_string()),

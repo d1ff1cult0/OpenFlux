@@ -18,7 +18,13 @@
       "va_deg": 1e-08,
       "p_mw": 1e-06
     },
-    "rationale": "Both solvers stop at a mismatch below 1e-10 pu. The state error is bounded by cond(J) times the residual; for the corpus cases this is well below 1e-8, so the AC tolerances leave two orders of magnitude of margin while still detecting any modelling difference (a wrong tap convention or shunt sign moves voltages by >1e-3 pu). DC is a single linear solve, so its tolerances are close to round-off. See validation/README.md."
+    "cpf": {
+      "lambda": 1e-06,
+      "vm_pu": 1e-06,
+      "va_deg": 0.0001,
+      "dvm": 1e-05
+    },
+    "rationale": "Both solvers stop at a mismatch below 1e-10 pu. The state error is bounded by cond(J) times the residual; for the corpus cases this is well below 1e-8, so the AC tolerances leave two orders of magnitude of margin while still detecting any modelling difference (a wrong tap convention or shunt sign moves voltages by >1e-3 pu). DC is a single linear solve, so its tolerances are close to round-off. Maximum loading (cpf): the loading is stationary at the nose, so it is insensitive to where the nose is located, but the state there is not; the voltage tolerance is the AC one, and the angle and voltage-direction tolerances are ten times wider than the AC angle and voltage ones. See validation/README.md."
   },
   "cases": [
     {
