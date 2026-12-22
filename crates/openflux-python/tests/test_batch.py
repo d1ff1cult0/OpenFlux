@@ -132,6 +132,16 @@ def test_screening_agrees_with_the_solved_outages():
     assert sorted(screened.by_severity) == list(range(186))
 
 
+def test_screening_with_another_overload_limit(net):
+    usual, short_time = openflux.screen(net), openflux.screen(net, overload_percent=120)
+    loading = openflux.solve(net).branches["loading_percent"]
+    assert usual.document["base"]["overloads"] == (loading > 100).sum()
+    assert short_time.document["base"]["overloads"] == (loading > 120).sum()
+    assert short_time.summary["secure"] > usual.summary["secure"]
+    with pytest.raises(ValueError, match="overload_percent"):
+        openflux.screen(net, overload_percent=0)
+
+
 def test_screening_options():
     net = openflux.load(CASES / "pglib_opf_case14_ieee.m")
     assert openflux.screen(net, pairs=True).summary["outages"] == 190

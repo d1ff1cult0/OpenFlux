@@ -308,6 +308,7 @@ function `screenOutages` and the web worker (`op: "screen"`). Strict.
 | `network` | required | An `openflux.network` v0 document, the base case |
 | `method` | `"ac"` | `"ac"` or `"dc"` |
 | `outages` | every in-service branch in turn (N-1) | List of outages, each a list of branches taken out together, by 1-based position in the network |
+| `overload_percent` | 100 | Loading in percent of `rate_a_mva` above which a branch counts as overloaded, in the base case and in every outage |
 | `options` | | As in `openflux.powerflow-request` |
 
 ## `openflux.screening-result` v0
@@ -329,7 +330,7 @@ A part that keeps a PV bus is solved with that bus as its slack.
 - `outages[]`, in the order asked for:
   - `branches[]`, `status` (a power-flow status), `iterations`
   - limit fields: `max_loading_percent`, `max_loading_branch`, `overloads`
-    (branches above 100 % of `rate_a_mva`), `vm_min_pu`, `vm_min_bus`,
+    (branches above `overload_percent` of `rate_a_mva`), `vm_min_pu`, `vm_min_bus`,
     `vm_max_pu`, `vm_max_bus`, `voltage_violations` (buses outside their
     limits by more than 1e-9 pu). `null` without a solution; the voltage
     fields also for DC, the loading fields also if no branch has a rating

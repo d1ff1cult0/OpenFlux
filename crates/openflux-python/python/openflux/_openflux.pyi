@@ -69,6 +69,7 @@ class NativeNetwork:
         max_iterations: int,
         flat_start: bool,
         enforce_q_limits: bool,
+        overload_percent: float,
     ) -> tuple[str, list[int]]: ...
     def solve_profile(
         self,

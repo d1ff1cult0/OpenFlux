@@ -21,7 +21,8 @@ openflux cpf validation/cases/pglib/pglib_opf_case118_ieee.m
 # Share the difference between generation and load over all generators, for cases whose set points do not cover it
 openflux balance validation/cases/pglib/pglib_opf_case300_ieee.m -o case300.json
 
-# Every single-branch outage (N-1; --pairs for N-2): overloads, voltages, load cut off
+# Every single-branch outage (N-1; --pairs for N-2): overloads, voltages, load cut off;
+# --overload-percent 120 allows branches 120 % of rating A
 openflux screen validation/cases/pglib/pglib_opf_case118_ieee.m
 
 # A power flow for every step of a load profile (CSV: time,load or time,load_mw,generation_mw@12, ...);

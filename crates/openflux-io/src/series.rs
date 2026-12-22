@@ -51,7 +51,7 @@ use crate::IoError;
 use crate::api::{RequestOptions, ac_options, fnv1a64, options_json, reproducibility_record};
 use crate::json::{NetworkDoc, from_doc, to_doc};
 use crate::results::{error_parts, error_status, issues_json};
-use crate::screening::{Limits, measure};
+use crate::screening::{Limits, OVERLOAD_PERCENT, measure};
 
 /// Format identifier of the result document.
 pub const FORMAT: &str = "openflux.series-result";
@@ -547,7 +547,7 @@ impl Series {
     }
 
     fn record(&mut self, net: &Network, row: &mut StepRow, sol: &PowerFlowSolution) {
-        let (limits, state) = measure(net, sol);
+        let (limits, state) = measure(net, sol, OVERLOAD_PERCENT);
         let base = net.base_mva();
         let slack = net
             .generators()
@@ -1023,7 +1023,7 @@ mod tests {
                 assert!(row["vm_min_pu"].is_null() && row["load_mw"].is_number());
                 continue;
             };
-            let (limits, state) = measure(&network, &sol);
+            let (limits, state) = measure(&network, &sol, OVERLOAD_PERCENT);
             assert!(near(
                 &row["max_loading_percent"],
                 limits.max_loading_percent.unwrap()

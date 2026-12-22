@@ -228,6 +228,10 @@ enum Command {
         /// Processor threads; 0 uses all. Results do not depend on it.
         #[arg(long, default_value_t = 0)]
         threads: usize,
+        /// Loading, in percent of rating A, above which a branch counts as
+        /// overloaded, such as a short-time rating of 120.
+        #[arg(long, default_value_t = screening::OVERLOAD_PERCENT)]
+        overload_percent: f64,
         /// Number of outages in the summary.
         #[arg(long, default_value_t = 15)]
         top: usize,
@@ -525,6 +529,7 @@ fn main() -> ExitCode {
             flat_start,
             enforce_q_limits,
             threads,
+            overload_percent,
             top,
             format,
             output,
@@ -533,14 +538,24 @@ fn main() -> ExitCode {
                 Ok(n) => n,
                 Err(c) => return c,
             };
+            if let Err(e) = screening::check_overload_percent(overload_percent) {
+                eprintln!("error: {e}");
+                return ExitCode::from(2);
+            }
             let options = ac_options(tol, max_iter, flat_start, enforce_q_limits);
             let outages = if pairs {
                 OutageSet::Pairs
             } else {
                 OutageSet::Single
             };
-            let (doc, result) =
-                screening::run_screening(&net, &outages, method.into(), &options, threads);
+            let (doc, result) = screening::run_screening(
+                &net,
+                &outages,
+                method.into(),
+                &options,
+                overload_percent,
+                threads,
+            );
             let code = match &result {
                 Ok(_) => ExitCode::SUCCESS,
                 Err(err) => report_failure(&net, err),

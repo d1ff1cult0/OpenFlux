@@ -17,7 +17,7 @@ use num_complex::Complex64;
 use openflux_core::{BranchId, BusKind, Network};
 use openflux_io::balance::run_balance;
 use openflux_io::matpower_writer::to_matpower;
-use openflux_io::screening::{OutageSet, run_screening};
+use openflux_io::screening::{OutageSet, check_overload_percent, run_screening};
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, network_at, run_series};
 use openflux_io::{
     Import, IoError, api, continuation, import_network, json, matpower, psse, results,
@@ -438,8 +438,10 @@ impl NativeNetwork {
         max_iterations: usize,
         flat_start: bool,
         enforce_q_limits: bool,
+        overload_percent: f64,
     ) -> PyResult<(String, Vec<usize>)> {
         check_tolerance(tolerance_pu)?;
+        check_overload_percent(overload_percent).map_err(PyValueError::new_err)?;
         let method = parse_method(method)?;
         let set = match outages {
             Some(list) => OutageSet::List(branch_sets(&self.net, list)?),
@@ -453,7 +455,8 @@ impl NativeNetwork {
             enforce_q_limits,
         };
         Ok(py.detach(|| {
-            let (doc, result) = run_screening(&self.net, &set, method, &options, threads);
+            let (doc, result) =
+                run_screening(&self.net, &set, method, &options, overload_percent, threads);
             let order = result.map_or(Vec::new(), |s| s.by_severity());
             (doc.to_string(), order)
         }))

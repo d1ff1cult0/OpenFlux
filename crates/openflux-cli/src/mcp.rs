@@ -237,6 +237,8 @@ struct ScreenArgs {
     method: MethodArg,
     #[serde(default)]
     pairs: bool,
+    #[serde(default)]
+    overload_percent: Option<f64>,
     #[serde(default = "ten")]
     top: usize,
 }
@@ -374,6 +376,7 @@ fn tools() -> Value {
             json!({
                 "case": case, "changes": changes, "method": method,
                 "pairs": {"type": "boolean", "default": false, "description": "Every pair of branches instead of every branch"},
+                "overload_percent": {"type": "number", "exclusiveMinimum": 0, "default": 100, "description": "Loading in percent of rating A above which a branch counts as overloaded, for example a short-time rating of 120"},
                 "top": top("outages"),
             }),
         ),
@@ -720,8 +723,17 @@ fn screen(args: ScreenArgs) -> Result<String, String> {
              run `openflux screen CASE --pairs` in a terminal"
         ));
     }
-    let (doc, result) =
-        screening::run_screening(&net, &set, args.method.into(), &options(20, false), 0);
+    let overload = screening::check_overload_percent(
+        args.overload_percent.unwrap_or(screening::OVERLOAD_PERCENT),
+    )?;
+    let (doc, result) = screening::run_screening(
+        &net,
+        &set,
+        args.method.into(),
+        &options(20, false),
+        overload,
+        0,
+    );
     match result {
         Ok(s) => Ok(said + &report::screening_summary(&net, &doc, &s, args.top)),
         Err(e) => Err(said + &report::failure(&net, &e)),

@@ -620,6 +620,7 @@ def screen(
     max_iterations: int = 10,
     flat_start: bool = False,
     enforce_q_limits: bool = False,
+    overload_percent: float = 100.0,
 ) -> ScreeningResult:
     """Screen outages against the limits (N-1, or N-2 with ``pairs=True``).
 
@@ -627,14 +628,23 @@ def screen(
     how many overloads and voltage violations each adds to the base case, and how
     much load it cuts off: parts without a source are left out and the rest is
     solved. ``outages`` is as for :func:`solve_outages`, which returns
-    the voltages and loadings themselves.
+    the voltages and loadings themselves. A branch counts as overloaded above
+    ``overload_percent`` of its rating, for example 120 for a short-time rating.
     """
     native = _native(network)
     if outages is not None and pairs:
         raise ValueError("give either outages or pairs=True")
     sets = None if outages is None else [list(entry) for entry in _outage_sets(outages)]
     text, order = native.screen(
-        sets, pairs, method, threads, tolerance_pu, max_iterations, flat_start, enforce_q_limits
+        sets,
+        pairs,
+        method,
+        threads,
+        tolerance_pu,
+        max_iterations,
+        flat_start,
+        enforce_q_limits,
+        overload_percent,
     )
     return ScreeningResult(json.loads(text), order)
 

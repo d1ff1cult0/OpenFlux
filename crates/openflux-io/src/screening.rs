@@ -5,6 +5,7 @@
 //! { "network": { ...openflux.network document... },
 //!   "method": "ac" | "dc",
 //!   "outages": [[1], [2], [4, 7]],
+//!   "overload_percent": 100,
 //!   "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": false,
 //!                "enforce_q_limits": false } }
 //! ```
@@ -33,6 +34,8 @@ pub const VERSION: u32 = 0;
 /// An overload of the base case counts as new if the loading grows by more than
 /// this (percentage points).
 const WORSE_LOADING: f64 = 5.0;
+/// Loading in percent of rating A above which a branch counts as overloaded.
+pub const OVERLOAD_PERCENT: f64 = 100.0;
 /// Margin on voltage limits (pu), for buses held exactly at a limit.
 const VOLTAGE_MARGIN: f64 = 1e-9;
 
@@ -49,6 +52,11 @@ pub struct ScreeningRequest {
     /// one entry per outage. Default: every in-service branch in turn.
     #[serde(default)]
     pub outages: Option<Vec<Vec<usize>>>,
+    /// Loading (% of rating A) above which a branch counts as overloaded.
+    /// Default: [`OVERLOAD_PERCENT`]. Higher where branches may carry more for
+    /// a short time after an outage.
+    #[serde(default)]
+    pub overload_percent: Option<f64>,
     /// Solver options, as for a power flow.
     #[serde(default)]
     pub options: RequestOptions,
@@ -107,7 +115,7 @@ pub struct Limits {
     pub max_loading_percent: Option<f64>,
     /// The branch with that loading (1-based position in the network).
     pub max_loading_branch: Option<usize>,
-    /// Branches loaded above 100 %.
+    /// Branches loaded above the overload limit, by default 100 %.
     pub overloads: usize,
     /// Lowest voltage (pu). Voltage fields are `None` for DC.
     pub vm_min_pu: Option<f64>,
@@ -191,7 +199,11 @@ impl Screening {
 }
 
 /// Measures a solution against the limits.
-pub(crate) fn measure(net: &Network, sol: &PowerFlowSolution) -> (Limits, State) {
+pub(crate) fn measure(
+    net: &Network,
+    sol: &PowerFlowSolution,
+    overload_percent: f64,
+) -> (Limits, State) {
     let mut limits = Limits::default();
     let loading = |k| branch_loading_percent(net, sol, k);
     let mut state = State {
@@ -204,7 +216,7 @@ pub(crate) fn measure(net: &Network, sol: &PowerFlowSolution) -> (Limits, State)
             limits.max_loading_percent = Some(loading);
             limits.max_loading_branch = Some(k + 1);
         }
-        limits.overloads += usize::from(loading > 100.0);
+        limits.overloads += usize::from(loading > overload_percent);
     }
     if sol.method == Method::AcNewtonRaphson {
         for (i, bus) in net.buses().iter().enumerate() {
@@ -229,10 +241,10 @@ pub(crate) fn measure(net: &Network, sol: &PowerFlowSolution) -> (Limits, State)
 
 impl State {
     /// Overloads and voltage violations that `base` does not have.
-    fn new_violations(&self, base: &Self) -> (usize, usize) {
+    fn new_violations(&self, base: &Self, overload_percent: f64) -> (usize, usize) {
         let worse = |(now, was): &(&Option<f64>, &Option<f64>)| {
             let (now, was) = (now.unwrap_or(0.0), was.unwrap_or(0.0));
-            now > 100.0 && (was <= 100.0 || now > was + WORSE_LOADING)
+            now > overload_percent && (was <= overload_percent || now > was + WORSE_LOADING)
         };
         let voltage = self.voltage_violated.iter().zip(&base.voltage_violated);
         (
@@ -242,7 +254,12 @@ impl State {
     }
 }
 
-fn row(case: &OutageCase<'_>, branches: &[BranchId], base: &State) -> OutageRow {
+fn row(
+    case: &OutageCase<'_>,
+    branches: &[BranchId],
+    base: &State,
+    overload_percent: f64,
+) -> OutageRow {
     let net = case.network;
     let lost_load: f64 = net
         .loads()
@@ -268,8 +285,8 @@ fn row(case: &OutageCase<'_>, branches: &[BranchId], base: &State) -> OutageRow 
     };
     match &case.result {
         Ok(sol) => {
-            let (limits, state) = measure(net, sol);
-            let (overloads, voltage) = state.new_violations(base);
+            let (limits, state) = measure(net, sol, overload_percent);
+            let (overloads, voltage) = state.new_violations(base, overload_percent);
             row.iterations = Some(sol.convergence.iterations);
             row.limits = limits;
             row.new_overloads = overloads;
@@ -281,7 +298,8 @@ fn row(case: &OutageCase<'_>, branches: &[BranchId], base: &State) -> OutageRow 
     row
 }
 
-/// Solves the base case and every outage.
+/// Solves the base case and every outage. A branch counts as overloaded above
+/// `overload_percent` of its rating.
 ///
 /// # Errors
 /// The base case has no solution, so there is nothing to compare with.
@@ -290,16 +308,17 @@ pub fn screen(
     outages: &OutageSet,
     method: Method,
     options: &AcOptions,
+    overload_percent: f64,
     threads: usize,
 ) -> Result<Screening, PowerFlowError> {
     let solution = match method {
         Method::AcNewtonRaphson => solve_ac(net, options),
         Method::Dc => solve_dc(net),
     }?;
-    let (limits, base) = measure(net, &solution);
+    let (limits, base) = measure(net, &solution, overload_percent);
     let list = outages.branches(net);
     let rows = screen_outages(net, &list, method, options, threads, |case| {
-        row(&case, &list[case.index], &base)
+        row(&case, &list[case.index], &base, overload_percent)
     });
     Ok(Screening {
         base: limits,
@@ -314,9 +333,10 @@ pub fn run_screening(
     outages: &OutageSet,
     method: Method,
     options: &AcOptions,
+    overload_percent: f64,
     threads: usize,
 ) -> (Value, Result<Screening, PowerFlowError>) {
-    let result = screen(net, outages, method, options, threads);
+    let result = screen(net, outages, method, options, overload_percent, threads);
     let mut doc = json!({
         "format": FORMAT,
         "version": VERSION,
@@ -351,6 +371,7 @@ pub fn run_screening(
         method.as_str(),
         json!({
             "outages": outages.record(),
+            "overload_percent": overload_percent,
             "tolerance_pu": options.tolerance_pu,
             "max_iterations": options.max_iterations,
             "initialization": options.initialization.as_str(),
@@ -416,7 +437,23 @@ fn bad_request(message: String) -> Value {
     json!({"format": FORMAT, "version": VERSION, "status": "bad_request", "error": {"message": message}})
 }
 
-fn parse(req: &ScreeningRequest) -> Result<(Network, OutageSet, Method, AcOptions), String> {
+/// Checks an overload limit given by a caller.
+///
+/// # Errors
+/// It is not a positive number.
+pub fn check_overload_percent(value: f64) -> Result<f64, String> {
+    if value.is_finite() && value > 0.0 {
+        Ok(value)
+    } else {
+        Err(format!(
+            "overload_percent must be a positive number, not {value}"
+        ))
+    }
+}
+
+type Study = (Network, OutageSet, Method, AcOptions, f64);
+
+fn parse(req: &ScreeningRequest) -> Result<Study, String> {
     let net = from_doc(&req.network).map_err(|e| e.to_string())?;
     let name = req.method.as_deref().unwrap_or("ac");
     let method = parse_method(name)
@@ -440,7 +477,8 @@ fn parse(req: &ScreeningRequest) -> Result<(Network, OutageSet, Method, AcOption
                 .collect::<Result<_, String>>()?,
         ),
     };
-    Ok((net, outages, method, options))
+    let overload = check_overload_percent(req.overload_percent.unwrap_or(OVERLOAD_PERCENT))?;
+    Ok((net, outages, method, options, overload))
 }
 
 /// Handles a request given as JSON text and returns JSON text. `threads = 0`
@@ -450,8 +488,8 @@ pub fn handle_screening_json(text: &str, threads: usize) -> String {
         .map_err(|e| format!("invalid request: {e}"))
         .and_then(|req| parse(&req));
     match request {
-        Ok((net, outages, method, options)) => {
-            run_screening(&net, &outages, method, &options, threads).0
+        Ok((net, outages, method, options, overload)) => {
+            run_screening(&net, &outages, method, &options, overload, threads).0
         }
         Err(message) => bad_request(message),
     }
@@ -540,11 +578,33 @@ mod tests {
     }
 
     #[test]
+    fn a_higher_overload_limit_leaves_out_the_overloads_below_it() {
+        let run = |limit: &str| -> Value {
+            let text = handle_screening_json(&format!(r#"{{"network":{NET}{limit}}}"#), 1);
+            serde_json::from_str(&text).unwrap()
+        };
+        let usual = run("");
+        let loading = usual["outages"][1]["max_loading_percent"].as_f64().unwrap();
+        assert_eq!(usual["outages"][1]["new_overloads"], 1);
+        assert_eq!(run(",\"overload_percent\":100"), usual);
+        let above = run(&format!(",\"overload_percent\":{}", loading + 1.0));
+        assert_eq!(above["outages"][1]["new_overloads"], 0);
+        assert_eq!(above["outages"][1]["overloads"], 0);
+        assert_eq!(above["outages"][1]["max_loading_percent"], loading);
+        let below = run(&format!(",\"overload_percent\":{}", loading - 1.0));
+        assert_eq!(below["outages"][1]["new_overloads"], 1);
+        for wrong in ["0", "-5"] {
+            let doc = run(&format!(",\"overload_percent\":{wrong}"));
+            assert_eq!(doc["status"], "bad_request");
+        }
+    }
+
+    #[test]
     fn severity_puts_failures_first_then_violations_then_lost_load() {
         let doc: ScreeningRequest =
             serde_json::from_str(&format!(r#"{{"network":{NET}}}"#)).unwrap();
-        let (net, set, method, options) = parse(&doc).unwrap();
-        let mut s = screen(&net, &set, method, &options, 1).unwrap();
+        let (net, set, method, options, overload) = parse(&doc).unwrap();
+        let mut s = screen(&net, &set, method, &options, overload, 1).unwrap();
         assert_eq!(s.by_severity()[..2], [1, 3]);
         s.outages[0].status = "not_converged";
         assert_eq!(s.by_severity()[..3], [0, 1, 3]);
