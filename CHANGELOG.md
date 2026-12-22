@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Guide: a 3-bus load flow problem solved step by step, with every Newton-Raphson and Gauss-Seidel iteration.
 - Grid workbench: build a network of your own, from "New" or any other network. Buses, lines, transformers, loads, generators and
   shunts can be added and removed, and every change is solved at once.
 - Grid workbench: "Copy link" also works for networks that are not in the library, if they are small. The network is in the part of

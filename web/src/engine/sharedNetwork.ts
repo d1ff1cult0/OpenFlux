@@ -6,7 +6,9 @@
 import { MAX_LINK } from "./current";
 import type { NetworkDoc } from "./types";
 
-const NAME = "network=";
+/** How the fragment of an address with a network starts. */
+export const SHARED = "#network=";
+const NAME = SHARED.slice(1);
 /** Far more than a network in a link has; stops a link that unpacks to gigabytes. */
 const MAX_TEXT = 1_000_000;
 

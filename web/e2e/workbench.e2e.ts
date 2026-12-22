@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "playwright/test";
@@ -363,4 +364,18 @@ test("builds a network from nothing, and shares it in a link", async ({ page, co
   await page.goto(link);
   await expect(page.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
   await expect(page.getByText("cannot be read")).toHaveCount(0);
+});
+
+test("the 3-bus exercise of the guide opens from its link, with the solution of the guide", async ({ page }) => {
+  await page.goto("/learn/guides/three-bus-load-flow");
+  const [text] = readFileSync(path.join(ROOT, "content/learn/guides/chapters/three-bus-load-flow.md"), "utf8").match(/\[1\.04 +1\.02 +(\d\.\d+)\s*\]/)!.slice(1);
+  await page.getByRole("link", { name: "Open this 3-bus problem in the workbench" }).click();
+  await expect(page.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await expect(voltage(page, 3)).toHaveText(Number(text).toFixed(4));
+  // Back to the guide and forward again.
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "A 3-bus load flow problem, solved step by step" })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
 });

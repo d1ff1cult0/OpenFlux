@@ -24,7 +24,7 @@ import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import { branchNames, busNames, endNames } from "@/engine/names";
 import { applyOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
-import { packNetwork, unpackNetwork } from "@/engine/sharedNetwork";
+import { packNetwork, SHARED, unpackNetwork } from "@/engine/sharedNetwork";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 
@@ -590,8 +590,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const [link] = useState(() => parseGridQuery((name) => address.get(name) ?? undefined));
   const { caseId: initialCase, from, balance } = link;
   const [cases, setCases] = useState<CaseInfo[]>([]);
-  /** The part of the address after "#", which may hold a network. */
-  const [shared, setShared] = useState(() => (typeof window !== "undefined" && window.location.hash.startsWith("#network=") ? window.location.hash : ""));
+  /** Goes up when the network has to be read from the address again. */
+  const [visit, setVisit] = useState(0);
   const [caseId, setCaseId] = useState(from ? KEPT : (initialCase ?? DEFAULT_CASE));
   const [original, setOriginal] = useState<NetworkDoc | null>(null);
   /** The network that `original` and `net` belong to: `caseId` changes before its network is there. */
@@ -673,8 +673,30 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   /** The edits that a kept network came with. */
   const openedEdits = useRef(0);
   /** Without a network in the address, the one that was open last in this tab. */
-  const resume = useRef(!from && !initialCase && !shared);
+  const resume = useRef(!from && !initialCase);
   useEffect(() => {
+    const { hash } = window.location;
+    if (hash.startsWith(SHARED) && !caseId.includes(":")) {
+      resume.current = false;
+      let stale = false;
+      unpackNetwork(hash)
+        // The engine reads it like a file, which checks it.
+        .then((text) => readNetworkFile(new File([text!], "network.json")))
+        .then(({ network }) => {
+          if (stale) return;
+          setCaseId(OWN);
+          loadNetwork(OWN, network);
+        })
+        .catch(() => {
+          if (stale) return;
+          setDamaged(true);
+          window.history.replaceState(null, "", window.location.pathname);
+          setVisit((k) => k + 1);
+        });
+      return () => {
+        stale = true;
+      };
+    }
     if (resume.current) {
       const last = current();
       if (last) {
@@ -702,26 +724,6 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
       return;
     }
     if (caseId.includes(":")) return;
-    if (shared) {
-      let stale = false;
-      unpackNetwork(shared)
-        // The engine reads it like a file, which checks it.
-        .then((text) => readNetworkFile(new File([text!], "network.json")))
-        .then(({ network }) => {
-          if (stale) return;
-          setCaseId(OWN);
-          loadNetwork(OWN, network);
-        })
-        .catch(() => {
-          if (stale) return;
-          setDamaged(true);
-          window.history.replaceState(null, "", window.location.pathname);
-          setShared("");
-        });
-      return () => {
-        stale = true;
-      };
-    }
     // A slow answer for a case that is no longer selected must not replace the network.
     const stale = new AbortController();
     fetch(`/cases/${encodeURIComponent(caseId)}.json`, { signal: stale.signal })
@@ -735,7 +737,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
         if (!stale.signal.aborted) setError(`case ${caseId}: ${e.message}`);
       });
     return () => stale.abort();
-  }, [caseId, loadNetwork, initialCase, balance, from, router, shared]);
+  }, [caseId, loadNetwork, initialCase, balance, from, router, visit]);
 
   /** Effective network = edited network with load scaling applied. */
   const effective = useMemo(() => {
@@ -923,20 +925,19 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     pending.current = null;
     setMissing(false);
     setDamaged(false);
-    setShared("");
     window.history.replaceState(null, "", window.location.pathname);
   };
 
   // A shared link that is opened where the workbench already is changes only the end of the address.
   useEffect(() => {
     const onHash = () => {
-      if (!window.location.hash.startsWith("#network=")) return;
+      if (!window.location.hash.startsWith(SHARED)) return;
       keptAs.current = null;
       pending.current = null;
       setMissing(false);
       setDamaged(false);
-      setShared(window.location.hash);
       setCaseId(DEFAULT_CASE);
+      setVisit((k) => k + 1);
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
