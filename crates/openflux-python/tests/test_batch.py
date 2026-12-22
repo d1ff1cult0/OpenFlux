@@ -1,0 +1,108 @@
+"""Batches must give what one solve at a time gives."""
+
+import numpy as np
+import openflux
+import pytest
+from test_corpus import ROOT
+
+CASES = ROOT / "validation" / "cases" / "pglib"
+OUTPUTS = openflux._OUTPUTS
+
+
+@pytest.fixture(scope="module")
+def net():
+    return openflux.load(CASES / "pglib_opf_case118_ieee.m")
+
+
+def row_equals(batch, i, single, atol):
+    for name in ("vm_pu", "va_deg"):
+        np.testing.assert_allclose(getattr(batch, name)[i], single.buses[name], rtol=0, atol=atol)
+    for name in OUTPUTS[2:7]:
+        np.testing.assert_allclose(
+            getattr(batch, name)[i], single.branches[name], rtol=0, atol=1e3 * atol
+        )
+    for name in ("p_mw", "q_mvar"):
+        np.testing.assert_allclose(
+            getattr(batch, f"generator_{name}")[i], single.generators[name], rtol=0, atol=1e3 * atol
+        )
+
+
+def test_scenarios_equal_single_solves(net):
+    doc = net.to_dict()
+    p = np.array([load["p_mw"] for load in doc["loads"]])
+    q = np.array([load["q_mvar"] for load in doc["loads"]])
+    g = np.array([gen["p_mw"] for gen in doc["generators"]])
+    scale = np.random.default_rng(1).uniform(0.7, 1.2, (40, len(p)))
+    scale[7] = 50.0  # no solution
+    gen = np.random.default_rng(2).uniform(0.8, 1.1, (40, len(g))) * g
+    options = {"tolerance_pu": 1e-11}
+    batch = openflux.solve_scenarios(
+        net, load_p_mw=scale * p, load_q_mvar=scale * q, generator_p_mw=gen, outputs=OUTPUTS, **options
+    )
+    assert len(batch) == 40 and batch.vm_pu.shape == (40, 118)
+    assert not batch.converged[7] and batch.status[7] in ("diverged", "not_converged")
+    assert np.isnan(batch.vm_pu[7]).all() and np.isnan(batch.max_loading_percent[7])
+    assert batch.converged.sum() == 39
+    for i in (0, 3, 39):
+        for k, load in enumerate(doc["loads"]):
+            load["p_mw"], load["q_mvar"] = scale[i, k] * p[k], scale[i, k] * q[k]
+        for k, generator in enumerate(doc["generators"]):
+            generator["p_mw"] = gen[i, k]
+        single = openflux.solve(openflux.Network.from_dict(doc), **options)
+        row_equals(batch, i, single, 1e-9)
+        assert batch.max_loading_percent[i] == pytest.approx(
+            np.nanmax(single.branches["loading_percent"])
+        )
+
+
+def test_outages_equal_single_solves(net):
+    options = {"tolerance_pu": 1e-11, "max_iterations": 20}
+    batch = openflux.solve_outages(net, outputs=OUTPUTS, **options)
+    assert len(batch) == 186 and batch.outages[5] == (5,)
+    for i in range(0, 186):
+        doc = net.to_dict()
+        doc["branches"][i]["in_service"] = False
+        single = openflux.solve(openflux.Network.from_dict(doc), **options)
+        assert batch.status[i] == single.status
+        if single.converged:
+            row_equals(batch, i, single, 1e-9)
+    double = openflux.solve_outages(net, [(0, 1), [7], ()], threads=1)
+    assert double.outages == [(0, 1), (7,), ()]
+    np.testing.assert_allclose(double.vm_pu[1], batch.vm_pu[7], atol=1e-7)
+    np.testing.assert_allclose(double.vm_pu[2], openflux.solve(net).buses["vm_pu"], atol=1e-12)
+
+
+def test_results_do_not_depend_on_the_number_of_threads(net):
+    one, many = (openflux.solve_outages(net, outputs=OUTPUTS, threads=n) for n in (1, 5))
+    assert one.status.tolist() == many.status.tolist()
+    for name in OUTPUTS:
+        np.testing.assert_array_equal(getattr(one, name), getattr(many, name))
+
+
+def test_reactive_limits_in_a_batch(net):
+    batch = openflux.solve_outages(net, [()], enforce_q_limits=True)
+    single = openflux.solve(net, enforce_q_limits=True)
+    np.testing.assert_allclose(batch.vm_pu[0], single.buses["vm_pu"], atol=1e-9)
+
+
+def test_bad_input(net):
+    n = len(net.to_dict()["loads"])
+    with pytest.raises(ValueError, match=rf"load_p_mw must have shape \(scenarios, {n}\)"):
+        openflux.solve_scenarios(net, load_p_mw=np.zeros(n))
+    with pytest.raises(ValueError, match=rf"load_q_mvar must have shape \(2, {n}\)"):
+        openflux.solve_scenarios(net, load_p_mw=np.zeros((2, n)), load_q_mvar=np.zeros((3, n)))
+    with pytest.raises(ValueError, match="at least one"):
+        openflux.solve_scenarios(net)
+    with pytest.raises(ValueError, match="no branch 186"):
+        openflux.solve_outages(net, [186])
+    with pytest.raises(ValueError, match="counted from 0"):
+        openflux.solve_outages(net, [-1])
+    with pytest.raises(ValueError, match="unknown output"):
+        openflux.solve_outages(net, [0], outputs=["voltage"])
+    with pytest.raises(AttributeError, match="outputs="):
+        _ = openflux.solve_outages(net, [0]).p_to_mw
+    invalid = net.to_dict()
+    for bus in invalid["buses"]:
+        bus["kind"] = "pq"
+    with pytest.raises(ValueError, match="validation error"):
+        openflux.solve_scenarios(openflux.Network.from_dict(invalid), load_p_mw=np.zeros((1, n)))

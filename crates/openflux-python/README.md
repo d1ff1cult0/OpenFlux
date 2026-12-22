@@ -22,6 +22,9 @@ limit.curve_load_mw, limit.curve_vm_pu       # the PV curve: (points,), (points,
 With pandas or Matplotlib:
 
 ```python
+import matplotlib.pyplot as plt
+import pandas as pd
+
 pd.DataFrame(result.buses).set_index("id")
 plt.plot(limit.curve_load_mw, limit.curve_vm_pu)
 ```
@@ -42,6 +45,8 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
 | `convert(source, target=None)` | The `openflux.network` document, optionally written to a file |
 | `check(net)` | Validation findings (`openflux.check-report`) |
 | `solve(net, method="ac", tolerance_pu=1e-8, max_iterations=10, flat_start=False, enforce_q_limits=False)` | `PowerFlowResult` |
+| `solve_outages(net, outages=None, outputs=("vm_pu", "va_deg", "loading_percent"), threads=0, ...)` | `BatchResult`, one row per outage |
+| `solve_scenarios(net, load_p_mw=None, load_q_mvar=None, generator_p_mw=None, outputs=..., threads=0, ...)` | `BatchResult`, one row per scenario |
 | `maximum_loading(net, direction="load_and_generation", tolerance_pu=1e-8, max_iterations=20, flat_start=False)` | `ContinuationResult` |
 
 - A solve that fails does not raise: `result.converged` is false and
@@ -52,6 +57,40 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
   reproducibility record. Fields and units: `spec/formats.md` in the
   repository; equations: `spec/power-flow.md`.
 - Solves release the interpreter lock, so a thread pool uses several cores.
+
+## Many cases at once
+
+```python
+import numpy as np
+
+n1 = openflux.solve_outages(net)             # every branch out of service in turn
+n1.max_loading_percent                       # one value per outage; NaN if it has no solution
+n1.vm_pu.min(axis=1)                         # arrays are (outages, buses)
+[s for s in n1.status if s != "converged"]   # an outage may split the network
+
+openflux.solve_outages(net, [(3, 7), (3, 8)])      # N-2; branches count from 0
+
+base = np.array([load["p_mw"] for load in net.to_dict()["loads"]])
+profile = 0.8 + 0.2 * np.sin(np.arange(8760) * 2 * np.pi / 24)
+year = openflux.solve_scenarios(net, load_p_mw=np.outer(profile, base), outputs=["vm_pu"])
+year.vm_pu.min(axis=0)                       # lowest voltage of the year at each bus
+```
+
+The work is spread over all processors (`threads=1` for one), and the results do
+not depend on how many there are. Every case is a full AC solution with the same
+tolerance as `solve`, not a linear estimate. Time per outage, for the outages
+that do not split the network:
+
+| | IEEE 118 buses | PEGASE 1,354 buses |
+|---|---:|---:|
+| `openflux.solve_outages`, 1 thread | 0.13 ms | 1.99 ms |
+| `openflux.solve_outages`, 6 cores | 0.04 ms | 0.40 ms |
+| pandapower `run_contingency_ls2g` (lightsim2grid), 1 thread | 0.36 ms | 2.15 ms |
+| pandapower `runpp` in a loop, numba | 19.5 ms | 32.4 ms |
+
+Intel i5-8400, pandapower 3.5.6, lightsim2grid 0.13.1, all with tolerance 1e-8.
+Measure it on your own machine with
+[`benchmarks/n_minus_1.py`](benchmarks/n_minus_1.py).
 
 ## With pandapower
 
@@ -93,7 +132,7 @@ pip install ./crates/openflux-python
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install maturin pytest numpy "pandapower==3.5.6"
+pip install maturin pytest numpy matplotlib "pandapower==3.5.6"
 cd crates/openflux-python
 maturin develop --release
 cargo build --release -p openflux-cli   # for the comparison with the command

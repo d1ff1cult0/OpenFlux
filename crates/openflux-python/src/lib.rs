@@ -11,8 +11,12 @@ use std::path::PathBuf;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
+use pyo3::types::{PyByteArray, PyDict};
+
+use openflux_core::{BranchId, Network};
 use openflux_io::{IoError, api, continuation, json, load_network, matpower, results};
-use openflux_solver::{AcOptions, CpfOptions, Initialization};
+use openflux_solver::batch::{Scenarios, solve_outages, solve_scenarios};
+use openflux_solver::{AcOptions, CpfOptions, Initialization, PowerFlowError, PowerFlowSolution};
 
 fn to_py(e: IoError) -> PyErr {
     match e {
@@ -42,10 +46,117 @@ fn initialization(flat_start: bool) -> Initialization {
     }
 }
 
+/// Row-major `f64` table from the bytes of a C-contiguous NumPy array, divided
+/// by `scale`.
+fn table(
+    bytes: Option<&[u8]>,
+    rows: usize,
+    width: usize,
+    scale: f64,
+) -> PyResult<Option<Vec<f64>>> {
+    let Some(bytes) = bytes else { return Ok(None) };
+    if bytes.len() != rows * width * size_of::<f64>() {
+        return Err(PyValueError::new_err("table size does not match"));
+    }
+    Ok(Some(
+        bytes
+            .chunks_exact(size_of::<f64>())
+            .map(|b| f64::from_ne_bytes(b.try_into().expect("eight bytes")) / scale)
+            .collect(),
+    ))
+}
+
+/// Result tables of a batch: one row per variant, NaN without a solution.
+struct Collector<'a> {
+    net: &'a Network,
+    statuses: Vec<&'static str>,
+    iterations: Vec<usize>,
+    /// Name, width and values of the requested tables.
+    tables: Vec<(String, usize, Vec<f64>)>,
+}
+
+impl<'a> Collector<'a> {
+    fn new(net: &'a Network, count: usize, outputs: Vec<String>) -> PyResult<Self> {
+        let tables = outputs
+            .into_iter()
+            .map(|name| {
+                let width = match name.as_str() {
+                    "vm_pu" | "va_deg" => net.buses().len(),
+                    "generator_p_mw" | "generator_q_mvar" => net.generators().len(),
+                    "loading_percent" | "p_from_mw" | "q_from_mvar" | "p_to_mw" | "q_to_mvar" => {
+                        net.branches().len()
+                    }
+                    _ => return Err(PyValueError::new_err(format!("unknown output {name:?}"))),
+                };
+                Ok((name, width, vec![f64::NAN; count * width]))
+            })
+            .collect::<PyResult<_>>()?;
+        Ok(Self {
+            net,
+            statuses: vec![""; count],
+            iterations: vec![0; count],
+            tables,
+        })
+    }
+
+    /// Stores a result; the branches `out` were out of service for it.
+    fn put(
+        &mut self,
+        row: usize,
+        out: &[BranchId],
+        result: Result<PowerFlowSolution, PowerFlowError>,
+    ) {
+        let sol = match result {
+            Ok(sol) => sol,
+            Err(e) => {
+                self.statuses[row] = results::error_status(&e);
+                return;
+            }
+        };
+        self.statuses[row] = "converged";
+        self.iterations[row] = sol.convergence.iterations;
+        let (net, base) = (self.net, self.net.base_mva());
+        for (name, width, values) in &mut self.tables {
+            let cells = &mut values[row * *width..(row + 1) * *width];
+            for (k, x) in cells.iter_mut().enumerate() {
+                *x = match name.as_str() {
+                    "vm_pu" => sol.vm_pu[k],
+                    "va_deg" => sol.va_rad[k].to_degrees(),
+                    "generator_p_mw" => sol.gen_p_pu[k] * base,
+                    "generator_q_mvar" => sol.gen_q_pu[k] * base,
+                    "p_from_mw" => sol.branch_flows[k].p_from_pu * base,
+                    "q_from_mvar" => sol.branch_flows[k].q_from_pu * base,
+                    "p_to_mw" => sol.branch_flows[k].p_to_pu * base,
+                    "q_to_mvar" => sol.branch_flows[k].q_to_pu * base,
+                    _ if out.iter().any(|b| b.index() == k) => f64::NAN,
+                    _ => results::branch_loading_percent(net, &sol, k).unwrap_or(f64::NAN),
+                };
+            }
+        }
+    }
+
+    /// `(statuses, iterations, {output: (width, bytes)})`
+    fn finish(self, py: Python<'_>) -> PyResult<BatchTables<'_>> {
+        let tables = PyDict::new(py);
+        for (name, width, values) in self.tables {
+            let bytes = PyByteArray::new_with(py, values.len() * size_of::<f64>(), |out| {
+                for (b, x) in out.chunks_exact_mut(size_of::<f64>()).zip(&values) {
+                    b.copy_from_slice(&x.to_ne_bytes());
+                }
+                Ok(())
+            })?;
+            tables.set_item(name, (width, bytes))?;
+        }
+        Ok((self.statuses, self.iterations, tables))
+    }
+}
+
+type BatchTables<'py> = (Vec<&'static str>, Vec<usize>, Bound<'py, PyDict>);
+
 /// A parsed, immutable network.
 #[pyclass(frozen, module = "openflux._openflux")]
 struct NativeNetwork {
-    net: openflux_core::Network,
+    net: Network,
 }
 
 #[pymethods]
@@ -129,6 +240,87 @@ impl NativeNetwork {
                 .0
                 .to_string()
         }))
+    }
+
+    /// Many power flows with other set points; tables are bytes of row-major
+    /// `f64` arrays in MW and MVAr.
+    #[allow(clippy::too_many_arguments)]
+    fn solve_scenarios<'py>(
+        &self,
+        py: Python<'py>,
+        count: usize,
+        load_p_mw: Option<&[u8]>,
+        load_q_mvar: Option<&[u8]>,
+        generator_p_mw: Option<&[u8]>,
+        outputs: Vec<String>,
+        threads: usize,
+        tolerance_pu: f64,
+        max_iterations: usize,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> PyResult<BatchTables<'py>> {
+        check_tolerance(tolerance_pu)?;
+        let (net, base) = (&self.net, self.net.base_mva());
+        let scenarios = Scenarios {
+            count,
+            load_p_pu: table(load_p_mw, count, net.loads().len(), base)?,
+            load_q_pu: table(load_q_mvar, count, net.loads().len(), base)?,
+            gen_p_pu: table(generator_p_mw, count, net.generators().len(), base)?,
+        };
+        let options = AcOptions {
+            tolerance_pu,
+            max_iterations,
+            initialization: initialization(flat_start),
+            enforce_q_limits,
+        };
+        let mut out = Collector::new(net, count, outputs)?;
+        py.detach(|| {
+            solve_scenarios(net, &scenarios, &options, threads, |i, r| {
+                out.put(i, &[], r)
+            })
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        out.finish(py)
+    }
+
+    /// One power flow per set of branches (0-based) taken out of service.
+    #[allow(clippy::too_many_arguments)]
+    fn solve_outages<'py>(
+        &self,
+        py: Python<'py>,
+        outages: Vec<Vec<usize>>,
+        outputs: Vec<String>,
+        threads: usize,
+        tolerance_pu: f64,
+        max_iterations: usize,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> PyResult<BatchTables<'py>> {
+        check_tolerance(tolerance_pu)?;
+        let net = &self.net;
+        let n = net.branches().len();
+        if let Some(k) = outages.iter().flatten().find(|&&k| k >= n) {
+            return Err(PyValueError::new_err(format!(
+                "no branch {k}: the network has {n} branches, counted from 0"
+            )));
+        }
+        let outages: Vec<Vec<BranchId>> = outages
+            .into_iter()
+            .map(|set| set.into_iter().map(BranchId::new).collect())
+            .collect();
+        let options = AcOptions {
+            tolerance_pu,
+            max_iterations,
+            initialization: initialization(flat_start),
+            enforce_q_limits,
+        };
+        let mut out = Collector::new(net, outages.len(), outputs)?;
+        py.detach(|| {
+            solve_outages(net, &outages, &options, threads, |i, r| {
+                out.put(i, &outages[i], r)
+            })
+        });
+        out.finish(py)
     }
 
     /// `openflux.continuation-result` document as JSON text.

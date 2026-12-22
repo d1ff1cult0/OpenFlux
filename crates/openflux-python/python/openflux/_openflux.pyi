@@ -24,6 +24,29 @@ class NativeNetwork:
         flat_start: bool,
         enforce_q_limits: bool,
     ) -> str: ...
+    def solve_scenarios(
+        self,
+        count: int,
+        load_p_mw: bytes | None,
+        load_q_mvar: bytes | None,
+        generator_p_mw: bytes | None,
+        outputs: list[str],
+        threads: int,
+        tolerance_pu: float,
+        max_iterations: int,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> tuple[list[str], list[int], dict[str, tuple[int, bytearray]]]: ...
+    def solve_outages(
+        self,
+        outages: list[list[int]],
+        outputs: list[str],
+        threads: int,
+        tolerance_pu: float,
+        max_iterations: int,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> tuple[list[str], list[int], dict[str, tuple[int, bytearray]]]: ...
     def maximum_loading(
         self, direction: str, tolerance_pu: float, max_iterations: int, flat_start: bool
     ) -> str: ...

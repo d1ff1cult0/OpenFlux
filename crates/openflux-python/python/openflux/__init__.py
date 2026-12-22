@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -24,6 +24,7 @@ import numpy as np
 from ._openflux import NativeNetwork, __version__
 
 __all__ = [
+    "BatchResult",
     "ContinuationResult",
     "Network",
     "NotConvergedError",
@@ -34,6 +35,8 @@ __all__ = [
     "load",
     "maximum_loading",
     "solve",
+    "solve_outages",
+    "solve_scenarios",
 ]
 
 
@@ -231,6 +234,66 @@ class ContinuationResult(_Result):
         return f"<openflux.ContinuationResult {self.document.get('case')!r}: {self.status}{value}>"
 
 
+class BatchResult:
+    """Many power flows of one network, one row per scenario or outage.
+
+    ``status`` holds the status of every row and ``converged`` where it is
+    ``"converged"``. The requested outputs are attributes: arrays with one
+    column per bus, branch or generator in network order. Rows without a
+    solution are NaN, and so are loadings of branches without a rating.
+    """
+
+    def __init__(
+        self,
+        statuses: list[str],
+        iterations: list[int],
+        tables: dict[str, tuple[int, bytearray]],
+        outages: list[tuple[int, ...]] | None = None,
+    ) -> None:
+        self.status = np.array(statuses, dtype=object)
+        self.converged: np.ndarray = self.status == "converged"
+        self.iterations = np.array(iterations, dtype=np.int64)
+        self.outages = outages
+        self._tables = {
+            name: np.frombuffer(data, dtype=np.float64).reshape(len(statuses), width)
+            for name, (width, data) in tables.items()
+        }
+
+    def __len__(self) -> int:
+        return len(self.status)
+
+    def __getattr__(self, name: str) -> np.ndarray:
+        try:
+            return self.__dict__["_tables"][name]
+        except KeyError:
+            hint = f"; ask for it with outputs=[{name!r}, ...]" if name in _OUTPUTS else ""
+            raise AttributeError(f"this result has no {name!r}{hint}") from None
+
+    @property
+    def max_loading_percent(self) -> np.ndarray:
+        """Highest branch loading of every row; NaN without a solution."""
+        loading = np.where(np.isnan(self.loading_percent), -np.inf, self.loading_percent)
+        highest = loading.max(axis=1, initial=-np.inf)
+        return np.where(np.isfinite(highest), highest, np.nan)
+
+    def __repr__(self) -> str:
+        kind = "scenarios" if self.outages is None else "outages"
+        return f"<openflux.BatchResult: {int(self.converged.sum())} of {len(self)} {kind} converged>"
+
+
+_OUTPUTS = (
+    "vm_pu",
+    "va_deg",
+    "loading_percent",
+    "p_from_mw",
+    "q_from_mvar",
+    "p_to_mw",
+    "q_to_mvar",
+    "generator_p_mw",
+    "generator_q_mvar",
+)
+
+
 def load(path: str | os.PathLike[str]) -> Network:
     """Read a ``.m`` (MATPOWER) or ``.json`` (openflux.network) file."""
     return Network.from_file(path)
@@ -269,6 +332,102 @@ def solve(
     """
     text = _native(network).solve(method, tolerance_pu, max_iterations, flat_start, enforce_q_limits)
     return PowerFlowResult(json.loads(text))
+
+
+def solve_scenarios(
+    network: Network,
+    *,
+    load_p_mw: Any = None,
+    load_q_mvar: Any = None,
+    generator_p_mw: Any = None,
+    outputs: Sequence[str] = _OUTPUTS[:3],
+    threads: int = 0,
+    tolerance_pu: float = 1e-8,
+    max_iterations: int = 10,
+    flat_start: bool = False,
+    enforce_q_limits: bool = False,
+) -> BatchResult:
+    """Solve the AC power flow for many sets of loads and generation at once.
+
+    Each table has one row per scenario and one column per load (or
+    generator), in the order of ``network.to_dict()["loads"]``; tables left out
+    keep the values of the network. Scenarios are solved in parallel
+    (``threads=0``: all processors), starting from the solution of the network
+    itself. The result does not depend on the number of threads.
+    """
+    native = _native(network)
+    _, _, generators, loads, _ = native.counts()
+    tables: list[bytes | None] = []
+    count = None
+    for name, values, width in (
+        ("load_p_mw", load_p_mw, loads),
+        ("load_q_mvar", load_q_mvar, loads),
+        ("generator_p_mw", generator_p_mw, generators),
+    ):
+        if values is None:
+            tables.append(None)
+            continue
+        array = np.asarray(values, dtype=np.float64)
+        if array.ndim != 2 or array.shape[1] != width or count not in (None, len(array)):
+            rows = "scenarios" if count is None else count
+            raise ValueError(f"{name} must have shape ({rows}, {width}), got {array.shape}")
+        count = len(array)
+        tables.append(array.tobytes())
+    if count is None:
+        raise ValueError("give at least one of load_p_mw, load_q_mvar and generator_p_mw")
+    return BatchResult(
+        *native.solve_scenarios(
+            count,
+            *tables,
+            list(outputs),
+            threads,
+            tolerance_pu,
+            max_iterations,
+            flat_start,
+            enforce_q_limits,
+        )
+    )
+
+
+def solve_outages(
+    network: Network,
+    outages: Iterable[int | Iterable[int]] | None = None,
+    *,
+    outputs: Sequence[str] = _OUTPUTS[:3],
+    threads: int = 0,
+    tolerance_pu: float = 1e-8,
+    max_iterations: int = 10,
+    flat_start: bool = False,
+    enforce_q_limits: bool = False,
+) -> BatchResult:
+    """Solve the AC power flow with branches out of service (N-1 screening).
+
+    ``outages`` has one entry per case: a branch, or several branches that are
+    out together. Branches are counted from 0, like the rows of
+    ``result.branches`` and the columns of the arrays. By default every
+    in-service branch is taken out in turn. An outage that leaves part of the
+    network without a source has the status ``"invalid_network"``.
+    """
+    native = _native(network)
+    if outages is None:
+        branches = network.to_dict()["branches"]
+        outages = [k for k, branch in enumerate(branches) if branch["in_service"]]
+    sets = [
+        (int(entry),) if isinstance(entry, (int, np.integer)) else tuple(int(k) for k in entry)
+        for entry in outages
+    ]
+    if any(k < 0 for entry in sets for k in entry):
+        raise ValueError("branches are counted from 0")
+    tables = native.solve_outages(
+        [list(entry) for entry in sets],
+        list(outputs),
+        threads,
+        tolerance_pu,
+        max_iterations,
+        flat_start,
+        enforce_q_limits,
+    )
+    return BatchResult(*tables, outages=sets)
 
 
 def maximum_loading(
