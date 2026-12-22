@@ -432,3 +432,35 @@ fn continuation_finds_the_two_bus_nose_in_closed_form() {
     assert!(sol.curve.windows(2).all(|w| w[1].lambda >= w[0].lambda));
     assert_eq!(sol.curve[0].lambda, 0.0);
 }
+
+#[test]
+fn continuation_names_the_critical_bus_and_scales_the_direction() {
+    // One PQ bus: it is the critical bus, and with no generation to scale both
+    // directions of growth are the same problem.
+    let net = two_bus(0.01, 0.1, 0.5, 0.2);
+    let run = |direction| {
+        openflux_solver::solve_cpf(
+            &net,
+            &openflux_solver::CpfOptions {
+                direction,
+                tolerance_pu: 1e-12,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    };
+    let both = run(openflux_solver::CpfDirection::LoadAndGeneration);
+    let load = run(openflux_solver::CpfDirection::LoadOnly);
+    assert_eq!(both.critical_bus.map(|b| b.index()), Some(1));
+    assert_eq!(both.nose_dvm, vec![0.0, -1.0]);
+    assert!((both.lambda_max - load.lambda_max).abs() < 1e-10);
+}
+
+#[test]
+fn continuation_without_load_is_an_error() {
+    let net = two_bus(0.01, 0.1, 0.0, 0.0);
+    assert!(matches!(
+        openflux_solver::solve_cpf(&net, &openflux_solver::CpfOptions::default()),
+        Err(PowerFlowError::Continuation { .. })
+    ));
+}

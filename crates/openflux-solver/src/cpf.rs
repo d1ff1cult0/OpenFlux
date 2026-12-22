@@ -24,9 +24,9 @@
 //! Predictor-corrector continuation with pseudo-arc-length parameterisation
 //! (Ajjarapu & Christy, 1992; MATPOWER `runcpf`, parameterisation 3):
 //!
-//! * **Tangent.** At a point `y = (x, λ)` the unit tangent `t` solves
-//!   `[J  −s_x; t_prevᵀ] t = [0; 1]`, normalised; the last row keeps the
-//!   orientation of the previous tangent (initially `t_prev = e_λ`).
+//! * **Tangent.** At a point `y = (x, λ)` the unit tangent `t` spans the null
+//!   space of `[J  −s_x]` and is oriented like the previous tangent
+//!   (initially like `e_λ`).
 //! * **Predictor.** `y_pred = y + σ t` for the step length `σ`.
 //! * **Corrector.** Newton's method on `F(y) = 0` together with the
 //!   arc-length condition `tᵀ (y − y_prev) = σ`, whose Jacobian
@@ -41,8 +41,33 @@
 //!   corrected point and its tangent. Because `λ(s)` is stationary there, an
 //!   error `δ` in the arc length changes `λ_max` only by `O(δ²)`.
 //!
-//! The augmented matrix has the Jacobian's pattern plus one dense row and
-//! column; its symbolic LU analysis is done once.
+//! At the nose the tangent is the right null vector of the power-flow Jacobian:
+//! it says how the state moves when the voltages collapse. Its voltage part
+//! ([`CpfSolution::nose_dvm`]) ranks the buses, and the bus where the voltage
+//! falls fastest is the critical bus.
+//!
+//! # Linear systems
+//!
+//! The arc-length condition is a dense row, and a sparse LU with a
+//! column ordering fills in completely when the matrix has one. The factored
+//! matrix is therefore
+//!
+//! ```text
+//! M = [J  −s_x; e_kᵀ],
+//! ```
+//!
+//! whose last row has a single entry, at the unknown `k` that dominates the
+//! tangent (local parameterisation, Ajjarapu & Christy). `M` is non-singular
+//! where the curve is smooth and `t_k ≠ 0`, the nose included. With
+//! `M p = [f; g]` and `M q = [0; 1]`, `q` is parallel to the tangent, and
+//!
+//! ```text
+//! z = p + q (g − tᵀp) / (tᵀq)
+//! ```
+//!
+//! solves `[J  −s_x; tᵀ] z = [f; g]`: one factorization and two solves. The
+//! symbolic analysis is redone only when `k` changes, which happens when its
+//! share of the tangent has dropped below a tenth of the largest one.
 //!
 //! # Assumptions and limitations
 //!
@@ -58,7 +83,7 @@
 //! 1992. R. D. Zimmerman et al., MATPOWER `runcpf`.
 
 use num_complex::Complex64;
-use openflux_core::{BusKind, Network};
+use openflux_core::{BusId, BusKind, Network};
 
 use crate::ac::{AcOptions, AcPowerFlow};
 use crate::error::PowerFlowError;
@@ -154,6 +179,13 @@ pub struct CpfSolution {
     /// Power-flow solution at the nose, with the set points scaled by
     /// `1 + λ_max` as the direction prescribes.
     pub nose: PowerFlowSolution,
+    /// Direction in which the voltage magnitudes move at the nose, per bus:
+    /// the voltage part of the tangent, scaled so that its largest entry in
+    /// magnitude is −1. Zero at PV, slack and isolated buses.
+    pub nose_dvm: Vec<f64>,
+    /// Bus where the voltage falls fastest at the nose (smallest
+    /// [`CpfSolution::nose_dvm`]). `None` if no bus has a free voltage.
+    pub critical_bus: Option<BusId>,
     /// The PV curve from `λ = 0` to the nose (inclusive).
     pub curve: Vec<CpfPoint>,
     /// Accepted continuation steps, not counting the nose refinement.
@@ -207,14 +239,48 @@ struct Continuation<'a> {
     /// Template voltages: magnitudes at PV and slack buses, slack angles.
     vm0: Vec<f64>,
     va0: Vec<f64>,
-    /// Storage position of every augmented-matrix entry: Jacobian entries
-    /// first (by Jacobian CSC position), then the last column, the last row
-    /// and the corner.
-    pos: Vec<usize>,
-    lu: SparseLu,
-    nnz: usize,
+    /// Rows with a non-zero `b`: the entries of the last column of `M`.
+    b_rows: Vec<usize>,
+    /// The matrix `M` for the current continuation unknown.
+    system: BorderedSystem,
     tol: f64,
     max_iterations: usize,
+}
+
+/// Pattern and symbolic analysis of `M = [J  −s_x; e_kᵀ]` for one `k`.
+struct BorderedSystem {
+    /// Continuation unknown.
+    k: usize,
+    /// Storage position of every entry of `M`: Jacobian entries first (by
+    /// Jacobian CSC position), then the last column, then the last row.
+    pos: Vec<usize>,
+    lu: SparseLu,
+}
+
+impl BorderedSystem {
+    fn new(ac: &AcPowerFlow, b_rows: &[usize], k: usize) -> Result<Self, PowerFlowError> {
+        let dim = ac.dim;
+        let mut coords = ac.jac_coords.clone();
+        coords.extend(b_rows.iter().map(|&r| (r, dim)));
+        coords.push((dim, k));
+        let (pattern, pos) = CscPattern::from_coordinates(dim + 1, &coords);
+        let lu = SparseLu::analyze(&pattern).map_err(|source| PowerFlowError::Linear {
+            context: "continuation matrix symbolic analysis".into(),
+            source,
+        })?;
+        Ok(Self { k, pos, lu })
+    }
+}
+
+/// A factorization of `M` with the solution `q` of `M q = [0; 1]`, which is
+/// parallel to the tangent of the curve.
+struct Factored {
+    lu: LuFactors,
+    q: Vec<f64>,
+}
+
+fn dot(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
 /// A corrected point `y = (x, λ)` with its unit tangent.
@@ -250,16 +316,9 @@ impl<'a> Continuation<'a> {
                     .into(),
             });
         }
-        let n = dim + 1;
-        let mut coords = ac.jac_coords.clone();
-        coords.extend((0..dim).map(|r| (r, dim)));
-        coords.extend((0..dim).map(|c| (dim, c)));
-        coords.push((dim, dim));
-        let (pattern, pos) = CscPattern::from_coordinates(n, &coords);
-        let lu = SparseLu::analyze(&pattern).map_err(|source| PowerFlowError::Linear {
-            context: "continuation matrix symbolic analysis".into(),
-            source,
-        })?;
+        let b_rows: Vec<usize> = (0..dim).filter(|&r| b[r] != 0.0).collect();
+        // At the base case J is non-singular, so λ itself can be the unknown.
+        let system = BorderedSystem::new(ac, &b_rows, dim)?;
         Ok(Self {
             ac,
             s_base,
@@ -267,9 +326,8 @@ impl<'a> Continuation<'a> {
             b,
             vm0: base.vm_pu.clone(),
             va0: base.va_rad.clone(),
-            pos,
-            lu,
-            nnz: ac.jac_coords.len(),
+            b_rows,
+            system,
             tol: options.tolerance_pu,
             max_iterations: options.max_iterations,
         })
@@ -321,44 +379,50 @@ impl<'a> Continuation<'a> {
         self.ac.mismatch(&v, &currents, &spec, f).0
     }
 
-    /// Factors `[J(y)  −s_x; rowᵀ]`.
-    fn factor(&self, y: &[f64], row: &[f64], context: &str) -> Result<LuFactors, PowerFlowError> {
+    /// Makes the unknown that dominates the tangent `t` the continuation
+    /// unknown, unless the current one still carries a tenth of its share.
+    fn choose_unknown(&mut self, t: &[f64]) -> Result<(), PowerFlowError> {
+        let best = (0..t.len()).fold(0, |m, i| if t[i].abs() > t[m].abs() { i } else { m });
+        if t[self.system.k].abs() < 0.1 * t[best].abs() {
+            self.system = BorderedSystem::new(self.ac, &self.b_rows, best)?;
+        }
+        Ok(())
+    }
+
+    /// Factors `M(y)` and solves for `q`.
+    fn factor(&self, y: &[f64], context: &str) -> Result<Factored, PowerFlowError> {
         let dim = self.dim();
+        let nnz = self.ac.jac_coords.len();
         let (vm, va) = self.polar(y);
         let v = self.voltages(&vm, &va);
         let currents = self.ac.ybus.currents(&v);
-        let mut jac = vec![0.0; self.nnz];
+        let mut jac = vec![0.0; nnz];
         self.ac.fill_jacobian(&v, &vm, &currents, &mut jac);
-        let mut values = vec![0.0; self.pos.len()];
+        let pos = &self.system.pos;
+        let mut values = vec![0.0; pos.len()];
         for (p, &value) in jac.iter().enumerate() {
-            values[self.pos[p]] = value;
+            values[pos[p]] = value;
         }
-        for r in 0..dim {
-            values[self.pos[self.nnz + r]] = -self.b[r];
-            values[self.pos[self.nnz + dim + r]] = row[r];
+        for (p, &r) in self.b_rows.iter().enumerate() {
+            values[pos[nnz + p]] = -self.b[r];
         }
-        values[self.pos[self.nnz + 2 * dim]] = row[dim];
-        self.lu
-            .factor(&values)
-            .map_err(|source| PowerFlowError::Linear {
-                context: context.into(),
-                source,
-            })
+        values[pos[nnz + self.b_rows.len()]] = 1.0;
+        let linear = |source| PowerFlowError::Linear {
+            context: context.into(),
+            source,
+        };
+        let lu = self.system.lu.factor(&values).map_err(linear)?;
+        let mut q = vec![0.0; dim + 1];
+        q[dim] = 1.0;
+        lu.solve_in_place(&mut q).map_err(linear)?;
+        Ok(Factored { lu, q })
     }
 
     /// Unit tangent at `y`, oriented like `previous`.
     fn tangent(&self, y: &[f64], previous: &[f64]) -> Result<Vec<f64>, PowerFlowError> {
-        let dim = self.dim();
-        let lu = self.factor(y, previous, "continuation tangent")?;
-        let mut t = vec![0.0; dim + 1];
-        t[dim] = 1.0;
-        lu.solve_in_place(&mut t)
-            .map_err(|source| PowerFlowError::Linear {
-                context: "continuation tangent".into(),
-                source,
-            })?;
-        let norm = t.iter().map(|v| v * v).sum::<f64>().sqrt();
-        if !(norm.is_finite() && norm > 0.0) {
+        let mut t = self.factor(y, "continuation tangent")?.q;
+        let norm = dot(&t, &t).sqrt().copysign(dot(&t, previous));
+        if !(norm.is_finite() && norm != 0.0) {
             return Err(PowerFlowError::Continuation {
                 reason: "the tangent of the PV curve is not finite".into(),
             });
@@ -403,15 +467,18 @@ impl<'a> Continuation<'a> {
                 return Ok(None);
             }
             iterations += 1;
-            let lu = match self.factor(&y, &from.t, "continuation corrector") {
-                Ok(lu) => lu,
-                Err(_) => return Ok(None),
+            let Ok(Factored { lu, q }) = self.factor(&y, "continuation corrector") else {
+                return Ok(None);
             };
             f.iter_mut().for_each(|v| *v = -*v);
             if lu.solve_in_place(&mut f).is_err() {
                 return Ok(None);
             }
-            y.iter_mut().zip(&f).for_each(|(a, d)| *a += d);
+            // From the row e_k to the arc-length row (module documentation).
+            let along = (-arc - dot(&from.t, &f)) / dot(&from.t, &q);
+            y.iter_mut()
+                .zip(f.iter().zip(&q))
+                .for_each(|(a, (d, q))| *a += d + along * q);
             if self
                 .ac
                 .partition
@@ -429,6 +496,26 @@ impl<'a> Continuation<'a> {
             .map(|(a, b)| (a - b).abs())
             .fold(0.0, f64::max);
         Ok(Some((State { y, t }, error, iterations)))
+    }
+
+    /// Voltage part of a tangent per bus, scaled to a largest entry of −1.
+    fn voltage_direction(&self, t: &[f64]) -> Vec<f64> {
+        let mut dvm = vec![0.0; self.vm0.len()];
+        let mut largest = 0.0_f64;
+        for &i in &self.ac.partition.pq {
+            if let Some(r) = self.ac.vm_idx[i] {
+                dvm[i] = t[r];
+                if t[r].abs() > largest.abs() {
+                    largest = t[r];
+                }
+            }
+        }
+        if largest != 0.0 {
+            dvm.iter_mut()
+                .filter(|v| **v != 0.0)
+                .for_each(|v| *v /= -largest);
+        }
+        dvm
     }
 
     fn point(&self, y: &[f64]) -> CpfPoint {
@@ -471,7 +558,7 @@ pub fn solve_cpf(net: &Network, options: &CpfOptions) -> Result<CpfSolution, Pow
         },
         None,
     )?;
-    let cont = Continuation::new(&ac, net, &base, options)?;
+    let mut cont = Continuation::new(&ac, net, &base, options)?;
     let dim = cont.dim();
 
     let mut y0 = vec![0.0; dim + 1];
@@ -493,6 +580,7 @@ pub fn solve_cpf(net: &Network, options: &CpfOptions) -> Result<CpfSolution, Pow
     let mut corrector_iterations = 0;
 
     let nose = loop {
+        cont.choose_unknown(&here.t)?;
         if steps >= options.max_steps {
             return Err(PowerFlowError::Continuation {
                 reason: format!(
@@ -550,11 +638,18 @@ pub fn solve_cpf(net: &Network, options: &CpfOptions) -> Result<CpfSolution, Pow
         options.tolerance_pu,
         vec![mismatch],
     );
+    let nose_dvm = cont.voltage_direction(&nose.t);
+    let critical_bus = (0..nose_dvm.len())
+        .filter(|&i| nose_dvm[i] < 0.0)
+        .min_by(|&a, &b| nose_dvm[a].total_cmp(&nose_dvm[b]))
+        .map(BusId::new);
     Ok(CpfSolution {
         direction: options.direction,
         lambda_max,
         base,
         nose: nose_solution,
+        nose_dvm,
+        critical_bus,
         curve,
         steps,
         corrector_iterations,
