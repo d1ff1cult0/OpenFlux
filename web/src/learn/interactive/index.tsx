@@ -18,6 +18,7 @@ const REGISTRY: Record<InteractiveName, ComponentType<InteractiveProps>> = {
   "per-unit": dynamic(() => import("./PerUnit").then((m) => m.PerUnit), { loading }),
   "three-phase": dynamic(() => import("./ThreePhase").then((m) => m.ThreePhase), { loading }),
   "power-flow": dynamic(() => import("./PowerFlow").then((m) => m.PowerFlow), { loading, ssr: false }),
+  "pv-curve": dynamic(() => import("./PvCurve").then((m) => m.PvCurve), { loading }),
 };
 
 export function Interactive({ name, props, caption }: { name: string; props: InteractiveProps; caption?: ReactNode }) {

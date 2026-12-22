@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { NetworkDoc } from "@/engine/types";
-import { A, abs, argDeg, c, changeBase, iBaseKA, injections, phases, polar, referImpedance, sequence, ybus, zBase } from "./physics";
+import { A, abs, argDeg, c, changeBase, iBaseKA, injections, phases, polar, pvNose, pvVoltages, referImpedance, sequence, ybus, zBase } from "./physics";
 
 const close = (a: number, b: number, tol = 1e-9) => expect(Math.abs(a - b)).toBeLessThan(tol);
 
@@ -24,6 +24,29 @@ describe("per-unit bases", () => {
     // 0.1 pu on 50 MVA is 0.2 pu on 100 MVA at the same voltage.
     close(changeBase(0.1, 50, 150, 100, 150), 0.2);
     close(changeBase(0.1, 100, 150, 100, 300), 0.025);
+  });
+});
+
+describe("PV curve", () => {
+  const lagging = Math.tan(Math.acos(0.95));
+  it("has the nose that the engine's continuation power flow finds", () => {
+    // openflux.maximum_loading on the same two-bus network with loads that grow alone.
+    for (const [tan, p, v] of [[0, 5, 0.7071067811865479], [lagging, 3.619737368842526, 0.6172722140141746], [-lagging, 6.906578420631158, 0.8526477905930914]]) {
+      close(pvNose(0.1, tan).p, p);
+      close(pvNose(0.1, tan).v, v);
+    }
+  });
+  it("gives two voltages that both satisfy the power balance, and none beyond the nose", () => {
+    const [p, x] = [3, 0.1];
+    for (const v of pvVoltages(p, x, lagging)!) {
+      const angle = Math.asin((p * x) / v);
+      // The low solution can have an angle above 90 degrees, with a negative cosine.
+      const q = [Math.cos(angle), -Math.cos(angle)].map((cos) => (v * cos - v * v) / x);
+      expect(Math.min(...q.map((y) => Math.abs(y - p * lagging)))).toBeLessThan(1e-9);
+    }
+    const nose = pvNose(x, lagging).p;
+    expect(pvVoltages(nose * (1 - 1e-9), x, lagging)).not.toBeNull();
+    expect(pvVoltages(nose * (1 + 1e-9), x, lagging)).toBeNull();
   });
 });
 

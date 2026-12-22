@@ -101,7 +101,8 @@ Increase the load at bus 3 step by step. The voltage at bus 3 falls, the
 losses grow faster than the load, and the solver needs more iterations. At
 some point no solution exists at all: the network cannot transport that much
 power at any voltage. This is the *maximum loadability* of the network, the
-tip of the nose curve that is studied in voltage stability. Near it, the
+tip of the nose curve of
+[chapter 5](/learn/power-flow-fundamentals/security). Near it, the
 Jacobian becomes singular and Newton's method fails.
 
 The same experiment on a larger network: open the IEEE 14-bus network in the
@@ -111,9 +112,9 @@ grid workbench and raise the load with its slider.
 
 :::warning[What this model leaves out]
 The power flow above assumes constant-power loads, a balanced network and
-fixed transformer taps. OpenFlux reports generators that exceed their reactive
-power limits but does not switch them from PV to PQ, which commercial tools
-do. The [engine specification](https://github.com/d1ff1cult0/OpenFlux/blob/main/spec/power-flow.md#8-assumptions-and-limitations)
+fixed transformer taps. By default OpenFlux reports generators that exceed their
+reactive power limits. With "Q limits" in the workbench it switches their buses
+from PV to PQ, as commercial tools do. The [engine specification](https://github.com/d1ff1cult0/OpenFlux/blob/main/spec/power-flow.md#8-assumptions-and-limitations)
 lists every assumption.
 :::
 
@@ -212,7 +213,8 @@ Which generator supplies the network losses in a power-flow solution?
 :::answer
 The slack bus. Its active power is left free precisely because the losses
 are only known once the voltages are. Some tools distribute the slack over
-several generators; the OpenFlux engine uses one or more fixed slack buses.
+several generators. In OpenFlux that is a separate step, "Balance generation",
+which gives every generator a new set point.
 :::
 ::::
 

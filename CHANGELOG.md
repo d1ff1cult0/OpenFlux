@@ -16,6 +16,8 @@ Content of the first release, 0.1.0.
 - Large networks in the Grid workbench: the diagram is arranged in a Web Worker and the
   tables list 500 rows. Results of a 9,241-bus network show after 0.8 s instead of 9 s,
   and the page no longer freezes meanwhile.
+- Chapter 5 of the course: the N-1 criterion, outage screening, PV curves and voltage
+  collapse, with an interactive PV curve.
 - Bus names in the Grid workbench, the outage table and the maximum loading: shown,
   found by the filters and part of the CSV files. MATPOWER cases keep `mpc.bus_name`.
 - `CITATION.cff`, for citing OpenFlux.

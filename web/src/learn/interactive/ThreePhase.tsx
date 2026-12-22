@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { abs, add, argDeg, polar, sequence, sub, type C } from "../physics";
 import type { InteractiveProps } from "./index";
+import { Slider } from "./Slider";
 
 /**
  * Three-phase phasors: change the magnitude and angle of each phase voltage
@@ -21,20 +22,6 @@ const PRESETS: Record<string, { label: string; m: number[]; d: number[] }> = {
   shift: { label: "Phase b shifted", m: [1, 1, 1], d: [0, -100, 120] },
   reversed: { label: "Reversed sequence", m: [1, 1, 1], d: [0, 120, -120] },
 };
-
-function Slider({ label, value, min, max, step, unit, onChange }: { label: string; value: number; min: number; max: number; step: number; unit: string; onChange: (v: number) => void }) {
-  const id = useId();
-  return (
-    <div className="tp-slider">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
-      <output htmlFor={id}>
-        {value.toFixed(step < 1 ? 2 : 0)}
-        {unit}
-      </output>
-    </div>
-  );
-}
 
 const fmtPhasor = (p: C) => {
   // Angles that round to zero (or of a zero phasor) print as 0, never as -0.0.

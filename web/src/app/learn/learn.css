@@ -948,6 +948,18 @@
   height: auto;
   display: block;
 }
+.pv-plot {
+  display: block;
+  overflow: visible;
+  width: 100%;
+  height: auto;
+}
+.pv-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+  margin-top: 8px;
+}
 .tp-label {
   font-size: 12px;
   font-weight: 700;
@@ -1115,7 +1127,12 @@
 }
 
 @media (max-width: 600px) {
+  /* The drawing shrinks with the screen; its text has to stay readable. */
+  .pv-plot .tp-axis {
+    font-size: 16px;
+  }
   .tp-plots,
+  .pv-controls,
   .tp-controls {
     grid-template-columns: minmax(0, 1fr);
   }

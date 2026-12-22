@@ -34,7 +34,7 @@ Markdown with GitHub tables and task lists, `$...$` and `$$...$$` maths
 | `:::example[Title]` with a nested `:::solution` | Worked example; the solution is folded |
 | `:::quiz` with a task list (`- [x] right`, `- [ ] wrong`) | Multiple-choice self-test |
 | `:::quiz` with a nested `:::answer` | Open self-test question; add `{exam}` for a past exam question |
-| `::interactive[Caption]{component="per-unit" ...}` | Interactive figure: `per-unit`, `three-phase` or `power-flow`, parameters as attributes |
+| `::interactive[Caption]{component="per-unit" ...}` | Interactive figure: `per-unit`, `three-phase`, `power-flow` or `pv-curve`, parameters as attributes |
 | `::tool[Label]{href="/engineer/grid?case=..."}` | Link to a tool, shown as a button |
 | `:sub[...]`, `:sup[...]` | Subscript and superscript in text |
 

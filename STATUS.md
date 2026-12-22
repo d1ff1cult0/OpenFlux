@@ -74,6 +74,15 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Course chapter on security and voltage collapse
+
+- Chapter 5 of "Power flow fundamentals" explains the N-1 criterion and the PV curve,
+  with links that run the outage screening and the maximum loading of the IEEE 14-bus
+  network. The numbers for that network come from the engine. The interactive PV curve
+  uses the closed-form solution of a load behind a reactance; a unit test compares its
+  nose with results of the engine's continuation power flow.
+- Chapter 4 said that OpenFlux cannot switch generators from PV to PQ; corrected.
+
 ### 2026-12-22 Bus names
 
 - The workbench, the outage table and the maximum loading show bus names and their

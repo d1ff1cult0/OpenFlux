@@ -1,0 +1,242 @@
+# Security and voltage collapse
+
+A power flow says whether the network is fine *now*. Operators and planners
+need more: is it still fine after a line trips, and how much more load can it
+carry? Both questions are answered with the power flow of
+[chapter 4](/learn/power-flow-fundamentals/power-flow), solved many times.
+
+## The N-1 criterion
+
+A network with $N$ elements in service is *N-1 secure* if it stays within its
+limits after the loss of any single one of them: no overloaded branch, no
+voltage outside its range, no load cut off. Transmission systems are operated
+this way because lines do trip, through lightning, faults or failures, and
+nobody knows in advance which one.
+
+When a branch goes out, its flow does not disappear. It moves to the parallel
+paths, divided according to their impedances. The network has to have room for
+it *before* the outage, which is why the lines of a secure network are rarely
+loaded to their ratings.
+
+::::example[An outage in the three-bus network]
+The DC power flow of the three-bus network in chapter 4 gave
+$P_{12} = 6.2$ MW, $P_{13} = 73.8$ MW and $P_{23} = 46.2$ MW. Branch 1-3 trips.
+Branch 2-3 is rated 100 MVA. Is the network N-1 secure?
+
+:::solution
+Only the path 1-2-3 is left. Bus 3 draws 120 MW, all of it over branch 2-3:
+$P_{23} = 120$ MW, 20% above the rating. Bus 2 injects 40 MW, so branch 1-2
+carries the other $P_{12} = 80$ MW.
+
+The 73.8 MW of branch 1-3 has moved to the only parallel path: $P_{12}$ and
+$P_{23}$ both rose by exactly that amount. The network is not N-1 secure,
+although no branch was overloaded before the outage.
+:::
+::::
+
+An outage can also split the network. If the only branch to a bus trips, the
+load behind it is cut off, whatever the ratings are.
+
+### Screening
+
+To check the criterion, take each branch out in turn and solve a power flow:
+$N$ solutions for N-1, and $N(N-1)/2$ for every pair (N-2). The DC
+approximation makes this very fast, but it sees no voltages and no reactive
+power. OpenFlux solves the full AC equations for every outage.
+
+The IEEE 14-bus network has 20 branches. In the case of the library, none is
+loaded above 60.3% of its rating. Three outages still cause new violations:
+
+| Outage | Highest loading | Lowest voltage |
+|:--|--:|--:|
+| Branch 1-2 | 233% on branch 1-5 | 0.923 pu at bus 5 |
+| Branch 6-13 | 60% on branch 1-5 | 0.922 pu at bus 13 |
+| Branch 9-14 | 61% on branch 1-5 | 0.921 pu at bus 14 |
+
+The slack generator at bus 1 has two lines to the rest of the network. When
+branch 1-2 trips, its 169 MW has to join the 77 MW on branch 1-5, which ends up
+with 291 MW: more than the sum, because the losses rise too. The other two
+outages overload nothing but let a voltage fall below its limit of 0.94 pu. A DC
+power flow would have missed them.
+
+::tool[Screen all 20 outages in the simulation lab]{href="/engineer/lab?case=pglib_case14_ieee&experiment=n-1&method=ac&run=1"}
+
+::tool[See the network without branch 1-2]{href="/engineer/grid?case=pglib_case14_ieee&out=1&lesson=power-flow-fundamentals/security"}
+
+:::note[What follows after an outage]
+An overloaded line heats up over minutes, so there is some time to act: move
+generation, switch lines, or shed load as a last resort. If nobody does, its
+protection may trip it as well, its flow moves on to the next lines, and the
+outage *cascades*. Many large blackouts developed this way.
+:::
+
+## How much power can a line carry?
+
+The rating of a line is a thermal limit. There is a second limit that has
+nothing to do with heat. Take the simplest case: a source with fixed voltage
+$E$ feeds a load $P + jQ$ through a lossless reactance $x$. In per unit, with
+the angle $\delta$ between the two voltages, the power that arrives is
+
+$$
+P = \frac{E V}{x}\sin\delta, \qquad Q = \frac{E V}{x}\cos\delta - \frac{V^2}{x}.
+$$
+
+Eliminating $\delta$ with $\sin^2\delta + \cos^2\delta = 1$ leaves a quadratic
+equation in $V^2$:
+
+$$
+V^4 + \left(2Qx - E^2\right)V^2 + x^2\left(P^2 + Q^2\right) = 0,
+$$
+
+$$
+V^2 = \frac{E^2}{2} - Qx \pm \sqrt{\frac{E^4}{4} - E^2 Q x - P^2x^2}.
+$$
+
+So one load has *two* possible voltages, a high and a low one. The high one is
+where networks operate. As the load grows, the two solutions approach each
+other. They meet when the expression under the root is zero, and beyond that
+load there is no solution. Drawn against the load, the voltage makes a
+curve shaped like a nose: the *PV curve*.
+
+If the load has a fixed power factor, $Q = P\tan\varphi$, the tip of the nose is
+at
+
+$$
+P_\text{max} = \frac{E^2}{2x}\left(\sqrt{1 + \tan^2\varphi} - \tan\varphi\right).
+$$
+
+::interactive[The PV curve of a load behind a reactance, from the equations above, with a source voltage of 1 pu. The solid part is the high-voltage solution, the dashed part the low-voltage one.]{component="pv-curve" x=0.1 p=3}
+
+Three things are worth trying:
+
+- Raise the load slowly. Far from the nose the voltage hardly moves; close to it,
+  it falls faster and faster.
+- Double the reactance, as when one of two parallel lines trips. The maximum
+  halves. An outage can turn a comfortable load into one without a solution.
+- Change the power factor. Reactive power drawn by the load lowers the maximum;
+  a leading load, or capacitors next to it, raises it. It also raises the voltage
+  at the nose, so that a network with many capacitors can be close to collapse at
+  a voltage that looks normal.
+
+::::example[Maximum load behind a reactance]
+A load is fed from a source of 1 pu through $x = 0.1$ pu on a 100 MVA base. Find
+the largest load and the voltage at that point, for power factor 1 and for 0.95
+lagging.
+
+:::solution
+At power factor 1, $\tan\varphi = 0$ and $P_\text{max} = 1/(2 \cdot 0.1) = 5$ pu,
+or 500 MW. The root is zero there, so
+$V = \sqrt{E^2/2} = 0.707$ pu.
+
+At 0.95 lagging, $\tan\varphi = 0.3287$ and
+
+$$
+P_\text{max} = 5\left(\sqrt{1 + 0.3287^2} - 0.3287\right) = 3.62\ \text{pu},
+\quad
+V = \sqrt{0.5 - 3.62 \cdot 0.3287 \cdot 0.1} = 0.617\ \text{pu}.
+$$
+
+A modest amount of reactive power costs 138 MW of the 500 MW.
+:::
+::::
+
+## Voltage collapse in a real network
+
+A network with many buses has no formula for the nose, but the picture is the
+same: scale all loads up, and at some point the two solutions meet. There the
+Jacobian of chapter 4 is singular, so Newton-Raphson fails *near* the limit as
+well as beyond it. A failed power flow therefore does not tell where the limit
+is.
+
+A *continuation power flow* solves this. It treats the load factor $\lambda$ as
+one more unknown and follows the curve step by step: predict the next point
+along the tangent, then correct it with Newton's method. The extended system
+stays regular at the nose, so the method can go around it onto the lower part.
+
+For the IEEE 14-bus network, with loads and generation growing together, the
+engine finds:
+
+| | Intact | Without branch 1-2 |
+|:--|--:|--:|
+| Load at the start | 259 MW | 259 MW |
+| Largest load | 943 MW | 296 MW |
+| Margin | 684 MW | 37 MW |
+
+One line makes the difference between a margin of more than twice the load and
+hardly any.
+
+::tool[Trace the PV curves of the IEEE 14-bus network]{href="/engineer/lab?case=pglib_case14_ieee&experiment=maximum-loading&direction=load_and_generation&run=1"}
+
+:::warning[The nose is not the operating limit]
+Networks leave their permitted range long before the nose. In the intact IEEE
+14-bus network the first voltage falls below 0.94 pu at 1.36 times the load,
+while the nose is at 3.64 times. The nose itself is optimistic too: this
+calculation lets generators supply any amount of reactive power. A real
+generator reaches its limit, stops holding its voltage, and the collapse comes
+earlier.
+:::
+
+## Self-test
+
+::::quiz
+A branch that carries 100 MW trips. What happens to the 100 MW?
+
+- [ ] The generators reduce their output by 100 MW
+- [x] It moves to the parallel paths, divided according to their impedances
+- [ ] The load behind it always falls by 100 MW
+
+:::answer
+Loads and set points stay the same, so the power takes the remaining paths. Only
+if no path remains is the load behind the branch cut off.
+:::
+::::
+
+::::quiz
+A network has 186 branches. How many power flows does a full N-2 screening of
+its branches take?
+
+- [ ] 372
+- [x] 17,205
+- [ ] 34,596
+
+:::answer
+Each pair counts once: $186 \cdot 185 / 2 = 17205$. This is the IEEE 118-bus
+network, and OpenFlux can screen all of these pairs.
+:::
+::::
+
+::::quiz
+Two equal parallel lines feed a load with power factor 1 from a stiff source.
+One line trips. What happens to the largest load that can be supplied?
+
+- [ ] Nothing, as long as the other line is below its thermal rating
+- [x] It halves
+- [ ] It falls to a quarter
+
+:::answer
+The reactance doubles, and $P_\text{max} = E^2/(2x)$ is inversely proportional to
+it.
+:::
+::::
+
+::::quiz
+Why does a continuation power flow find the nose of the PV curve when repeated
+Newton-Raphson power flows with a growing load cannot?
+
+:::answer
+At the nose the Jacobian of the power flow is singular, so Newton's method fails
+close to it. The continuation method adds the load factor as an unknown and an
+equation that fixes the step along the curve. The extended Jacobian is regular at
+the nose, and the method can pass it.
+:::
+::::
+
+::::quiz
+A bus has a voltage of 0.98 pu. Is it far from voltage collapse?
+
+:::answer
+Not necessarily. Capacitors and other local sources of reactive power raise the
+whole curve, including the voltage at the nose. The distance to collapse is
+measured in megawatts of load, not by the voltage at one moment.
+:::
+::::

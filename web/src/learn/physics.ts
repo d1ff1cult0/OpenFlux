@@ -62,6 +62,23 @@ export function phases(zero: C, pos: C, neg: C): { a: C; b: C; c: C } {
   };
 }
 
+// ───────────── PV curve of a load behind a reactance ─────────────
+
+/** The two voltages of a load p (1 + j tanPhi) behind a reactance x from a source of 1 pu, high one first; null beyond the maximum. */
+export function pvVoltages(p: number, x: number, tanPhi: number): [number, number] | null {
+  const q = p * tanPhi;
+  const root = 0.25 - q * x - (p * x) ** 2;
+  if (root < 0) return null;
+  const mid = 0.5 - q * x;
+  return [Math.sqrt(mid + Math.sqrt(root)), Math.sqrt(Math.max(0, mid - Math.sqrt(root)))];
+}
+
+/** The largest load and its voltage: the nose of the PV curve. */
+export function pvNose(x: number, tanPhi: number): { p: number; v: number } {
+  const p = (Math.sqrt(1 + tanPhi ** 2) - tanPhi) / (2 * x);
+  return { p, v: Math.sqrt(0.5 - p * tanPhi * x) };
+}
+
 // ───────────── bus admittance matrix ─────────────
 
 export interface YBus {
