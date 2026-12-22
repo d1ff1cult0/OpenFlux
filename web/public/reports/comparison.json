@@ -1,10 +1,11 @@
 {
   "measured_on": "2026-12-22",
   "machine": "Intel Core i5-8400 (6 cores, 2017), Linux",
-  "versions": "pandapower 3.5.6, lightsim2grid 0.13.1, PyPSA 1.4.0",
+  "versions": "pandapower 3.5.6, lightsim2grid 0.13.1 (1.4.0 for the year), PyPSA 1.4.0, SimBench 1.6.3",
   "commands": [
     "python crates/openflux-python/benchmarks/n_minus_1.py",
-    "python crates/openflux-python/benchmarks/pypsa_series.py --hours 744"
+    "python crates/openflux-python/benchmarks/pypsa_series.py --hours 744",
+    "python crates/openflux-python/benchmarks/simbench_series.py 1-MV-rural--0-sw  (without and with lightsim2grid installed)"
   ],
   "groups": [
     {
@@ -43,6 +44,25 @@
         {
           "label": "PyPSA, n.pf()",
           "seconds": 12.12
+        }
+      ]
+    },
+    {
+      "title": "A year of quarter-hours on a SimBench network, 97 buses",
+      "note": "35,136 AC power flows with the same result tables. Voltages agree within 1e-8 pu. pandapower's time is that of 1,000 steps, scaled to the year.",
+      "timings": [
+        {
+          "label": "OpenFlux for pandapower, 6 cores",
+          "seconds": 1.45,
+          "ours": true
+        },
+        {
+          "label": "pandapower run_timeseries with lightsim2grid",
+          "seconds": 95.0
+        },
+        {
+          "label": "pandapower run_timeseries",
+          "seconds": 190.0
         }
       ]
     }

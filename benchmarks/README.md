@@ -85,6 +85,6 @@ ordering is roadmap milestone M7.
 
 The comparison on the front page of the website is
 [`web/public/reports/comparison.json`](../web/public/reports/comparison.json), typed over
-from the output of the two scripts that it names. They need `pandapower[performance]` and
+from the output of the three scripts that it names. They need `pandapower[performance]`, `simbench` and
 `pypsa`. Run them on an idle machine and update the file, its date and the table in the
 [README](../README.md#speed) together.
