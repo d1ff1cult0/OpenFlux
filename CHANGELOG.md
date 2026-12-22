@@ -16,7 +16,8 @@ Content of the first release, 0.1.0.
 - Continuation power flow: maximum loading, critical bus and PV curve when
   loads, or loads and generation, grow together (spec/power-flow.md section
   6b). `openflux_solver::solve_cpf`, `openflux cpf` (JSON, CSV or summary),
-  `POST /v0/continuation`, WebAssembly `solveContinuation`; documents
+  `POST /v0/continuation`, WebAssembly `solveContinuation`, and the "Maximum
+  loading" experiment in the Simulation lab; documents
   `openflux.continuation-request` and `openflux.continuation-result` v0.
 - Validation: reference set `validation/references/cpf/` (point-of-collapse
   Newton on PYPOWER, `generate_references.py --set cpf`) with `cpf` and
@@ -67,8 +68,15 @@ Content of the first release, 0.1.0.
   every response), the case library and power flow on the engine;
   per-client rate limits with privacy-preserving keys.
 
+### Fixed
+
+- Simulation lab: a slow answer for a previously selected case could replace
+  the network of the current one.
+
 ### Changed
 
+- `npm run audit:a11y` audits four pages at a time (`A11Y_JOBS`, `A11Y_ONLY`)
+  and waits for real loading indicators instead of the word "loading".
 - `openflux.network` JSON is written exactly: engineering values are the
   shortest decimals that read back to the same per-unit values, so
   `openflux convert` is idempotent and a network has the same

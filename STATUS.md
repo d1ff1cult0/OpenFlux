@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
+Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## What works
 
@@ -12,18 +12,20 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   result documents; reproducibility record in the JSON API and CLI JSON
   output; optional
   generator reactive-limit enforcement (PV-to-PQ switching, MATPOWER
-  `ENFORCE_Q_LIMS = 1`); CLI
-  (`solve`, `check`, `convert`), HTTP server, WebAssembly build.
-- **Validation** (2026-12-09, `openflux-validate --baseline validation/baseline.json`):
-  score 100.0 % (61/61 scored checks). AC: 26 checks, 19 scored, 19 passed,
+  `ENFORCE_Q_LIMS = 1`); continuation power flow (maximum loading, critical
+  bus, PV curve); CLI
+  (`solve`, `cpf`, `check`, `convert`), HTTP server, WebAssembly build.
+- **Validation** (2026-12-22, `openflux-validate --baseline validation/baseline.json`):
+  score 100.0 % (99/99 scored checks). AC: 26 checks, 19 scored, 19 passed,
   7 unscored because neither PYPOWER nor OpenFlux converges
   (case3_lmbd, case39_epri, case162_ieee_dtc, case179_goc, case240_pserc,
   case300_ieee, case500_goc). DC: 26/26. AC with reactive limits enforced
-  (`ac-qlim`): 16/16 scored, 10 unscored (both fail). No regressions against
-  the baseline.
+  (`ac-qlim`): 16/16 scored, 10 unscored (both fail). Maximum loading (`cpf`,
+  `cpf-load`): 19/19 each, 7 unscored each (base case fails in both). No
+  regressions against the baseline.
   Largest AC errors: Pg 1.6e-9 MW (case2383wp_k), Qf 1.1e-9 MVAr
   (case588_sdet), Va 4.0e-11 deg, Vm 1.2e-13 pu.
-- **Rust checks** (2026-12-09): `cargo test --workspace` 50 passed, 0 failed
+- **Rust checks** (2026-12-22): `cargo test --workspace` 59 passed, 0 failed
   (1 ignored); `cargo clippy --workspace --all-targets -- -D warnings` clean;
   `cargo fmt --all --check` clean.
 - **Benchmarks** (baseline `benchmarks/baseline-macos-aarch64.json`, macOS
@@ -32,8 +34,8 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   synthetic 30 000-bus grid 0.83 s end to end, 281 MB peak heap.
 - **Web platform.** Four sections: Learn (courses), Explore (Energy
   overview, Market explorer), Engineer (Grid workbench with the engine in a
-  Web Worker and server fallback, Simulation lab with N-1, load-scaling sweep
-  and experiment export, Forecasting lab with baseline models and rolling
+  Web Worker and server fallback, Simulation lab with N-1, load-scaling sweep,
+  maximum loading and experiment export, Forecasting lab with baseline models and rolling
   backtest) and Trust (Validation & benchmarks, Data sources & licences),
   plus a landing page with a live IEEE 14-bus solve and privacy/legal/about
   pages; SQLite response cache, scheduled ingestion, public/private data mode.
@@ -43,10 +45,10 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
   read locally (`OPENFLUX_LEARN_PRIVATE_DIR`), never published by default.
   Public API `/api/v1` (open data, case library, power flow; docs at
   `/engineer/api`). Every chart has a data table as text alternative.
-  Checks on 2026-12-09: `npm run typecheck` clean; `npm test` 125 passed
-  (12 files); `npm run lint` 0 errors, 0 warnings (generated wasm glue
+  Checks on 2026-12-22: `npm run typecheck` clean; `npm test` 123 passed, 6
+  skipped (the LaTeX importer tests, which need tools this machine lacks); `npm run lint` 0 errors, 0 warnings (generated wasm glue
   excluded); `npm run build` succeeded;
-  `npm run audit:a11y` 0 violations on 33 pages and states.
+  `npm run audit:a11y` 0 violations on 32 pages and states.
 - **Deployment and CI.** `compose.yaml` with `docker/web.Dockerfile` and
   `docker/server.Dockerfile`; `.github/workflows/ci.yml` runs Rust checks,
   validation, a benchmark smoke run, the WebAssembly build, web checks,
@@ -66,9 +68,40 @@ Last updated: 2026-12-09. Version: 0.1.0 (unreleased).
 - Below 768 px the workbench inspector stacks under the diagram rather than
   in a bottom sheet. Backlog: `mobile-pass`.
 - Known engine limitations: Q limits enforced only on request and without
-  PQ-to-PV back-switching; no distributed slack; no tap/phase-shifter control; no HVDC.
+  PQ-to-PV back-switching, and not along the PV curve; no distributed slack; no tap/phase-shifter control; no HVDC.
 
 ## Log
+
+### 2026-12-22: continuation power flow finished (`continuation-power-flow`)
+
+- Performance: the arc-length condition was a dense matrix row, so the sparse
+  LU filled in completely (24 s for case793_goc, no result within 40 s for
+  case1354_pegase). `cpf.rs` now factors with a one-entry row and recovers
+  the arc-length step from two solves: 0.5 s for case793_goc, 1.8 s for
+  case1354_pegase, 2.1 s for case2383wp_k (load only).
+- Oracle: `generate_references.py --set cpf` finds the nose with
+  point-of-collapse Newton on PYPOWER's derivatives (no continuation) and
+  checks it against a bisection with `newtonpf`; 26 files in
+  `validation/references/cpf/`, both directions. It reproduces the three
+  draft values; the draft script and the hard-coded test are gone.
+- Harness: `cpf` and `cpf-load` checks compare the maximum loading, the state
+  at the nose and the voltage direction there. The baseline only gained
+  entries. New `tolerances.cpf` in `corpus.json`, with rationale; reviewing it
+  is up to the maintainer.
+- `openflux.continuation-request` and `-result` v0, `openflux cpf`
+  (JSON, CSV, summary), `POST /v0/continuation`, `solveContinuation`, and the
+  Simulation lab experiment "Maximum loading" with PV curve, margin, critical
+  bus and first new voltage violation. The web app's engine proxy does not
+  forward the new route (public compute stays limited to power flow).
+- Also fixed: a race in the Simulation lab when switching cases, stale
+  limitations on the validation page, and an accessibility audit that waited
+  60 s on every page containing the word "loading" (now 17 s in total).
+- Verification: fmt and clippy clean; `cargo test --workspace` 59 passed, 0
+  failed, 1 ignored; `openflux-validate --baseline` 100.0 % (99/99; before
+  61/61), largest error in the maximum loading 5.7e-11, nose voltage
+  3.5e-10 pu; `npm run typecheck`, `lint` and `build` clean; `npm test` 123
+  passed, 6 skipped; `npm run audit:a11y` 0 violations on 32 pages and
+  states; experiment driven in a browser on 5 cases, desktop and 390 px.
 
 ### 2026-12-09: continuation power flow started (`continuation-power-flow`, IN PROGRESS, not finished)
 
