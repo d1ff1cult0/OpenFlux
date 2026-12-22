@@ -5,7 +5,7 @@
 
 OpenFlux solves all 35,136 steps of the year. pandapower solves the first ``--steps``, after a
 short run that compiles its numba functions and is not timed; its time for the year is that time
-per step. Both keep bus voltages and the loading of lines and transformers. The largest
+per step. pandapower uses lightsim2grid by itself if that is installed. Both keep bus voltages and the loading of lines and transformers. The largest
 difference between the two over the common steps is printed too.
 """
 

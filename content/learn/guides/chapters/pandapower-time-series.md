@@ -122,15 +122,18 @@ that is turned down now and then.
 
 ## How fast, and how accurate?
 
-| SimBench network | Buses | OpenFlux, the year | pandapower, the year |
-|:--|--:|--:|--:|
-| `1-LV-rural1--0-sw` | 15 | 0.17 s | 2.8 min |
-| `1-MV-rural--0-sw` | 97 | 1.4 s | 3.2 min |
-| `1-HV-mixed--0-sw` | 306 | 2.3 s | 3.3 min |
+| SimBench network | Buses | OpenFlux | pandapower | pandapower with lightsim2grid |
+|:--|--:|--:|--:|--:|
+| `1-LV-rural1--0-sw` | 15 | 0.17 s | 2.8 min | 1.4 min |
+| `1-MV-rural--0-sw` | 97 | 1.4 s | 3.2 min | 1.6 min |
+| `1-HV-mixed--0-sw` | 306 | 2.3 s | 3.3 min | 3.2 min |
 
-Intel i5-8400 with 6 cores, pandapower 3.5.6 with numba. The time of pandapower is
-that of its first 1,000 steps, 5 to 6 ms each, times 35.136. Voltages agree within
-1e-8 pu. The script is
+Time for the year on an Intel i5-8400 with 6 cores, pandapower 3.5.6 with numba,
+lightsim2grid 1.4.0. The time of pandapower is that of its first 1,000 steps times 35.136.
+Voltages agree within 1e-8 pu. Most of pandapower's time goes to its controllers and tables,
+not to the power flow: lightsim2grid has a class of its own for time series, `TimeSeriesCPP`,
+which on one thread computed the voltages of the first network in 0.23 s, where OpenFlux needs
+0.38 s on one thread. You then convert the net and the results yourself. The script is
 [simbench_series.py](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/simbench_series.py);
 run it on your own machine.
 

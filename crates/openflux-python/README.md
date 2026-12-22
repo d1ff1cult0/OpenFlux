@@ -191,7 +191,7 @@ net = to_pandapower(openflux.load("case118.m"))
 ```
 
 `run_timeseries` solves a year of quarter-hours on a 97-bus SimBench network in 1.4 s, where
-pandapower's own takes 3.2 minutes ([guide](https://openflux.eu/learn/guides/pandapower-time-series),
+pandapower's own takes 3.2 minutes, or 1.6 with lightsim2grid ([guide](https://openflux.eu/learn/guides/pandapower-time-series),
 [script](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/simbench_series.py)).
 
 The import takes over the circuit that pandapower builds for its own solver, so

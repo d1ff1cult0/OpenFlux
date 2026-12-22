@@ -160,7 +160,7 @@ export default async function Page() {
         <p>OpenFlux solves pandapower networks and returns the results under the names you know. Elements it has no model for raise an error.</p>
         <CopyCode label="pandapower example">{pandapower}</CopyCode>
         <p>
-          A year of quarter-hours on a SimBench network of 97 buses takes 1.4 s instead of 3.2 minutes. How to do that is in the{" "}
+          A year of quarter-hours on a SimBench network of 97 buses takes 1.4 s. pandapower&apos;s own time series takes 3.2 minutes, or 1.6 with lightsim2grid. How to do that is in the{" "}
           <Link href="/learn/guides/pandapower-time-series">guide on time series</Link>.
         </p>
 
