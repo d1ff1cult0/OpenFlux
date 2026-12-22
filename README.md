@@ -14,7 +14,7 @@ command, and a website that runs the same engine in your browser.
 
 | | In the browser | In Python | On the command line |
 |---|---|---|---|
-| Solve an AC or DC power flow | [Grid workbench](https://openflux.eu/engineer/grid) | `openflux.solve` | `openflux solve` |
+| Build a network and solve an AC or DC power flow | [Grid workbench](https://openflux.eu/engineer/grid) | `openflux.solve` | `openflux solve` |
 | Screen every single or double outage | [N-2 on IEEE 118](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=n-2&method=ac&run=1) | `openflux.solve_outages` | `openflux screen` |
 | Find how much every bus can take, with N-1 | [Connection capacity](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=capacity&connect=generation&run=1) | `openflux.connection_capacity` | `openflux capacity` |
 | Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` | `openflux series` |

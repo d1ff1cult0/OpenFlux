@@ -2205,3 +2205,18 @@ table.data td.ok {
     padding: 16px;
   }
 }
+
+/* ───────────── building a network ───────────── */
+
+.build > * + div,
+.build form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.build form input {
+  width: 76px;
+  margin-left: 4px;
+}

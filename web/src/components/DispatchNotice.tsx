@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { isUnbalanced, setPoints } from "@/engine/dispatch";
+import { canShare, isUnbalanced, setPoints } from "@/engine/dispatch";
 import type { NetworkDoc } from "@/engine/types";
 import { fmt } from "./DataTable";
 
@@ -7,7 +7,7 @@ import { fmt } from "./DataTable";
 export function DispatchNotice({ net, children }: { net: NetworkDoc | null; children: ReactNode }) {
   if (!net) return null;
   const p = setPoints(net);
-  if (!isUnbalanced(p)) return null;
+  if (!isUnbalanced(p) || !canShare(net)) return null;
   return (
     <div className="notice warn" style={{ marginTop: 6 }}>
       <p style={{ margin: "0 0 6px" }}>

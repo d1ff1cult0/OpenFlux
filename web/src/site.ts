@@ -66,7 +66,7 @@ export const PILLARS: Pillar[] = [
     search: "Power system analysis in the browser",
     tagline: "Network models and simulations on a validated Rust engine.",
     items: [
-      { href: "/engineer/grid", search: "Online power flow calculator (AC and DC)", label: "Grid workbench", summary: "Open or import a network, edit it and solve AC or DC power flow in your browser." },
+      { href: "/engineer/grid", search: "Online power flow calculator (AC and DC)", label: "Grid workbench", summary: "Open, import or build a network, change it and solve AC or DC power flow in your browser." },
       { href: "/engineer/lab", search: "N-1 contingency analysis and PV curves online", label: "Simulation lab", summary: "N-1 and N-2 outage screening, the generation or load every bus can take, load profiles over a year and maximum loading (PV curves), as links and reproducible records." },
       { href: "/engineer/networks", search: "IEEE test systems and power flow test cases", label: "Test networks", summary: "IEEE, PGLib and other test systems from 2 to 2,853 buses: data, solved power flow and downloads for MATPOWER." },
       { href: "/engineer/forecasting", search: "Electricity price and load forecasting", label: "Forecasting lab", summary: "Baseline price and load forecasts with rolling backtests and prediction intervals." },

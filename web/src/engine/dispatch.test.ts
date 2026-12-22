@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnbalanced, setPoints } from "./dispatch";
+import { canShare, isUnbalanced, setPoints } from "./dispatch";
 import type { NetworkDoc } from "./types";
 
 describe("set points", () => {
@@ -10,6 +10,12 @@ describe("set points", () => {
       loads: [{ bus: 2, p_mw: 100 }, { bus: 3, p_mw: 9 }],
     } as unknown as NetworkDoc;
     expect(setPoints(net)).toEqual({ generation: 60, load: 100 });
+  });
+  it("cannot share the load when only the slack bus generates", () => {
+    const net = { buses: [{ id: 1, kind: "slack" }, { id: 2, kind: "pv" }], generators: [{ bus: 1 }, { bus: 2, in_service: false }] } as unknown as NetworkDoc;
+    expect(canShare(net)).toBe(false);
+    net.generators[1].in_service = true;
+    expect(canShare(net)).toBe(true);
   });
   it("may differ by the losses", () => {
     expect(isUnbalanced({ generation: 104, load: 100 })).toBe(false);

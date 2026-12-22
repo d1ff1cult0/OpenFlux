@@ -165,11 +165,10 @@ test("a link rebuilds the case with its edits, against the intact case as baseli
   await expect(inspector(page)).toContainText("Load259MW");
 });
 
-test("a link says when its edits do not fit, and imports have no link", async ({ page }) => {
+test("a link says when its edits do not fit, and an import is not in the address", async ({ page }) => {
   await page.goto("/engineer/grid?case=pglib_case14_ieee&set=b3s:0,b99s:0");
   await expect(page.getByText("1 change(s) of this link do not fit this network")).toBeVisible();
   await page.getByLabel("Import a network file").setInputFiles(path.join(ROOT, "validation/cases/openflux/of_2bus.m"));
-  await expect(page.getByRole("button", { name: "Copy link" })).toBeDisabled();
   await expect(page).toHaveURL(/\/engineer\/grid\?from=[a-z0-9]+$/);
 });
 
@@ -305,4 +304,63 @@ test("solves the IEEE 14-bus case with the set points of textbooks", async ({ pa
   await open(page, "pglib_case118_ieee");
   await page.getByRole("button", { name: "Use the original set points" }).click();
   await expect(inspector(page)).toContainText("Losses132.9MW");
+});
+
+test("builds a network from nothing, and shares it in a link", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url() + (r.postData() ?? "")));
+  await page.goto("/engineer/grid");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  const panel = page.getByRole("tabpanel");
+  await expect(panel).toContainText("Bus 2");
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+
+  // A third bus with 80 MW and a capacitor of 10 MVAr, in a ring of which one line has twice the reactance.
+  await page.getByRole("button", { name: "Add connected bus" }).click();
+  await expect(panel).toContainText("Bus 3");
+  await panel.getByRole("textbox", { name: "Name" }).fill("Harbour");
+  await panel.getByRole("button", { name: "Add load" }).click();
+  await panel.getByRole("spinbutton", { name: "P", exact: true }).fill("80");
+  await panel.getByRole("button", { name: "Add shunt" }).click();
+  await expect(panel.getByRole("spinbutton", { name: "Reactive power at 1 pu" })).toHaveValue("10");
+  await panel.getByRole("spinbutton", { name: "Line to bus" }).fill("1");
+  await panel.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(panel).toContainText("line 3 → 1");
+  await panel.getByRole("spinbutton", { name: "X", exact: true }).fill("0.2");
+  await page.getByRole("tab", { name: "Buses" }).click();
+  // From pandapower, for the same network.
+  await expect(voltage(page, 2, true)).toHaveText("0.9788");
+  await expect(voltage(page, 3, true)).toHaveText("0.9866");
+
+  // A bus that is removed comes back with Undo, with everything at it.
+  await page.getByRole("button", { name: "Select bus 3", exact: true }).click();
+  await page.getByRole("tab", { name: "Selection" }).click();
+  await panel.getByRole("button", { name: "Remove bus" }).click();
+  await expect(page.getByRole("img", { name: "Network diagram with 2 buses and 1 branches" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByText("Link copied, with the network in it")).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toContain("/engineer/grid#network=");
+  const other = await context.newPage();
+  await other.goto(link);
+  await expect(other.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
+  await other.getByRole("tab", { name: "Buses" }).click();
+  await expect(voltage(other, 3, true)).toHaveText("0.9866");
+  await expect(other.getByRole("tabpanel")).toContainText("Harbour");
+  expect(requests.filter((r) => r.includes("Harbour") || r.includes("network="))).toEqual([]);
+  await other.close();
+
+  // A damaged link says so and opens the usual network.
+  await page.goto("/about");
+  await page.goto("/engineer/grid#network=AAAA");
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "The network in this link cannot be read" })).toBeVisible();
+  // A good link after it, in the same tab.
+  await page.goto(link);
+  await expect(page.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
+  await expect(page.getByText("cannot be read")).toHaveCount(0);
 });

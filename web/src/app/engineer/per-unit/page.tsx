@@ -87,7 +87,7 @@ export default function Page() {
               <Link href="/learn/power-flow-fundamentals/network-model">the branch model with tap ratio</Link>.
             </li>
             <li>
-              Use the values: open or draw a network in the <Link href="/engineer/grid">Grid workbench</Link>, or run <Link href="/learn/guides/matpower-without-matlab">a MATPOWER case without MATLAB</Link>.
+              Use the values: press New in the <Link href="/engineer/grid">Grid workbench</Link> to build a network with them, or run <Link href="/learn/guides/matpower-without-matlab">a MATPOWER case without MATLAB</Link>.
             </li>
           </ul>
           <p>

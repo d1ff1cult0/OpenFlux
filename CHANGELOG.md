@@ -11,6 +11,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Grid workbench: build a network of your own, from "New" or any other network. Buses, lines, transformers, loads, generators and
+  shunts can be added and removed, and every change is solved at once.
+- Grid workbench: "Copy link" also works for networks that are not in the library, if they are small. The network is in the part of
+  the link after "#", which is not sent to the server.
 - Website: a per-unit calculator for lines and transformers, from datasheet values to a MATPOWER row, and for a change of base.
 - Results of `openflux.pandapower.runpp` print their main values with the numbers of the net's own buses and lines. In a
   notebook they, and networks from pandapower and PyPSA, show one line instead of all their tables.

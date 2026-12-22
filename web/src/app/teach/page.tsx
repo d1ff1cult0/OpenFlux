@@ -77,6 +77,10 @@ export default async function TeachPage() {
               </Link>
               : the network, the experiment (<code>experiment=n-1</code>) and its settings (<code>method=ac</code>), in the lab. It runs when the link is opened.
             </li>
+            <li>
+              A network of your own, such as the one in your exercise: press New or Import in the <Link href="/engineer/grid">workbench</Link>, and then Copy link. A small network
+              is in the link itself, so nothing is stored on this website.
+            </li>
           </ul>
         </section>
 

@@ -74,6 +74,9 @@ Last updated: 2026-12-22. Version: 0.6.1.
 
 ## Log
 
+- 2026-12-23: Networks can be built in the Grid workbench (`web/src/engine/build.ts`) and shared in a link that holds them
+  (`sharedNetwork.ts`, in the fragment of the address). A result is shown only for a network with the same elements (`fits`).
+
 - 2026-12-23: Per-unit calculator at `/engineer/per-unit`: datasheet values of a line or transformer to branch data and a MATPOWER row
   (`web/src/engine/parameters.ts`, tested against pandapower's internal case), and a change of base.
 

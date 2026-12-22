@@ -17,16 +17,21 @@ import { Ends } from "@/components/Ends";
 import { ImportNotes } from "@/components/ImportNotes";
 import { creditText, finishSvg, svgToPng } from "@/components/chartImage";
 import { drawNetwork, LEGEND_HEIGHT, legendSvg, SvgPen, type ColorMode, type DrawFigure, type Scene, type Selection } from "@/components/networkDrawing";
+import { addBranch, addBus, addShunt, fits, makeSlack, newNetwork, placeNew, removeBus, removeGenerator } from "@/engine/build";
 import { addGenerator, addLoad, applyChanges, changesOf, gridQuery, parseGridQuery, scaleLoads, type GridLink } from "@/engine/gridLink";
 import { current, DEFAULT_CASE, isChanged, keep, kept, LOAD_SCALE, refQuery, remember, type NetworkRef } from "@/engine/current";
 import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import { branchNames, busNames, endNames } from "@/engine/names";
 import { applyOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
+import { packNetwork, unpackNetwork } from "@/engine/sharedNetwork";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 
 /* ───────────── network canvas ───────────── */
+
+/** Networks up to this many buses are shown as a whole after a bus is added. */
+const SMALL = 60;
 
 /** Height kept free above the diagram, for the line about the selection. */
 const TOP = 60;
@@ -34,6 +39,8 @@ const TOP = 60;
 function NetworkCanvas({
   net,
   layout,
+  arranged,
+  onArrange,
   result,
   baseline,
   colorMode,
@@ -41,10 +48,14 @@ function NetworkCanvas({
   onSelect,
   values,
   onSwitch,
+  onAddBus,
   figure,
 }: {
   net: NetworkDoc;
   layout: Layout;
+  /** Changes when the whole network gets new places, and not when a bus is added. */
+  arranged: number;
+  onArrange: () => void;
   result: PowerFlowResult | null;
   baseline: PowerFlowResult | null;
   colorMode: ColorMode;
@@ -53,6 +64,7 @@ function NetworkCanvas({
   values: boolean;
   /** Takes a branch out of service, or puts it back. */
   onSwitch: (branch: number) => void;
+  onAddBus: (next: number) => void;
   /** Receives a function that draws what is in view as SVG elements. */
   figure: Ref<DrawFigure>;
 }) {
@@ -88,8 +100,10 @@ function NetworkCanvas({
   const fit = useCallback(() => {
     const el = canvas.current;
     if (!el || !zoomRef.current) return;
-    const xs = [...layout.values()].map((p) => p.x);
-    const ys = [...layout.values()].map((p) => p.y);
+    // The layout also has the places of buses that were removed, for Undo.
+    const places = net.buses.flatMap((b) => layout.get(b.id) ?? []);
+    const xs = places.map((p) => p.x);
+    const ys = places.map((p) => p.y);
     if (!xs.length) return;
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const w = el.clientWidth;
@@ -98,8 +112,15 @@ function NetworkCanvas({
     const k = Math.min((w - 2 * margin) / Math.max(x1 - x0, 1), (h - 2 * margin) / Math.max(y1 - y0, 1), 6);
     const t = zoomIdentity.translate(w / 2 - (k * (x0 + x1)) / 2, TOP + h / 2 - (k * (y0 + y1)) / 2).scale(k);
     select(el).call(zoomRef.current.transform, t);
-  }, [layout]);
-  useEffect(fit, [fit]);
+  }, [layout, net]);
+  const fitted = useRef<number | null>(null);
+  useEffect(() => {
+    // A small network that someone draws stays in view as a whole; in a large one the view stays where it is.
+    if (fitted.current !== arranged || net.buses.length <= SMALL) fit();
+    fitted.current = arranged;
+    // Not after other edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, arranged]);
 
   // A bus or branch chosen in a table or list: move the diagram if it is out of view.
   useEffect(() => {
@@ -226,6 +247,7 @@ function NetworkCanvas({
           <div className="canvas-note">
             <span className="mono">{chosen}</span>
             {selection.type === "branch" && <SwitchButton out={net.branches[selection.index].in_service === false} onClick={() => onSwitch(selection.index)} />}
+            {selection.type === "bus" && <button onClick={() => onAddBus(selection.id)} title="A new bus with a line from this one">Add connected bus</button>}
             <a className="btn details" href="#inspector-panel">Details</a>
           </div>
         )}
@@ -235,6 +257,7 @@ function NetworkCanvas({
         <Legend mode={colorMode} />
         <div style={{ marginTop: 4 }}>
           Scroll to zoom · drag to pan · click to select · <button className="ghost" style={{ padding: "0 4px", fontSize: 11 }} onClick={fit}>fit</button>
+          <button className="ghost" style={{ padding: "0 4px", fontSize: 11 }} onClick={onArrange} title="Give all buses a new place, for example after adding some">arrange</button>
         </div>
       </div>
     </>
@@ -278,6 +301,9 @@ const Ln = ({ c, w = 2, dash }: { c: string; w?: number; dash?: boolean }) => (
 
 /* ───────────── inspector ───────────── */
 
+/** Changes which buses and branches there are; `f` returns what is selected afterwards. */
+type Build = (f: (n: NetworkDoc) => Selection) => void;
+
 type InspectorTab = "inspect" | "buses" | "branches" | "run";
 const INSPECTOR_TABS: readonly (readonly [InspectorTab, string])[] = [
   ["inspect", "Selection"],
@@ -316,6 +342,31 @@ function NumField({ value, onCommit, step = 1, label, unit }: { value: number; o
   );
 }
 
+function TextField({ value, onCommit, label }: { value: string; onCommit: (v: string) => void; label: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>
+        <input
+          type="text"
+          value={draft ?? value}
+          maxLength={60}
+          aria-label={label}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => {
+            setDraft(null);
+            if (draft !== null && draft.trim() !== value) onCommit(draft.trim());
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          }}
+        />
+      </dd>
+    </>
+  );
+}
+
 function Prop({ k, v, cls }: { k: string; v: React.ReactNode; cls?: string }) {
   return (
     <>
@@ -327,9 +378,13 @@ function Prop({ k, v, cls }: { k: string; v: React.ReactNode; cls?: string }) {
   );
 }
 
-function BusInspector({ net, id, result, baseline, edit }: { net: NetworkDoc; id: number; result: PowerFlowResult | null; baseline: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void }) {
-  const bus = net.buses.find((b) => b.id === id);
+function BusInspector({ net, id, result, baseline, edit, build }: { net: NetworkDoc; id: number; result: PowerFlowResult | null; baseline: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void; build: Build }) {
+  const [other, setOther] = useState("");
+  const at = net.buses.findIndex((b) => b.id === id);
+  const bus = net.buses[at];
   if (!bus) return null;
+  const shunts = net.shunts.map((s, i) => ({ s, i })).filter(({ s }) => s.bus === id);
+  const connect = net.buses.some((b) => b.id !== id && String(b.id) === other) ? Number(other) : null;
   const r = result?.buses?.find((b) => b.id === id);
   const base = baseline?.buses?.find((b) => b.id === id);
   const loads = net.loads.map((l, i) => ({ l, i })).filter(({ l }) => l.bus === id);
@@ -342,8 +397,6 @@ function BusInspector({ net, id, result, baseline, edit }: { net: NetworkDoc; id
         <h3>Bus {bus.id}{bus.name ? ` · ${bus.name}` : ""}</h3>
         <dl className="props">
           <Prop k="Type" v={bus.kind.toUpperCase()} />
-          <Prop k="Base voltage" v={`${fmt(bus.base_kv, 1)} kV`} />
-          <Prop k="Limits" v={`${fmt(bus.vm_min_pu ?? NaN, 3)} – ${fmt(bus.vm_max_pu ?? NaN, 3)} pu`} />
           {r && (
             <>
               <Prop k="Voltage" v={`${r.vm_pu.toFixed(5)} pu`} cls={lowHigh ? "bad" : undefined} />
@@ -366,6 +419,7 @@ function BusInspector({ net, id, result, baseline, edit }: { net: NetworkDoc; id
               <input type="checkbox" aria-label={`Load ${i + 1} in service`} checked={l.in_service !== false} onChange={(e) => edit((n) => void (n.loads[i].in_service = e.target.checked))} />
             </dd>
           </dl>
+          <button aria-label={`Remove load ${i + 1}`} onClick={() => edit((n) => void n.loads.splice(i, 1))}>Remove</button>
         </section>
       ))}
       {gens.map(({ g, i }) => {
@@ -388,30 +442,76 @@ function BusInspector({ net, id, result, baseline, edit }: { net: NetworkDoc; id
                 </>
               )}
             </dl>
+            {(bus.kind !== "slack" || gens.length > 1) && (
+              <button aria-label={`Remove generator ${i + 1}`} onClick={() => edit((n) => removeGenerator(n, i))}>Remove</button>
+            )}
           </section>
         );
       })}
+      {shunts.map(({ s, i }) => (
+        <section key={`s${i}`}>
+          <h3>Shunt {i + 1}</h3>
+          <dl className="props">
+            <NumField label="Reactive power at 1 pu" unit="MVAr" value={s.b_mvar ?? 0} onCommit={(v) => edit((n) => void (n.shunts[i].b_mvar = v))} />
+          </dl>
+          <button aria-label={`Remove shunt ${i + 1}`} onClick={() => edit((n) => void n.shunts.splice(i, 1))}>Remove</button>
+        </section>
+      ))}
+      <section className="build">
+        <h3>Build</h3>
+        <div>
+          <button onClick={() => edit((n) => addLoad(n, id))}>Add load</button>
+          <button onClick={() => edit((n) => addGenerator(n, id))}>Add generator</button>
+          <button onClick={() => edit((n) => addShunt(n, id))} title="A capacitor, or a reactor with a negative value">Add shunt</button>
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (connect === null) return;
+            build((n) => {
+              addBranch(n, id, connect);
+              return { type: "branch", index: n.branches.length - 1 };
+            });
+          }}
+        >
+          <label>
+            Line to bus <input type="number" min={1} value={other} onChange={(e) => setOther(e.target.value)} />
+          </label>
+          <button disabled={connect === null}>Connect</button>
+        </form>
+        <div>
+          {bus.kind !== "slack" && gens.length > 0 && (
+            <button onClick={() => edit((n) => makeSlack(n, id))} title="The generator here then covers what the others leave, instead of the one that does now">Make slack bus</button>
+          )}
+          {bus.kind !== "slack" && (
+            <button
+              onClick={() =>
+                build((n) => {
+                  removeBus(n, id);
+                  return null;
+                })
+              }
+              title="Removes the bus and everything connected to it"
+            >
+              Remove bus
+            </button>
+          )}
+        </div>
+      </section>
       <section>
-        <button
-          onClick={() =>
-            edit((n) => addLoad(n, id))
-          }
-        >
-          Add load
-        </button>{" "}
-        <button
-          onClick={() =>
-            edit((n) => addGenerator(n, id))
-          }
-        >
-          Add generator
-        </button>
+        <h3>Data of the bus</h3>
+        <dl className="props">
+          <TextField label="Name" value={bus.name ?? ""} onCommit={(v) => edit((n) => void (v ? (n.buses[at].name = v) : delete n.buses[at].name))} />
+          <NumField label="Base voltage" unit="kV" value={bus.base_kv} onCommit={(v) => v > 0 && edit((n) => void (n.buses[at].base_kv = v))} />
+          <NumField label="Lowest voltage" unit="pu" step={0.01} value={bus.vm_min_pu ?? 0} onCommit={(v) => edit((n) => void (n.buses[at].vm_min_pu = v > 0 ? v : null))} />
+          <NumField label="Highest voltage" unit="pu" step={0.01} value={bus.vm_max_pu ?? 0} onCommit={(v) => edit((n) => void (n.buses[at].vm_max_pu = v > 0 ? v : null))} />
+        </dl>
       </section>
     </>
   );
 }
 
-function BranchInspector({ net, index, result, baseline, edit }: { net: NetworkDoc; index: number; result: PowerFlowResult | null; baseline: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void }) {
+function BranchInspector({ net, index, result, baseline, edit, build }: { net: NetworkDoc; index: number; result: PowerFlowResult | null; baseline: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void; build: Build }) {
   const b = net.branches[index];
   if (!b) return null;
   const r = result?.branches?.[index];
@@ -430,8 +530,8 @@ function BranchInspector({ net, index, result, baseline, edit }: { net: NetworkD
         </dd>
         <NumField label="R" unit="pu" step={0.001} value={b.r_pu} onCommit={(v) => edit((n) => void (n.branches[index].r_pu = v))} />
         <NumField label="X" unit="pu" step={0.001} value={b.x_pu} onCommit={(v) => edit((n) => void (n.branches[index].x_pu = v))} />
-        <Prop k="B" v={`${fmt(b.b_pu ?? 0, 4)} pu`} />
-        {b.kind === "transformer" && <NumField label="Tap ratio" step={0.005} value={b.tap_ratio ?? 1} onCommit={(v) => edit((n) => void (n.branches[index].tap_ratio = v))} />}
+        <NumField label="B" unit="pu" step={0.001} value={b.b_pu ?? 0} onCommit={(v) => edit((n) => void (n.branches[index].b_pu = v))} />
+        {b.kind === "transformer" && <NumField label="Tap ratio" step={0.005} value={b.tap_ratio ?? 1} onCommit={(v) => v > 0 && edit((n) => void (n.branches[index].tap_ratio = v))} />}
         <NumField label="Rating A" unit="MVA" value={b.rate_a_mva ?? 0} onCommit={(v) => edit((n) => void (n.branches[index].rate_a_mva = v > 0 ? v : null))} />
         {r && (
           <>
@@ -443,6 +543,20 @@ function BranchInspector({ net, index, result, baseline, edit }: { net: NetworkD
           </>
         )}
       </dl>
+      <p style={{ margin: "8px 0", color: "var(--text-2)" }}>
+        Values in ohm or from a datasheet? The <Link href="/engineer/per-unit">per-unit calculator</Link> converts them.
+      </p>
+      <button
+        aria-label={`Remove branch ${index + 1}`}
+        onClick={() =>
+          build((n) => {
+            n.branches.splice(index, 1);
+            return null;
+          })
+        }
+      >
+        Remove
+      </button>
     </section>
   );
 }
@@ -459,6 +573,8 @@ const UNDO = 50;
 
 /** What `caseId` is for a network that the tab keeps (engine/current.ts). */
 const KEPT = "kept:network";
+/** What `caseId` is for a network that was made here, or came in a link. */
+const OWN = "own:network";
 
 /** The network with what was changed since it was opened. */
 interface Work {
@@ -474,25 +590,35 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const [link] = useState(() => parseGridQuery((name) => address.get(name) ?? undefined));
   const { caseId: initialCase, from, balance } = link;
   const [cases, setCases] = useState<CaseInfo[]>([]);
+  /** The part of the address after "#", which may hold a network. */
+  const [shared, setShared] = useState(() => (typeof window !== "undefined" && window.location.hash.startsWith("#network=") ? window.location.hash : ""));
   const [caseId, setCaseId] = useState(from ? KEPT : (initialCase ?? DEFAULT_CASE));
   const [original, setOriginal] = useState<NetworkDoc | null>(null);
   /** The network that `original` and `net` belong to: `caseId` changes before its network is there. */
   const [loaded, setLoaded] = useState<string | null>(null);
   const [{ net, past, edits }, setWork] = useState<Work>({ net: null, past: [], edits: 0 });
   const [layout, setLayout] = useState<Layout>(new Map());
-  const [result, setResult] = useState<PowerFlowResult | null>(null);
-  const [baseline, setBaseline] = useState<PowerFlowResult | null>(null);
+  const [arranged, setArranged] = useState(0);
+  const [solved, setResult] = useState<PowerFlowResult | null>(null);
+  const [compared, setBaseline] = useState<PowerFlowResult | null>(null);
+  // Not those of a network with other buses or branches, whose positions mean something else.
+  const result = useMemo(() => (solved && net && fits(solved, net) ? solved : null), [solved, net]);
+  const baseline = useMemo(() => (compared && net && fits(compared, net) ? compared : null), [compared, net]);
   const [method, setMethod] = useState<"ac" | "dc">(link.method ?? "ac");
   const [qLimits, setQLimits] = useState(!!link.qLimits);
   const [colorMode, setColorMode] = useState<ColorMode>("voltage");
   const [values, setValues] = useState(true);
   const drawFigure = useRef<DrawFigure>(null);
-  const [selection, setSelection] = useState<Selection>(null);
+  const [chosen, setSelection] = useState<Selection>(null);
+  // Undo can take away what was chosen.
+  const selection = chosen && net && (chosen.type === "bus" ? net.buses.some((b) => b.id === chosen.id) : chosen.index < net.branches.length) ? chosen : null;
   const [tab, setTab] = useState<InspectorTab>("inspect");
   const [solveInfo, setSolveInfo] = useState<{ ms: number; where: EngineLocation } | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The address names a network that this tab does not have. */
   const [missing, setMissing] = useState(false);
+  /** The network in the link that was opened cannot be read. */
+  const [damaged, setDamaged] = useState(false);
   const [importNotes, setImportNotes] = useState<string[]>([]);
   const [linkNote, setLinkNote] = useState("");
   const [solvedFor, setSolvedFor] = useState<{ net: NetworkDoc; method: string } | null>(null);
@@ -511,18 +637,27 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const arranging = useRef<AbortController | null>(null);
   useEffect(() => () => arranging.current?.abort(), []);
 
+  /** Gives every bus of `n` a place. */
+  const arrange = useCallback((n: NetworkDoc) => {
+    arranging.current?.abort();
+    const stop = (arranging.current = new AbortController());
+    const show = (l: Layout) => {
+      setLayout(l);
+      setArranged((k) => k + 1);
+    };
+    const positions = layoutNetwork(n, stop.signal);
+    if (positions instanceof Promise) {
+      setLayout(new Map());
+      void positions.then((l) => !stop.signal.aborted && show(l));
+    } else show(positions);
+  }, []);
+
   /** Shows the network `id`, or `edited` with `doc` as what Reset goes back to. */
   const loadNetwork = useCallback((id: string, doc: NetworkDoc, edited?: NetworkDoc) => {
     setLoaded(id);
     setOriginal(doc);
     setWork({ net: clone(edited ?? doc), past: [], edits: edited ? 1 : 0 });
-    arranging.current?.abort();
-    const stop = (arranging.current = new AbortController());
-    const positions = layoutNetwork(doc, stop.signal);
-    if (positions instanceof Promise) {
-      setLayout(new Map());
-      void positions.then((l) => !stop.signal.aborted && setLayout(l));
-    } else setLayout(positions);
+    arrange(edited ?? doc);
     setSelection(null);
     setBaseline(null);
     setResult(null);
@@ -530,7 +665,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     setImportNotes([]);
     setLinkNote("");
     setError(null);
-  }, [setSelection]);
+  }, [arrange, setSelection]);
 
   const router = useRouter();
   // The changes of a link are made once the case itself is solved, so that it is the baseline.
@@ -538,7 +673,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   /** The edits that a kept network came with. */
   const openedEdits = useRef(0);
   /** Without a network in the address, the one that was open last in this tab. */
-  const resume = useRef(!from && !initialCase);
+  const resume = useRef(!from && !initialCase && !shared);
   useEffect(() => {
     if (resume.current) {
       const last = current();
@@ -567,6 +702,26 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
       return;
     }
     if (caseId.includes(":")) return;
+    if (shared) {
+      let stale = false;
+      unpackNetwork(shared)
+        // The engine reads it like a file, which checks it.
+        .then((text) => readNetworkFile(new File([text!], "network.json")))
+        .then(({ network }) => {
+          if (stale) return;
+          setCaseId(OWN);
+          loadNetwork(OWN, network);
+        })
+        .catch(() => {
+          if (stale) return;
+          setDamaged(true);
+          window.history.replaceState(null, "", window.location.pathname);
+          setShared("");
+        });
+      return () => {
+        stale = true;
+      };
+    }
     // A slow answer for a case that is no longer selected must not replace the network.
     const stale = new AbortController();
     fetch(`/cases/${encodeURIComponent(caseId)}.json`, { signal: stale.signal })
@@ -580,7 +735,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
         if (!stale.signal.aborted) setError(`case ${caseId}: ${e.message}`);
       });
     return () => stale.abort();
-  }, [caseId, loadNetwork, initialCase, balance, from, router]);
+  }, [caseId, loadNetwork, initialCase, balance, from, router, shared]);
 
   /** Effective network = edited network with load scaling applied. */
   const effective = useMemo(() => {
@@ -602,7 +757,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           setResult(result);
           setSolveInfo({ ms, where });
           setError(null);
-          setBaseline((b) => b ?? (result.status === "converged" ? result : null));
+          setBaseline((b) => (b && fits(b, effective) ? b : result.status === "converged" ? result : null));
         })
         .catch((e) => !cancelled && setError(e.message))
         .finally(() => !cancelled && setSolvedFor({ net: effective, method }));
@@ -622,6 +777,17 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     });
     setLinkNote("");
   }, []);
+
+  const build: Build = (f) => {
+    if (!net) return;
+    const next = clone(net);
+    const select = f(next);
+    edit((n) => Object.assign(n, next));
+    setLayout(placeNew(layout, next));
+    setSelection(select);
+  };
+
+  const onAddBus = (next: number) => build((n) => ({ type: "bus", id: addBus(n, next) }));
 
   const undo = useCallback(() => {
     if (!past.length) return;
@@ -699,7 +865,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   useEffect(() => {
     if (!net || loaded !== caseId || pending.current) return;
     // An address that was opened stays as it is until something changes.
-    const follow = followed.current || loaded.startsWith("upload:");
+    const follow = followed.current || loaded.startsWith("upload:") || loaded === OWN;
     followed.current = true;
     unsaved.current = (inAddress) => {
       clearTimeout(t);
@@ -718,17 +884,25 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
 
   const copyLink = async () => {
     const ref = reference();
-    if (!ref?.caseId) {
-      setLinkNote("Too many changes for a link; use Export");
-      return;
+    const link = (address: string) => new URL(address, window.location.href).href;
+    let url: string;
+    if (ref?.caseId) {
+      url = link(`/engineer/grid?${gridQuery({ ...ref, method, qLimits })}`);
+      window.history.replaceState(null, "", url);
+    } else {
+      const packed = await packNetwork(effective!).catch(() => null);
+      if (!packed) {
+        setLinkNote("Too large for a link; use Export");
+        return;
+      }
+      const settings = [method === "dc" && "method=dc", qLimits && "qlimits=1"].filter(Boolean).join("&");
+      url = link(`/engineer/grid${settings && `?${settings}`}#${packed}`);
     }
-    const url = new URL(`/engineer/grid?${gridQuery({ ...ref, method, qLimits })}`, window.location.href).href;
-    window.history.replaceState(null, "", url);
     try {
       await navigator.clipboard.writeText(url);
-      setLinkNote("Link copied");
+      setLinkNote(ref?.caseId ? "Link copied" : "Link copied, with the network in it");
     } catch {
-      setLinkNote("The link is in the address bar");
+      setLinkNote(ref?.caseId ? "The link is in the address bar" : "Copying is blocked; use Export");
     }
   };
 
@@ -748,7 +922,32 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     keptAs.current = null;
     pending.current = null;
     setMissing(false);
+    setDamaged(false);
+    setShared("");
     window.history.replaceState(null, "", window.location.pathname);
+  };
+
+  // A shared link that is opened where the workbench already is changes only the end of the address.
+  useEffect(() => {
+    const onHash = () => {
+      if (!window.location.hash.startsWith("#network=")) return;
+      keptAs.current = null;
+      pending.current = null;
+      setMissing(false);
+      setDamaged(false);
+      setShared(window.location.hash);
+      setCaseId(DEFAULT_CASE);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const startNew = () => {
+    leave();
+    setCaseId(OWN);
+    loadNetwork(OWN, newNetwork());
+    setSelection({ type: "bus", id: 2 });
+    setTab("inspect");
   };
 
   const onUpload = async (file: File) => {
@@ -867,13 +1066,16 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
             }}
           >
             {caseId.startsWith("upload:") && <option value={caseId}>{caseId.slice(7)} (imported)</option>}
-            {caseId === KEPT && <option value={caseId}>{net?.name ?? "Network"}</option>}
+            {(caseId === KEPT || caseId === OWN) && <option value={caseId}>{net?.name ?? "Network"}</option>}
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.description ?? c.name} · {c.buses} buses
               </option>
             ))}
           </select>
+          <button onClick={startNew} title="Start a network of your own, from two buses with a line">
+            New
+          </button>
           <button onClick={() => fileInput.current?.click()} title="Import a MATPOWER .m case, a PSS/E .raw file or an openflux.network JSON file. Files stay in your browser.">
             Import…
           </button>
@@ -936,7 +1138,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           <button onClick={() => original && loadNetwork(loaded!, original)} disabled={!edits && loadScale === 1} title="Take back all changes">
             Reset
           </button>
-          <button onClick={() => void copyLink()} disabled={!info || !net} title={info ? "A link that opens this case with your changes" : "A network that is not in the library stays in your browser, so a link cannot contain it"}>
+          <button onClick={() => void copyLink()} disabled={!net} title={info ? "A link that opens this case with your changes" : "A link with the network itself in it, if it is not too large. The network is not sent to this website; whoever has the link can open it."}>
             Copy link
           </button>
           <span role="status" style={{ fontSize: "var(--fs-xs)", color: "var(--text-2)" }}>{linkNote}</span>
@@ -955,7 +1157,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
         <div className="canvas-area">
           {busy && <div className="loading-bar" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 }} />}
           {net && layout.size > 0 ? (
-            <NetworkCanvas figure={drawFigure} net={net} layout={layout} result={result} baseline={baseline} colorMode={colorMode} values={values} onSwitch={onSwitch} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
+            <NetworkCanvas figure={drawFigure} net={net} layout={layout} arranged={arranged} onArrange={() => arrange(net)} result={result} baseline={baseline} colorMode={colorMode} values={values} onSwitch={onSwitch} onAddBus={onAddBus} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
           ) : (
             <div className="placeholder" style={{ height: "100%" }}>{net ? `Arranging ${net.buses.length.toLocaleString("en-GB")} buses. The results are already there.` : "Loading network…"}</div>
           )}
@@ -990,6 +1192,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
               </div>
             )}
             {missing && <MissingNetwork />}
+            {damaged && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>The network in this link cannot be read. Part of the link may be missing.</div>}
             {error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{error}</div>}
             <BeyondLimits net={effective} result={result} onEnforce={method === "ac" && !qLimits ? () => setQLimits(true) : undefined} />
             <ImportNotes notes={importNotes} />
@@ -1048,7 +1251,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                 <section>
                   <p style={{ color: "var(--text-2)", margin: 0 }}>
                     Click a bus or branch in the diagram, or choose one in the Buses or Branches tab, to inspect and edit it. Every change is re-solved immediately by the Rust engine running in your browser.
-                    Try taking a heavily loaded branch out of service, or raising the load slider until a voltage leaves its limits.
+                    Try taking a heavily loaded branch out of service, or raising the load slider until a voltage leaves its limits. New starts a network of your own.
                   </p>
                   <p style={{ color: "var(--text-2)", margin: "8px 0 0" }}>
                     The model and the equations behind the results are explained in the course{" "}
@@ -1076,8 +1279,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                   )}
                 </section>
               )}
-              {selection?.type === "bus" && <BusInspector net={net} id={selection.id} result={result} baseline={baseline} edit={edit} />}
-              {selection?.type === "branch" && <BranchInspector net={net} index={selection.index} result={result} baseline={baseline} edit={edit} />}
+              {selection?.type === "bus" && <BusInspector key={selection.id} net={net} id={selection.id} result={result} baseline={baseline} edit={edit} build={build} />}
+              {selection?.type === "branch" && <BranchInspector net={net} index={selection.index} result={result} baseline={baseline} edit={edit} build={build} />}
               {changed && result?.status === "converged" && <Changes before={baseline} now={result} onSelect={setSelection} />}
             </>
           )}
