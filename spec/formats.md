@@ -117,6 +117,20 @@ The reader is tested against PowerModels.jl: RAW and MATPOWER files of the same
 networks give the same voltages (within 1e-6 pu), and three-winding
 transformers give PowerModels' published solutions.
 
+## MATPOWER import
+
+`crates/openflux-io/src/matpower.rs` reads case format version 2: `baseMVA`, `bus`, `gen`,
+`branch` and `bus_name`. Costs, DC lines, ratings B and C, angle limits, areas and zones are
+ignored. An element of a table may be an expression without blanks, such as `12/sqrt(3)`.
+
+MATPOWER's distribution cases hold loads in kW and impedances in ohm, and end with statements
+that convert them. These are carried out: scalar variables, assignments to parts of the three
+tables, the column names of `define_constants`, `+ - * / ^` and their elementwise forms, `sqrt`,
+`abs`, `exp`, `log`, the trigonometric functions, and `if`/`else`/`end` on a value from the file.
+Any other statement that could change the tables is an error with its line number. All 79 cases
+that MATPOWER ships (commit a3a6d82) give the same loads and impedances as an independent
+reading in Python.
+
 ## MATPOWER export
 
 `crates/openflux-io/src/matpower_writer.rs` writes a network as a MATPOWER case,

@@ -20,6 +20,11 @@ Numerical-behaviour changes must state before/after validation numbers
 - The IEEE 14, 30, 57 and 118-bus networks with the original set points of the published
   cases, in one click in the Grid workbench and as a link on the page of the network. The
   solutions equal those of the cases PYPOWER ships.
+- **Fixed: MATPOWER cases that convert units in statements after their tables were read without
+  the conversion**, so loads in kW counted as MW and impedances in ohm as per unit. This
+  concerns 23 of the 79 cases that MATPOWER ships, all distribution networks such as
+  `case33bw` and `case69`. The statements are now carried out, and one that cannot be is an
+  error instead of being skipped.
 - Outage screening of generators: `openflux screen --outages generators` (or `all`, or
   `--list FILE.json` with named sets of branches and generators), `openflux.screen(net,
   "generators")` and the `outages` of a screening request. The other generators take over

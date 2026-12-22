@@ -8,6 +8,10 @@
 //! `baseMVA`, `bus`, `gen`, `branch` and `bus_name` are ignored, so OPF-only data such as
 //! `gencost` does not prevent loading.
 //!
+//! Cases of distribution networks end with statements that convert units, such
+//! as `mpc.bus(:, [PD, QD]) = mpc.bus(:, [PD, QD]) / 1e3;`. These are carried
+//! out. Any other statement that could change the tables is an error.
+//!
 //! Column semantics follow the MATPOWER manual, appendix B ("caseformat").
 //! Unit conversions applied when building a [`Network`]:
 //!
@@ -22,6 +26,7 @@ use openflux_core::units::deg_to_rad;
 use openflux_core::{Branch, BranchKind, Bus, BusKind, Generator, Load, Network, Shunt};
 
 use crate::IoError;
+use crate::matpower_expr::{Variables, assign_part, evaluate};
 
 /// A numeric matrix with the line number of each row.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -140,17 +145,99 @@ impl<'a> Scanner<'a> {
         Err(self.err("unterminated string"))
     }
 
+    /// An element of a matrix: a number, or an expression without blanks such as
+    /// `12/sqrt(3)`.
     fn number_token(&mut self) -> Result<f64, IoError> {
         let start = self.pos;
+        let mut plain = true;
         while let Some(c) = self.peek() {
-            if c.is_ascii_alphanumeric() || matches!(c, b'.' | b'+' | b'-') {
-                self.pos += 1;
-            } else {
-                break;
+            match c {
+                b'.' | b'+' | b'-' => {}
+                b'*' | b'/' | b'^' | b'(' | b')' => plain = false,
+                _ if c.is_ascii_alphanumeric() || c == b'_' => {}
+                _ => break,
             }
+            self.pos += 1;
         }
         let tok = std::str::from_utf8(&self.src[start..self.pos]).unwrap_or("");
-        parse_number(tok).ok_or_else(|| self.err(format!("expected a number, found {tok:?}")))
+        let value = parse_number(tok).or_else(|| {
+            let none = (MatpowerCase::default(), Variables::new());
+            let value = evaluate(tok, &none.0, &none.1).ok()?;
+            value.as_scalar().filter(|_| !plain)
+        });
+        value.ok_or_else(|| self.err(format!("expected a number, found {tok:?}")))
+    }
+
+    /// Skips to the `end` of an `if`, or to its `else` if `stop_at_else`.
+    fn skip_block(&mut self, stop_at_else: bool) -> Result<(), IoError> {
+        let mut depth = 1;
+        loop {
+            self.skip_blank(true);
+            if self.peek().is_none() {
+                return Err(self.err("an if without end"));
+            }
+            let line = self.line;
+            let statement = self.statement()?;
+            match first_word(&statement) {
+                "end" => depth -= 1,
+                "else" if stop_at_else && depth == 1 => return Ok(()),
+                "elseif" if depth == 1 => {
+                    return Err(not_supported(line, &statement, "elseif is not carried out"));
+                }
+                "elseif" => {}
+                word if BLOCKS.contains(&word) => depth += 1,
+                _ => {}
+            }
+            if depth == 0 {
+                return Ok(());
+            }
+        }
+    }
+
+    /// The rest of the statement without comments and line breaks. It ends at a
+    /// `;`, a `,` or a line break outside brackets.
+    fn statement(&mut self) -> Result<String, IoError> {
+        let start = self.line;
+        let mut text = Vec::new();
+        let mut depth = 0usize;
+        while let Some(c) = self.peek() {
+            match c {
+                b'%' => {
+                    self.skip_comment();
+                    continue;
+                }
+                b'.' if self.src[self.pos..].starts_with(b"...") => {
+                    self.skip_comment();
+                    self.bump();
+                    text.push(b' ');
+                    continue;
+                }
+                b'(' | b'[' | b'{' => depth += 1,
+                b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+                b';' | b',' | b'\n' if depth == 0 => {
+                    self.bump();
+                    return Ok(String::from_utf8_lossy(&text).trim().to_string());
+                }
+                // After a value a quote is a transpose, elsewhere a string.
+                b'\'' | b'"' if !matches!(text.last(), Some(p) if p.is_ascii_alphanumeric() || b"_)]}'".contains(p)) =>
+                {
+                    let from = self.pos;
+                    self.string()?;
+                    text.extend_from_slice(&self.src[from..self.pos]);
+                    continue;
+                }
+                _ => {}
+            }
+            text.push(if c == b'\n' { b' ' } else { c });
+            self.bump();
+        }
+        if depth > 0 {
+            return Err(IoError::Parse {
+                line: start,
+                message: "unterminated bracket".into(),
+            });
+        }
+        Ok(String::from_utf8_lossy(&text).trim().to_string())
     }
 
     fn matrix(&mut self) -> Result<Matrix, IoError> {
@@ -223,20 +310,6 @@ impl<'a> Scanner<'a> {
             message: "unterminated cell array".into(),
         })
     }
-
-    fn skip_statement(&mut self) {
-        while let Some(c) = self.peek() {
-            if c == b'\n' || c == b';' {
-                self.bump();
-                return;
-            }
-            if c == b'%' {
-                self.skip_comment();
-            } else {
-                self.bump();
-            }
-        }
-    }
 }
 
 fn parse_number(tok: &str) -> Option<f64> {
@@ -248,6 +321,65 @@ fn parse_number(tok: &str) -> Option<f64> {
     }
 }
 
+/// Statements that a later `end` closes.
+const BLOCKS: [&str; 7] = ["if", "for", "while", "switch", "try", "parfor", "elseif"];
+
+/// Fields that make up the network.
+const READ: [&str; 6] = ["version", "baseMVA", "bus", "gen", "branch", "bus_name"];
+
+/// Statements that leave the tables alone.
+const HARMLESS: [&str; 8] = [
+    "define_constants",
+    "end",
+    "endfunction",
+    "return",
+    "clear",
+    "clc",
+    "format",
+    "disp",
+];
+
+/// A statement that cannot be carried out.
+fn not_supported(line: usize, statement: &str, reason: &str) -> IoError {
+    let mut short: String = statement.chars().take(70).collect();
+    if short.len() < statement.len() {
+        short += " ...";
+    }
+    IoError::Parse {
+        line,
+        message: format!(
+            "this MATLAB statement changes the case and is not supported: {short} ({reason}). \
+             Load the case in MATLAB or Octave and write the result with savecase"
+        ),
+    }
+}
+
+fn first_word(statement: &str) -> &str {
+    statement
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .next()
+        .unwrap_or("")
+}
+
+/// Whether a statement could change the tables that are read: `target` is what
+/// stands before the `=`.
+fn touches_tables(target: &str, case_name: &str) -> bool {
+    target
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+        .any(|word| match word.split_once('.') {
+            Some((_, field)) => READ.contains(&field),
+            None => word == case_name,
+        })
+}
+
+/// Splits `target = value` at the first `=` that is not a comparison.
+fn split_assignment(statement: &str) -> Option<(&str, &str)> {
+    let at = statement.find('=')?;
+    let comparison =
+        statement[at + 1..].starts_with('=') || statement[..at].ends_with(['~', '<', '>', '!']);
+    (!comparison).then(|| (statement[..at].trim(), statement[at + 1..].trim()))
+}
+
 /// Parses the text of a MATPOWER case file.
 pub fn parse(text: &str) -> Result<MatpowerCase, IoError> {
     let mut s = Scanner {
@@ -256,82 +388,157 @@ pub fn parse(text: &str) -> Result<MatpowerCase, IoError> {
         line: 1,
     };
     let mut case = MatpowerCase::default();
+    let mut case_name = String::from("mpc");
+    let mut variables = Variables::new();
     loop {
         s.skip_blank(true);
         let Some(c) = s.peek() else { break };
-        if !(c.is_ascii_alphabetic()) {
-            s.skip_statement();
-            continue;
-        }
-        let word = s.ident();
-        if word == "function" {
-            // function mpc = name
+        let (line, start) = (s.line, s.pos);
+        if c.is_ascii_alphabetic() {
+            let word = s.ident();
+            if word == "function" {
+                let header = s.statement()?;
+                if let Some((result, name)) = split_assignment(&header) {
+                    let ident = |c: char| !(c.is_ascii_alphanumeric() || c == '_');
+                    let name = name.split(ident).next().unwrap_or("");
+                    if !name.is_empty() {
+                        case.name = Some(name.to_string());
+                    }
+                    if !result.is_empty() && !result.contains(ident) {
+                        case_name = result.to_string();
+                    }
+                }
+                continue;
+            }
             s.skip_blank(false);
-            s.ident();
-            s.skip_blank(false);
-            if s.peek() == Some(b'=') {
+            if s.peek() == Some(b'.') && !s.src[s.pos..].starts_with(b"...") {
                 s.bump();
+                let field = s.ident();
                 s.skip_blank(false);
-                let name = s.ident();
-                if !name.is_empty() {
-                    case.name = Some(name);
+                if s.peek() == Some(b'=') && READ.contains(&field.as_str()) {
+                    s.bump();
+                    s.skip_blank(false);
+                    read_field(&mut s, &mut case, &field, &variables)?;
+                    continue;
                 }
             }
-            s.skip_statement();
+        }
+        // Anything else is taken as a whole.
+        (s.pos, s.line) = (start, line);
+        let statement = s.statement()?;
+        if let Some(condition) = statement.strip_prefix("if ") {
+            let value = evaluate(condition, &case, &variables)
+                .and_then(|v| v.as_scalar().ok_or_else(|| "it is not one number".into()))
+                .map_err(|e| not_supported(line, &statement, &e))?;
+            if value == 0.0 {
+                s.skip_block(true)?;
+            }
             continue;
         }
-        if s.peek() != Some(b'.') {
-            s.skip_statement();
+        if statement == "else" {
+            // The end of a branch that was carried out.
+            s.skip_block(false)?;
             continue;
         }
-        s.bump();
-        let field = s.ident();
-        let line = s.line;
-        s.skip_blank(false);
-        if s.peek() != Some(b'=') {
-            s.skip_statement();
-            continue;
-        }
-        s.bump();
-        s.skip_blank(false);
-        match s.peek() {
-            Some(b'[') => {
-                let m = s.matrix()?;
-                match field.as_str() {
-                    "bus" => case.bus = m,
-                    "gen" => case.gen_data = m,
-                    "branch" => case.branch = m,
-                    _ => {}
-                }
-            }
-            Some(b'{') => {
-                let strings = s.cell_strings()?;
-                if field == "bus_name" {
-                    case.bus_name = strings;
-                }
-            }
-            Some(b'\'') | Some(b'"') => {
-                let v = s.string()?;
-                if field == "version" {
-                    case.version = Some(v);
-                }
-            }
-            Some(_) => {
-                let v = s.number_token()?;
-                if field == "baseMVA" {
-                    case.base_mva = Some(v);
-                }
-            }
-            None => {
-                return Err(IoError::Parse {
-                    line,
-                    message: format!("missing value for mpc.{field}"),
-                });
-            }
-        }
-        s.skip_statement();
+        run_statement(&statement, line, &mut case, &case_name, &mut variables)?;
     }
     Ok(case)
+}
+
+/// Reads the value of a field, after the `=`.
+fn read_field(
+    s: &mut Scanner<'_>,
+    case: &mut MatpowerCase,
+    field: &str,
+    variables: &Variables,
+) -> Result<(), IoError> {
+    let line = s.line;
+    match (field, s.peek()) {
+        (_, None) => {
+            return Err(IoError::Parse {
+                line,
+                message: format!("missing value for mpc.{field}"),
+            });
+        }
+        ("bus" | "gen" | "branch", Some(b'[')) => {
+            let m = s.matrix()?;
+            match field {
+                "bus" => case.bus = m,
+                "gen" => case.gen_data = m,
+                _ => case.branch = m,
+            }
+        }
+        ("bus_name", Some(b'{')) => case.bus_name = s.cell_strings()?,
+        ("version", Some(b'\'' | b'"')) => case.version = Some(s.string()?),
+        ("baseMVA", Some(_)) => {
+            let text = s.statement()?;
+            let value = evaluate(&text, case, variables)
+                .and_then(|v| v.as_scalar().ok_or_else(|| "it is not one number".into()))
+                .map_err(|e| not_supported(line, &format!("baseMVA = {text}"), &e))?;
+            case.base_mva = Some(value);
+            return Ok(());
+        }
+        // The version as a number, or names that are not a list: not used.
+        ("version" | "bus_name", _) => {
+            s.statement()?;
+            return Ok(());
+        }
+        _ => {
+            let text = s.statement()?;
+            let reason = "only a table of numbers can be assigned";
+            return Err(not_supported(line, &format!("{field} = {text}"), reason));
+        }
+    }
+    let line = s.line;
+    let rest = s.statement()?;
+    if rest.is_empty() {
+        Ok(())
+    } else {
+        Err(not_supported(
+            line,
+            &rest,
+            &format!("it follows the value of {field}"),
+        ))
+    }
+}
+
+fn run_statement(
+    statement: &str,
+    line: usize,
+    case: &mut MatpowerCase,
+    case_name: &str,
+    variables: &mut Variables,
+) -> Result<(), IoError> {
+    let first = first_word(statement);
+    if HARMLESS.contains(&first) {
+        return Ok(());
+    }
+    if BLOCKS.contains(&first) {
+        let reason = "loops and this kind of condition are not carried out";
+        return Err(not_supported(line, statement, reason));
+    }
+    let Some((target, value)) = split_assignment(statement) else {
+        return Ok(()); // a call without a result
+    };
+    // mpc.bus(:, PD) = ...
+    let part = target
+        .strip_prefix(first)
+        .and_then(|t| t.trim_start().strip_prefix('.'))
+        .and_then(|t| t.find('(').map(|i| (t[..i].trim(), &t[i..])))
+        .filter(|(field, _)| ["bus", "gen", "branch"].contains(field));
+    if let Some((field, part)) = part {
+        return assign_part(field, part, value, case, variables)
+            .map_err(|e| not_supported(line, statement, &e));
+    }
+    if touches_tables(target, case_name) {
+        return Err(not_supported(line, statement, "unknown form"));
+    }
+    if target == first {
+        let result = evaluate(value, case, variables)
+            .map_err(|e| format!("{target} from line {line} has no value: {e}"));
+        variables.insert(target.to_string(), result);
+    }
+    Ok(())
 }
 
 fn need_cols(m: &Matrix, what: &str, min: usize) -> Result<(), IoError> {
@@ -563,5 +770,110 @@ mpc.bus_name = { 'A; [weird]'; 'B' };
         )
         .unwrap();
         assert!(matches!(v1.to_network("x"), Err(IoError::Unsupported(_))));
+    }
+
+    /// The end of MATPOWER's distribution cases, after two buses at 10 kV and a
+    /// line in ohm.
+    fn feeder(end: &str) -> Result<Network, IoError> {
+        let text = format!(
+            "function mpc = feeder\nmpc.version = '2';\nmpc.baseMVA = 20/2;\nmpc.bus = [\n\
+             1 3 0 0 0 0 1 1 0 30/sqrt(9) 1 1 1;\n2 1 500 200 0 0 1 1 0 10 1 1.1 0.9];\n\
+             mpc.gen = [1 0 0 10 -10 1 100 1 10 0];\n\
+             mpc.branch = [1 2 0.5 1 0 0 0 0 0 0 1 -360 360];\n{end}"
+        );
+        parse(&text)?.to_network("x")
+    }
+
+    #[test]
+    fn unit_conversions_are_carried_out() {
+        let net = feeder(
+            "[PQ, PV, REF, NONE, BUS_I, BUS_TYPE, PD, QD, ...\n  GS, BS] = idx_bus;\n\
+             Vbase = mpc.bus(1, BASE_KV) * 1e3; % in volts\nSbase = mpc.baseMVA * 1e6;\n\
+             mpc.branch(:, [BR_R BR_X]) = mpc.branch(:, [BR_R BR_X]) / (Vbase^2 / Sbase);\n\
+             mpc.bus(:, [PD, QD]) = ...\n  mpc.bus(:, [PD, QD]) / 1e3;",
+        )
+        .unwrap();
+        assert_eq!(net.base_mva(), 10.0);
+        // 0.5 + 1j ohm on 10 kV and 10 MVA, that is 10 ohm.
+        assert_eq!(
+            (net.branches()[0].r_pu, net.branches()[0].x_pu),
+            (0.05, 0.1)
+        );
+        assert_eq!((net.loads()[0].p_pu, net.loads()[0].q_pu), (0.05, 0.02));
+
+        let net = feeder(
+            "pf = 0.8;mpc.bus(:, QD) = mpc.bus(:, PD) * sin(acos(pf));\n\
+             mpc.bus(:, PD) = -mpc.bus(:, PD) .* mpc.bus(:, VM) * -pf^2 + 2^-1 - 0.5;",
+        )
+        .unwrap();
+        let load = &net.loads()[0];
+        assert!((load.q_pu - 30.0).abs() < 1e-12 && (load.p_pu - 32.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn conditions_on_a_flag_of_the_file() {
+        let scaled = |flag: u8, block: &str| {
+            let net = feeder(&format!("fixed = {flag};\nif fixed\n{block}\nend\nx = 1;")).unwrap();
+            (net.loads()[0].p_pu, net.loads()[0].q_pu)
+        };
+        let block = "k = find(mpc.bus(:, PD));\nif k, y = 2; end\nmpc.bus(k, PD) = 1;";
+        assert_eq!(scaled(0, block), (50.0, 20.0));
+        let both = "mpc.bus(2, PD) = 10;\nelse\nmpc.bus(2, QD) = 10;";
+        assert_eq!(scaled(1, both), (1.0, 20.0));
+        assert_eq!(scaled(0, both), (50.0, 1.0));
+    }
+
+    #[test]
+    fn statements_that_change_the_tables_are_never_skipped() {
+        for (statement, reason) in [
+            ("mpc = scale_load(1.1, mpc);", "unknown form"),
+            ("mpc.bus(k, PD) = 1;", "\"k\" is not known"),
+            (
+                "k = find(x);\nmpc.bus(k, PD) = 1;",
+                "k from line 9 has no value",
+            ),
+            ("mpc.bus(3, PD) = 1;", "index 3 is outside 1 to 2"),
+            ("mpc.bus = mpc.bus * 2;", "only a table"),
+            ("mpc.bus(:, PD)' = 1;", "is not supported"),
+            ("for i = 1:2\nmpc.bus(i, PD) = 1;\nend", "loops"),
+            ("mpc.gen(:, PG) = [1 2 3];", "differ in size"),
+            ("[mpc.bus, x] = deal(1, 2);", "unknown form"),
+            (
+                &format!(
+                    "mpc.bus(2, PD) = {}1{};",
+                    "(".repeat(100_000),
+                    ")".repeat(100_000)
+                ),
+                "nested too deeply",
+            ),
+        ] {
+            let said = feeder(statement).unwrap_err().to_string();
+            assert!(
+                said.contains(reason)
+                    && (said.starts_with("line 9") || said.starts_with("line 10")),
+                "{said}"
+            );
+        }
+        // The transposed matrix that follows a table is not lost either.
+        let text = "mpc.bus = [1 3 0 0 0 0 1 1 0 10 1 1 1] * 2;";
+        assert!(
+            parse(text)
+                .unwrap_err()
+                .to_string()
+                .contains("follows the value")
+        );
+        // Statements that only concern other data do not matter.
+        for harmless in [
+            "mpc.gencost(:, 5) = foo(3);",
+            "x = magic(4)';\nplot(x);",
+            "mpc.areas = [1 1];;mpc.if = {'a'; \"b;\"};",
+            "define_constants;\nreturn;",
+        ] {
+            assert_eq!(
+                feeder(harmless).unwrap().loads()[0].p_pu,
+                50.0,
+                "{harmless}"
+            );
+        }
     }
 }
