@@ -888,7 +888,7 @@
     },
     {
       "id": "first-release",
-      "title": "First release (0.1.0) with programs and wheels, and PyPI",
+      "title": "First releases (0.1.0, 0.2.0) with programs and wheels, and PyPI",
       "area": "infra",
       "priority": 1,
       "status": "in-progress",
@@ -900,7 +900,7 @@
         "pip installs a wheel without a Rust toolchain",
         "openflux-engine on PyPI"
       ],
-      "notes": "The maintainer gave the go-ahead on 2026-12-22. PyPI needs its trusted publisher set up once by the owner of the account (values in .github/workflows/publish.yml); then run that workflow for v0.1.0."
+      "notes": "The maintainer gave the go-ahead on 2026-12-22. PyPI needs its trusted publisher set up once by the owner of the account (values in .github/workflows/publish.yml); then run that workflow for the newest tag. 0.2.0 followed the same day, because 0.1.0 read 23 MATPOWER cases without their unit conversions."
     },
     {
       "id": "teach-page",
@@ -931,6 +931,46 @@
         "outage screening of the network in the workbench"
       ],
       "notes": "Done 2026-12-22, with screening from the workbench, the list of violated elements and a chosen overload limit in the Simulation lab."
+    },
+    {
+      "id": "guides",
+      "title": "Guides that answer practical questions",
+      "area": "content",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "nine guides with code that runs and its output",
+        "linked from the tools they describe"
+      ],
+      "notes": "Done 2026-12-22: `content/learn/guides`. Notebooks open in Google Colab."
+    },
+    {
+      "id": "generator-outages",
+      "title": "Outages of generators and named lists of outages",
+      "area": "engine",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "command, Python, MCP server and Simulation lab",
+        "lost generation shared by the others or left to the slack bus",
+        "outage opens in the workbench with the same result"
+      ],
+      "notes": "Done 2026-12-22, released in 0.2.0. Issue 4."
+    },
+    {
+      "id": "near-zero-impedance",
+      "title": "Warn about branches with an impedance near zero",
+      "area": "engine",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "warning that names the branch",
+        "threshold from an experiment"
+      ],
+      "notes": "Done 2026-12-22: 1e-7 pu. Issue 2."
     }
   ]
 }
