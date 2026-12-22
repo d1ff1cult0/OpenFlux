@@ -127,7 +127,8 @@ export default async function Page() {
         <p>
           For your own method, <code>openflux.matrices</code> gives the PTDF and LODF tables, the admittance matrices and the Jacobian. A second notebook shows{" "}
           <a href={`${REPO_URL}/blob/main/examples/linear-factors.ipynb`}>what a linear outage screening misses</a> compared with full power flows, and a third solves{" "}
-          <a href={`${REPO_URL}/blob/main/examples/feeder-reconfiguration.ipynb`}>every radial layout of a distribution feeder</a>.
+          <a href={`${REPO_URL}/blob/main/examples/feeder-reconfiguration.ipynb`}>every radial layout of a distribution feeder</a>. A fourth shows{" "}
+          <a href={`${REPO_URL}/blob/main/examples/simbench-year.ipynb`}>when the voltage is too high in a year</a>.
         </p>
 
         <p id="speed">Time per outage in an N-1 analysis, every outage a full AC solution:</p>

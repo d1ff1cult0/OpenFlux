@@ -5,7 +5,9 @@ often a voltage or a line is over its limit, and not only whether it can be. A y
 35,136 of them. This guide solves them all for a SimBench network in a second or two, and
 then does so for more solar and wind power than the network has.
 
-It works for any pandapower net with profiles: SimBench only makes it easy to follow.
+It works for any pandapower net with profiles: SimBench only makes it easy to follow. To try
+it without installing anything, open the notebook in
+[Google Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/simbench-year.ipynb).
 
 ```sh
 pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.3.0
@@ -73,7 +75,11 @@ highest voltage 1.063 pu at bus 15
 
 The limit is 1.055 pu in the 20 kV network, and only two buses exceed it. Each has a wind
 turbine, 1.7 and 2.0 MW, behind a line of 4.2 km, and the current that they feed in raises
-the voltage along that line. The lines themselves have room left:
+the voltage along that line.
+
+![A year as a map, a column per day and the hour of the day upwards. Whole days are red, which is above the limit of 1.055 pu, nights included, most of all in December.](voltage-year-simbench.png "The highest voltage at any 20 kV bus in every quarter of an hour of the year. Red is above the limit. Whole days stand out, nights included: it is the wind and not the sun. The notebook has the code. Computed with OpenFlux.")
+
+The lines themselves have room left:
 
 ```python
 print(f"{year['res_line.loading_percent'].max().max():.0f} % highest line loading")

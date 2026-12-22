@@ -65,6 +65,13 @@ def test_linear_factors_runs(monkeypatch):
     assert names["np"].median(names["error"]) < 0.01
 
 
+def test_simbench_year_runs(monkeypatch):
+    pytest.importorskip("simbench")  # 90 MB, so not in CI
+    names = run_notebook("simbench-year.ipynb", monkeypatch)
+    assert names["year"].converged.all()
+    assert names["difference"] < 1e-7
+
+
 def test_feeder_reconfiguration_runs(monkeypatch, tmp_path):
     try:
         names = run_notebook("feeder-reconfiguration.ipynb", monkeypatch, tmp_path)
