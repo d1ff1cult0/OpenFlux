@@ -341,6 +341,122 @@
         "pglib"
       ],
       "reference": "references/pglib_case2383wp_k.json"
+    },
+    {
+      "id": "ofd_tie_impedance",
+      "path": "cases/difficult/ofd_tie_impedance.m",
+      "format": "matpower",
+      "source": "OpenFlux-authored, synthetic",
+      "license": "Apache-2.0",
+      "tier": "difficult",
+      "reason": "Bus couplers of 1e-5 pu next to lines of 0.2 to 0.6 pu: flows through the couplers are small differences of large products.",
+      "tags": [
+        "handmade",
+        "ill-conditioned"
+      ],
+      "reference": "references/ofd_tie_impedance.json"
+    },
+    {
+      "id": "ofd_negative_reactance",
+      "path": "cases/difficult/ofd_negative_reactance.m",
+      "format": "matpower",
+      "source": "OpenFlux-authored, synthetic",
+      "license": "Apache-2.0",
+      "tier": "difficult",
+      "reason": "A series capacitor and the star equivalent of a three-winding transformer give negative reactances, so the admittance matrix is not diagonally dominant.",
+      "tags": [
+        "handmade",
+        "ill-conditioned"
+      ],
+      "reference": "references/ofd_negative_reactance.json"
+    },
+    {
+      "id": "ofd_two_islands",
+      "path": "cases/difficult/ofd_two_islands.m",
+      "format": "matpower",
+      "source": "OpenFlux-authored, synthetic",
+      "license": "Apache-2.0",
+      "tier": "difficult",
+      "reason": "Two energized islands with a slack bus each, at different angles, and one isolated bus.",
+      "tags": [
+        "handmade",
+        "multi-island"
+      ],
+      "reference": "references/ofd_two_islands.json"
+    },
+    {
+      "id": "ofd_long_feeder",
+      "path": "cases/difficult/ofd_long_feeder.m",
+      "format": "matpower",
+      "source": "OpenFlux-authored, synthetic",
+      "license": "Apache-2.0",
+      "tier": "difficult",
+      "reason": "A radial feeder of 80 buses with a resistance almost three times the reactance.",
+      "tags": [
+        "handmade",
+        "radial"
+      ],
+      "reference": "references/ofd_long_feeder.json"
+    },
+    {
+      "id": "pglib_case118_ieee_near_nose",
+      "path": "cases/difficult/pglib_opf_case118_ieee__near_nose.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3), loads and generation scaled by OpenFlux",
+      "license": "CC-BY-4.0",
+      "tier": "difficult",
+      "reason": "Loaded to 99.99 % of the way to its maximum loading, where the Jacobian is almost singular.",
+      "tags": [
+        "pglib",
+        "modified",
+        "heavily-loaded"
+      ],
+      "reference": "references/pglib_case118_ieee_near_nose.json"
+    },
+    {
+      "id": "pglib_case30_as_api",
+      "path": "cases/difficult/pglib_opf_case30_as__api.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "difficult",
+      "reason": "Heavily loaded variant (PGLib active power increase): the lowest voltage is 0.82 pu.",
+      "tags": [
+        "pglib",
+        "api",
+        "heavily-loaded"
+      ],
+      "reference": "references/pglib_case30_as_api.json"
+    },
+    {
+      "id": "pglib_case1354_pegase_api",
+      "path": "cases/difficult/pglib_opf_case1354_pegase__api.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "difficult",
+      "reason": "Heavily loaded variant (PGLib active power increase) of a large network: the lowest voltage is 0.71 pu.",
+      "tags": [
+        "pglib",
+        "api",
+        "heavily-loaded"
+      ],
+      "reference": "references/pglib_case1354_pegase_api.json"
+    },
+    {
+      "id": "pglib_case2853_sdet_api",
+      "path": "cases/difficult/pglib_opf_case2853_sdet__api.m",
+      "format": "matpower",
+      "source": "PGLib-OPF v23.07 (github.com/power-grid-lib/pglib-opf @ dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3)",
+      "license": "CC-BY-4.0",
+      "tier": "difficult",
+      "reason": "The worst-conditioned power flow among the converging PGLib-OPF cases up to 3000 buses: a condition number of about 1.1e7.",
+      "tags": [
+        "pglib",
+        "api",
+        "ill-conditioned"
+      ],
+      "reference": "references/pglib_case2853_sdet_api.json"
     }
   ]
 }

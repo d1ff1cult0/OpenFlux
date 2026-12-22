@@ -27,6 +27,14 @@ const DESCRIPTIONS = {
   pglib_case300_ieee: "IEEE 300-bus system",
   pglib_case1354_pegase: "PEGASE 1354-bus (European high-voltage transmission)",
   pglib_case2383wp_k: "Polish transmission system, winter peak",
+  ofd_tie_impedance: "Difficult: bus couplers next to long lines",
+  ofd_negative_reactance: "Difficult: series capacitor and negative reactances",
+  ofd_two_islands: "Difficult: two islands and an isolated bus",
+  ofd_long_feeder: "Difficult: long radial feeder",
+  pglib_case118_ieee_near_nose: "Difficult: IEEE 118-bus system just below voltage collapse",
+  pglib_case30_as_api: "Difficult: 30-bus system, heavily loaded",
+  pglib_case1354_pegase_api: "Difficult: PEGASE 1354-bus, heavily loaded",
+  pglib_case2853_sdet_api: "Difficult: 2853-bus system, ill-conditioned",
 };
 
 const index = [];
@@ -39,6 +47,9 @@ for (const c of corpus.cases) {
     id: c.id,
     name: net.name,
     description: DESCRIPTIONS[c.id] ?? null,
+    tier: c.tier,
+    // Why a case outside the core tier is there, for example "heavily loaded".
+    reason: c.reason ?? null,
     buses: net.buses.length,
     branches: net.branches.length,
     source: c.source,

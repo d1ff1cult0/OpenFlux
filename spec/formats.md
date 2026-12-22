@@ -310,7 +310,9 @@ factor in steps of `step` up to 3× or the first non-converged step.
   `p_mw`}, `cpf` {`lambda`, `vm_pu`, `va_deg`, `dvm`} (absolute), `rationale`
 - `cases[]`: `id` (stable), `path` and `reference` (relative to
   `validation/`), `format` (`"matpower"`), `source` (with version/commit),
-  `license` (SPDX), `tier` (`"core"`), `tags[]`
+  `license` (SPDX), `tier` (`"core"`, which makes up the score, or
+  `"difficult"`), `reason` (why the case is there; required outside `core`),
+  `tags[]`
 
 ## `openflux.reference/v0`
 
@@ -361,15 +363,17 @@ Report (`validation/reports/latest.json`, published as
 `formulations` {`ac`, `dc`, `ac-qlim`, `cpf`, `cpf-load`: `checks`, `scored`, `passed`, `failed`,
 `both_nonconvergent`, `reference_nonconvergent`, `convergence_rate`,
 `max_errors` {quantity: [value, location]}, `mean_solve_seconds`},
-`tolerances`, `cases[]` {`id`, `buses`, `branches`, `load_seconds`,
-`license`, `cross_check`}, `checks[]` {`case`, `formulation`, `status`,
+`other_tiers` {tier: `passed`, `scored`, `formulations`}, `tolerances`, `cases[]` {`id`, `buses`, `branches`, `load_seconds`,
+`license`, `tier`, `reason`?, `cross_check`}, `checks[]` {`case`, `tier`, `formulation`, `status`,
 `detail`?, `errors[]` {`quantity`, `max_abs_error`, `tolerance`,
 `location`}, `iterations`?, `solve_seconds`, `peak_heap_bytes`}, `worst`
 (five largest error/tolerance ratios), `slowest` (five slowest checks).
 
 Check `status` values: `pass`, `mismatch`, `solver_failed`,
 `harness_error` (scored) and `both_nonconvergent`,
-`reference_nonconvergent` (not scored).
+`reference_nonconvergent` (not scored). `score`, `passed`, `scored`,
+`formulations`, `worst` and `slowest` cover the `core` tier only; `cases` and
+`checks` hold every tier.
 
 Baseline (`validation/baseline.json`): `format`, `score`, `checks`
 {`"<case>/<formulation>"`: status}.

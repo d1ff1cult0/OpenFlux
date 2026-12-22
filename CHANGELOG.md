@@ -39,6 +39,9 @@ Content of the first release, 0.1.0.
   2,896 outages of the 2,383-bus network in 4 seconds on a 6-core desktop,
   17,205 double outages of the IEEE 118-bus network in 1.4. The exported N-1 record
   now holds the engine's `openflux.screening-result` rows.
+- Validation: a `difficult` tier of eight cases (near voltage collapse, heavily
+  loaded, ill-conditioned, two islands, negative reactances, long radial feeder)
+  against the same oracle and tolerances, reported apart from the score.
 - Website: experiments that run from a link on the landing page, a preview image
   and description for every shared link, `sitemap.xml` and `robots.txt`.
   `OPENFLUX_SITE_URL` sets the address of the site.
@@ -103,6 +106,8 @@ Content of the first release, 0.1.0.
 
 ### Fixed
 
+- Reading `openflux.network` JSON: long decimals (for example scaled loads) could
+  change by one unit in the last place, and with them the reproducibility hash.
 - Simulation lab: a slow answer for a previously selected case could replace
   the network of the current one.
 - The API rate limiter drops the hashed address of a client within ten minutes

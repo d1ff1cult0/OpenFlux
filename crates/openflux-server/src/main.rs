@@ -69,7 +69,7 @@ fn list_cases(root: &Path) -> Result<Value, String> {
             .and_then(|r| r["dc"]["bus"]["id"].as_array().map(|a| a.len()));
         out.push(
             json!({"id": c.id, "buses": buses, "source": c.source, "license": c.license,
-                        "tier": c.tier, "tags": c.tags, "reference_ac_converges": ac_converges}),
+                        "tier": c.tier, "reason": c.reason, "tags": c.tags, "reference_ac_converges": ac_converges}),
         );
     }
     Ok(Value::Array(out))

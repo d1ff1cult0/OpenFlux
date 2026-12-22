@@ -1,0 +1,114 @@
+{
+ "schema": "openflux.reference-cpf/v0",
+ "case_id": "ofd_tie_impedance",
+ "case_path": "cases/difficult/ofd_tie_impedance.m",
+ "case_sha256": "44389328052e93483b189b8b0a2513b478791ec52ec0d06ed38ccced86b0843b",
+ "base_mva": 100.0,
+ "oracle": {
+  "name": "PYPOWER",
+  "version": "5.1.21",
+  "numpy": "2.4.6",
+  "scipy": "1.18.1",
+  "python": "3.14.4",
+  "options": {
+   "pf_tol_pu": 1e-10,
+   "pf_max_it": 30,
+   "enforce_q_lims": false,
+   "bisection_resolution": 1e-09,
+   "nose_tol": 1e-10,
+   "algorithm": "point-of-collapse Newton on PYPOWER makeYbus, makeSbus, dSbus_dV and d2Sbus_dV2, started from and checked against a bisection with PYPOWER newtonpf (run_nose in generate_references.py)"
+  }
+ },
+ "conventions": {
+  "lambda": "scaled injections are multiplied by 1 + lambda",
+  "bus_order": "case file row order; isolated buses report 0",
+  "dvm": "voltage part of the right null vector of the power-flow Jacobian at the nose, scaled so that its largest entry in magnitude is -1",
+  "critical_bus": "bus with the smallest dvm"
+ },
+ "load_and_generation": {
+  "converged": true,
+  "oracle_runtime_s": 1.7781743040541187,
+  "lambda_max": 2.4002759730315617,
+  "lambda_lower_bound": 2.400275972485541,
+  "iterations": 2,
+  "residual": 2.9103830456733704e-11,
+  "critical_bus": 20,
+  "bus": {
+   "id": [
+    10,
+    20,
+    30,
+    40,
+    50,
+    60
+   ],
+   "vm_pu": [
+    1.02,
+    0.6438749654154257,
+    0.6438779610226817,
+    1.0100000000000002,
+    0.6857227278692319,
+    0.6857194837550896
+   ],
+   "va_deg": [
+    0.0,
+    -40.130626830740724,
+    -40.131792808839826,
+    -27.049284339721606,
+    -49.426115322341055,
+    -49.426100509418156
+   ],
+   "dvm": [
+    0.0,
+    -1.0,
+    -0.9999821879163076,
+    0.0,
+    -0.9442962297279945,
+    -0.9443154669846829
+   ]
+  }
+ },
+ "load_only": {
+  "converged": true,
+  "oracle_runtime_s": 1.6791768549010158,
+  "lambda_max": 1.605668644129773,
+  "lambda_lower_bound": 1.6056686431169518,
+  "iterations": 2,
+  "residual": 1.0913936421275139e-11,
+  "critical_bus": 20,
+  "bus": {
+   "id": [
+    10,
+    20,
+    30,
+    40,
+    50,
+    60
+   ],
+   "vm_pu": [
+    1.02,
+    0.693297689829465,
+    0.6933031227525664,
+    1.0099999999999993,
+    0.7456954781838443,
+    0.7456893448414434
+   ],
+   "va_deg": [
+    0.0,
+    -42.757589803427294,
+    -42.75920396614565,
+    -54.174205166677446,
+    -60.722819332368374,
+    -60.722422648683846
+   ],
+   "dvm": [
+    0.0,
+    -1.0,
+    -0.9999795815692656,
+    0.0,
+    -0.9347265266841378,
+    -0.9347543895337682
+   ]
+  }
+ }
+}

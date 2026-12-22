@@ -589,11 +589,13 @@ def cross_check_pandapower(ppc: dict, primary: dict, enforce_q_lims: bool = Fals
     result["converged"] = bool(net.converged)
     if not (net.converged and primary.get("converged")):
         return result
-    # from_ppc keeps the bus row order; map by position.
-    vm = net.res_bus.vm_pu.to_numpy()
-    va = net.res_bus.va_degree.to_numpy()
-    result["max_abs_vm_diff_pu"] = float(np.max(np.abs(vm - np.array(primary["bus"]["vm_pu"]))))
-    result["max_abs_va_diff_deg"] = float(np.max(np.abs(va - np.array(primary["bus"]["va_deg"]))))
+    # from_ppc keeps the bus row order; map by position. pandapower reports no
+    # voltage (NaN) at isolated buses (type 4).
+    energized = ppc["bus"][:, BUS_TYPE] != 4
+    vm = net.res_bus.vm_pu.to_numpy()[energized]
+    va = net.res_bus.va_degree.to_numpy()[energized]
+    result["max_abs_vm_diff_pu"] = float(np.max(np.abs(vm - np.array(primary["bus"]["vm_pu"])[energized])))
+    result["max_abs_va_diff_deg"] = float(np.max(np.abs(va - np.array(primary["bus"]["va_deg"])[energized])))
     return result
 
 
@@ -709,7 +711,7 @@ def main() -> int:
             main_ref = Path(entry["reference"])
             out = repo_root / "validation" / main_ref.parent / "qlim" / main_ref.name
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(json.dumps(ref, indent=1) + "\n")
+            out.write_text(json.dumps(ref, indent=1, allow_nan=False) + "\n")
             ac, cc = ref["ac"], ref["cross_check"]
             print(f"{entry['id']:<28} qlim={'ok ' if ac['converged'] else 'NC '}"
                   f"passes={ac['passes']} limited={ac.get('limited_generators', '-')} "
@@ -722,7 +724,7 @@ def main() -> int:
             main_ref = Path(entry["reference"])
             out = repo_root / "validation" / main_ref.parent / "cpf" / main_ref.name
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(json.dumps(ref, indent=1) + "\n")
+            out.write_text(json.dumps(ref, indent=1, allow_nan=False) + "\n")
             for name in ("load_and_generation", "load_only"):
                 r = ref[name]
                 print(f"{entry['id']:<28} cpf {name:<20}"
@@ -735,7 +737,7 @@ def main() -> int:
         ref = generate(repo_root, entry)
         out = repo_root / "validation" / entry["reference"]
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(ref, indent=1) + "\n")
+        out.write_text(json.dumps(ref, indent=1, allow_nan=False) + "\n")
         cc = ref["cross_check"]
         print(f"{entry['id']:<28} ac={'ok ' if ref['ac']['converged'] else 'NC '}"
               f"dc={'ok ' if ref['dc']['converged'] else 'NC '}"

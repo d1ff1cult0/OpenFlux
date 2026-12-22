@@ -1,0 +1,137 @@
+{
+ "schema": "openflux.reference-qlim/v0",
+ "case_id": "ofd_negative_reactance",
+ "case_path": "cases/difficult/ofd_negative_reactance.m",
+ "case_sha256": "ee489453fc516d4a37aec879ae36ac93c7e41350c478f5d0a343b9ea236f1178",
+ "base_mva": 100.0,
+ "oracle": {
+  "name": "PYPOWER",
+  "version": "5.1.21",
+  "numpy": "2.4.6",
+  "python": "3.14.4",
+  "options": {
+   "pf_tol_pu": 1e-10,
+   "pf_max_it": 30,
+   "enforce_q_lims": 1,
+   "q_violation_mvar": 5e-06,
+   "algorithm": "newton-raphson (polar, full Jacobian); MATPOWER runpf reactive-limit loop around PYPOWER newtonpf and pfsoln (run_pypower_qlim in generate_references.py)"
+  }
+ },
+ "conventions": {
+  "bus_order": "case file row order",
+  "branch_order": "case file row order; out-of-service branches report zero flow",
+  "pg_mw/qg_mvar": "sum over in-service generators at the bus",
+  "va_deg": "original slack bus keeps its angle when the slack moved"
+ },
+ "ac": {
+  "converged": true,
+  "oracle_runtime_s": 0.011611061985604465,
+  "passes": 1,
+  "bus": {
+   "id": [
+    10,
+    20,
+    30,
+    40,
+    50,
+    60,
+    70
+   ],
+   "va_deg": [
+    0.0,
+    -3.9110979094391745,
+    -10.817062786220133,
+    -6.239541973434519,
+    -10.29673632027339,
+    -9.887087732533576,
+    -36.79619515791839
+   ],
+   "pg_mw": [
+    202.42290598244713,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    40.0
+   ],
+   "vm_pu": [
+    1.03,
+    1.0502432190910849,
+    1.0518995722867677,
+    1.0953596111900958,
+    1.0234893439763633,
+    1.0249267037826582,
+    1.01
+   ],
+   "qg_mvar": [
+    -162.44874320381015,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -2.8550177324089105
+   ]
+  },
+  "branch": {
+   "pf_mw": [
+    143.7164585785124,
+    82.85025889832059,
+    82.1029135702332,
+    58.70644740393474,
+    60.151613341681575,
+    90.08567554828119,
+    -29.981682555971958
+   ],
+   "qf_mvar": [
+    -69.37773994467896,
+    -51.927019562140565,
+    37.536034887436585,
+    -93.07100325913092,
+    43.283590387733554,
+    29.31459561375855,
+    7.77834935534624
+   ],
+   "pt_mw": [
+    -142.85025889832056,
+    -82.10291357023324,
+    -82.1029135702332,
+    -58.04869977144842,
+    -60.10399299230752,
+    -90.00000000000125,
+    29.99999999999995
+   ],
+   "qt_mvar": [
+    36.927019562141076,
+    -37.53603488743658,
+    -45.78536479955707,
+    -22.49822558817677,
+    -37.09294496910584,
+    -29.999999999998124,
+    -5.855017732408912
+   ]
+  },
+  "limited_generators": 0,
+  "pv_to_pq_buses": [],
+  "slack_bus": [
+   10
+  ]
+ },
+ "cross_check": {
+  "oracle": "pandapower",
+  "version": "3.5.6",
+  "enforce_q_lims": true,
+  "conversion": "from_ppc of an equivalent case (pandapower_case in generate_references.py)",
+  "conversion_adjustments": {
+   "generators_reordered": 0,
+   "slack_buses_retyped": 0,
+   "generator_limits_merged": 0,
+   "transformer_charging_moved": 0,
+   "taps_on_low_voltage_from_bus": 0
+  },
+  "converged": true,
+  "max_abs_vm_diff_pu": 2.220446049250313e-16,
+  "max_abs_va_diff_deg": 2.842170943040401e-14
+ }
+}

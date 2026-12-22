@@ -18,13 +18,15 @@ interface Check {
   solve_seconds?: number;
   peak_heap_bytes?: number;
 }
-interface CaseRow { id: string; buses: number; branches: number; license: string; cross_check?: { oracle: string; version: string; converged: boolean; max_abs_vm_diff_pu?: number; max_abs_va_diff_deg?: number } }
+interface CaseRow { id: string; buses: number; branches: number; license: string; tier?: string; reason?: string; cross_check?: { oracle: string; version: string; converged: boolean; max_abs_vm_diff_pu?: number; max_abs_va_diff_deg?: number } }
 interface Report {
   score: number;
   passed: number;
   scored: number;
   published_at: string;
   formulations: Record<string, { checks: number; scored: number; passed: number; failed: number; both_nonconvergent: number; reference_nonconvergent: number; mean_solve_seconds?: number; max_errors: Record<string, [number, string]> }>;
+  /** Cases that are checked in the same way but do not count towards the score. */
+  other_tiers?: Record<string, { passed: number; scored: number }>;
   tolerances: Record<string, Record<string, number>>;
   cases: CaseRow[];
   checks: Check[];
@@ -69,7 +71,11 @@ export function ValidationView() {
   const r = rep.data;
   const forms = useMemo(() => FORMULATIONS.filter((f) => r?.formulations[f]), [r]);
   const caseInfo = useMemo(() => new Map((r?.cases ?? []).map((c) => [c.id, c])), [r]);
-  const rows = useMemo(() => (r?.checks ?? []).filter((c) => c.formulation === form), [r, form]);
+  const rows = useMemo(() => (r?.checks ?? []).filter((c) => c.formulation === form && (caseInfo.get(c.case)?.tier ?? "core") === "core"), [r, form, caseInfo]);
+  const difficult = useMemo(() => {
+    const status = new Map((r?.checks ?? []).map((c) => [`${c.case}/${c.formulation}`, c]));
+    return (r?.cases ?? []).filter((c) => c.tier === "difficult").map((c) => ({ ...c, checks: Object.fromEntries(FORMULATIONS.map((f) => [f, status.get(`${c.id}/${f}`)])) as Record<string, Check | undefined> }));
+  }, [r]);
 
   const errOption = useMemo(() => {
     if (!r) return null;
@@ -223,6 +229,34 @@ export function ValidationView() {
                 { key: "mem", label: "Peak heap kB", align: "r", value: (c) => (c.peak_heap_bytes ?? 0) / 1024, format: (v) => fmt(v as number, 0) },
                 { key: "pp", label: "pandapower ΔV pu", align: "r", value: (c) => (c.formulation !== "ac" && c.formulation !== "dc" ? null : (caseInfo.get(c.case)?.cross_check?.max_abs_vm_diff_pu ?? null)), format: (v) => (v === null ? "–" : (v as number).toExponential(1)) },
                 { key: "detail", label: "Detail", value: (c) => c.detail ?? "", format: (v) => <span style={{ whiteSpace: "normal", color: "var(--text-3)" }}>{String(v).slice(0, 140)}</span> },
+              ]}
+            />
+          </Figure>
+        )}
+        {r?.other_tiers?.difficult && (
+          <Figure
+            title="Difficult cases"
+            sub={`${r.other_tiers.difficult.passed} of ${r.other_tiers.difficult.scored} scored checks pass; not part of the score above`}
+            foot={
+              <span>
+                Networks chosen because a power flow is hard on them, compared with the same reference and the same tolerances. The four whose name starts with ofd are synthetic, written for this purpose; the others are PGLib-OPF v23.07 (CC BY 4.0), one of them with its loads scaled.
+              </span>
+            }
+          >
+            <DataTable<(typeof difficult)[number]>
+              rows={difficult}
+              rowKey={(c) => c.id}
+              initialSort={{ key: "buses", dir: "asc" }}
+              columns={[
+                { key: "case", label: "Case", value: (c) => c.id },
+                { key: "buses", label: "Buses", align: "r", value: (c) => c.buses },
+                { key: "reason", label: "Why it is hard", value: (c) => c.reason ?? "", format: (v) => <span style={{ whiteSpace: "normal" }}>{v}</span> },
+                ...forms.map((f) => ({
+                  key: f,
+                  label: FORM_LABEL[f],
+                  value: (c: (typeof difficult)[number]) => c.checks[f]?.status ?? null,
+                  format: (v: string | number | null) => (v === null ? "–" : <span className="status" style={{ color: STATUS[v]?.color }} title={STATUS[v]?.note}>{STATUS[v]?.label ?? v}</span>),
+                })),
               ]}
             />
           </Figure>

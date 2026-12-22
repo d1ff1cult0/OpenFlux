@@ -62,7 +62,10 @@ by PYPOWER 5.1.21 (tolerance 1e-10 pu on both sides).
 Validation score: **100 % (99/99 scored checks)**. A check is scored only when
 the reference solver converged; cases on which neither PYPOWER nor OpenFlux
 converges are reported but not counted. The maximum loading is checked against
-a different method, point-of-collapse Newton on PYPOWER's derivatives. Largest AC errors over the
+a different method, point-of-collapse Newton on PYPOWER's derivatives. Eight
+[difficult cases](validation/README.md#difficult-cases) (99.99 % of the way to
+voltage collapse, negative reactances, two islands and others) are reported apart
+from the score: 36/36 scored checks pass. Largest AC errors over the core
 corpus are of order 1e-9 MW/MVAr and 1e-11 degrees. The full report is
 `validation/reports/latest.json` (generated, not committed); the copy shown on
 the website is [`web/public/reports/validation.json`](web/public/reports/validation.json).

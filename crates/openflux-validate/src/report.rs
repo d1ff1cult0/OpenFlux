@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{CaseInfo, CheckResult, Status, Tolerances};
+use crate::{CORE_TIER, CaseInfo, CheckResult, Status, Tolerances};
 
 /// Aggregate statistics of one formulation.
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
@@ -30,35 +30,48 @@ pub struct FormulationSummary {
     pub mean_solve_seconds: f64,
 }
 
-/// The full report.
+/// Checks outside the core tier, which do not count towards the score.
 #[derive(Serialize, Debug, Clone)]
-pub struct Report {
-    /// Format identifier.
-    pub format: &'static str,
-    /// `100 × passed / scored` over all formulations.
-    pub score: f64,
+pub struct TierSummary {
     /// Scored checks that passed.
     pub passed: usize,
     /// Scored checks.
     pub scored: usize,
     /// Per-formulation statistics.
     pub formulations: BTreeMap<String, FormulationSummary>,
+}
+
+/// The full report.
+#[derive(Serialize, Debug, Clone)]
+pub struct Report {
+    /// Format identifier.
+    pub format: &'static str,
+    /// `100 × passed / scored` over all formulations of the core tier.
+    pub score: f64,
+    /// Scored checks of the core tier that passed.
+    pub passed: usize,
+    /// Scored checks of the core tier.
+    pub scored: usize,
+    /// Per-formulation statistics of the core tier.
+    pub formulations: BTreeMap<String, FormulationSummary>,
+    /// The other tiers by name.
+    pub other_tiers: BTreeMap<String, TierSummary>,
     /// Tolerances used.
     pub tolerances: Tolerances,
     /// Per-case information.
     pub cases: Vec<CaseInfo>,
     /// Every check.
     pub checks: Vec<CheckResult>,
-    /// Five scored checks with the largest error-to-tolerance ratio.
+    /// Five scored checks of the core tier with the largest error-to-tolerance ratio.
     pub worst: Vec<(String, String, f64)>,
-    /// Five slowest checks (case, formulation, seconds).
+    /// Five slowest checks of the core tier (case, formulation, seconds).
     pub slowest: Vec<(String, String, f64)>,
 }
 
-/// Builds the report from case infos and checks.
-pub fn build(cases: Vec<CaseInfo>, checks: Vec<CheckResult>, tolerances: Tolerances) -> Report {
+/// Per-formulation statistics of the given checks.
+fn summarize(checks: &[&CheckResult]) -> BTreeMap<String, FormulationSummary> {
     let mut formulations: BTreeMap<String, FormulationSummary> = BTreeMap::new();
-    for c in &checks {
+    for c in checks {
         let s = formulations.entry(c.formulation.clone()).or_default();
         s.checks += 1;
         s.mean_solve_seconds += c.solve_seconds;
@@ -108,9 +121,32 @@ pub fn build(cases: Vec<CaseInfo>, checks: Vec<CheckResult>, tolerances: Toleran
             ours as f64 / ref_converged as f64
         };
     }
+    formulations
+}
+
+/// Builds the report from case infos and checks.
+pub fn build(cases: Vec<CaseInfo>, checks: Vec<CheckResult>, tolerances: Tolerances) -> Report {
+    let mut tiers: BTreeMap<&str, Vec<&CheckResult>> = BTreeMap::new();
+    for c in &checks {
+        tiers.entry(&c.tier).or_default().push(c);
+    }
+    let core = tiers.remove(CORE_TIER).unwrap_or_default();
+    let formulations = summarize(&core);
+    let other_tiers = tiers
+        .into_iter()
+        .map(|(tier, checks)| {
+            let formulations = summarize(&checks);
+            let summary = TierSummary {
+                passed: formulations.values().map(|s| s.passed).sum(),
+                scored: formulations.values().map(|s| s.scored).sum(),
+                formulations,
+            };
+            (tier.to_string(), summary)
+        })
+        .collect();
     let scored: usize = formulations.values().map(|s| s.scored).sum();
     let passed: usize = formulations.values().map(|s| s.passed).sum();
-    let mut worst: Vec<(String, String, f64)> = checks
+    let mut worst: Vec<(String, String, f64)> = core
         .iter()
         .filter(|c| c.status.scored())
         .map(|c| {
@@ -124,7 +160,7 @@ pub fn build(cases: Vec<CaseInfo>, checks: Vec<CheckResult>, tolerances: Toleran
         .collect();
     worst.sort_by(|a, b| b.2.total_cmp(&a.2));
     worst.truncate(5);
-    let mut slowest: Vec<(String, String, f64)> = checks
+    let mut slowest: Vec<(String, String, f64)> = core
         .iter()
         .map(|c| (c.case.clone(), c.formulation.clone(), c.solve_seconds))
         .collect();
@@ -140,6 +176,7 @@ pub fn build(cases: Vec<CaseInfo>, checks: Vec<CheckResult>, tolerances: Toleran
         passed,
         scored,
         formulations,
+        other_tiers,
         tolerances,
         cases,
         checks,
@@ -159,15 +196,12 @@ fn status_str(s: Status) -> &'static str {
     }
 }
 
-/// Human-readable Markdown summary.
-pub fn markdown(r: &Report) -> String {
-    let mut s = String::new();
-    s += &format!(
-        "# OpenFlux validation report\n\nScore: **{:.1}%** ({} / {} scored checks pass)\n\n",
-        r.score, r.passed, r.scored
+/// Markdown table of the statistics per formulation.
+fn formulation_table(formulations: &BTreeMap<String, FormulationSummary>) -> String {
+    let mut s = String::from(
+        "| formulation | checks | scored | passed | failed | unscored | convergence | mean solve |\n|---|---:|---:|---:|---:|---:|---:|---:|\n",
     );
-    s += "| formulation | checks | scored | passed | failed | unscored | convergence | mean solve |\n|---|---:|---:|---:|---:|---:|---:|---:|\n";
-    for (name, f) in &r.formulations {
+    for (name, f) in formulations {
         s += &format!(
             "| {name} | {} | {} | {} | {} | {} | {:.1}% | {:.2} ms |\n",
             f.checks,
@@ -179,14 +213,27 @@ pub fn markdown(r: &Report) -> String {
             1e3 * f.mean_solve_seconds
         );
     }
-    s += "\n## Largest errors\n\n| formulation | quantity | max abs error | where |\n|---|---|---:|---|\n";
-    for (name, f) in &r.formulations {
+    s
+}
+
+/// Markdown table of the largest error per quantity.
+fn error_table(formulations: &BTreeMap<String, FormulationSummary>) -> String {
+    let mut s =
+        String::from("| formulation | quantity | max abs error | where |\n|---|---|---:|---|\n");
+    for (name, f) in formulations {
         for (q, (e, loc)) in &f.max_errors {
             s += &format!("| {name} | {q} | {e:.3e} | {loc} |\n");
         }
     }
-    s += "\n## Checks\n\n| case | buses | ac | dc | ac-qlim | cpf | cpf-load | ac solve (ms) | ac iters |\n|---|---:|---|---|---|---|---|---:|---:|\n";
-    for c in &r.cases {
+    s
+}
+
+/// Markdown table of the checks of one tier.
+fn check_table(r: &Report, tier: &str) -> String {
+    let mut s = String::from(
+        "| case | buses | ac | dc | ac-qlim | cpf | cpf-load | ac solve (ms) | ac iters |\n|---|---:|---|---|---|---|---|---:|---:|\n",
+    );
+    for c in r.cases.iter().filter(|c| c.tier == tier) {
         let find = |f: &str| {
             r.checks
                 .iter()
@@ -206,6 +253,28 @@ pub fn markdown(r: &Report) -> String {
             ac.map_or(0.0, |k| 1e3 * k.solve_seconds),
             ac.and_then(|k| k.iterations)
                 .map_or("-".into(), |i| i.to_string()),
+        );
+    }
+    s
+}
+
+/// Human-readable Markdown summary.
+pub fn markdown(r: &Report) -> String {
+    let mut s = format!(
+        "# OpenFlux validation report\n\nScore: **{:.1}%** ({} / {} scored checks pass)\n\n",
+        r.score, r.passed, r.scored
+    );
+    s += &formulation_table(&r.formulations);
+    s += &format!("\n## Largest errors\n\n{}", error_table(&r.formulations));
+    s += &format!("\n## Checks\n\n{}", check_table(r, CORE_TIER));
+    for (tier, t) in &r.other_tiers {
+        s += &format!(
+            "\n## Tier `{tier}` (not in the score)\n\n{} / {} scored checks pass.\n\n{}\n{}\n{}",
+            t.passed,
+            t.scored,
+            formulation_table(&t.formulations),
+            error_table(&t.formulations),
+            check_table(r, tier),
         );
     }
     let problems: Vec<&CheckResult> = r

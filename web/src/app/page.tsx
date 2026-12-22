@@ -18,7 +18,8 @@ function reports() {
     return {
       passed: v.passed as number,
       scored: v.scored as number,
-      cases: Array.isArray(v.cases) ? v.cases.length : null,
+      // The score covers the core tier only.
+      cases: Array.isArray(v.cases) ? v.cases.filter((c: { tier?: string }) => (c.tier ?? "core") === "core").length : null,
       pegaseMs: e2e ? e2e.median_s * 1000 : null,
       machine: report ? `${report.machine.os}/${report.machine.arch}` : null,
     };

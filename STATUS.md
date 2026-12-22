@@ -73,6 +73,15 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+- **2026-12-22** `difficult-corpus` done: eight hard cases (four synthetic, four
+  from PGLib-OPF, one of those rescaled) with a written reason, references from the pinned
+  oracle and their own summary; 36/36 scored checks pass, core unchanged at 99/99.
+  Existing references and tolerances untouched. Found on the way: long decimals
+  in `openflux.network` JSON were read up to one unit in the last place off
+  (fixed), the oracle wrote NaN for isolated buses (fixed), and the harness
+  compared the voltage of isolated buses, which PYPOWER only echoes (it now
+  expects 0 there). For the maintainer: review the additions under `validation/`.
+
 - **2026-12-22** Easier to find and to try. Landing page with four experiments that
   run from a link; preview image, description, sitemap and robots.txt (checked for
   every page of the sitemap by a browser test). `examples/python-tour.ipynb` with

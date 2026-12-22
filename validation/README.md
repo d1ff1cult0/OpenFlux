@@ -8,6 +8,7 @@ directory holds its inputs.
 |---|---|
 | `corpus.json` | Manifest (`openflux.corpus/v0`): solver options, tolerances with rationale, cases |
 | `cases/openflux/` | Three OpenFlux-authored cases (2-bus analytical, 3-bus transformer, 5-bus edge cases) |
+| `cases/difficult/` | The eight cases of the `difficult` tier and the script that computes two of them |
 | `cases/pglib/` | 23 cases from PGLib-OPF v23.07 (commit `dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3`), 3 to 2383 buses |
 | `oracle/` | `generate_references.py` and pinned `requirements.txt` |
 | `references/` | One `openflux.reference/v0` file per case. **Protected: generated only.** |
@@ -159,6 +160,48 @@ of correctness, so such checks are reported but not counted. A regression is
 a check that was `pass` in the baseline and is not now, a check that
 disappeared, or a lower score.
 
+Only the `core` tier counts towards the score. The `difficult` tier runs through
+the same checks with the same tolerances and is summarized on its own. The
+baseline covers both, so a check of either tier that stops passing is a
+regression and fails CI.
+
+An isolated bus (type 4) has no voltage. OpenFlux reports 0 there; PYPOWER
+repeats the starting value of the case file. The harness therefore expects 0 at
+isolated buses instead of the number in the reference file.
+
+## Difficult cases
+
+| Case | Buses | Why it is hard |
+|---|---:|---|
+| `ofd_tie_impedance` | 6 | Bus couplers of 1e-5 pu next to lines of 0.2 to 0.6 pu |
+| `ofd_negative_reactance` | 7 | Series capacitor and a three-winding star equivalent: negative reactances, no diagonal dominance |
+| `ofd_two_islands` | 8 | Two islands with a slack bus each, one isolated bus |
+| `ofd_long_feeder` | 80 | Radial, resistance almost three times the reactance |
+| `pglib_case118_ieee_near_nose` | 118 | Loaded to 99.99 % of the way to its maximum loading (11 Newton iterations) |
+| `pglib_case30_as_api` | 30 | PGLib "active power increase" variant, lowest voltage 0.82 pu |
+| `pglib_case1354_pegase_api` | 1354 | PGLib "active power increase" variant, lowest voltage 0.71 pu |
+| `pglib_case2853_sdet_api` | 2853 | Largest condition number (about 1.1e7, 1-norm estimate at the solution) of the PGLib cases up to 3000 buses whose power flow converges from case data |
+
+The `ofd_` cases are synthetic, written for OpenFlux (Apache-2.0). The others are
+PGLib-OPF v23.07 (CC BY 4.0) at the commit of the core cases; the near-nose case
+is modified by `cases/difficult/make_cases.py`, as its header says.
+
+Result (2026-12-22): 36 of 36 scored checks pass. Four are not scored: with
+reactive limits enforced, neither solver finds a solution for the near-nose case
+and `pglib_case1354_pegase_api`. For the maximum loading of `ofd_long_feeder`
+(both directions) there is no reference: the oracle's two methods differ by
+1.2e-8 and it accepts only a bisection that ends below the nose. The bisection
+overshoots because the loads are about 0.003 pu, so a loading 1.2e-8 beyond the
+nose still meets the 1e-10 pu mismatch criterion.
+
+**Limit of double precision.** The first version of `ofd_tie_impedance` had
+couplers of 1e-6 pu, and OpenFlux stopped at a mismatch of 1.2e-10 pu. PYPOWER
+also fails there, depending on the load, and always at 1e-7 pu. A voltage near
+1 pu is rounded to about 1e-16, and an admittance of 1e6 pu turns that into
+1e-10 pu of power, the size of the criterion. With branches of such low
+impedance use a looser tolerance (the default of 1e-8 pu is enough down to about
+1e-7 pu), or merge the two buses.
+
 ## Current results (2026-12-22)
 
 Score 100.0 % (99/99 scored). AC: 26 checks, 19 scored and passed, 7
@@ -227,7 +270,8 @@ pandapower keeps the slack.
    upstream licence file alongside if there is one.
 2. Add a `corpus.json` entry: `id`, `path`, `format: "matpower"`, `source`
    (with version or commit), `license` (SPDX), `tier: "core"`, `tags`,
-   `reference: "references/<id>.json"`.
+   `reference: "references/<id>.json"`. A case that is there because it is hard
+   gets `tier: "difficult"` and a `reason`.
 3. Generate the reference with `--only <id>` (see above).
 4. Run the harness. If the case passes, update the baseline with
    `--write-baseline validation/baseline.json` and state it in the pull

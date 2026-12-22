@@ -21,6 +21,11 @@
 //! The validation score is `100 × passed / scored`. It is deliberately simple
 //! so that it cannot be improved by anything other than fixing real
 //! discrepancies (or by adding cases that pass).
+//!
+//! Only the `core` tier of the corpus counts towards the score. The
+//! `difficult` tier (heavily loaded, ill-conditioned, several islands) is
+//! checked in the same way and against the same tolerances, but summarized on
+//! its own, so adding a hard case never changes what the score means.
 
 pub mod alloc;
 pub mod report;
@@ -36,6 +41,10 @@ use openflux_solver::{
     AcOptions, CpfDirection, CpfOptions, CpfSolution, Initialization, PowerFlowError,
     PowerFlowSolution, solve_ac, solve_cpf, solve_dc,
 };
+
+/// The tier that makes up the validation score. Other tiers are reported
+/// separately.
+pub const CORE_TIER: &str = "core";
 
 /// The corpus manifest (`validation/corpus.json`).
 #[derive(Deserialize, Debug, Clone)]
@@ -116,8 +125,11 @@ pub struct CaseEntry {
     pub source: String,
     /// SPDX license expression of the case data.
     pub license: String,
-    /// Corpus tier ("core" runs everywhere).
+    /// Corpus tier: only [`CORE_TIER`] counts towards the score.
     pub tier: String,
+    /// Why the case is in the corpus (required outside the core tier).
+    #[serde(default)]
+    pub reason: Option<String>,
     /// Free-form tags.
     #[serde(default)]
     pub tags: Vec<String>,
@@ -289,6 +301,8 @@ impl Status {
 pub struct CheckResult {
     /// Case id.
     pub case: String,
+    /// Corpus tier of the case.
+    pub tier: String,
     /// `"ac"`, `"dc"`, `"ac-qlim"`, `"cpf"` or `"cpf-load"`.
     pub formulation: String,
     /// Outcome.
@@ -321,6 +335,11 @@ pub struct CaseInfo {
     pub load_seconds: f64,
     /// License of the case data.
     pub license: String,
+    /// Corpus tier.
+    pub tier: String,
+    /// Why the case is in the corpus.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     /// Informational second-oracle cross-check.
     pub cross_check: serde_json::Value,
 }
@@ -334,10 +353,25 @@ pub fn sha256_file(path: &Path) -> std::io::Result<String> {
         .collect())
 }
 
-/// Loads the corpus manifest.
+/// Loads the corpus manifest. A case outside the core tier must say why it is
+/// there.
 pub fn load_corpus(path: &Path) -> Result<Corpus, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+    let corpus: Corpus =
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    match corpus
+        .cases
+        .iter()
+        .find(|c| c.tier != CORE_TIER && c.reason.as_ref().is_none_or(|r| r.trim().is_empty()))
+    {
+        Some(c) => Err(format!(
+            "{}: case {} of tier {} has no reason",
+            path.display(),
+            c.id,
+            c.tier
+        )),
+        None => Ok(corpus),
+    }
 }
 
 /// Angle difference wrapped to (−180°, 180°].
@@ -404,6 +438,19 @@ fn bus_gen_totals(net: &Network, sol: &PowerFlowSolution, base: f64) -> (Vec<f64
     (p, q)
 }
 
+/// Reference voltages with 0 at isolated buses. Such a bus has no voltage:
+/// OpenFlux reports 0, MATPOWER and PYPOWER repeat the starting value of the
+/// case file, which is no result to compare with.
+fn dead_at_isolated(net: &Network, reference: &[f64]) -> Vec<f64> {
+    let mut v = reference.to_vec();
+    for (v, bus) in v.iter_mut().zip(net.buses()) {
+        if bus.kind == BusKind::Isolated {
+            *v = 0.0;
+        }
+    }
+    v
+}
+
 fn compare_solution(
     net: &Network,
     sol: &PowerFlowSolution,
@@ -428,17 +475,18 @@ fn compare_solution(
     let pf: Vec<f64> = flows.iter().map(|f| f.p_from_pu * base).collect();
     let mut c = Comparator { errors: Vec::new() };
     let missing = || "reference lacks an AC quantity".to_string();
+    let ref_va = dead_at_isolated(net, &rb.va_deg);
     if ac {
         let t = tol.ac;
         c.compare(
             "vm_pu",
             &sol.vm_pu,
-            rb.vm_pu.as_ref().ok_or_else(missing)?,
+            &dead_at_isolated(net, rb.vm_pu.as_ref().ok_or_else(missing)?),
             t.vm_pu,
             bus_loc,
             false,
         );
-        c.compare("va_deg", &va, &rb.va_deg, t.va_deg, bus_loc, true);
+        c.compare("va_deg", &va, &ref_va, t.va_deg, bus_loc, true);
         c.compare("pg_mw", &pg, &rb.pg_mw, t.p_mw, bus_loc, false);
         c.compare(
             "qg_mvar",
@@ -478,7 +526,7 @@ fn compare_solution(
         );
     } else {
         let t = tol.dc;
-        c.compare("va_deg", &va, &rb.va_deg, t.va_deg, bus_loc, true);
+        c.compare("va_deg", &va, &ref_va, t.va_deg, bus_loc, true);
         c.compare("pg_mw", &pg, &rb.pg_mw, t.p_mw, bus_loc, false);
         c.compare("pf_mw", &pf, &rbr.pf_mw, t.p_mw, br_loc, false);
     }
@@ -623,6 +671,7 @@ pub fn run_case(
             .iter()
             .map(|f| CheckResult {
                 case: entry.id.clone(),
+                tier: entry.tier.clone(),
                 formulation: (*f).into(),
                 status: Status::HarnessError,
                 detail: Some(msg.clone()),
@@ -655,6 +704,8 @@ pub fn run_case(
         branches: net.branches().len(),
         load_seconds: t0.elapsed().as_secs_f64(),
         license: entry.license.clone(),
+        tier: entry.tier.clone(),
+        reason: entry.reason.clone(),
         cross_check: reference.cross_check.clone(),
     };
     let options = AcOptions {
@@ -690,6 +741,7 @@ pub fn run_case(
         });
         checks.push(CheckResult {
             case: entry.id.clone(),
+            tier: entry.tier.clone(),
             formulation: name.into(),
             status,
             detail,
@@ -726,6 +778,7 @@ pub fn run_case(
         });
         checks.push(CheckResult {
             case: entry.id.clone(),
+            tier: entry.tier.clone(),
             formulation: name.into(),
             status,
             detail,
