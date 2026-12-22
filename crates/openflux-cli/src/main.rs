@@ -9,6 +9,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use openflux_core::{Network, validate};
+use openflux_io::matpower_writer::to_matpower;
 use openflux_io::screening::{self, OutageRow, OutageSet, Screening};
 use openflux_io::{api, balance, continuation, import_network, json, results};
 use openflux_solver::{
@@ -60,6 +61,14 @@ enum Format {
     Summary,
     /// One table for a spreadsheet; --table picks it.
     Csv,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum NetworkFormat {
+    /// The openflux.network document.
+    Json,
+    /// MATPOWER case format version 2.
+    Matpower,
 }
 
 /// Table of a CSV result.
@@ -230,13 +239,17 @@ enum Command {
         #[arg(short, long)]
         output: Option<PathBuf>,
     },
-    /// Convert a case to the native OpenFlux JSON network format.
+    /// Convert a case to a MATPOWER case or the native OpenFlux JSON format.
     Convert {
-        /// Input case file.
+        /// Input case file (.m, .raw or .json).
         case: PathBuf,
-        /// Output .json file (standard output if omitted).
+        /// Output file; .m gives a MATPOWER case, anything else JSON (standard
+        /// output if omitted).
         #[arg(short, long)]
         output: Option<PathBuf>,
+        /// Output format, whatever the extension of the output file.
+        #[arg(long, value_enum)]
+        to: Option<NetworkFormat>,
     },
 }
 
@@ -552,12 +565,27 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Convert { case, output } => {
+        Command::Convert { case, output, to } => {
             let net = match load(&case) {
                 Ok(n) => n,
                 Err(c) => return c,
             };
-            match write_out(output.as_deref(), &(json::to_json_string(&net) + "\n")) {
+            let extension = output.as_deref().and_then(Path::extension);
+            let format = to.unwrap_or(match extension {
+                Some(e) if e.eq_ignore_ascii_case("m") => NetworkFormat::Matpower,
+                _ => NetworkFormat::Json,
+            });
+            let text = match format {
+                NetworkFormat::Json => json::to_json_string(&net) + "\n",
+                NetworkFormat::Matpower => {
+                    let (text, notes) = to_matpower(&net, "");
+                    for note in notes {
+                        eprintln!("note: {note}");
+                    }
+                    text
+                }
+            };
+            match write_out(output.as_deref(), &text) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {
                     eprintln!("error: {e}");

@@ -66,7 +66,7 @@ unlimited), `in_service` (default true).
 **Shunt**: `bus`, `g_mw` (MW consumed at 1 pu, default 0), `b_mvar` (MVAr
 injected at 1 pu, positive = capacitive, default 0), `in_service` (default true).
 
-`openflux convert` writes this format from a MATPOWER case; MATPOWER bus
+`openflux convert` writes this format from the other ones. From MATPOWER, bus
 demand becomes one load per bus, and bus `GS`/`BS` one shunt per bus.
 
 ## PSS/E RAW import
@@ -115,6 +115,28 @@ devices are refused. PSS/E is a product of Siemens, which has no part in OpenFlu
 The reader is tested against PowerModels.jl: RAW and MATPOWER files of the same
 networks give the same voltages (within 1e-6 pu), and three-winding
 transformers give PowerModels' published solutions.
+
+## MATPOWER export
+
+`crates/openflux-io/src/matpower_writer.rs` writes a network as a MATPOWER case,
+format version 2: `openflux convert grid.raw -o grid.m` (or `--to matpower`),
+`Network.save("grid.m")` in Python, and Export in the Grid workbench.
+
+- Numbers are the shortest decimals that read back to exactly the same per-unit
+  value. Every corpus case written and read again is identical, bit for bit.
+- MATPOWER has one demand and one shunt per bus: elements at the same bus are
+  added up, and elements out of service are left out. Both are reported as notes
+  and in the comment at the top of the file.
+- `TAP` is 0 for a line and the ratio, also if it is 1, for a transformer. Ratings
+  B and C, areas, zones, angle limits and costs are not in the network model: they
+  are written as 0, 0, 1, 1, ±360 degrees and not at all. The files therefore serve
+  power flow and not optimal power flow.
+- The case name is turned into a MATLAB identifier.
+
+Written files were also read with matpowercaseframes 2.1.1 and solved with PYPOWER
+5.1.21: voltages agree with OpenFlux on the original file within 2e-13 pu (nine
+networks of up to 2,383 buses, five of them from RAW files). This was a manual
+check, not part of the test suite.
 
 ## `openflux.powerflow-request` v0
 

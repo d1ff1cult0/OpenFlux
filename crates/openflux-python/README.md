@@ -45,7 +45,8 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
 |---|---|
 | `load(path)` | `Network` from a MATPOWER `.m`, PSS/E `.raw` or `.json` file |
 | `Network.from_dict`, `from_json`, `from_matpower`, `from_psse` | `Network` from data in memory |
-| `convert(source, target=None)` | The `openflux.network` document, optionally written to a file |
+| `net.save(path)`, `net.to_matpower()` | The network as a MATPOWER `.m` or `openflux.network` `.json` file, or as MATPOWER text |
+| `convert(source, target=None)` | The `openflux.network` document, optionally written to a file (a MATPOWER case if it ends in `.m`) |
 | `check(net)` | Validation findings (`openflux.check-report`) |
 | `solve(net, method="ac", tolerance_pu=1e-8, max_iterations=10, flat_start=False, enforce_q_limits=False)` | `PowerFlowResult` |
 | `balance(net, ...)` | `Network` whose generators share the load and losses, for files whose set points do not |

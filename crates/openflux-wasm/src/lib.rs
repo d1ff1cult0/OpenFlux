@@ -62,6 +62,21 @@ pub fn import_network_json(text: &str, file_name: &str) -> String {
     }
 }
 
+/// Writes an `openflux.network` document as a MATPOWER case, with the lines of
+/// `comment` at the top. Returns `{"ok":true,"text":"...","name":"..."}`, where
+/// `name` is the name of the case as a MATLAB function and so of the file
+/// without `.m`, or `{"ok":false,"error":"..."}`.
+pub fn export_matpower_json(network: &str, comment: &str) -> String {
+    match openflux_io::json::from_json_str(network) {
+        Ok(net) => {
+            let (text, _) = openflux_io::matpower_writer::to_matpower(&net, comment);
+            let name = openflux_io::matpower_writer::function_name(&net.name);
+            serde_json::json!({ "ok": true, "text": text, "name": name }).to_string()
+        }
+        Err(e) => serde_json::json!({ "ok": false, "error": e.to_string() }).to_string(),
+    }
+}
+
 /// Version of the OpenFlux engine.
 pub fn engine_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
@@ -99,6 +114,12 @@ mod bindings {
     #[wasm_bindgen(js_name = importNetwork)]
     pub fn import_network(text: &str, file_name: &str) -> String {
         super::import_network_json(text, file_name)
+    }
+
+    /// JavaScript: `exportMatpower(networkJson: string, comment: string): string`.
+    #[wasm_bindgen(js_name = exportMatpower)]
+    pub fn export_matpower(network: &str, comment: &str) -> String {
+        super::export_matpower_json(network, comment)
     }
 
     /// JavaScript: `engineVersion(): string`.

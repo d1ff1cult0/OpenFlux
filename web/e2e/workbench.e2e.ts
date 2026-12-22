@@ -119,3 +119,24 @@ test("downloads all columns of the branch table as CSV", async ({ page }) => {
   expect(lines).toHaveLength(21);
   expect(lines[0]).toBe("index,from,to,in_service,p_from_mw,q_from_mvar,p_to_mw,q_to_mvar,p_loss_mw,q_loss_mvar,loading_percent");
 });
+
+test("exports the edited network as a MATPOWER case that imports again", async ({ page }) => {
+  await open(page, "pglib_case14_ieee");
+  await page.locator("#scale").fill("1.1");
+  const menu = page.locator(".export-menu");
+  await menu.locator("summary").click();
+  await page.keyboard.press("Escape");
+  await expect(menu.getByRole("button").first()).toBeHidden();
+  await menu.locator("summary").click();
+  const waiting = page.waitForEvent("download");
+  await menu.getByRole("button", { name: "MATPOWER case" }).click();
+  const file = await waiting;
+  expect(file.suggestedFilename()).toBe("pglib_opf_case14_ieee.m");
+  const text = await readFile(await file.path(), "utf8");
+  expect(text).toMatch(/^function mpc = pglib_opf_case14_ieee\n/);
+  expect(text).toContain("% Licence: CC-BY-4.0\n% Changed in OpenFlux: loads scaled to 110%\n");
+  await page.getByLabel("Import a network file").setInputFiles({ name: "again.m", mimeType: "text/plain", buffer: Buffer.from(text) });
+  // The case has 259 MW; the file holds the scaled 284.9 MW, so the slider is back at 100%.
+  await expect(page.locator("#scale")).toHaveValue("1");
+  await expect(page.locator(".inspector")).toContainText("Load285MW");
+});

@@ -73,6 +73,16 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Export to MATPOWER
+
+- New writer in `crates/openflux-io/src/matpower_writer.rs`, available in the
+  command, Python, WebAssembly and the Grid workbench. With the PSS/E reader this
+  makes OpenFlux a RAW to MATPOWER converter that also runs in the browser.
+- Every corpus case is identical after writing and reading. As an outside check
+  (by hand), matpowercaseframes read nine written files and PYPOWER solved them to
+  the same voltages within 2e-13 pu.
+- The accessibility audit now covers the install page and the open export menu.
+
 ### 2026-12-22 Balancing in the public API
 
 - `POST /api/v1/balance` passes an `openflux.balance-request` to the engine. It

@@ -64,7 +64,7 @@ export default async function Page() {
         <h2 id="command-line">Command line</h2>
         <CopyCode label="install the command">{install}</CopyCode>
         <p>
-          It reads MATPOWER <code>.m</code>, PSS/E <code>.raw</code> and OpenFlux <code>.json</code> files; <code>openflux help</code> lists everything it can do.
+          It reads MATPOWER <code>.m</code>, PSS/E <code>.raw</code> and OpenFlux <code>.json</code> files; <code>openflux help</code> lists everything it can do. To turn a RAW file into a MATPOWER case: <code>openflux convert grid.raw -o grid.m</code>.
         </p>
         <CopyCode label="first commands">{commands(`${proto}://${host}`)}</CopyCode>
 

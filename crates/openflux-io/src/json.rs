@@ -226,7 +226,7 @@ fn finite_or_none(v: f64) -> Option<f64> {
 /// makes `convert` idempotent and the canonical form, and with it the
 /// reproducibility record's network hash, independent of how often a
 /// network was converted. Falls back to `approx` if no such decimal exists.
-fn exact_inverse(internal: f64, approx: f64, read: impl Fn(f64) -> f64) -> f64 {
+pub(crate) fn exact_inverse(internal: f64, approx: f64, read: impl Fn(f64) -> f64) -> f64 {
     if !approx.is_finite() {
         return approx;
     }

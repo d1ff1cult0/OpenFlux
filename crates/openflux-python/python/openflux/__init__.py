@@ -113,6 +113,28 @@ class Network:
         """The openflux.network document as JSON text."""
         return self._native.to_json()
 
+    def to_matpower(self, comment: str = "") -> str:
+        """The network as a MATPOWER case, with the lines of ``comment`` at the top.
+
+        Warns if it holds something MATPOWER cannot, such as a load out of service.
+        """
+        text, notes = self._native.to_matpower(comment)
+        for note in notes:
+            warnings.warn(f"{self.name}: {note}", stacklevel=2)
+        return text
+
+    def save(self, path: str | os.PathLike[str]) -> None:
+        """Write a ``.m`` (MATPOWER) or ``.json`` (openflux.network) file."""
+        extension = os.path.splitext(os.fspath(path))[1].lower()
+        if extension == ".m":
+            text = self.to_matpower()
+        elif extension == ".json":
+            text = self.to_json() + "\n"
+        else:
+            raise ValueError(f"cannot write {os.fspath(path)!r}: expected .m or .json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
     def to_dict(self) -> dict[str, Any]:
         """The openflux.network document: a new dictionary at every call."""
         return json.loads(self.to_json())
@@ -373,9 +395,14 @@ def load(path: str | os.PathLike[str]) -> Network:
 def convert(
     source: str | os.PathLike[str], target: str | os.PathLike[str] | None = None
 ) -> dict[str, Any]:
-    """Convert a case file to an openflux.network document, and write it to ``target``."""
+    """Convert a case file to an openflux.network document, and write it to ``target``.
+
+    A target that ends in ``.m`` gets a MATPOWER case, any other the document as JSON.
+    """
     net = load(source)
-    if target is not None:
+    if target is not None and os.fspath(target).lower().endswith(".m"):
+        net.save(target)
+    elif target is not None:
         with open(target, "w", encoding="utf-8") as f:
             f.write(net.to_json() + "\n")
     return net.to_dict()

@@ -13,6 +13,9 @@ Content of the first release, 0.1.0.
 
 ### Added
 
+- Export to MATPOWER: `openflux convert grid.raw -o grid.m`, `Network.save` and
+  `Network.to_matpower` in Python, and an export menu in the Grid workbench, with
+  the source and licence of the data in the file.
 - Page "Run it yourself" (`/engineer/install`): the command, the Python package,
   pandapower and Docker, with examples to copy. The README has the same commands.
 - The PSS/E reader rejects numbers of 1e100 and above, system bases below 1e-6 MVA

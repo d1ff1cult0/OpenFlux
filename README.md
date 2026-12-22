@@ -29,8 +29,8 @@ Or [install the command or the Python package](#install).
   processors: all 2,896 single outages of a 2,383-bus network in under 3 seconds,
   all 17,205 double outages of the IEEE 118-bus network in under 1, on a 6-core
   desktop from 2017;
-- import of MATPOWER cases and PSS/E RAW files (versions 32 to 35), and a native
-  JSON format (`openflux-io`);
+- import of MATPOWER cases and PSS/E RAW files (versions 32 to 35), export to
+  MATPOWER, and a native JSON format (`openflux-io`);
 - command-line interface `openflux`, HTTP server `openflux-server`, a Python
   package ([`crates/openflux-python`](crates/openflux-python/)) with results as
   NumPy arrays ([tour](examples/python-tour.ipynb)), and a WebAssembly build that
@@ -121,8 +121,8 @@ cargo run --release -p openflux-cli -- screen validation/cases/pglib/pglib_opf_c
 # Check a case for structural and physical problems
 cargo run --release -p openflux-cli -- check validation/cases/openflux/of_5bus_edge.m
 
-# Convert a MATPOWER case or a PSS/E RAW file to the native JSON network format
-cargo run --release -p openflux-cli -- convert validation/cases/openflux/of_2bus.m -o of_2bus.json
+# Convert a PSS/E RAW file to a MATPOWER case, or either of them to the native JSON format
+cargo run --release -p openflux-cli -- convert crates/openflux-io/tests/data/powermodels/case30.raw -o case30.m
 
 # Run the validation corpus and compare with the committed baseline
 cargo run --release -p openflux-validate -- --baseline validation/baseline.json
@@ -206,7 +206,7 @@ logs and backups.
 |---|---|
 | `crates/openflux-core` | Network model, units, ids, topology, validation (no numerics, no I/O) |
 | `crates/openflux-solver` | Ybus, AC Newton–Raphson, DC power flow, sparse LU wrapper |
-| `crates/openflux-io` | MATPOWER and PSS/E RAW readers, `openflux.network` JSON, result documents, JSON request API |
+| `crates/openflux-io` | MATPOWER and PSS/E RAW readers, MATPOWER writer, `openflux.network` JSON, result documents, JSON request API |
 | `crates/openflux-cli` | `openflux` binary |
 | `crates/openflux-server` | `openflux-server` HTTP API |
 | `crates/openflux-wasm` | WebAssembly binding of the JSON API |

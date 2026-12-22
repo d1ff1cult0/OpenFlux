@@ -1624,6 +1624,44 @@ table.data td.ok {
 .api-licences dd {
   margin: 2px 0 0;
 }
+.export-menu {
+  position: relative;
+}
+.export-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.export-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.export-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  width: min(330px, calc(100vw - 2 * var(--page-pad)));
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+}
+.export-list > button {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  white-space: normal;
+}
+.export-list > button + button {
+  border-top: 1px solid var(--rule);
+}
+.export-list span {
+  display: block;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
 .copy-code {
   position: relative;
 }

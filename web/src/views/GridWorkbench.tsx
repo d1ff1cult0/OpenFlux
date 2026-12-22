@@ -9,9 +9,10 @@ import { Chart } from "@/components/Chart";
 import { recordsTable } from "@/components/chartTable";
 import { DataTable, fmt } from "@/components/DataTable";
 import { DispatchNotice } from "@/components/DispatchNotice";
+import { ExportMenu } from "@/components/ExportMenu";
 import { ImportNotes } from "@/components/ImportNotes";
 import { HANDOFF_KEY } from "@/engine/handoff";
-import { balanceGeneration, download, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
+import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 /* ───────────── layout ───────────── */
@@ -688,6 +689,18 @@ export function GridWorkbenchView({ initialCase, outages, balance, fromLesson, l
     });
   };
 
+  const exportMatpower = async () => {
+    if (!effective) return;
+    const changes = [edits > 0 && `${edits} edit(s)`, loadScale !== 1 && `loads scaled to ${(loadScale * 100).toFixed(0)}%`].filter(Boolean);
+    const comment = [info && `Source: ${info.source}`, info && `Licence: ${info.license}`, changes.length > 0 && `Changed in OpenFlux: ${changes.join(", ")}`, ...importNotes.map((n) => `Import: ${n}`)];
+    try {
+      const { name, text } = await matpowerCase(effective, comment.filter(Boolean).join("\n"));
+      download(`${name}.m`, text, "text/plain");
+    } catch (e) {
+      setError(`export: ${(e as Error).message}`);
+    }
+  };
+
   const convOption = useMemo(
     () =>
       result?.convergence && {
@@ -764,9 +777,13 @@ export function GridWorkbenchView({ initialCase, outages, balance, fromLesson, l
           <button onClick={() => original && loadNetwork(original)} disabled={!edits && loadScale === 1}>
             Reset
           </button>
-          <button onClick={exportExperiment} disabled={!result} title="Download network, solver settings, engine version and results as one reproducible JSON file">
-            Export
-          </button>
+          <ExportMenu
+            items={[
+              { label: "Experiment (.json)", detail: "Network, settings and results in one reproducible file", run: exportExperiment, disabled: !result },
+              { label: "MATPOWER case (.m)", detail: "The network as shown, for MATPOWER, pandapower and others", run: () => void exportMatpower(), disabled: !effective },
+              { label: "OpenFlux network (.json)", detail: "The network as shown, for the openflux command and Python", run: () => effective && download(`${effective.name || "network"}.json`, effective), disabled: !effective },
+            ]}
+          />
         </div>
       </div>
       <div className="workbench">

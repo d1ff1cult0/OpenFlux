@@ -21,6 +21,7 @@ pub mod balance;
 pub mod continuation;
 pub mod json;
 pub mod matpower;
+pub mod matpower_writer;
 pub mod psse;
 pub mod results;
 pub mod screening;

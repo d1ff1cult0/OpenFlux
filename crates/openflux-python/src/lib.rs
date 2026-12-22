@@ -15,6 +15,7 @@ use pyo3::types::{PyByteArray, PyDict};
 
 use openflux_core::{BranchId, Network};
 use openflux_io::balance::run_balance;
+use openflux_io::matpower_writer::to_matpower;
 use openflux_io::screening::{OutageSet, run_screening};
 use openflux_io::{
     Import, IoError, api, continuation, import_network, json, matpower, psse, results,
@@ -261,6 +262,11 @@ impl NativeNetwork {
 
     fn to_json(&self) -> String {
         json::to_json_string(&self.net)
+    }
+
+    /// MATPOWER case text, and what that format could not hold.
+    fn to_matpower(&self, comment: &str) -> (String, Vec<String>) {
+        to_matpower(&self.net, comment)
     }
 
     /// `openflux.check-report` document as JSON text.

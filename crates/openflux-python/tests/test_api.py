@@ -137,6 +137,27 @@ def test_a_psse_file_says_what_it_leaves_out():
         openflux.Network.from_psse("0,100,30\n\n\n1,'A',400,3\n0\n")
 
 
+def test_a_network_is_saved_as_a_matpower_case(tmp_path):
+    with pytest.warns(UserWarning, match="magnetizing admittances"):
+        net = openflux.load(RAW_FILES / "three_winding_mag_test.raw")
+    net.save(tmp_path / "grid.m")
+    net.save(tmp_path / "grid.json")
+    same = openflux.load(tmp_path / "grid.m")
+    assert openflux.load(tmp_path / "grid.json").to_dict() == net.to_dict()
+    voltages = openflux.solve(net).buses["vm_pu"]
+    assert openflux.solve(same).buses["vm_pu"] == pytest.approx(voltages, abs=1e-12)
+    openflux.convert(tmp_path / "grid.json", tmp_path / "converted.m")
+    assert (tmp_path / "converted.m").read_text() == (tmp_path / "grid.m").read_text()
+    with pytest.raises(ValueError, match="expected .m or .json"):
+        net.save(tmp_path / "grid.raw")
+
+    doc = net.to_dict()
+    doc["loads"][0]["in_service"] = False
+    with pytest.warns(UserWarning, match="left out 1 load that is out of service"):
+        text = openflux.Network.from_dict(doc).to_matpower("Source: a test")
+    assert "\n% Source: a test\n" in text
+
+
 def test_balance_makes_an_unsolvable_dispatch_solvable():
     path = Path(__file__).parents[3] / "validation/cases/pglib/pglib_opf_case300_ieee.m"
     net = openflux.load(path)

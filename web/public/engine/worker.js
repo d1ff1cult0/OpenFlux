@@ -1,6 +1,6 @@
 // OpenFlux engine worker: runs the Rust power-flow engine (WebAssembly) off
 // the main thread. Protocol: {id, op, ...} -> {id, ok, result | error, ms}.
-import init, { solvePowerflow, solveContinuation, screenOutages, importNetwork, balanceGeneration, engineVersion } from "./openflux_wasm.js";
+import init, { solvePowerflow, solveContinuation, screenOutages, importNetwork, exportMatpower, balanceGeneration, engineVersion } from "./openflux_wasm.js";
 
 const ready = init({ module_or_path: new URL("./openflux_wasm_bg.wasm", import.meta.url) });
 
@@ -16,6 +16,7 @@ self.onmessage = async (e) => {
     else if (op === "screen") result = JSON.parse(screenOutages(JSON.stringify(e.data.request)));
     else if (op === "balance") result = JSON.parse(balanceGeneration(JSON.stringify(e.data.request)));
     else if (op === "import") result = JSON.parse(importNetwork(e.data.text, e.data.fileName));
+    else if (op === "matpower") result = JSON.parse(exportMatpower(JSON.stringify(e.data.network), e.data.comment));
     else throw new Error(`unknown op ${op}`);
     self.postMessage({ id, ok: true, result, ms: performance.now() - t0 });
   } catch (err) {
