@@ -171,3 +171,14 @@ test("a link says when its edits do not fit, and imports have no link", async ({
   await page.getByLabel("Import a network file").setInputFiles(path.join(ROOT, "validation/cases/openflux/of_2bus.m"));
   await expect(page.getByRole("button", { name: "Copy link" })).toBeDisabled();
 });
+
+test("a large network is solved before its diagram is arranged, in a worker", async ({ page }) => {
+  const workers: string[] = [];
+  page.on("worker", (w) => workers.push(w.url()));
+  await open(page, "pglib_case1354_pegase");
+  await expect(page.getByRole("img", { name: "Network diagram with 1354 buses" })).toBeVisible();
+  // One for the engine, one for the layout.
+  expect(new Set(workers).size).toBe(2);
+  await page.getByRole("tab", { name: "Branches" }).click();
+  await expect(page.getByText("1991 of 1991 rows, first 500 listed")).toBeVisible();
+});

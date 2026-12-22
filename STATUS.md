@@ -73,6 +73,21 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Large networks in the workbench
+
+- Measured in Chromium on an Intel i5-8400, networks imported from JSON after
+  `openflux balance`:
+
+  | | 2,383 buses | 9,241 buses | 10,000 buses |
+  |---|---:|---:|---:|
+  | Results shown, before | 1.9 s | 8.9 s | 9.1 s |
+  | Results shown, now | 0.2 s | 0.8 s | 0.7 s |
+  | Page frozen at a stretch, before | 1.6 s | 7.8 s | 7.9 s |
+  | Page frozen at a stretch, now | none over 50 ms | 0.1 s | 0.1 s |
+
+  The diagram itself still takes 8 s for 9,241 buses, but in a worker
+  (`engine/layout.worker.ts`). A faster layout is the next step there.
+
 ### 2026-12-22 Links to an edited network
 
 - "Copy link" in the Grid workbench gives an address such as

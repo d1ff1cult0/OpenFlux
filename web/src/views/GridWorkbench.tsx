@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { forceCenter, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from "d3-force";
 import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { Chart } from "@/components/Chart";
@@ -13,48 +12,9 @@ import { ExportMenu } from "@/components/ExportMenu";
 import { ImportNotes } from "@/components/ImportNotes";
 import { addGenerator, addLoad, applyChanges, gridQuery, LOAD_SCALE, type GridLink } from "@/engine/gridLink";
 import { readHandoff } from "@/engine/handoff";
+import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
-
-/* ───────────── layout ───────────── */
-
-interface Node extends SimulationNodeDatum {
-  id: number;
-}
-type Layout = Map<number, { x: number; y: number }>;
-
-/** Deterministic force-directed layout (d3-force seeds positions on a phyllotaxis spiral). */
-function computeLayout(net: NetworkDoc): Layout {
-  const nodes: Node[] = net.buses.map((b) => ({ id: b.id }));
-  const ids = new Set(nodes.map((n) => n.id));
-  const seen = new Set<string>();
-  const links = net.branches
-    .filter((b) => ids.has(b.from) && ids.has(b.to) && b.from !== b.to)
-    .filter((b) => {
-      const k = b.from < b.to ? `${b.from}-${b.to}` : `${b.to}-${b.from}`;
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    })
-    .map((b) => ({ source: b.from, target: b.to, transformer: b.kind === "transformer" }));
-  const n = nodes.length;
-  const sim = forceSimulation(nodes)
-    .force(
-      "link",
-      forceLink<Node, { source: number; target: number; transformer: boolean }>(links)
-        .id((d) => d.id)
-        .distance((l) => (l.transformer ? 10 : 22))
-        .strength(0.9),
-    )
-    .force("charge", forceManyBody().strength(n > 1000 ? -18 : -60).theta(0.9).distanceMax(400))
-    .force("x", forceX(0).strength(0.02))
-    .force("y", forceY(0).strength(0.02))
-    .force("center", forceCenter(0, 0))
-    .stop();
-  const ticks = n > 1500 ? 160 : n > 300 ? 260 : 400;
-  for (let i = 0; i < ticks; i++) sim.tick();
-  return new Map(nodes.map((d) => [d.id, { x: d.x ?? 0, y: d.y ?? 0 }]));
-}
 
 /* ───────────── colour scales ───────────── */
 
@@ -515,6 +475,9 @@ function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index:
 
 /* ───────────── main view ───────────── */
 
+/** Rows listed in the inspector; the filter reaches the others, and the CSV file has them all. */
+const ROWS = 500;
+
 const clone = (n: NetworkDoc): NetworkDoc => structuredClone(n);
 
 export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: GridLink; handedOver?: boolean; lesson?: { href: string; title: string } } = {}) {
@@ -547,11 +510,20 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
       .catch((e) => setError(`case index: ${e.message}`));
   }, []);
 
+  const arranging = useRef<AbortController | null>(null);
+  useEffect(() => () => arranging.current?.abort(), []);
+
   /** Shows `doc`, or `edited` with `doc` as what Reset goes back to. */
   const loadNetwork = useCallback((doc: NetworkDoc, edited?: NetworkDoc) => {
     setOriginal(doc);
     setNet(clone(edited ?? doc));
-    setLayout(computeLayout(doc));
+    arranging.current?.abort();
+    const stop = (arranging.current = new AbortController());
+    const positions = layoutNetwork(doc, stop.signal);
+    if (positions instanceof Promise) {
+      setLayout(new Map());
+      void positions.then((l) => !stop.signal.aborted && setLayout(l));
+    } else setLayout(positions);
     setSelection(null);
     setBaseline(null);
     setResult(null);
@@ -695,10 +667,16 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
   const s = result?.summary;
   const info = cases.find((c) => c.id === caseId);
   const overloaded = (result?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > 100);
-  const vViol = (result?.buses ?? []).filter((b) => {
-    const bus = net?.buses.find((x) => x.id === b.id);
-    return bus && ((bus.vm_min_pu != null && b.vm_pu < bus.vm_min_pu - 1e-9) || (bus.vm_max_pu != null && b.vm_pu > bus.vm_max_pu + 1e-9));
-  });
+  const limits = useMemo(() => new Map(net?.buses.map((b) => [b.id, b])), [net]);
+  const vViol = useMemo(
+    () =>
+      (result?.buses ?? []).filter((b) => {
+        const bus = limits.get(b.id);
+        return bus && ((bus.vm_min_pu != null && b.vm_pu < bus.vm_min_pu - 1e-9) || (bus.vm_max_pu != null && b.vm_pu > bus.vm_max_pu + 1e-9));
+      }),
+    [result, limits],
+  );
+  const violated = useMemo(() => new Set(vViol), [vViol]);
 
   const exportExperiment = () => {
     if (!net || !result) return;
@@ -822,7 +800,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
           {net && layout.size > 0 ? (
             <NetworkCanvas net={net} layout={layout} result={result} baseline={baseline} colorMode={colorMode} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
           ) : (
-            <div className="placeholder" style={{ height: "100%" }}>Loading network…</div>
+            <div className="placeholder" style={{ height: "100%" }}>{net ? `Arranging ${net.buses.length.toLocaleString("en-GB")} buses. The results are already there.` : "Loading network…"}</div>
           )}
         </div>
         <aside className="inspector" aria-label="Inspector">
@@ -941,13 +919,14 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                 filterPlaceholder="Filter buses"
                 csv={{ file: `${net?.name || "network"}-buses.csv`, table: () => recordsTable(result.buses ?? []) }}
                 maxHeight={9999}
+                maxRows={ROWS}
                 selectedKey={selection?.type === "bus" ? String(selection.id) : null}
                 onRowClick={(r) => setSelection({ type: "bus", id: r.id })}
                 rowLabel={(r) => `Select bus ${r.id}`}
                 columns={[
                   { key: "id", label: "Bus", value: (r) => r.id, align: "r" },
                   { key: "kind", label: "Type", value: (r) => r.kind },
-                  { key: "vm", label: "V pu", value: (r) => r.vm_pu, align: "r", format: (v) => (v as number).toFixed(4), className: (r) => (vViol.includes(r) ? "bad" : undefined) },
+                  { key: "vm", label: "V pu", value: (r) => r.vm_pu, align: "r", format: (v) => (v as number).toFixed(4), className: (r) => (violated.has(r) ? "bad" : undefined) },
                   { key: "va", label: "θ °", value: (r) => r.va_deg, align: "r", format: (v) => (v as number).toFixed(2) },
                   { key: "p", label: "P MW", value: (r) => r.p_injection_mw, align: "r", format: (v) => fmt(v as number, 1) },
                 ]}
@@ -963,6 +942,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
                 csv={{ file: `${net?.name || "network"}-branches.csv`, table: () => recordsTable(result.branches ?? []) }}
                 initialSort={{ key: "load", dir: "desc" }}
                 maxHeight={9999}
+                maxRows={ROWS}
                 selectedKey={selection?.type === "branch" ? String(selection.index + 1) : null}
                 onRowClick={(r) => setSelection({ type: "branch", index: r.index - 1 })}
                 rowLabel={(r) => `Select branch ${r.index} (${r.from}–${r.to})`}

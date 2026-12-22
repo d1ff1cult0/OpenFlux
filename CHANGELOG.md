@@ -13,6 +13,9 @@ Content of the first release, 0.1.0.
 
 ### Added
 
+- Large networks in the Grid workbench: the diagram is arranged in a Web Worker and the
+  tables list 500 rows. Results of a 9,241-bus network show after 0.8 s instead of 9 s,
+  and the page no longer freezes meanwhile.
 - "Copy link" in the Grid workbench: a link that opens a library case with every edit,
   the load scale and the solver settings, compared against the intact case.
 - Page "Convert files" (`/engineer/convert`): PSS/E RAW to MATPOWER in the browser,
