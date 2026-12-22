@@ -1,0 +1,106 @@
+{
+ "schema": "openflux.reference-cpf/v0",
+ "case_id": "pglib_case5_pjm",
+ "case_path": "cases/pglib/pglib_opf_case5_pjm.m",
+ "case_sha256": "cadf7501a15c2d508820493cef6acc85757274197e74c40bcec4fc4ecf619e6f",
+ "base_mva": 100.0,
+ "oracle": {
+  "name": "PYPOWER",
+  "version": "5.1.21",
+  "numpy": "2.4.6",
+  "scipy": "1.18.1",
+  "python": "3.14.4",
+  "options": {
+   "pf_tol_pu": 1e-10,
+   "pf_max_it": 30,
+   "enforce_q_lims": false,
+   "bisection_resolution": 1e-09,
+   "nose_tol": 1e-10,
+   "algorithm": "point-of-collapse Newton on PYPOWER makeYbus, makeSbus, dSbus_dV and d2Sbus_dV2, started from and checked against a bisection with PYPOWER newtonpf (run_nose in generate_references.py)"
+  }
+ },
+ "conventions": {
+  "lambda": "scaled injections are multiplied by 1 + lambda",
+  "bus_order": "case file row order; isolated buses report 0",
+  "dvm": "voltage part of the right null vector of the power-flow Jacobian at the nose, scaled so that its largest entry in magnitude is -1",
+  "critical_bus": "bus with the smallest dvm"
+ },
+ "load_and_generation": {
+  "converged": true,
+  "oracle_runtime_s": 3.5453977009747177,
+  "lambda_max": 10.440126323685265,
+  "lambda_lower_bound": 10.440126323699962,
+  "iterations": 1,
+  "residual": 3.552713678800501e-14,
+  "critical_bus": 2,
+  "bus": {
+   "id": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "vm_pu": [
+    0.9999999999999987,
+    0.6049705093699586,
+    0.9999999999999991,
+    1.0,
+    0.9999999999999996
+   ],
+   "va_deg": [
+    16.366640914077283,
+    -54.36799048588425,
+    -41.086126894833214,
+    0.0,
+    23.934534016344717
+   ],
+   "dvm": [
+    -0.0,
+    -1.0,
+    -0.0,
+    -0.0,
+    -0.0
+   ]
+  }
+ },
+ "load_only": {
+  "converged": true,
+  "oracle_runtime_s": 3.266202450962737,
+  "lambda_max": 8.003838696339017,
+  "lambda_lower_bound": 8.003838695585706,
+  "iterations": 2,
+  "residual": 1.2434497875801753e-14,
+  "critical_bus": 2,
+  "bus": {
+   "id": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "vm_pu": [
+    0.9999999999999992,
+    0.7183658469993439,
+    0.9999999999999979,
+    1.0,
+    0.9999999999999987
+   ],
+   "va_deg": [
+    -21.425458405242896,
+    -85.239773267352,
+    -82.49655371998546,
+    0.0,
+    -16.810094351148596
+   ],
+   "dvm": [
+    0.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ }
+}

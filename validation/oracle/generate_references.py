@@ -25,14 +25,24 @@ operator-precedence error and float indices in ``runpf``), so
 PYPOWER's unmodified ``bustypes``, ``makeYbus``, ``makeSbus``, ``newtonpf`` and
 ``pfsoln``. pandapower's independent ``enforce_q_lims`` is the cross-check.
 
+Maximum loading: a third reference set holds the maximum loading parameter
+(the nose of the PV curve) for the continuation power flow. PYPOWER 5.1.21's
+own ``runcpf`` fails with the pinned scipy (``cpf_predictor``), so
+``run_nose`` finds the nose by a method that shares nothing with a
+continuation: Newton's method on the point-of-collapse equations, built from
+PYPOWER's ``makeYbus``, ``makeSbus``, ``dSbus_dV`` and ``d2Sbus_dV2``. A
+bisection on the loading with PYPOWER's ``newtonpf`` gives its starting point
+and an independent lower bound that must agree with it.
+
 Usage (from the repository root):
 
     python3 -m venv .venv-oracle
     .venv-oracle/bin/pip install -r validation/oracle/requirements.txt
-    .venv-oracle/bin/python -I validation/oracle/generate_references.py [--only ID ...] [--set main|qlim|all]
+    .venv-oracle/bin/python -I validation/oracle/generate_references.py [--only ID ...] [--set main|qlim|cpf|all]
 
-The script writes validation/references/<case id>.json (set "main") and
-validation/references/qlim/<case id>.json (set "qlim").
+The script writes validation/references/<case id>.json (set "main"),
+validation/references/qlim/<case id>.json (set "qlim") and
+validation/references/cpf/<case id>.json (set "cpf").
 """
 
 from __future__ import annotations
@@ -59,6 +69,17 @@ PF_MAX_IT = 30
 
 SCHEMA = "openflux.reference/v0"
 QLIM_SCHEMA = "openflux.reference-qlim/v0"
+CPF_SCHEMA = "openflux.reference-cpf/v0"
+
+# Maximum-loading oracle (run_nose): first loading step and final resolution
+# of the bisection, limits of the point-of-collapse Newton iteration, and the
+# largest accepted gap between the two methods.
+NOSE_FIRST_STEP = 0.05
+NOSE_RESOLUTION = 1e-9
+NOSE_TOL = 1e-10
+NOSE_MAX_IT = 30
+NOSE_MAX_GAP = 1e-6
+NOSE_MAX_LAMBDA = 1e3
 
 # MATPOWER column indices (0-based), see MATPOWER caseformat.
 BUS_I, BUS_TYPE, VM, VA = 0, 1, 7, 8
@@ -271,6 +292,170 @@ def run_pypower_qlim(ppc: dict) -> dict:
     return out
 
 
+def run_nose(ppc: dict, scale_generation: bool) -> dict:
+    """Maximum loading parameter ``lambda_max`` and the state at the nose.
+
+    Every in-service load (P and Q) and, with ``scale_generation``, every
+    in-service generator's P is multiplied by ``1 + lambda``. With ``x`` the
+    power-flow unknowns, ``F(x, lambda) = 0`` the power-flow equations, ``J``
+    their Jacobian and ``b = -dF/dlambda``:
+
+    1. Bisection: raise lambda in steps from 0, each time solving with
+       PYPOWER ``newtonpf`` from the previous solution, and halve the step
+       when Newton fails. The last solvable lambda is a lower bound of
+       ``lambda_max``.
+    2. Point of collapse (Canizares and Alvarado, 1993): Newton's method on
+       ``F(x, lambda) = 0, J(x)^T w = 0, b^T w = 1``. These are the
+       first-order conditions for maximising lambda subject to the power-flow
+       equations; the Jacobian is singular at their solution.
+
+    Reactive limits are not enforced.
+    """
+    from pypower.api import ppoption
+    from pypower.bustypes import bustypes
+    from pypower.d2Sbus_dV2 import d2Sbus_dV2
+    from pypower.dSbus_dV import dSbus_dV
+    from pypower.ext2int import ext2int
+    from pypower.idx_bus import PD, QD
+    from pypower.idx_gen import VG
+    from pypower.makeSbus import makeSbus
+    from pypower.makeYbus import makeYbus
+    from pypower.newtonpf import newtonpf
+    from scipy import sparse
+    from scipy.sparse.linalg import splu
+
+    opt = ppoption(VERBOSE=0, OUT_ALL=0, PF_TOL=PF_TOL, PF_MAX_IT=PF_MAX_IT)
+    start = time.perf_counter()
+    external_ids = ppc["bus"][:, BUS_I].astype(int)
+    ppc = ext2int({k: (v.copy() if isinstance(v, np.ndarray) else v) for k, v in ppc.items()})
+    base_mva, bus, gen, branch = ppc["baseMVA"], ppc["bus"], ppc["gen"], ppc["branch"]
+    ybus, _, _ = makeYbus(base_mva, bus, branch)
+    ref, pv, pq = bustypes(bus, gen)
+    sbus = makeSbus(base_mva, bus, gen)
+    doubled_bus, doubled_gen = bus.copy(), gen.copy()
+    doubled_bus[:, [PD, QD]] *= 2
+    if scale_generation:
+        doubled_gen[:, PG] *= 2
+    transfer = makeSbus(base_mva, doubled_bus, doubled_gen) - sbus
+
+    on = np.flatnonzero(gen[:, GEN_STATUS] > 0)
+    gbus = gen[on, GEN_BUS].astype(int)
+    v0 = bus[:, VM] * np.exp(1j * np.pi / 180 * bus[:, VA])
+    vcb = np.ones(v0.shape)
+    vcb[pq] = 0
+    k = np.flatnonzero(vcb[gbus])
+    v0[gbus[k]] = gen[on[k], VG] / abs(v0[gbus[k]]) * v0[gbus[k]]
+
+    def solve(lam: float, v: np.ndarray) -> np.ndarray | None:
+        with contextlib.redirect_stdout(io.StringIO()), warnings.catch_warnings(), \
+                np.errstate(all="ignore"):
+            warnings.simplefilter("ignore")
+            v, ok, _ = newtonpf(ybus, sbus + lam * transfer, v, ref, pv, pq, opt)
+        return v if ok else None
+
+    def failed(reason: str) -> dict:
+        return {"converged": False, "reason": reason,
+                "oracle_runtime_s": time.perf_counter() - start}
+
+    lam, v = 0.0, solve(0.0, v0)
+    if v is None:
+        return failed("the base case does not converge")
+    step = NOSE_FIRST_STEP
+    while step > NOSE_RESOLUTION:
+        trial = solve(lam + step, v)
+        if trial is None:
+            step /= 2
+        else:
+            lam, v = lam + step, trial
+            if lam > NOSE_MAX_LAMBDA:
+                return failed(f"no maximum loading below lambda = {NOSE_MAX_LAMBDA:g}")
+    lower_bound = lam
+
+    pvpq = np.r_[pv, pq]
+    n_angle, n = len(pvpq), len(pvpq) + len(pq)
+    b = np.r_[transfer[pvpq].real, transfer[pq].imag]
+    va, vm = np.angle(v), abs(v)
+
+    def jacobian(v: np.ndarray):
+        ds_dvm, ds_dva = (m.tocsr() for m in dSbus_dV(ybus, v))
+        return sparse.bmat([
+            [ds_dva[pvpq][:, pvpq].real, ds_dvm[pvpq][:, pq].real],
+            [ds_dva[pq][:, pvpq].imag, ds_dvm[pq][:, pq].imag]], format="csc")
+
+    def hessian(v: np.ndarray, w: np.ndarray):
+        """Derivative of ``J^T w`` with respect to the unknowns."""
+        w_p, w_q = np.zeros(len(v)), np.zeros(len(v))
+        w_p[pvpq], w_q[pq] = w[:n_angle], w[n_angle:]
+        p, q = ([m.tocsr() for m in d2Sbus_dV2(ybus, v, lam_)] for lam_ in (w_p, w_q))
+        aa, av, va_, vv = (a.real + c.imag for a, c in zip(p, q))
+        return sparse.bmat([[aa[pvpq][:, pvpq], av[pvpq][:, pq]],
+                            [va_[pq][:, pvpq], vv[pq][:, pq]]], format="csc")
+
+    # Close to the nose, J^-T b and J^-1 b point along the left and right null vectors.
+    lu = splu(jacobian(v))
+    w = lu.solve(b, trans="T")
+    w /= w @ b
+    along_curve = lu.solve(b)
+    residual = np.inf
+    for iterations in range(NOSE_MAX_IT + 1):
+        v = vm * np.exp(1j * va)
+        mismatch = v * np.conj(ybus @ v) - sbus - lam * transfer
+        jac = jacobian(v)
+        f = np.r_[mismatch[pvpq].real, mismatch[pq].imag, jac.T @ w, w @ b - 1]
+        residual = float(np.max(np.abs(f)))
+        if residual < NOSE_TOL or not np.isfinite(residual) or iterations == NOSE_MAX_IT:
+            break
+        col, row = sparse.csc_matrix(b[:, None]), sparse.csr_matrix(b[None, :])
+        newton = sparse.bmat([[jac, None, -col], [hessian(v, w), jac.T, None], [None, row, None]],
+                             format="csc")
+        delta = splu(newton).solve(-f)
+        va[pvpq] += delta[:n_angle]
+        vm[pq] += delta[n_angle:n]
+        w += delta[n:2 * n]
+        lam += float(delta[2 * n])
+    if not residual < NOSE_TOL:
+        return failed(f"point-of-collapse Newton stopped at residual {residual:.1e}")
+    if not -1e-9 <= lam - lower_bound <= NOSE_MAX_GAP:
+        return failed(f"the point of collapse ({lam:.9f}) and the bisection lower bound "
+                      f"({lower_bound:.9f}) disagree")
+
+    # Right null vector of J from the bordered system: how the state moves at the nose.
+    c = along_curve / np.linalg.norm(along_curve)
+    bordered = sparse.bmat([[jac, sparse.csc_matrix(b[:, None])],
+                            [sparse.csr_matrix(c[None, :]), None]], format="csc")
+    null = splu(bordered).solve(np.r_[np.zeros(n), 1.0])[:n]
+    dvm = np.zeros(len(v))
+    dvm[pq] = null[n_angle:]
+    if len(pq):
+        dvm /= -dvm[np.argmax(np.abs(dvm))]
+
+    # Back to case-file order; isolated buses, which ext2int removes, report 0.
+    i2e = ppc["order"]["bus"]["i2e"].astype(int)
+    row_of = {int(b_): i for i, b_ in enumerate(external_ids)}
+    rows = np.array([row_of[int(e)] for e in i2e])
+
+    def expand(values: np.ndarray) -> list[float]:
+        out = np.zeros(len(external_ids))
+        out[rows] = values
+        return out.tolist()
+
+    return {
+        "converged": True,
+        "oracle_runtime_s": time.perf_counter() - start,
+        "lambda_max": lam,
+        "lambda_lower_bound": lower_bound,
+        "iterations": iterations,
+        "residual": residual,
+        "critical_bus": int(i2e[np.argmin(dvm)]) if len(pq) else None,
+        "bus": {
+            "id": external_ids.tolist(),
+            "vm_pu": expand(vm),
+            "va_deg": expand(np.degrees(va)),
+            "dvm": expand(dvm),
+        },
+    }
+
+
 def pandapower_case(ppc: dict) -> tuple[dict, dict]:
     """An equivalent MATPOWER case that ``from_ppc`` converts without changing the model.
 
@@ -474,10 +659,44 @@ def generate_qlim(repo_root: Path, entry: dict) -> dict:
     }
 
 
+def generate_cpf(repo_root: Path, entry: dict) -> dict:
+    case_path = repo_root / "validation" / entry["path"]
+    ppc = load_ppc(case_path)
+    return {
+        "schema": CPF_SCHEMA,
+        "case_id": entry["id"],
+        "case_path": entry["path"],
+        "case_sha256": sha256(case_path),
+        "base_mva": ppc["baseMVA"],
+        "oracle": {
+            "name": "PYPOWER",
+            "version": metadata.version("PYPOWER"),
+            "numpy": np.__version__,
+            "scipy": metadata.version("scipy"),
+            "python": platform.python_version(),
+            "options": {"pf_tol_pu": PF_TOL, "pf_max_it": PF_MAX_IT, "enforce_q_lims": False,
+                        "bisection_resolution": NOSE_RESOLUTION, "nose_tol": NOSE_TOL,
+                        "algorithm": "point-of-collapse Newton on PYPOWER makeYbus, makeSbus, "
+                                     "dSbus_dV and d2Sbus_dV2, started from and checked against "
+                                     "a bisection with PYPOWER newtonpf (run_nose in "
+                                     "generate_references.py)"},
+        },
+        "conventions": {
+            "lambda": "scaled injections are multiplied by 1 + lambda",
+            "bus_order": "case file row order; isolated buses report 0",
+            "dvm": "voltage part of the right null vector of the power-flow Jacobian at the "
+                   "nose, scaled so that its largest entry in magnitude is -1",
+            "critical_bus": "bus with the smallest dvm",
+        },
+        "load_and_generation": run_nose(ppc, scale_generation=True),
+        "load_only": run_nose(ppc, scale_generation=False),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--only", nargs="*", help="case ids to (re)generate")
-    parser.add_argument("--set", choices=["main", "qlim", "all"], default="all",
+    parser.add_argument("--set", choices=["main", "qlim", "cpf", "all"], default="all",
                         help="which reference set to write (default: all)")
     args = parser.parse_args()
 
@@ -498,7 +717,20 @@ def main() -> int:
                   f"dVm={cc.get('max_abs_vm_diff_pu', float('nan')):.2e} "
                   f"dVa={cc.get('max_abs_va_diff_deg', float('nan')):.2e}"
                   + (f" ({ac['reason']})" if "reason" in ac else ""))
-        if args.set == "qlim":
+        if args.set in ("cpf", "all"):
+            ref = generate_cpf(repo_root, entry)
+            main_ref = Path(entry["reference"])
+            out = repo_root / "validation" / main_ref.parent / "cpf" / main_ref.name
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(ref, indent=1) + "\n")
+            for name in ("load_and_generation", "load_only"):
+                r = ref[name]
+                print(f"{entry['id']:<28} cpf {name:<20}"
+                      + (f"lambda_max={r['lambda_max']:.10f} "
+                         f"above bisection by {r['lambda_max'] - r['lambda_lower_bound']:.1e} "
+                         f"critical bus {r['critical_bus']} ({r['oracle_runtime_s']:.1f} s)"
+                         if r["converged"] else f"NC ({r['reason']})"), flush=True)
+        if args.set in ("qlim", "cpf"):
             continue
         ref = generate(repo_root, entry)
         out = repo_root / "validation" / entry["reference"]

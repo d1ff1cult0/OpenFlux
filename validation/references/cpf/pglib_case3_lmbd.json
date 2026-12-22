@@ -1,0 +1,38 @@
+{
+ "schema": "openflux.reference-cpf/v0",
+ "case_id": "pglib_case3_lmbd",
+ "case_path": "cases/pglib/pglib_opf_case3_lmbd.m",
+ "case_sha256": "168f73f389aa8abd7707fae04d26ee2046ef3622e8ea2f6661a89d815e9c637d",
+ "base_mva": 100.0,
+ "oracle": {
+  "name": "PYPOWER",
+  "version": "5.1.21",
+  "numpy": "2.4.6",
+  "scipy": "1.18.1",
+  "python": "3.14.4",
+  "options": {
+   "pf_tol_pu": 1e-10,
+   "pf_max_it": 30,
+   "enforce_q_lims": false,
+   "bisection_resolution": 1e-09,
+   "nose_tol": 1e-10,
+   "algorithm": "point-of-collapse Newton on PYPOWER makeYbus, makeSbus, dSbus_dV and d2Sbus_dV2, started from and checked against a bisection with PYPOWER newtonpf (run_nose in generate_references.py)"
+  }
+ },
+ "conventions": {
+  "lambda": "scaled injections are multiplied by 1 + lambda",
+  "bus_order": "case file row order; isolated buses report 0",
+  "dvm": "voltage part of the right null vector of the power-flow Jacobian at the nose, scaled so that its largest entry in magnitude is -1",
+  "critical_bus": "bus with the smallest dvm"
+ },
+ "load_and_generation": {
+  "converged": false,
+  "reason": "the base case does not converge",
+  "oracle_runtime_s": 0.0650163609534502
+ },
+ "load_only": {
+  "converged": false,
+  "reason": "the base case does not converge",
+  "oracle_runtime_s": 0.06614885001908988
+ }
+}

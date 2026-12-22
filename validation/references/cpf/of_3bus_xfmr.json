@@ -1,0 +1,90 @@
+{
+ "schema": "openflux.reference-cpf/v0",
+ "case_id": "of_3bus_xfmr",
+ "case_path": "cases/openflux/of_3bus_xfmr.m",
+ "case_sha256": "9e7d6d8464b847b19583b20a23defb8f14e555fca4289cc8eb40956efae4bd61",
+ "base_mva": 100.0,
+ "oracle": {
+  "name": "PYPOWER",
+  "version": "5.1.21",
+  "numpy": "2.4.6",
+  "scipy": "1.18.1",
+  "python": "3.14.4",
+  "options": {
+   "pf_tol_pu": 1e-10,
+   "pf_max_it": 30,
+   "enforce_q_lims": false,
+   "bisection_resolution": 1e-09,
+   "nose_tol": 1e-10,
+   "algorithm": "point-of-collapse Newton on PYPOWER makeYbus, makeSbus, dSbus_dV and d2Sbus_dV2, started from and checked against a bisection with PYPOWER newtonpf (run_nose in generate_references.py)"
+  }
+ },
+ "conventions": {
+  "lambda": "scaled injections are multiplied by 1 + lambda",
+  "bus_order": "case file row order; isolated buses report 0",
+  "dvm": "voltage part of the right null vector of the power-flow Jacobian at the nose, scaled so that its largest entry in magnitude is -1",
+  "critical_bus": "bus with the smallest dvm"
+ },
+ "load_and_generation": {
+  "converged": true,
+  "oracle_runtime_s": 2.6031549740582705,
+  "lambda_max": 5.01025566073105,
+  "lambda_lower_bound": 5.0102556601166635,
+  "iterations": 2,
+  "residual": 8.881784197001252e-16,
+  "critical_bus": 3,
+  "bus": {
+   "id": [
+    1,
+    2,
+    3
+   ],
+   "vm_pu": [
+    1.02,
+    1.0099999999999971,
+    0.6101100856168891
+   ],
+   "va_deg": [
+    0.0,
+    -3.1079202744643633,
+    -32.0877973319189
+   ],
+   "dvm": [
+    0.0,
+    0.0,
+    -1.0
+   ]
+  }
+ },
+ "load_only": {
+  "converged": true,
+  "oracle_runtime_s": 2.7502261620247737,
+  "lambda_max": 5.01414251796922,
+  "lambda_lower_bound": 5.014142517745486,
+  "iterations": 2,
+  "residual": 1.7763568394002505e-15,
+  "critical_bus": 3,
+  "bus": {
+   "id": [
+    1,
+    2,
+    3
+   ],
+   "vm_pu": [
+    1.02,
+    1.01,
+    0.6123310531288805
+   ],
+   "va_deg": [
+    0.0,
+    -12.895619712237586,
+    -35.74781605492052
+   ],
+   "dvm": [
+    0.0,
+    0.0,
+    -1.0
+   ]
+  }
+ }
+}
