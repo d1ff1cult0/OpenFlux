@@ -15,7 +15,7 @@ const LAB_EXAMPLE = `/engineer/lab?${labQuery({
   caseId: "pglib_case14_ieee",
   experiment: "n-1",
   method: "ac",
-  direction: "load_and_generation",
+  direction: "load_and_generation", connect: "generation", secure: false,
   step: 0.05,
   overload: 100,
   elements: "branches",

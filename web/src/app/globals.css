@@ -1895,6 +1895,91 @@ table.data td.ok {
 .network-sketch .key.over::before {
   background: var(--bad);
 }
+.capacity-map {
+  padding: 8px 0;
+  border: 0;
+}
+.capacity-map svg {
+  max-height: 560px;
+}
+.capacity-map circle {
+  stroke: var(--ink-2);
+}
+.capacity-map .bus-choice {
+  cursor: pointer;
+}
+.capacity-map .bus-choice:hover circle {
+  stroke: var(--signal);
+}
+.capacity-map .gone {
+  stroke: var(--ink);
+}
+.capacity-map .chosen,
+.capacity-map .violated {
+  fill: none;
+  stroke: var(--ink);
+  pointer-events: none;
+}
+.capacity-map .violated {
+  stroke: var(--bad);
+}
+.capacity-map text {
+  font-size: 26px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 6px;
+}
+.capacity-map .marks,
+.capacity-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.capacity-map .marks i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.capacity-map .marks .mark-violated {
+  border-color: var(--bad);
+}
+.capacity-map .marks .mark-over,
+.capacity-map .marks .mark-gone {
+  width: 18px;
+  height: 0;
+  border: 0;
+  border-top: 4px solid var(--bad);
+  border-radius: 0;
+  vertical-align: 3px;
+}
+.capacity-map .marks .mark-gone {
+  border-top: 3px dashed var(--ink);
+}
+.capacity-key span {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border: 1px solid var(--ink-2);
+  border-radius: 50%;
+}
+.capacity-text {
+  min-height: 3em;
+  margin: 12px 0 0;
+}
 .network-play {
   display: grid;
   gap: 12px;

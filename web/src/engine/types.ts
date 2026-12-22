@@ -184,6 +184,42 @@ export interface ScreeningResult {
   reproducibility?: Reproducibility;
 }
 
+export interface CapacityRequest {
+  network: NetworkDoc;
+  /** Default "generation". */
+  direction?: "generation" | "load";
+  /** Numbers of the buses; default all. */
+  buses?: number[];
+  /** Default "none"; the limits must hold after each of these too. */
+  outages?: "none" | "branches";
+  options?: PowerFlowRequest["options"];
+}
+
+export interface CapacityRow {
+  bus: number;
+  /** The largest power without a new violation. */
+  max_mw: number;
+  /** What a little more violates; null if nothing does up to `max_considered_mw`. */
+  limit: { kind: "loading"; branch: number } | { kind: "voltage"; bus: number; vm_pu: number } | { kind: "generation" } | { kind: "no_solution" } | null;
+  /** The outage in which that happens, from 1; null with everything in service. */
+  outage: number | null;
+}
+
+/** "openflux.capacity-result": how much can be connected at every bus. */
+export interface CapacityResult {
+  format: "openflux.capacity-result";
+  version: 0;
+  status: PowerFlowResult["status"];
+  direction: "generation" | "load";
+  max_considered_mw?: number;
+  buses?: CapacityRow[];
+  outages?: { branches: number[]; generators: number[] }[];
+  outages_without_solution?: number[];
+  validation?: PowerFlowResult["validation"];
+  error?: { message: string; [k: string]: unknown };
+  reproducibility?: Reproducibility;
+}
+
 export interface SeriesRequest {
   network: NetworkDoc;
   /** CSV with a line per step; columns in spec/formats.md. */

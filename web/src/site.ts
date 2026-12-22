@@ -67,7 +67,7 @@ export const PILLARS: Pillar[] = [
     tagline: "Network models and simulations on a validated Rust engine.",
     items: [
       { href: "/engineer/grid", search: "Online power flow calculator (AC and DC)", label: "Grid workbench", summary: "Open or import a network, edit it and solve AC or DC power flow in your browser." },
-      { href: "/engineer/lab", search: "N-1 contingency analysis and PV curves online", label: "Simulation lab", summary: "N-1 and N-2 outage screening, load profiles over a year and maximum loading (PV curves) on library or imported networks, as links and reproducible records." },
+      { href: "/engineer/lab", search: "N-1 contingency analysis and PV curves online", label: "Simulation lab", summary: "N-1 and N-2 outage screening, the generation or load every bus can take, load profiles over a year and maximum loading (PV curves), as links and reproducible records." },
       { href: "/engineer/networks", search: "IEEE test systems and power flow test cases", label: "Test networks", summary: "IEEE, PGLib and other test systems from 2 to 2,853 buses: data, solved power flow and downloads for MATPOWER." },
       { href: "/engineer/forecasting", search: "Electricity price and load forecasting", label: "Forecasting lab", summary: "Baseline price and load forecasts with rolling backtests and prediction intervals." },
       { href: "/engineer/convert", search: "PSS/E RAW to MATPOWER converter", label: "Convert files", summary: "PSS/E RAW files to MATPOWER cases, in your browser, with a list of what could not be converted exactly." },

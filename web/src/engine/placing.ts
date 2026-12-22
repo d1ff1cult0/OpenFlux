@@ -1,4 +1,4 @@
-import { computeLayout } from "./forceLayout";
+import { computeLayout, type Layout } from "./forceLayout";
 import type { NetworkDoc } from "./types";
 
 /** A drawing of a network: whole numbers, about 1,000 units along the longer side. */
@@ -16,8 +16,7 @@ const SIZE = 1000;
 /** Up to this many buses a network is drawn to play with, and can be embedded. */
 export const PLAY_BUSES = 300;
 
-export function placeNetwork(net: NetworkDoc): Placing {
-  const layout = computeLayout(net);
+export function placeNetwork(net: NetworkDoc, layout: Layout = computeLayout(net)): Placing {
   const xy = [...layout.values()];
   const min = (f: (p: { x: number; y: number }) => number) => xy.reduce((a, p) => Math.min(a, f(p)), Infinity);
   const [x0, y0, x1, y1] = [min((p) => p.x), min((p) => p.y), -min((p) => -p.x), -min((p) => -p.y)];

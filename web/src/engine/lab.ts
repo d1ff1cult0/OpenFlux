@@ -8,11 +8,14 @@ import type { LoadingDirection } from "./types";
 export const EXPERIMENTS = {
   "n-1": { label: "N-1 outages", id: "n-1-branch-contingency-screening" },
   "n-2": { label: "N-2 outages", id: "n-2-branch-contingency-screening" },
+  capacity: { label: "Connection capacity", id: "connection-capacity" },
   "load-scaling": { label: "Load scaling", id: "load-scaling-sweep" },
   "maximum-loading": { label: "Maximum loading", id: "maximum-loading" },
   "load-profile": { label: "Load profile", id: "load-profile" },
 } as const;
 export type Experiment = keyof typeof EXPERIMENTS;
+
+export type Connect = "generation" | "load";
 
 /** Percent of rating A. */
 export const OVERLOAD = { min: 50, max: 300 };
@@ -22,6 +25,10 @@ export interface LabSettings extends NetworkRef {
   method: "ac" | "dc";
   direction: LoadingDirection;
   step: number;
+  /** Connection capacity: what is connected. */
+  connect: Connect;
+  /** Connection capacity: the limits must hold after the outage of any branch too. */
+  secure: boolean;
   /** In a load profile, generators without a column share the change in load. */
   follow: boolean;
   /** The load profile is the measured load of a country, instead of the example. */
@@ -40,7 +47,10 @@ export interface LabSettings extends NetworkRef {
 export function labQuery(s: LabSettings): string {
   const q = new URLSearchParams({ experiment: s.experiment });
   if (s.experiment === "maximum-loading") q.set("direction", s.direction);
-  else if (s.experiment === "load-profile") {
+  else if (s.experiment === "capacity") {
+    q.set("connect", s.connect);
+    if (s.secure) q.set("secure", "1");
+  } else if (s.experiment === "load-profile") {
     if (s.load) {
       q.set("load", s.load.country);
       q.set("month", s.load.month);
@@ -72,6 +82,9 @@ export function parseLabQuery(get: (name: string) => string | undefined): Partia
   if (load) out.load = load;
   const generation = get("generation");
   if (generation === "follows" || generation === "fixed") out.follow = generation === "follows";
+  const connect = get("connect");
+  if (connect === "generation" || connect === "load") out.connect = connect;
+  if (get("secure") === "1") out.secure = true;
   if (get("qlimits") === "1") out.qLimits = true;
   if (get("balance") === "1") out.balance = true;
   return out;

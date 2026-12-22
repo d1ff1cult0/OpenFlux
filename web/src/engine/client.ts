@@ -1,7 +1,8 @@
 "use client";
 
+import { plan as capacityPlan } from "./capacity";
 import { plan } from "./screening";
-import type { BalanceResult, ContinuationRequest, ContinuationResult, NetworkDoc, Outage, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult, SeriesRequest, SeriesResult } from "./types";
+import type { BalanceResult, CapacityRequest, CapacityResult, ContinuationRequest, ContinuationResult, NetworkDoc, Outage, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult, SeriesRequest, SeriesResult } from "./types";
 
 /**
  * Browser client for the OpenFlux engine. Runs the Rust engine compiled to
@@ -82,14 +83,15 @@ export async function solve(request: PowerFlowRequest): Promise<{ result: PowerF
   }
 }
 
+const processors = () => navigator.hardwareConcurrency || 2;
+
 /**
  * Runs `count` power flows of a network in chunks on several workers. Resolves
  * when all are done or `signal` is aborted; the first error stops the rest.
  */
-async function inChunks<T>(buses: number, count: number, message: (from: number, to: number) => Record<string, unknown>, onPart: (part: T) => void, signal?: AbortSignal): Promise<void> {
+async function inChunks<T>({ workers, chunk }: { workers: number; chunk: number }, count: number, message: (from: number, to: number) => Record<string, unknown>, onPart: (part: T) => void, signal?: AbortSignal): Promise<void> {
   const first = getWorker();
   if (!first) throw new Error("WebAssembly engine unavailable");
-  const { workers, chunk } = plan(buses, count, navigator.hardwareConcurrency || 2);
   const extra = Array.from({ length: workers - 1 }, () => new EngineWorker());
   let next = 0;
   let failed = false;
@@ -118,7 +120,7 @@ async function inChunks<T>(buses: number, count: number, message: (from: number,
 export async function screenOutages(request: ScreeningRequest & { outages: Outage[] }, onPart: (part: ScreeningResult) => void, signal?: AbortSignal): Promise<void> {
   const { outages, ...base } = request;
   await inChunks<ScreeningResult>(
-    request.network.buses.length,
+    plan(request.network.buses.length, outages.length, processors()),
     outages.length,
     (from, to) => ({ op: "screen", request: { ...base, outages: outages.slice(from, to) } }),
     (part) => {
@@ -129,10 +131,25 @@ export async function screenOutages(request: ScreeningRequest & { outages: Outag
   );
 }
 
+/** Finds how much can be connected at each of `buses` and reports each finished part, in any order. */
+export async function connectionCapacity(request: CapacityRequest & { buses: number[] }, onPart: (part: CapacityResult) => void, signal?: AbortSignal): Promise<void> {
+  const { buses, network } = request;
+  await inChunks<CapacityResult>(
+    capacityPlan(network, buses.length, request.outages === "branches", processors()),
+    buses.length,
+    (from, to) => ({ op: "capacity", request: { ...request, buses: buses.slice(from, to) } }),
+    (part) => {
+      if (part.status !== "converged") throw new Error(`the network as it is has no solution (${part.status.replaceAll("_", " ")}): ${part.error?.message ?? "no details"}`);
+      onPart(part);
+    },
+    signal,
+  );
+}
+
 /** Solves `steps` steps of a load profile and reports each finished part, in any order; `SeriesParts` joins them. */
 export async function solveSeries(request: SeriesRequest, steps: number, onPart: (part: SeriesResult) => void, signal?: AbortSignal): Promise<void> {
   await inChunks<SeriesResult>(
-    request.network.buses.length,
+    plan(request.network.buses.length, steps, processors()),
     steps,
     (from, to) => ({ op: "series", request: { ...request, first_step: from + 1, steps: to - from } }),
     (part) => {

@@ -10,17 +10,19 @@ import { DispatchNotice } from "@/components/DispatchNotice";
 import { ImportNotes } from "@/components/ImportNotes";
 import { MissingNetwork } from "@/components/MissingNetwork";
 import { PageHead } from "@/components/Shell";
-import { balanceGeneration, download, engineVersion, NETWORK_FILES, readNetworkFile, readText, screenOutages, solve, solveContinuation, solveSeries } from "@/engine/client";
+import { balanceGeneration, connectionCapacity, download, engineVersion, NETWORK_FILES, readNetworkFile, readText, screenOutages, solve, solveContinuation, solveSeries } from "@/engine/client";
+import { connectable, effort, MAX_EFFORT } from "@/engine/capacity";
 import { COUNTRIES, countryName, fetchCountryLoad, monthName, pastMonths, type CountryMonth } from "@/engine/countryLoad";
 import { current, DEFAULT_CASE, isChanged, keep, kept, refQuery, remember, type NetworkRef } from "@/engine/current";
 import { applyChanges, scaleLoads } from "@/engine/gridLink";
-import { EXPERIMENTS, labQuery, OVERLOAD, parseLabQuery, type Experiment } from "@/engine/lab";
+import { EXPERIMENTS, labQuery, OVERLOAD, parseLabQuery, type Connect, type Experiment } from "@/engine/lab";
 import { ORIGINAL_CASES } from "@/engine/originalCases";
 import { bySeverity, ELEMENTS, outageList, pairCount, summarize, type Elements } from "@/engine/screening";
-import type { CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility, SeriesRequest } from "@/engine/types";
+import type { CapacityResult, CapacityRow, CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility, SeriesRequest } from "@/engine/types";
 import { bySeverity as byStepSeverity, exampleYear, finished, join, stepCount, summarize as summarizeSeries, type Profile, type SeriesRun } from "@/engine/series";
 import { LoadProfile } from "./LoadProfile";
 import { MaximumLoading } from "./MaximumLoading";
+import { ConnectionCapacity } from "./ConnectionCapacity";
 import { OutageScreening } from "./OutageScreening";
 
 /** Pairs grow with the square of the network; beyond this many a browser tab is the wrong tool. */
@@ -72,6 +74,9 @@ export function SimulationLabView() {
   const [elements, setElements] = useState<Elements>(initial.elements ?? "branches");
   const [balance, setBalance] = useState(initial.balance ?? false);
   const [qLimits, setQLimits] = useState(initial.qLimits ?? false);
+  const [connect, setConnect] = useState<Connect>(initial.connect ?? "generation");
+  const [secure, setSecure] = useState(initial.secure ?? false);
+  const [room, setRoom] = useState<{ result: CapacityResult; network: NetworkDoc } | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [screening, setScreening] = useState<Record<"n-1" | "n-2", Screening | null>>({ "n-1": null, "n-2": null });
   const [base, setBase] = useState<PowerFlowResult | null>(null);
@@ -96,7 +101,7 @@ export function SimulationLabView() {
   const fileName = caseId === KEPT ? `${net?.name ?? "network"}${isChanged(changes) ? " (changed)" : ""}` : caseId.slice("upload:".length);
   /** The network in an address; null for a file that is too large to keep. */
   const ref = useMemo<NetworkRef | null>(() => (uploaded ? (from ? { ...changes, from } : null) : { ...changes, caseId }), [uploaded, from, changes, caseId]);
-  const query = () => labQuery({ ...(ref ?? { caseId }), experiment: kind, method, direction, step, overload, elements, qLimits, follow, load: country, balance });
+  const query = () => labQuery({ ...(ref ?? { caseId }), experiment: kind, method, direction, step, connect, secure, overload, elements, qLimits, follow, load: country, balance });
 
   useEffect(() => {
     fetch("/cases/index.json").then((r) => r.json()).then((d) => setCases(d.cases));
@@ -105,6 +110,7 @@ export function SimulationLabView() {
     setScreening({ "n-1": null, "n-2": null });
     setSweep(null);
     setCurve(null);
+    setRoom(null);
     setSeries(null);
     setBase(null);
     setProgress(null);
@@ -216,7 +222,8 @@ export function SimulationLabView() {
   const info = cases.find((c) => c.id === caseId);
   const running = progress !== null && progress.done < progress.total;
   const pairs = net ? pairCount(net) : 0;
-  const hasResult = kind === "maximum-loading" ? curve !== null : kind === "load-profile" ? series !== null : kind === "load-scaling" ? !!sweep?.length : !!screening[kind]?.rows.length;
+  const tooMuch = !!net && kind === "capacity" && effort(net, net.buses.length, secure) > MAX_EFFORT;
+  const hasResult = kind === "capacity" ? !!room?.result.buses?.length : kind === "maximum-loading" ? curve !== null : kind === "load-profile" ? series !== null : kind === "load-scaling" ? !!sweep?.length : !!screening[kind]?.rows.length;
 
   const run = async (balanced = balance) => {
     if (!net) return;
@@ -236,6 +243,20 @@ export function SimulationLabView() {
         const { result } = await solveContinuation({ network, direction });
         if (result.status !== "converged") throw new Error(`no maximum loading found (${result.status.replaceAll("_", " ")}): ${result.error?.message ?? "no details"}`);
         setCurve(result);
+      } else if (kind === "capacity") {
+        setRoom(null);
+        const buses = connectable(network);
+        const rows: CapacityRow[] = [];
+        setProgress({ done: 0, total: buses.length });
+        await connectionCapacity(
+          { network, direction: connect, outages: secure ? "branches" : "none", buses },
+          (part) => {
+            rows.push(...(part.buses ?? []));
+            setRoom({ result: { ...part, buses: [...rows] }, network });
+            setProgress({ done: rows.length, total: buses.length });
+          },
+          control.signal,
+        );
       } else if (kind === "load-profile") {
         setSeries(null);
         const used = profile ?? (country ? await fetchCountryLoad(country, control.signal) : exampleYear());
@@ -337,9 +358,9 @@ export function SimulationLabView() {
   const exportExperiment = () => {
     if (!net) return;
     const screened = kind === "n-1" || kind === "n-2" ? screening[kind] : null;
-    const reproducibility = (kind === "maximum-loading" ? curve : kind === "load-profile" ? series?.run : (screened ?? base))?.reproducibility;
+    const reproducibility = (kind === "capacity" ? room?.result : kind === "maximum-loading" ? curve : kind === "load-profile" ? series?.run : (screened ?? base))?.reproducibility;
     // The record of a part names the outages or steps of that part; the experiment lists all of them.
-    const options = { ...reproducibility?.options, outages: undefined, first_step: undefined, steps: undefined };
+    const options = { ...reproducibility?.options, outages: undefined, buses: undefined, first_step: undefined, steps: undefined };
     const used = series?.profile;
     const name = uploaded ? fileName.replace(/\.(m|raw|json)$/i, "") : caseId;
     download(`openflux-${kind}-${name}.json`, {
@@ -351,7 +372,9 @@ export function SimulationLabView() {
       generation: balance ? "set points shared over all generators to cover load and losses (openflux balance)" : "as in the case",
       network_hash: reproducibility?.network_hash,
       parameters:
-        kind === "maximum-loading"
+        kind === "capacity"
+          ? { method: "ac", direction: connect, buses: "each in turn", outages: secure ? "each in-service branch, one at a time" : "none", solver_options: options }
+          : kind === "maximum-loading"
           ? { method: curve?.method, direction: curve?.direction, solver_options: options }
           : kind === "load-profile"
             ? { method, profile: used?.name, profile_status: used?.status, profile_source: used?.source, solver_options: options }
@@ -359,7 +382,9 @@ export function SimulationLabView() {
             ? { method, outages: kind === "n-2" ? "each pair of in-service branches" : { branches: "each in-service branch, one at a time", generators: "each in-service generator, one at a time", all: "each in-service branch and each in-service generator, one at a time" }[screened.elements], solver_options: options }
             : { method, step, scaling: "all loads (P and Q) and generator P setpoints scaled by the same factor", solver_options: options },
       results:
-        kind === "maximum-loading"
+        kind === "capacity"
+          ? { max_considered_mw: room?.result.max_considered_mw, buses: [...(room?.result.buses ?? [])].sort((a, b) => a.max_mw - b.max_mw), outages: room?.result.outages }
+          : kind === "maximum-loading"
           ? { summary: curve?.summary, buses: curve?.buses, curve: curve?.curve }
           : kind === "load-profile" && series
             ? { summary: summarizeSeries(series.run.steps), worst_step: [...series.run.steps].sort(byStepSeverity)[0], steps: series.run.steps, branches: series.run.branches, buses: series.run.buses }
@@ -458,6 +483,20 @@ export function SimulationLabView() {
               <button aria-pressed={direction === "load_only"} onClick={() => setDirection("load_only")} disabled={running}>Load only</button>
             </div>
           </div>
+        ) : kind === "capacity" ? (
+          <>
+            <div className="tool-group">
+              <label>What is connected</label>
+              <div className="segmented" role="group" aria-label="What is connected">
+                <button aria-pressed={connect === "generation"} onClick={() => { clearResults(); setConnect("generation"); }} disabled={running}>Generation</button>
+                <button aria-pressed={connect === "load"} onClick={() => { clearResults(); setConnect("load"); }} disabled={running}>Load</button>
+              </div>
+            </div>
+            <label className="tool-group" title="The limits must hold after the outage of any line or transformer too, compared with that outage without the addition.">
+              <input type="checkbox" checked={secure} disabled={running} onChange={(e) => { clearResults(); setSecure(e.target.checked); }} />
+              Also after every outage (N-1)
+            </label>
+          </>
         ) : kind === "load-profile" ? (
           <div className="tool-group">
             <label htmlFor="lab-profile">Profile</label>
@@ -597,7 +636,7 @@ export function SimulationLabView() {
           {running && kind !== "maximum-loading" ? (
             <button onClick={() => cancel.current?.abort()}>Cancel</button>
           ) : (
-            <button className="primary" onClick={() => void run()} disabled={!net || running || (kind === "n-2" && pairs > MAX_PAIRS)}>Run experiment</button>
+            <button className="primary" onClick={() => void run()} disabled={!net || running || tooMuch || (kind === "n-2" && pairs > MAX_PAIRS)} title={tooMuch ? "Too much for a browser on this network; use openflux capacity" : undefined}>Run experiment</button>
           )}
           <button onClick={exportExperiment} disabled={running || !hasResult}>Export</button>
           <button onClick={copyLink} disabled={uploaded || (kind === "load-profile" && !!profile)} title={uploaded || (kind === "load-profile" && profile) ? "This network or profile is only in your browser, so a link cannot contain it" : "A link that opens and runs this experiment"}>Copy link</button>
@@ -661,6 +700,12 @@ export function SimulationLabView() {
           <OutageScreening key={`${caseId}|${kind}`} net={net} screened={screening[kind]?.network ?? null} method={screening[kind]?.method ?? method} overload={screening[kind]?.overload ?? overload} depth={kind === "n-1" ? 1 : 2} elements={kind === "n-1" ? elements : "branches"} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} network={ref} balance={balance} qLimits={screening[kind]?.qLimits ?? qLimits} />
         )}
         {kind === "load-profile" && <LoadProfile key={caseId} run={series?.run ?? null} request={series?.request ?? null} profile={series?.profile ?? null} />}
+        {kind === "capacity" && (
+          <>
+            {tooMuch && <div className="notice">This network is too large for this in a browser tab. The command does it: <code>openflux capacity case.m --n-1</code></div>}
+            <ConnectionCapacity key={`${caseId}|${connect}|${secure}`} net={room?.network ?? null} result={room?.result ?? null} network={ref} balance={balance} running={running} />
+          </>
+        )}
         {kind === "maximum-loading" && <MaximumLoading net={net} result={curve} />}
         {kind === "load-scaling" && (
           <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)" }}>

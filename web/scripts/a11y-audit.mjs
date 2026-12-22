@@ -81,6 +81,11 @@ const STATES = {
       await p.getByText("Critical bus").waitFor();
       await openChartTables(p);
     }],
+    ["connection capacity on IEEE 14 finished, bus 14 chosen", async (p) => {
+      await p.getByRole("button", { name: "Connection capacity" }).click();
+      await p.getByRole("button", { name: "Run experiment" }).click();
+      await p.getByRole("button", { name: "Show bus 14" }).click({ timeout: 60_000 });
+    }],
     ["load profile on IEEE 14 finished", async (p) => {
       await p.getByRole("button", { name: "Load profile" }).click();
       await p.getByRole("button", { name: "Run experiment" }).click();

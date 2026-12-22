@@ -246,3 +246,31 @@ test("takes out generators, and shows such an outage with the output shared over
   await expect(inspector).toContainText(branch!);
   await expect(inspector).toContainText(`${loading}`);
 });
+
+test("finds the connection capacity of every bus, and shows it in the workbench", async ({ page }, info) => {
+  await page.goto(`/engineer/lab?case=${CASE}&experiment=capacity&connect=load&secure=1&run=1`);
+  await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 14 of 14 runs completed." })).toBeAttached();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export", exact: true }).click()]);
+  const doc = readJson(await file.path());
+  expect(doc).toMatchObject({ experiment: "connection-capacity", parameters: { direction: "load" } });
+
+  // The same as the native engine.
+  const output = info.outputPath("native.json");
+  execFileSync(CLI, ["capacity", path.join(ROOT, "web/public/cases", `${CASE}.json`), "--load", "--n-1", "--format", "json", "--output", output]);
+  const native = new Map(readJson(output).buses.map((b: { bus: number }) => [b.bus, b]));
+  expect(doc.results.buses).toHaveLength(14);
+  for (const b of doc.results.buses) {
+    const n = native.get(b.bus) as typeof b;
+    expect(Math.abs(b.max_mw - n.max_mw), `bus ${b.bus}`).toBeLessThanOrEqual(1e-6 + 2e-3 * n.max_mw);
+    expect(b.limit.kind).toBe(n.limit.kind);
+  }
+
+  const mw: number = doc.results.buses.find((b: { bus: number }) => b.bus === 14).max_mw;
+  await page.getByRole("button", { name: "Show bus 14" }).click();
+  await expect(page.locator(".capacity-text")).toContainText(`Bus 14 takes ${mw.toFixed(2)} MW of load.`);
+  await page.getByRole("link", { name: "See it in the workbench" }).click();
+  await expect(page).toHaveURL(new RegExp(`add=l14&set=l12p:${Number(mw.toFixed(4))}&out=1`));
+  // Bus 4 sets the limit, and is just above its lowest voltage of 0.94 there.
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await expect(page.getByRole("row").filter({ has: page.getByRole("button", { name: /\b4$/ }) }).first()).toContainText(/0\.940/);
+});
