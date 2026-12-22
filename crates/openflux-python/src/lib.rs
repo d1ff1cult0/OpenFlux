@@ -14,9 +14,12 @@ use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyDict};
 
 use openflux_core::{BranchId, Network};
+use openflux_io::screening::{OutageSet, run_screening};
 use openflux_io::{IoError, api, continuation, json, load_network, matpower, results};
 use openflux_solver::batch::{Scenarios, solve_outages, solve_scenarios};
-use openflux_solver::{AcOptions, CpfOptions, Initialization, PowerFlowError, PowerFlowSolution};
+use openflux_solver::{
+    AcOptions, CpfOptions, Initialization, Method, PowerFlowError, PowerFlowSolution,
+};
 
 fn to_py(e: IoError) -> PyErr {
     match e {
@@ -36,6 +39,26 @@ fn check_tolerance(tolerance_pu: f64) -> PyResult<()> {
             "tolerance_pu must be positive, got {tolerance_pu}"
         )))
     }
+}
+
+fn parse_method(name: &str) -> PyResult<Method> {
+    api::parse_method(name).ok_or_else(|| {
+        PyValueError::new_err(format!("unknown method {name:?} (expected 'ac' or 'dc')"))
+    })
+}
+
+/// Branch sets counted from 0, checked against the network.
+fn branch_sets(net: &Network, sets: Vec<Vec<usize>>) -> PyResult<Vec<Vec<BranchId>>> {
+    let n = net.branches().len();
+    if let Some(k) = sets.iter().flatten().find(|&&k| k >= n) {
+        return Err(PyValueError::new_err(format!(
+            "no branch {k}: the network has {n} branches, counted from 0"
+        )));
+    }
+    Ok(sets
+        .into_iter()
+        .map(|set| set.into_iter().map(BranchId::new).collect())
+        .collect())
 }
 
 fn initialization(flat_start: bool) -> Initialization {
@@ -226,9 +249,7 @@ impl NativeNetwork {
         enforce_q_limits: bool,
     ) -> PyResult<String> {
         check_tolerance(tolerance_pu)?;
-        let method = api::parse_method(method).ok_or_else(|| {
-            PyValueError::new_err(format!("unknown method {method:?} (expected 'ac' or 'dc')"))
-        })?;
+        let method = parse_method(method)?;
         let options = AcOptions {
             tolerance_pu,
             max_iterations,
@@ -298,16 +319,7 @@ impl NativeNetwork {
     ) -> PyResult<BatchTables<'py>> {
         check_tolerance(tolerance_pu)?;
         let net = &self.net;
-        let n = net.branches().len();
-        if let Some(k) = outages.iter().flatten().find(|&&k| k >= n) {
-            return Err(PyValueError::new_err(format!(
-                "no branch {k}: the network has {n} branches, counted from 0"
-            )));
-        }
-        let outages: Vec<Vec<BranchId>> = outages
-            .into_iter()
-            .map(|set| set.into_iter().map(BranchId::new).collect())
-            .collect();
+        let outages = branch_sets(net, outages)?;
         let options = AcOptions {
             tolerance_pu,
             max_iterations,
@@ -321,6 +333,41 @@ impl NativeNetwork {
             })
         });
         out.finish(py)
+    }
+
+    /// `openflux.screening-result` document as JSON text, and the positions of
+    /// its rows from the most to the least severe.
+    #[allow(clippy::too_many_arguments)]
+    fn screen(
+        &self,
+        py: Python<'_>,
+        outages: Option<Vec<Vec<usize>>>,
+        pairs: bool,
+        method: &str,
+        threads: usize,
+        tolerance_pu: f64,
+        max_iterations: usize,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> PyResult<(String, Vec<usize>)> {
+        check_tolerance(tolerance_pu)?;
+        let method = parse_method(method)?;
+        let set = match outages {
+            Some(list) => OutageSet::List(branch_sets(&self.net, list)?),
+            None if pairs => OutageSet::Pairs,
+            None => OutageSet::Single,
+        };
+        let options = AcOptions {
+            tolerance_pu,
+            max_iterations,
+            initialization: initialization(flat_start),
+            enforce_q_limits,
+        };
+        Ok(py.detach(|| {
+            let (doc, result) = run_screening(&self.net, &set, method, &options, threads);
+            let order = result.map_or(Vec::new(), |s| s.by_severity());
+            (doc.to_string(), order)
+        }))
     }
 
     /// `openflux.continuation-result` document as JSON text.

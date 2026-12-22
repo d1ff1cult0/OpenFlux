@@ -47,6 +47,17 @@ class NativeNetwork:
         flat_start: bool,
         enforce_q_limits: bool,
     ) -> tuple[list[str], list[int], dict[str, tuple[int, bytearray]]]: ...
+    def screen(
+        self,
+        outages: list[list[int]] | None,
+        pairs: bool,
+        method: str,
+        threads: int,
+        tolerance_pu: float,
+        max_iterations: int,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> tuple[str, list[int]]: ...
     def maximum_loading(
         self, direction: str, tolerance_pu: float, max_iterations: int, flat_start: bool
     ) -> str: ...

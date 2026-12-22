@@ -45,6 +45,7 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
 | `convert(source, target=None)` | The `openflux.network` document, optionally written to a file |
 | `check(net)` | Validation findings (`openflux.check-report`) |
 | `solve(net, method="ac", tolerance_pu=1e-8, max_iterations=10, flat_start=False, enforce_q_limits=False)` | `PowerFlowResult` |
+| `screen(net, outages=None, pairs=False, method="ac", threads=0, ...)` | `ScreeningResult`: every outage against the limits |
 | `solve_outages(net, outages=None, outputs=("vm_pu", "va_deg", "loading_percent"), threads=0, ...)` | `BatchResult`, one row per outage |
 | `solve_scenarios(net, load_p_mw=None, load_q_mvar=None, generator_p_mw=None, outputs=..., threads=0, ...)` | `BatchResult`, one row per scenario |
 | `maximum_loading(net, direction="load_and_generation", tolerance_pu=1e-8, max_iterations=20, flat_start=False)` | `ContinuationResult` |
@@ -60,15 +61,22 @@ heavier = openflux.solve(openflux.Network.from_dict(doc))
 
 ## Many cases at once
 
+Which outages does the network survive?
+
+```python
+n1 = openflux.screen(net)                    # every branch in turn; pairs=True for N-2
+n1.summary                                   # {'outages': 186, 'secure': 135, 'with_new_violations': 49, ...}
+table = pd.DataFrame(n1.outages)             # new overloads, voltages, load lost, ... per outage
+table.loc[n1.by_severity[:10]]               # the ten worst
+```
+
+The voltages and loadings themselves, for outages and for load profiles:
+
 ```python
 import numpy as np
 
-n1 = openflux.solve_outages(net)             # every branch out of service in turn
-n1.max_loading_percent                       # one value per outage; NaN if it has no solution
-n1.vm_pu.min(axis=1)                         # arrays are (outages, buses)
-[s for s in n1.status if s != "converged"]   # an outage may split the network
-
-openflux.solve_outages(net, [(3, 7), (3, 8)])      # N-2; branches count from 0
+out = openflux.solve_outages(net, [3, 7, (3, 8)])  # branches count from 0; (3, 8) fail together
+out.vm_pu, out.loading_percent                     # arrays: (outages, buses), (outages, branches)
 
 base = np.array([load["p_mw"] for load in net.to_dict()["loads"]])
 profile = 0.8 + 0.2 * np.sin(np.arange(8760) * 2 * np.pi / 24)

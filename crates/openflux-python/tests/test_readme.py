@@ -26,4 +26,4 @@ def test_examples_run(tmp_path, monkeypatch):
             matplotlib.use("Agg")
         exec(compile(block, str(README), "exec"), names)
     assert names["year"].converged.all()
-    assert names["n1"].converged.sum() > 100
+    assert names["n1"].summary["outages"] == 186

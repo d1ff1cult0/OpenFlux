@@ -106,3 +106,41 @@ def test_bad_input(net):
         bus["kind"] = "pq"
     with pytest.raises(ValueError, match="validation error"):
         openflux.solve_scenarios(openflux.Network.from_dict(invalid), load_p_mw=np.zeros((1, n)))
+
+
+def test_screening_agrees_with_the_solved_outages():
+    net = openflux.load(CASES / "pglib_opf_case118_ieee.m")
+    screened = openflux.screen(net)
+    solved = openflux.solve_outages(net)
+    table = screened.outages
+    assert table["branches"].tolist() == solved.outages
+    both = solved.converged
+    assert (table["status"][both] == "converged").all()
+    np.testing.assert_allclose(table["max_loading_percent"][both], solved.max_loading_percent[both], atol=1e-5)
+    np.testing.assert_array_equal(
+        table["max_loading_branch"][both], np.nanargmax(solved.loading_percent[both], axis=1)
+    )
+    # Where solve_outages gives up on a split network, screen solves the rest.
+    split = solved.status == "invalid_network"
+    assert split.sum() == 1
+    assert table["lost_buses"][split].tolist() == [(117,)]
+    assert table["lost_load_mw"][split] == [20.0]
+    assert not table["secure"][split].any()
+    assert table["max_loading_branch"][table["status"] != "converged"].tolist() == [-1]
+    first = screened.by_severity[0]
+    assert table["status"][first] != "converged"
+    assert sorted(screened.by_severity) == list(range(186))
+
+
+def test_screening_options():
+    net = openflux.load(CASES / "pglib_opf_case14_ieee.m")
+    assert openflux.screen(net, pairs=True).summary["outages"] == 190
+    some = openflux.screen(net, [0, (1, 2)], method="dc")
+    assert some.outages["branches"].tolist() == [(0,), (1, 2)]
+    assert np.isnan(some.outages["vm_min_pu"]).all()
+    with pytest.raises(ValueError, match="either outages or pairs"):
+        openflux.screen(net, [0], pairs=True)
+    with pytest.raises(ValueError, match="no branch 20"):
+        openflux.screen(net, [20])
+    with pytest.raises(ValueError, match="unknown method"):
+        openflux.screen(net, method="xx")

@@ -29,11 +29,13 @@ __all__ = [
     "Network",
     "NotConvergedError",
     "PowerFlowResult",
+    "ScreeningResult",
     "__version__",
     "check",
     "convert",
     "load",
     "maximum_loading",
+    "screen",
     "solve",
     "solve_outages",
     "solve_scenarios",
@@ -177,6 +179,49 @@ class PowerFlowResult(_Result):
 
     def __repr__(self) -> str:
         return f"<openflux.PowerFlowResult {self.document.get('case')!r}: {self.status}>"
+
+
+class ScreeningResult(_Result):
+    """An openflux.screening-result document: outages compared with the base case."""
+
+    __slots__ = ("by_severity",)
+
+    def __init__(self, document: dict[str, Any], by_severity: Sequence[int]) -> None:
+        super().__init__(document)
+        #: Rows of ``outages``, most severe first: no solution, then the number of
+        #: new violations, the load lost and the highest loading.
+        self.by_severity: np.ndarray = np.array(by_severity, dtype=np.int64)
+
+    @property
+    def base(self) -> dict[str, Any]:
+        """Highest loading, voltages and violations of the base case."""
+        return self._get("base")
+
+    @property
+    def outages(self) -> dict[str, np.ndarray]:
+        """One row per outage, ready for ``pandas.DataFrame(result.outages)``.
+
+        Branches count from 0 here, as in :func:`solve_outages`: ``branches``
+        holds a tuple per outage, and ``max_loading_branch`` is -1 where there is
+        none. In ``document`` they count from 1.
+        """
+        if "outages" not in self._tables:
+            rows = self._get("outages")
+            table = _columns([{k: v for k, v in r.items() if not isinstance(v, list)} for r in rows])
+            worst = [(r["max_loading_branch"] or 0) - 1 for r in rows]
+            table["max_loading_branch"] = np.array(worst, dtype=np.int64)
+            columns = {
+                "branches": _objects(tuple(k - 1 for k in r["branches"]) for r in rows),
+                "lost_buses": _objects(tuple(r["lost_buses"]) for r in rows),
+            }
+            self._tables["outages"] = columns | table
+        return self._tables["outages"]
+
+    def __repr__(self) -> str:
+        head = f"<openflux.ScreeningResult {self.document.get('case')!r}: "
+        if not self.converged:
+            return f"{head}{self.status}>"
+        return f"{head}{self.summary['secure']} of {self.summary['outages']} outages secure>"
 
 
 class ContinuationResult(_Result):
@@ -412,12 +457,7 @@ def solve_outages(
     if outages is None:
         branches = network.to_dict()["branches"]
         outages = [k for k, branch in enumerate(branches) if branch["in_service"]]
-    sets = [
-        (int(entry),) if isinstance(entry, (int, np.integer)) else tuple(int(k) for k in entry)
-        for entry in outages
-    ]
-    if any(k < 0 for entry in sets for k in entry):
-        raise ValueError("branches are counted from 0")
+    sets = _outage_sets(outages)
     tables = native.solve_outages(
         [list(entry) for entry in sets],
         list(outputs),
@@ -428,6 +468,36 @@ def solve_outages(
         enforce_q_limits,
     )
     return BatchResult(*tables, outages=sets)
+
+
+def screen(
+    network: Network,
+    outages: Iterable[int | Iterable[int]] | None = None,
+    *,
+    pairs: bool = False,
+    method: str = "ac",
+    threads: int = 0,
+    tolerance_pu: float = 1e-8,
+    max_iterations: int = 10,
+    flat_start: bool = False,
+    enforce_q_limits: bool = False,
+) -> ScreeningResult:
+    """Screen outages against the limits (N-1, or N-2 with ``pairs=True``).
+
+    Every outage is a full power flow. The result says which outages are secure,
+    how many overloads and voltage violations each adds to the base case, and how
+    much load it cuts off: parts without a source are left out and the rest is
+    solved. ``outages`` is as for :func:`solve_outages`, which returns
+    the voltages and loadings themselves.
+    """
+    native = _native(network)
+    if outages is not None and pairs:
+        raise ValueError("give either outages or pairs=True")
+    sets = None if outages is None else [list(entry) for entry in _outage_sets(outages)]
+    text, order = native.screen(
+        sets, pairs, method, threads, tolerance_pu, max_iterations, flat_start, enforce_q_limits
+    )
+    return ScreeningResult(json.loads(text), order)
 
 
 def maximum_loading(
@@ -451,6 +521,25 @@ def _native(network: Network) -> NativeNetwork:
     if not isinstance(network, Network):
         raise TypeError(f"expected an openflux.Network, got {type(network).__name__}")
     return network._native
+
+
+def _outage_sets(outages: Iterable[int | Iterable[int]]) -> list[tuple[int, ...]]:
+    sets = [
+        (int(entry),) if isinstance(entry, (int, np.integer)) else tuple(int(k) for k in entry)
+        for entry in outages
+    ]
+    if any(k < 0 for entry in sets for k in entry):
+        raise ValueError("branches are counted from 0")
+    return sets
+
+
+def _objects(values: Iterable[Any]) -> np.ndarray:
+    """An array of Python objects, also when all of them have the same length."""
+    items = list(values)
+    array = np.empty(len(items), dtype=object)
+    for i, item in enumerate(items):
+        array[i] = item
+    return array
 
 
 def _number(value: Any) -> Any:
