@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { select } from "d3-selection";
-import { zoom as d3zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
+import { zoom as d3zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
 import { Chart } from "@/components/Chart";
 import { recordsTable } from "@/components/chartTable";
 import { DataTable, fmt } from "@/components/DataTable";
@@ -70,7 +70,9 @@ function NetworkCanvas({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
   const [hover, setHover] = useState<string | null>(null);
-  const fitted = useRef<Layout | null>(null);
+  const overlay = useRef<HTMLDivElement>(null);
+  /** The last choice made in the diagram itself, which is in view already. */
+  const picked = useRef<Selection>(null);
   const zoomRef = useRef<ReturnType<typeof d3zoom<HTMLCanvasElement, unknown>> | null>(null);
 
   const busRes = useMemo(() => new Map((result?.buses ?? []).map((b) => [b.id, b])), [result]);
@@ -93,21 +95,39 @@ function NetworkCanvas({
     };
   }, []);
 
-  // fit to view when the layout changes
-  useEffect(() => {
+  /** Shows the whole network, above the legend. */
+  const fit = useCallback(() => {
     const el = canvas.current;
-    if (!el || !zoomRef.current || fitted.current === layout) return;
-    fitted.current = layout;
+    if (!el || !zoomRef.current) return;
     const xs = [...layout.values()].map((p) => p.x);
     const ys = [...layout.values()].map((p) => p.y);
     if (!xs.length) return;
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const w = el.clientWidth;
-    const h = el.clientHeight;
-    const k = Math.min(w / (x1 - x0 + 60), h / (y1 - y0 + 60), 6);
+    const h = Math.max(el.clientHeight / 2, el.clientHeight - (overlay.current?.offsetHeight ?? 0) - 10);
+    const margin = 16;
+    const k = Math.min((w - 2 * margin) / Math.max(x1 - x0, 1), (h - 2 * margin) / Math.max(y1 - y0, 1), 6);
     const t = zoomIdentity.translate(w / 2 - (k * (x0 + x1)) / 2, h / 2 - (k * (y0 + y1)) / 2).scale(k);
     select(el).call(zoomRef.current.transform, t);
   }, [layout]);
+  useEffect(fit, [fit]);
+
+  // A bus or branch chosen in a table or list: move the diagram if it is out of view.
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el || !zoomRef.current || !selection || selection === picked.current) return;
+    const branch = selection.type === "branch" ? net.branches[selection.index] : null;
+    const ends = (branch ? [branch.from, branch.to] : selection.type === "bus" ? [selection.id] : []).flatMap((id) => layout.get(id) ?? []);
+    if (!ends.length) return;
+    const x = ends.reduce((sum, p) => sum + p.x, 0) / ends.length;
+    const y = ends.reduce((sum, p) => sum + p.y, 0) / ends.length;
+    const now = zoomTransform(el);
+    const [sx, sy] = now.apply([x, y]);
+    if (sx > 20 && sy > 20 && sx < el.clientWidth - 20 && sy < el.clientHeight - 20 - (overlay.current?.offsetHeight ?? 0)) return;
+    select(el).call(zoomRef.current.translateTo, x, y);
+    // Only the choice counts: panning away from it afterwards is up to the user.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selection]);
 
   const draw = useCallback(() => {
     const el = canvas.current;
@@ -183,6 +203,12 @@ function NetworkCanvas({
       ctx.lineWidth = sel ? 2.4 : violated ? 1.8 : 0.8;
       ctx.strokeStyle = sel ? "#1b1d1f" : violated ? "#b3261e" : "#ffffff";
       ctx.stroke();
+      if (sel && big) {
+        // The bus itself is a dot of a few pixels.
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], r + 6, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
       if (!big && k > 2.2) {
         ctx.fillStyle = "#4d5156";
         ctx.font = "10px IBM Plex Mono";
@@ -256,7 +282,8 @@ function NetworkCanvas({
         style={{ cursor: hover ? "pointer" : "grab" }}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
-          onSelect(pick(e.clientX - rect.left, e.clientY - rect.top));
+          picked.current = pick(e.clientX - rect.left, e.clientY - rect.top);
+          onSelect(picked.current);
         }}
         onMouseMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
@@ -269,10 +296,10 @@ function NetworkCanvas({
           {hover}
         </div>
       )}
-      <div className="canvas-overlay">
+      <div className="canvas-overlay" ref={overlay}>
         <Legend mode={colorMode} />
         <div style={{ marginTop: 4 }}>
-          Scroll to zoom · drag to pan · click to select · <button className="ghost" style={{ padding: "0 4px", fontSize: 11 }} onClick={() => { fitted.current = null; setTransform(zoomIdentity); setTimeout(() => { fitted.current = null; }, 0); }}>fit</button>
+          Scroll to zoom · drag to pan · click to select · <button className="ghost" style={{ padding: "0 4px", fontSize: 11 }} onClick={fit}>fit</button>
         </div>
       </div>
     </>

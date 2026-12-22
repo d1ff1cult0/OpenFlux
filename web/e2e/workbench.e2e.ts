@@ -201,3 +201,27 @@ test("shows and finds buses by name", async ({ page }) => {
   await page.getByRole("tab", { name: "Selection" }).click();
   await expect(page.getByRole("tabpanel")).toContainText("WEST 400 – EAST 400");
 });
+
+test("fits the diagram again after zooming, and shows a bus chosen in the table", async ({ page }) => {
+  await open(page, "pglib_case118_ieee");
+  const canvas = page.locator("canvas");
+  const drawing = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+  await expect(page.getByText("converged", { exact: true })).toBeVisible();
+  const fitted = await drawing();
+  await canvas.hover({ position: { x: 30, y: 30 } });
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -400);
+  await expect.poll(drawing).not.toBe(fitted);
+
+  // The corner that is now in view holds no buses: the diagram has to move.
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await page.getByRole("button", { name: "Select bus 69", exact: true }).click();
+  const box = (await canvas.boundingBox())!;
+  await canvas.hover({ position: { x: box.width / 2, y: box.height / 2 } });
+  await expect(page.getByText(/^Bus 69 · /)).toBeVisible();
+
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await page.getByRole("button", { name: "fit", exact: true }).click();
+  await canvas.hover({ position: { x: 5, y: 5 } });
+  await canvas.click({ position: { x: 5, y: 5 } });
+  await expect.poll(drawing).toBe(fitted);
+});

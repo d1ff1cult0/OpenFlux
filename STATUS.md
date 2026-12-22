@@ -74,6 +74,17 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Readable diagrams of large networks
+
+- `forceLayout.ts` joins neighbours step by step, lays out the smallest version and
+  refines it back to the full network. Line pairs that cross, before and after:
+  1,934 and 794 (1,354 buses), 7,041 and 1,453 (2,383), 107,032 and 40,370 (9,241),
+  87,915 and 6,536 (10,000). The 9,241-bus diagram is there after 3.7 s instead of 8 s.
+  Up to 200 buses nothing changes: one simulation is better there.
+- The "fit" button only reset the zoom and left the diagram in a corner; it now fits,
+  and leaves room for the legend. Choosing a bus or branch in a table moves the diagram
+  if it is out of view, and large networks draw a ring around the chosen bus.
+
 ### 2026-12-22 Course chapter on security and voltage collapse
 
 - Chapter 5 of "Power flow fundamentals" explains the N-1 criterion and the PV curve,

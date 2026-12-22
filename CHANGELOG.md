@@ -16,6 +16,9 @@ Content of the first release, 0.1.0.
 - Large networks in the Grid workbench: the diagram is arranged in a Web Worker and the
   tables list 500 rows. Results of a 9,241-bus network show after 0.8 s instead of 9 s,
   and the page no longer freezes meanwhile.
+- Diagrams of networks above 200 buses are laid out from coarse to fine: far fewer
+  crossing lines, and 9,241 buses in under 4 s instead of 8 s. The diagram moves to a
+  bus or branch chosen in a table.
 - Chapter 5 of the course: the N-1 criterion, outage screening, PV curves and voltage
   collapse, with an interactive PV curve.
 - Bus names in the Grid workbench, the outage table and the maximum loading: shown,
@@ -145,6 +148,7 @@ Content of the first release, 0.1.0.
 
 - Reading `openflux.network` JSON: long decimals (for example scaled loads) could
   change by one unit in the last place, and with them the reproducibility hash.
+- Grid workbench: "fit" left the diagram in a corner instead of fitting it.
 - Simulation lab: a slow answer for a previously selected case could replace
   the network of the current one.
 - The API rate limiter drops the hashed address of a client within ten minutes
