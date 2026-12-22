@@ -19,6 +19,10 @@ limit.lambda_max, limit.critical_bus
 limit.curve_load_mw, limit.curve_vm_pu       # the PV curve: (points,), (points, buses)
 ```
 
+Numbers in this text are for
+[`pglib_opf_case118_ieee.m`](https://github.com/d1ff1cult0/OpenFlux/blob/main/validation/cases/pglib/pglib_opf_case118_ieee.m),
+saved as `case118.m`.
+
 [`examples/python-tour.ipynb`](https://github.com/d1ff1cult0/OpenFlux/blob/main/examples/python-tour.ipynb)
 shows outage screening, a year of hourly power flows and a PV curve, with results. It also
 [runs in Google Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/python-tour.ipynb), without installing anything.
@@ -76,7 +80,7 @@ Which outages does the network survive?
 ```python
 n1 = openflux.screen(net)                    # every branch in turn; pairs=True for N-2
 n1.summary                                   # {'outages': 186, 'secure': 135, 'with_new_violations': 49, ...}
-table = pd.DataFrame(n1.outages)             # new overloads, voltages, load lost, ... per outage
+table = pd.DataFrame(n1.outages)             # new and worse overloads, voltages, load lost, ... per outage
 table.loc[n1.by_severity[:10]]               # the ten worst
 
 openflux.screen(net, "generators")           # every generator; "all" for branches and generators
@@ -170,9 +174,11 @@ of the validation corpus ([test](https://github.com/d1ff1cult0/OpenFlux/blob/mai
 from openflux.pandapower import from_pandapower, runpp, to_pandapower
 
 result = runpp(net)                    # solve a pandapower net with OpenFlux
-result.res_bus.vm_pu                   # same index as net.res_bus; also res_line, res_trafo
+result.res_bus.vm_pu                   # same index as net.res_bus; also res_line, res_trafo, res_gen, ...
 
 case = from_pandapower(net)            # or keep the converted network
+case.screen()                          # N-1 as a DataFrame that names lines and transformers
+case.screen([("line", 3), ("trafo", 0)])
 openflux.maximum_loading(case.network)
 case.notes                             # what is represented differently, if anything
 
@@ -184,7 +190,8 @@ transformer models, three-winding transformers, wards, switches and fused buses
 mean the same. Tested with pandapower 3.5.6: voltages agree within 1e-8 pu on 12
 pandapower networks with both transformer models, and every case of the
 validation corpus survives export, `pandapower.runpp` and re-import within the
-corpus tolerances. FACTS devices, DC grids and impedances that differ in the two
+corpus tolerances. With `enforce_q_lims=True` they agree within 1e-7 pu on ten networks.
+FACTS devices, DC grids and impedances that differ in the two
 directions raise `UnsupportedElementsError`. Voltage-dependent loads are treated
 as constant power, which is noted. Element names other than bus names, and
 costs, are not converted.

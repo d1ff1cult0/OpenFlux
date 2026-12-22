@@ -63,7 +63,10 @@ def test_outages_equal_single_solves(net):
         doc = net.to_dict()
         doc["branches"][i]["in_service"] = False
         single = openflux.solve(openflux.Network.from_dict(doc), **options)
-        assert batch.status[i] == single.status
+        if batch.lost_load_mw[i]:  # one solve refuses a network with a dark part
+            assert (batch.status[i], single.status) == ("converged", "invalid_network")
+        else:
+            assert batch.status[i] == single.status
         if single.converged:
             row_equals(batch, i, single, 1e-9)
     double = openflux.solve_outages(net, [(0, 1), [7], ()], threads=1)
@@ -114,15 +117,18 @@ def test_screening_agrees_with_the_solved_outages():
     solved = openflux.solve_outages(net)
     table = screened.outages
     assert table["branches"].tolist() == solved.outages
+    np.testing.assert_array_equal(table["status"], solved.status)
     both = solved.converged
-    assert (table["status"][both] == "converged").all()
     np.testing.assert_allclose(table["max_loading_percent"][both], solved.max_loading_percent[both], atol=1e-5)
     np.testing.assert_array_equal(
         table["max_loading_branch"][both], np.nanargmax(solved.loading_percent[both], axis=1)
     )
-    # Where solve_outages gives up on a split network, screen solves the rest.
-    split = solved.status == "invalid_network"
+    # One outage cuts off a bus; the rest of the network is solved.
+    split = solved.lost_load_mw > 0
     assert split.sum() == 1
+    assert solved.lost_load_mw[split] == [20.0]
+    dead = np.isnan(solved.vm_pu[split][0])
+    assert solved.converged[split].all() and np.flatnonzero(dead).tolist() == [116]
     assert table["lost_buses"][split].tolist() == [(117,)]
     assert table["lost_load_mw"][split] == [20.0]
     assert not table["secure"][split].any()
@@ -130,6 +136,42 @@ def test_screening_agrees_with_the_solved_outages():
     first = screened.by_severity[0]
     assert table["status"][first] != "converged"
     assert sorted(screened.by_severity) == list(range(186))
+
+
+def test_new_and_worse_overloads_are_told_apart():
+    net = openflux.load(CASES / "pglib_opf_case118_ieee.m")
+    base = openflux.solve(net).branches["loading_percent"]
+    solved = openflux.solve_outages(net)
+    table = openflux.screen(net).outages
+    assert table["worse_overloads"].sum() > 0
+    for k in np.flatnonzero(solved.converged):
+        over = solved.loading_percent[k] > 100
+        new, worse = over & (base <= 100), over & (base > 100) & (solved.loading_percent[k] > base + 5)
+        assert (table["new_overloads"][k], table["worse_overloads"][k]) == (new.sum(), worse.sum())
+        assert sorted(table["affected_branches"][k]) == np.flatnonzero(new | worse).tolist()
+
+
+def test_missing_ratings_give_a_warning():
+    document = openflux.load(CASES / "pglib_opf_case14_ieee.m").to_dict()
+    for branch in document["branches"]:
+        branch["rate_a_mva"] = None
+    net = openflux.Network.from_dict(document)
+    assert [i["code"] for i in openflux.check(net)["issues"]][-1] == "no_branch_ratings"
+    with pytest.warns(UserWarning, match="no branch has a rating"):
+        openflux.screen(net)
+    with pytest.warns(UserWarning, match="no branch has a rating"):
+        openflux.solve_profile(net, {"load": [1.0]})
+
+
+def test_values_that_are_not_numbers_are_named(net):
+    document = net.to_dict()
+    document["loads"][3]["p_mw"] = float("nan")
+    with pytest.raises(ValueError, match=r'loads\[3\]\["p_mw"\] is nan, not a finite number'):
+        openflux.Network.from_dict(document)
+    loads = np.full((3, len(document["loads"])), 10.0)
+    loads[2, 5] = np.nan
+    with pytest.raises(ValueError, match="load_p_mw is nan in row 2, column 5"):
+        openflux.solve_scenarios(net, load_p_mw=loads)
 
 
 def test_generator_outages_agree_with_single_solves(net):

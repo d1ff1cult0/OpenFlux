@@ -11,6 +11,12 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Python: `from_pandapower(net).screen()` is an N-1 table with the names of the elements, such as
+  `line 7 (North)`, and the lines that each outage overloads. Results for pandapower nets also
+  have `res_trafo3w`, `res_ext_grid` and `res_gen`, and options stored with
+  `set_user_pf_options` are used.
+- Screening lists the branches with a new or worse overload (`affected_branches`).
+- A warning (`no_branch_ratings`) when a study of loadings gets a network without ratings.
 - A warning (`near_zero_impedance`) that names branches with an impedance below 1e-7 pu, where
   rounding can keep a power flow above its tolerance.
 - Guide: feeder reconfiguration, with all 50,751 radial layouts of the 33-bus network of Baran
@@ -23,8 +29,26 @@ Numerical-behaviour changes must state before/after validation numbers
 - Every lesson and guide has its own preview picture when a link to it is shared, and the site has a
   plain-text overview for AI assistants (`/llms.txt`).
 
+### Changed
+
+- Screening counts overloads that the base case already has and that grow by more than 5
+  percentage points as `worse_overloads`, no longer as `new_overloads`. Which outages are secure
+  does not change.
+- Python: `solve_outages` solves the rest of the network where an outage cuts a part off, as `screen`
+  does, instead of the status `invalid_network`. `lost_load_mw` has the load cut off, and voltages of
+  buses without supply are NaN.
+
 ### Fixed
 
+- **Wrong results** for pandapower nets with enforced reactive limits: an external grid without
+  limits was imported with the limits 0 and 0, and so became a PQ bus. Voltages were off by up to
+  0.10 pu (`case39`), and some nets gave `reactive_limits_infeasible`. As in pandapower, the limits
+  of the reference are now never enforced. Results with `enforce_q_limits` agree with
+  `pandapower.runpp(enforce_q_lims=True)` within 1e-7 pu on ten networks. Without this
+  option results were right.
+- pandapower nets with areas without supply are solved, with NaN there, instead of refused.
+- Errors name the value that is not a number, the pandapower element with a missing bus, and
+  `.network` if a converted case is passed in its place.
 - Maximum loading could end with "matrix is numerically singular" when the first steps already
   reached the largest load, as in lightly loaded radial networks. Close to the maximum the
   curve is now followed by a voltage instead of the load factor.

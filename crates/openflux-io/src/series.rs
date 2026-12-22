@@ -42,7 +42,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use openflux_core::topology::islands;
-use openflux_core::{BusId, BusKind, GenId, LoadId, Network, validate};
+use openflux_core::{BusId, BusKind, GenId, LoadId, Network, missing_ratings, validate};
 use openflux_solver::balance::share;
 use openflux_solver::batch::{Scenarios, solve_scenarios};
 use openflux_solver::{AcOptions, Method, PowerFlowError, PowerFlowSolution};
@@ -726,7 +726,8 @@ pub fn run_series(
     let mut doc = json!({"format": FORMAT, "version": VERSION, "case": net.name, "method": method});
     match &result {
         Ok(s) => {
-            let warnings: Vec<_> = validate(net).warnings().cloned().collect();
+            let mut warnings: Vec<_> = validate(net).warnings().cloned().collect();
+            warnings.extend(missing_ratings(net));
             doc["status"] = json!("completed");
             doc["summary"] = summary(s);
             doc["steps"] = json!(s.steps);

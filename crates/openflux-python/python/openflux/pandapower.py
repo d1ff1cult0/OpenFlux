@@ -2,7 +2,7 @@
 
 >>> from openflux.pandapower import from_pandapower, runpp, to_pandapower
 >>> result = runpp(net)              # solve a pandapower net with OpenFlux
->>> result.res_bus.vm_pu             # same index and columns as net.res_bus
+>>> result.res_bus.vm_pu             # same index and column names as net.res_bus
 >>> case = from_pandapower(net)      # or keep the converted network
 >>> net2 = to_pandapower(openflux.load("case118.m"))
 
@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from . import Network, NotConvergedError, PowerFlowResult, _columns, solve
+from . import Network, NotConvergedError, PowerFlowResult, _columns, screen, solve
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -48,6 +48,11 @@ _KINDS = {1: "pq", 2: "pv", 3: "slack", 4: "isolated"}
 _UNSUPPORTED = (
     "svc", "tcsc", "ssc", "vsc", "vsc_stacked", "vsc_bipolar", "line_dc", "source_dc", "load_dc",
 )  # fmt: skip
+# Options of runpp that change its result and that this module does not know.
+_CHANGES_THE_MODEL = {
+    "consider_line_temperature", "distributed_slack", "neglect_open_switch_branches",
+    "switch_rx_ratio", "tdpf",
+}  # fmt: skip
 # pandapower's stand-in for "no limit" is 1e9; from_ppc writes 99999 kA.
 _UNLIMITED, _UNLIMITED_KA = 1e8, 9e4
 
@@ -70,18 +75,79 @@ class PandapowerCase:
 
     ``network.to_dict()["loads"]`` starts with the rows of ``net.load``, in
     order. ``buses`` gives the OpenFlux bus number of every pandapower bus:
-    buses joined by a closed bus-bus switch share one.
+    buses joined by a closed bus-bus switch share one. ``branches`` and
+    ``generators`` say which element each branch and generator of ``network`` is, as
+    ``("line", 7)``: the table of the net and the index in it.
     """
 
     network: Network
     buses: pd.Series
     notes: list[str]
+    branches: list[tuple[str, int]] = field(repr=False)
+    generators: list[tuple[str, int]] = field(repr=False)
     _net: Any = field(repr=False)
     _model: dict[str, Any] = field(repr=False)
 
     def solve(self, **options: Any) -> PandapowerResult:
         """AC power flow; ``options`` as for :func:`openflux.solve`."""
         return self.results(solve(self.network, "ac", **options))
+
+    def screen(self, outages: Any = "branches", **options: Any) -> pd.DataFrame:
+        """N-1 screening as a table that names the elements of the net.
+
+        ``outages`` and ``options`` as for :func:`openflux.screen`; an entry of a list
+        can also be an element, as in ``[("line", 7), ("trafo", 0)]``. One row per
+        outage, in their order. ``overloads`` lists the elements with a new or worse
+        overload, highest loading first, and buses have their index in ``net.bus``.
+        ``attrs["result"]`` has the :class:`openflux.ScreeningResult`.
+        """
+        import pandas as pd
+
+        if not isinstance(outages, str):
+            outages = [self._positions(entry) for entry in outages]
+        result = screen(self.network, outages, **options)
+        t = result.outages
+        branch = [self._label(e) for e in self.branches]
+        generator = [self._label(e) for e in self.generators]
+        bus = {number: index for index, number in reversed(list(self.buses.items()))}
+        out = zip(t["branches"], t["generators"], strict=True)
+        worst = t["max_loading_branch"]
+        columns = {
+            "outage": [" + ".join([branch[k] for k in b] + [generator[k] for k in g]) for b, g in out],
+            "status": t["status"],
+            "secure": t["secure"],
+            "max_loading_percent": t["max_loading_percent"],
+            "max_loading_at": [branch[k] if k >= 0 else "" for k in worst],
+            "new_overloads": t["new_overloads"],
+            "worse_overloads": t["worse_overloads"],
+            "overloads": [", ".join(branch[k] for k in ks) for ks in t["affected_branches"]],
+            "vm_min_pu": t["vm_min_pu"],
+            "vm_min_bus": pd.array([bus.get(i, pd.NA) for i in t["vm_min_bus"]], dtype="Int64"),
+            "new_voltage_violations": t["new_voltage_violations"],
+            "lost_load_mw": t["lost_load_mw"],
+        }
+        frame = pd.DataFrame(columns)
+        frame.attrs["result"] = result
+        return frame
+
+    def _label(self, element: tuple[str, int]) -> str:
+        """Like ``line 7 (North)``."""
+        table, index = element
+        names = self._net[table].get("name") if table in self._net else None
+        name = None if names is None else names.get(index)
+        return f"{table} {index} ({name})" if isinstance(name, str) and name else f"{table} {index}"
+
+    def _positions(self, entry: Any) -> Any:
+        """An outage given as an element of the net, as :func:`openflux.screen` takes it."""
+        if not (isinstance(entry, tuple) and len(entry) == 2 and isinstance(entry[0], str)):
+            return entry
+        found = {}
+        for kind, elements in (("branches", self.branches), ("generators", self.generators)):
+            if at := [k for k, element in enumerate(elements) if element == entry]:
+                found[kind] = at
+        if not found:
+            raise ValueError(f"no {entry[0]} {entry[1]} in the network")
+        return found
 
     def results(self, result: PowerFlowResult) -> PandapowerResult:
         """Express an AC result of this network in the tables of pandapower.
@@ -139,16 +205,54 @@ class PandapowerCase:
         limit = (trafo.sn_mva * trafo.df * trafo.parallel).to_numpy(float) / math.sqrt(3)
         worst = np.fmax(i_hv * trafo.vn_hv_kv.to_numpy(), i_lv * trafo.vn_lv_kv.to_numpy())
         res_trafo["loading_percent"] = 100 * worst / limit
-        return PandapowerResult(res_bus, res_line, res_trafo, result, self)
+
+        res_trafo3w = pd.DataFrame(index=self._net.trafo3w.index)
+        if "trafo3w" in m["lookup"]:
+            # Three branches each, all from hv to star point, then to mv, then to lv.
+            start, stop = m["lookup"]["trafo3w"]
+            hv, mv, lv = np.split(np.arange(start, stop), 3)
+            sides = {"hv": (s_f[hv], i_f[hv]), "mv": (s_t[mv], i_t[mv]), "lv": (s_t[lv], i_t[lv])}
+            for side, (power, _) in sides.items():
+                res_trafo3w[f"p_{side}_mw"], res_trafo3w[f"q_{side}_mvar"] = power.real, power.imag
+            total = sum(power for power, _ in sides.values())
+            res_trafo3w["pl_mw"], res_trafo3w["ql_mvar"] = total.real, total.imag
+            loading = []
+            for side, (_, current) in sides.items():
+                res_trafo3w[f"i_{side}_ka"] = current
+                kv = self._net.trafo3w[f"vn_{side}_kv"].to_numpy(float)
+                mva = self._net.trafo3w[f"sn_{side}_mva"].to_numpy(float)
+                loading.append(100 * current * kv * math.sqrt(3) / mva)
+            res_trafo3w["loading_percent"] = np.max(loading, axis=0)
+
+        def units(element: str) -> pd.DataFrame:
+            index = self._net[element].index
+            rows = m["generators"].get(element, {})
+            at = np.array([rows.get(i, -1) for i in index], dtype=int)
+            frame = {
+                column: np.where(at >= 0, result.generators[column][at], np.nan)
+                for column in ("p_mw", "q_mvar")
+            }
+            return pd.DataFrame(frame, index=index)
+
+        return PandapowerResult(
+            res_bus, res_line, res_trafo, res_trafo3w, units("ext_grid"), units("gen"), result, self
+        )
 
 
 @dataclass(frozen=True)
 class PandapowerResult:
-    """A solution in pandapower's terms: tables indexed like the net's own."""
+    """A solution in pandapower's terms: tables indexed like the net's own.
+
+    Columns have pandapower's names; ``res_bus`` has the voltages only. Units that
+    share a bus may divide its reactive power differently than in pandapower.
+    """
 
     res_bus: pd.DataFrame
     res_line: pd.DataFrame
     res_trafo: pd.DataFrame
+    res_trafo3w: pd.DataFrame
+    res_ext_grid: pd.DataFrame
+    res_gen: pd.DataFrame
     result: PowerFlowResult
     case: PandapowerCase
 
@@ -156,9 +260,16 @@ class PandapowerResult:
 def runpp(net: Any, *, ignore_unsupported: bool = False, **options: Any) -> PandapowerResult:
     """Solve a pandapower net with OpenFlux; the net itself is not modified.
 
-    ``trafo_model`` and ``calculate_voltage_angles`` mean what they mean in
-    ``pandapower.runpp``; other options are those of :func:`openflux.solve`.
+    ``trafo_model``, ``calculate_voltage_angles`` and ``enforce_q_lims`` mean what they
+    mean in ``pandapower.runpp``, and so do the ones stored with
+    ``pandapower.set_user_pf_options``; other options are those of :func:`openflux.solve`.
     """
+    stored = net.get("user_pf_options") or {}
+    if "enforce_q_lims" in options:
+        options["enforce_q_limits"] = options.pop("enforce_q_lims")
+    options["enforce_q_limits"] = bool(
+        options.get("enforce_q_limits", stored.get("enforce_q_lims", False))
+    )
     model = {k: options.pop(k) for k in ("trafo_model", "calculate_voltage_angles") if k in options}
     return from_pandapower(net, ignore_unsupported=ignore_unsupported, **model).solve(**options)
 
@@ -166,17 +277,30 @@ def runpp(net: Any, *, ignore_unsupported: bool = False, **options: Any) -> Pand
 def from_pandapower(
     net: Any,
     *,
-    trafo_model: str = "t",
-    calculate_voltage_angles: bool | str = True,
+    trafo_model: str | None = None,
+    calculate_voltage_angles: bool | str | None = None,
     ignore_unsupported: bool = False,
 ) -> PandapowerCase:
-    """Convert a pandapower net. See the module documentation."""
+    """Convert a pandapower net. See the module documentation.
+
+    ``trafo_model`` and ``calculate_voltage_angles`` default to what the net has stored
+    with ``pandapower.set_user_pf_options``, else to ``"t"`` and ``True``.
+    """
     import pandas as pd
     from pandapower.auxiliary import _init_runpp_options
     from pandapower.pd2ppc import _pd2ppc
 
     net = copy.deepcopy(net)
     notes: list[str] = []
+    stored = net.get("user_pf_options") or {}
+    if trafo_model is None:
+        trafo_model = stored.get("trafo_model", "t")
+    if calculate_voltage_angles is None:
+        calculate_voltage_angles = stored.get("calculate_voltage_angles", True)
+    ignored = sorted(k for k in stored if k in _CHANGES_THE_MODEL)
+    if ignored:
+        notes.append(f"options stored in the net that are not used: {', '.join(ignored)}")
+    _check_buses(net)
     unsupported = {}
     for name in _UNSUPPORTED:
         table = net.get(name)
@@ -270,7 +394,9 @@ def from_pandapower(
 
     f, t = branch[:, _F_BUS].astype(int), branch[:, _T_BUS].astype(int)
     tap = np.where(branch[:, _TAP] == 0, 1.0, branch[:, _TAP])
-    on = branch[:, _STATUS] != 0
+    # pandapower leaves the branches of an area without supply switched on.
+    dead = bus[:, _BUS_TYPE] == 4
+    on = (branch[:, _STATUS] != 0) & ~dead[f] & ~dead[t]
     # Iron losses and unequal charging have no place in the branch model of
     # OpenFlux; as shunts at the two buses they are exactly the same circuit.
     y_from = on * base * branch[:, _G] / 2 / tap**2 + 0j
@@ -311,14 +437,26 @@ def from_pandapower(
             "p_mw": row[_PG],
             "q_mvar": 0.0,
             "vm_setpoint_pu": row[_VG],
-            "q_min_mvar": _limit(row[_QMIN]),
-            "q_max_mvar": _limit(row[_QMAX]),
+            # pandapower never limits the reactive power of the reference; without
+            # limits in the net its matrix has zeros here.
+            "q_min_mvar": None if kinds[int(row[_GEN_BUS])] == "slack" else _limit(row[_QMIN]),
+            "q_max_mvar": None if kinds[int(row[_GEN_BUS])] == "slack" else _limit(row[_QMAX]),
             "p_min_mw": _limit(row[_PMIN]),
             "p_max_mw": _limit(row[_PMAX]),
             "in_service": bool(row[_GEN_STATUS] > 0),
         }
         for row in gen
     ]
+    units = [("generator", k) for k in range(len(gen))]
+    order: dict[str, dict[int, int]] = {}
+    for element in ("ext_grid", "gen", "xward"):  # an extended ward holds a voltage
+        rows = lookup.get(element)
+        if rows is None:
+            continue
+        at = {int(i): int(rows[i]) for i in net[element].index if i < len(rows) and rows[i] >= 0}
+        order[element] = at
+        for i, k in at.items():
+            units[k] = (element, i)
     # Loads and static generators keep their rows; whatever else pandapower adds
     # at a bus (wards, motors, storage, ...) is one more load there.
     rest = bus[:, _PD] + 1j * bus[:, _QD]
@@ -336,6 +474,7 @@ def from_pandapower(
         if kinds[i] not in ("pq", "isolated"):
             continue  # a generator there would take part in voltage control
         s = complex(row.p_mw, row.q_mvar) * row.scaling
+        units.append(("sgen", int(row.Index)))
         generators.append(
             {"bus": numbers[i], "p_mw": s.real, "q_mvar": s.imag, "in_service": bool(row.in_service)}
         )
@@ -365,8 +504,38 @@ def from_pandapower(
         for b, angle in zip(buses, start.buses["va_deg"], strict=True):
             b["va_deg"] = float(angle)
         network = Network.from_dict(doc)
-    model = {"y_from": y_from, "y_to": y_to, "kv": bus[:, _BASE_KV], "lookup": lookup["branch"]}
-    return PandapowerCase(network, position.map(numbers), notes, net, model)
+    model = {
+        "y_from": y_from,
+        "y_to": y_to,
+        "kv": bus[:, _BASE_KV],
+        "lookup": lookup["branch"],
+        "generators": order,
+    }
+    elements = [("branch", k) for k in range(len(branch))]
+    for element, (start, stop) in lookup["branch"].items():
+        index = net[element].index
+        if element == "switch":  # those with an impedance
+            index = index[np.asarray(net._impedance_bb_switches, dtype=bool)]
+        # A three-winding transformer has three branches.
+        if len(index) and (stop - start) % len(index) == 0:
+            for k in range(start, stop):
+                elements[k] = (element, int(index[(k - start) % len(index)]))
+    return PandapowerCase(network, position.map(numbers), notes, elements, units, net, model)
+
+
+def _check_buses(net: Any) -> None:
+    """Name the element that refers to a missing bus; pandapower fails with an IndexError."""
+    for element, columns in (
+        ("line", ("from_bus", "to_bus")),
+        ("trafo", ("hv_bus", "lv_bus")),
+        ("trafo3w", ("hv_bus", "mv_bus", "lv_bus")),
+        *((e, ("bus",)) for e in ("load", "sgen", "gen", "ext_grid", "shunt")),
+    ):
+        for column in columns:
+            wrong = net[element][~net[element][column].isin(net.bus.index)]
+            if len(wrong):
+                index, bus = wrong.index[0], wrong[column].iloc[0]
+                raise ValueError(f"{element} {index}: {column} is {bus}, which is not in net.bus")
 
 
 def _limit(value: float) -> float | None:

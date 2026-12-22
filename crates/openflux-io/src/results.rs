@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use openflux_core::units::rad_to_deg;
-use openflux_core::{BusKind, Issue, Network, validate};
+use openflux_core::{BusKind, Issue, Network, missing_ratings, validate};
 use openflux_solver::{PowerFlowError, PowerFlowSolution};
 
 /// Format identifier.
@@ -78,7 +78,8 @@ pub(crate) fn issues_json(issues: &[Issue]) -> Value {
 /// Validates a network and returns the findings as an `openflux.check-report`
 /// document, version 0.
 pub fn check_to_json(net: &Network) -> Value {
-    let report = validate(net);
+    let mut report = validate(net);
+    report.issues.extend(missing_ratings(net));
     json!({
         "format": "openflux.check-report",
         "version": 0,

@@ -60,6 +60,13 @@ def test_import_has_the_power_flow_of_pandapower(name, trafo_model):
             "p_hv_mw": 1e-5, "q_hv_mvar": 1e-5, "p_lv_mw": 1e-5, "q_lv_mvar": 1e-5,
             "pl_mw": 1e-5, "ql_mvar": 1e-5, "i_hv_ka": 1e-6, "i_lv_ka": 1e-6, "loading_percent": 1e-4,
         },
+        "res_trafo3w": {
+            "p_hv_mw": 1e-5, "q_hv_mvar": 1e-5, "p_mv_mw": 1e-5, "q_mv_mvar": 1e-5, "p_lv_mw": 1e-5,
+            "q_lv_mvar": 1e-5, "pl_mw": 1e-5, "ql_mvar": 1e-5, "i_hv_ka": 1e-6, "i_mv_ka": 1e-6,
+            "i_lv_ka": 1e-6, "loading_percent": 1e-4,
+        } if len(net.trafo3w) else {},
+        "res_ext_grid": {"p_mw": 1e-5, "q_mvar": 1e-5},
+        "res_gen": {"p_mw": 1e-5, "q_mvar": 1e-5},
     }  # fmt: skip
     for table, tolerances in columns.items():
         theirs = net[table]
@@ -68,6 +75,77 @@ def test_import_has_the_power_flow_of_pandapower(name, trafo_model):
             np.testing.assert_allclose(
                 getattr(ours, table)[column], theirs[column], rtol=0, atol=tolerance, err_msg=column
             )
+
+
+LIMITED = ["case39", "case118", "case_illinois200", "example_simple"]
+UNLIMITED = ["case14", "case30", "case57", "mv_oberrhein", "create_cigre_network_mv"]
+
+
+@pytest.mark.parametrize("name", LIMITED + UNLIMITED)
+def test_reactive_limits_as_in_pandapower(name):
+    net = getattr(nw, name)()
+    ours = runpp(net, enforce_q_lims=True, tolerance_pu=1e-10, max_iterations=30)
+    solve_pandapower(net, enforce_q_lims=True)
+    np.testing.assert_allclose(ours.res_bus.vm_pu, net.res_bus.vm_pu, rtol=0, atol=1e-7)
+    np.testing.assert_allclose(ours.res_bus.va_degree, net.res_bus.va_degree, rtol=0, atol=1e-5)
+    free = runpp(getattr(nw, name)(), tolerance_pu=1e-10, max_iterations=30)
+    changed = (free.res_bus.vm_pu - ours.res_bus.vm_pu).abs().max() > 1e-6
+    assert changed == (name in LIMITED)
+
+
+def test_options_stored_in_the_net_are_used():
+    net = nw.case118()
+    pp.set_user_pf_options(net, enforce_q_lims=True, trafo_model="pi", switch_rx_ratio=1)
+    ours = runpp(net)
+    assert ours.case.notes == ["options stored in the net that are not used: switch_rx_ratio"]
+    solve_pandapower(net)
+    np.testing.assert_allclose(ours.res_bus.vm_pu, net.res_bus.vm_pu, rtol=0, atol=1e-7)
+
+
+@pytest.mark.parametrize("make", [nw.mv_oberrhein, nw.create_cigre_network_mv])
+def test_areas_without_supply_have_no_result(make):
+    dead = 0
+    for line in make().line.index[:20]:
+        net = make()
+        net.line.loc[line, "in_service"] = False
+        ours = runpp(net, tolerance_pu=1e-10, max_iterations=30)
+        solve_pandapower(net)
+        dead += int(net.res_bus.vm_pu.isna().any())
+        np.testing.assert_allclose(ours.res_bus.vm_pu, net.res_bus.vm_pu, rtol=0, atol=1e-7)
+        np.testing.assert_allclose(
+            ours.res_line.p_from_mw.fillna(0), net.res_line.p_from_mw.fillna(0), rtol=0, atol=1e-5
+        )
+    assert dead
+
+
+def test_screening_names_the_elements_of_the_net():
+    net = nw.example_multivoltage()
+    case = from_pandapower(net)
+    table = case.screen("all")
+    assert len(table) == sum(b["in_service"] for b in case.network.to_dict()["branches"]) + sum(
+        g["in_service"] for g in case.network.to_dict()["generators"]
+    )
+    one = case.screen([("line", 2), ("trafo", 0), {"branches": [0, 1], "name": "both"}])
+    assert one.outage[0] == f"line 2 ({net.line.name[2]})"
+    assert one.outage[1] == f"trafo 0 ({net.trafo.name[0]})"
+    with pytest.raises(ValueError, match="no line 99"):
+        case.screen([("line", 99)])
+    # The same outage in pandapower itself.
+    net.line.loc[2, "in_service"] = False
+    solve_pandapower(net)
+    assert one.vm_min_pu[0] == pytest.approx(net.res_bus.vm_pu.min(), abs=1e-6)
+    assert net.res_bus.vm_pu[one.vm_min_bus[0]] == pytest.approx(one.vm_min_pu[0], abs=1e-6)
+    ours = case.solve()
+    for element, k in {e: k for k, e in enumerate(case.generators)}.items():
+        if element[0] == "gen":
+            assert ours.res_gen.p_mw[element[1]] == pytest.approx(ours.result.generators["p_mw"][k])
+
+
+def test_a_missing_bus_is_named():
+    net = nw.case9()
+    net.load.loc[1, "bus"] = 77
+    with pytest.raises(ValueError, match="load 1: bus is 77, which is not in net.bus"):
+        runpp(net)
 
 
 CORPUS = VALIDATION / "corpus.json"

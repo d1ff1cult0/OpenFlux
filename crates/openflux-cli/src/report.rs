@@ -117,7 +117,7 @@ pub fn screening_summary(
         percent(s.base.max_loading_percent)
     );
     out += &format!(
-        "outages         {}: {} secure, {} with new violations, {} cutting off load, {} without solution\n",
+        "outages         {}: {} secure, {} with new or worse violations, {} cutting off load, {} without solution\n",
         t["outages"],
         t["secure"],
         t["with_new_violations"],
@@ -148,7 +148,7 @@ pub fn screening_summary(
                 },
                 l.max_loading_branch.map_or(String::new(), ends),
                 if r.status == "converged" {
-                    r.new_overloads.to_string()
+                    (r.new_overloads + r.worse_overloads).to_string()
                 } else {
                     String::new()
                 },
@@ -168,7 +168,7 @@ pub fn screening_summary(
         "status",
         "max loading",
         "on branch",
-        "new overloads",
+        "new or worse overloads",
         "lowest voltage",
         "load lost",
     ]

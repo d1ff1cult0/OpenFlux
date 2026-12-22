@@ -86,7 +86,14 @@ class Network:
     @classmethod
     def from_dict(cls, document: Mapping[str, Any]) -> Network:
         """Build a network from an openflux.network document."""
-        return cls.from_json(json.dumps(document, allow_nan=False, default=_number))
+        try:
+            text = json.dumps(document, allow_nan=False, default=_number)
+        except ValueError:
+            where = _not_finite(document)
+            if where is None:
+                raise
+            raise ValueError(f"{where}, not a finite number") from None
+        return cls.from_json(text)
 
     @classmethod
     def from_matpower(cls, text: str, name: str = "") -> Network:
@@ -244,7 +251,7 @@ class ScreeningResult(_Result):
     def __init__(self, document: dict[str, Any], by_severity: Sequence[int]) -> None:
         super().__init__(document)
         #: Rows of ``outages``, most severe first: no solution, then the number of
-        #: new violations, the load lost and the highest loading.
+        #: new or worse violations, the load lost and the highest loading.
         self.by_severity: np.ndarray = np.array(by_severity, dtype=np.int64)
 
     @property
@@ -258,8 +265,9 @@ class ScreeningResult(_Result):
 
         Branches and generators count from 0 here, as in :func:`solve_outages`:
         ``branches`` and ``generators`` hold a tuple per outage, and
-        ``max_loading_branch`` is -1 where there is none. In ``document`` they
-        count from 1. ``name`` is there if an outage has one.
+        ``max_loading_branch`` is -1 where there is none; ``affected_branches`` holds
+        a tuple too. In ``document`` they count from 1. ``name`` is there if an
+        outage has one. :func:`screen` explains the counts.
         """
         if "outages" not in self._tables:
             rows = self._get("outages")
@@ -271,6 +279,7 @@ class ScreeningResult(_Result):
             columns = {
                 "branches": _objects(tuple(k - 1 for k in r["branches"]) for r in rows),
                 "generators": _objects(tuple(k - 1 for k in r.get("generators", ())) for r in rows),
+                "affected_branches": _objects(tuple(k - 1 for k in r["affected_branches"]) for r in rows),
                 "lost_buses": _objects(tuple(r["lost_buses"]) for r in rows),
             }
             if any("name" in r for r in rows):
@@ -399,7 +408,9 @@ class BatchResult:
     ``status`` holds the status of every row and ``converged`` where it is
     ``"converged"``. The requested outputs are attributes: arrays with one
     column per bus, branch or generator in network order. Rows without a
-    solution are NaN, and so are loadings of branches without a rating.
+    solution are NaN, and so are loadings of branches without a rating and the
+    voltages of buses without supply. After :func:`solve_outages`, ``outages`` has the
+    branches of every row and ``lost_load_mw`` the load that they cut off.
     """
 
     def __init__(
@@ -408,11 +419,13 @@ class BatchResult:
         iterations: list[int],
         tables: dict[str, tuple[int, bytearray]],
         outages: list[tuple[int, ...]] | None = None,
+        lost_load_mw: list[float] | None = None,
     ) -> None:
         self.status = np.array(statuses, dtype=object)
         self.converged: np.ndarray = self.status == "converged"
         self.iterations = np.array(iterations, dtype=np.int64)
         self.outages = outages
+        self.lost_load_mw = None if lost_load_mw is None else np.array(lost_load_mw)
         self._tables = {
             name: np.frombuffer(data, dtype=np.float64).reshape(len(statuses), width)
             for name, (width, data) in tables.items()
@@ -560,6 +573,9 @@ def solve_scenarios(
             tables.append(None)
             continue
         array = np.asarray(values, dtype=np.float64)
+        if array.ndim == 2 and not np.isfinite(array).all():
+            row, column = np.argwhere(~np.isfinite(array))[0]
+            raise ValueError(f"{name} is {array[row, column]} in row {row}, column {column}")
         if array.ndim != 2 or array.shape[1] != width or count not in (None, len(array)):
             rows = "scenarios" if count is None else count
             raise ValueError(f"{name} must have shape ({rows}, {width}), got {array.shape}")
@@ -597,15 +613,18 @@ def solve_outages(
     ``outages`` has one entry per case: a branch, or several branches that are
     out together. Branches are counted from 0, like the rows of
     ``result.branches`` and the columns of the arrays. By default every
-    in-service branch is taken out in turn. An outage that leaves part of the
-    network without a source has the status ``"invalid_network"``.
+    in-service branch is taken out in turn.
+
+    Where an outage cuts a part of the network off from every source, the rest is
+    solved, the voltages in that part are NaN and ``lost_load_mw`` has its load. A part
+    that keeps a generator with voltage control is solved with its bus as the slack.
     """
     native = _native(network)
     if outages is None:
         branches = network.to_dict()["branches"]
         outages = [k for k, branch in enumerate(branches) if branch["in_service"]]
     sets = _outage_sets(outages)
-    tables = native.solve_outages(
+    tables, lost = native.solve_outages(
         [list(entry) for entry in sets],
         list(outputs),
         threads,
@@ -614,7 +633,7 @@ def solve_outages(
         flat_start,
         enforce_q_limits,
     )
-    return BatchResult(*tables, outages=sets)
+    return BatchResult(*tables, outages=sets, lost_load_mw=lost)
 
 
 def screen(
@@ -634,9 +653,14 @@ def screen(
     """Screen outages against the limits (N-1, or N-2 with ``pairs=True``).
 
     Every outage is a full power flow. The result says which outages are secure,
-    how many overloads and voltage violations each adds to the base case, and how
-    much load it cuts off: parts without a source are left out and the rest is
-    solved.
+    which limits each breaks that the base case keeps, and how much load it cuts
+    off: parts without a source are left out and the rest is solved.
+
+    In ``result.outages``, ``new_overloads`` counts the branches that are overloaded
+    by the outage and not in the base case. ``worse_overloads`` counts those that are
+    overloaded in the base case and gain more than 5 percentage points;
+    ``affected_branches`` lists both, highest loading first. An outage is ``secure``
+    if it has a solution, neither of these, no new voltage violation, and no load lost.
 
     ``outages`` is ``"branches"`` (every branch in turn, the default), ``"pairs"``,
     ``"generators"``, ``"all"`` (every branch and every generator), or a list. Its
@@ -649,7 +673,8 @@ def screen(
     covers it, as in :func:`solve` on a network without the generator.
 
     A branch counts as overloaded above ``overload_percent`` of its rating, for
-    example 120 for a short-time rating.
+    example 120 for a short-time rating. Without ratings there are no overloads to
+    find, which gives a warning.
     """
     native = _native(network)
     if outages is not None and pairs:
@@ -668,7 +693,15 @@ def screen(
         enforce_q_limits,
         overload_percent,
     )
-    return ScreeningResult(json.loads(text), order)
+    result = ScreeningResult(json.loads(text), order)
+    _warn_without_ratings(result)
+    return result
+
+
+def _warn_without_ratings(result: _Result) -> None:
+    for issue in result.document.get("validation", ()):
+        if issue["code"] == "no_branch_ratings":
+            warnings.warn(issue["message"], stacklevel=3)
 
 
 def solve_profile(
@@ -704,7 +737,9 @@ def solve_profile(
         flat_start,
         enforce_q_limits,
     )
-    return ProfileResult(json.loads(text), order)
+    result = ProfileResult(json.loads(text), order)
+    _warn_without_ratings(result)
+    return result
 
 
 def network_at(
@@ -734,7 +769,22 @@ def maximum_loading(
     return ContinuationResult(json.loads(text))
 
 
+def _not_finite(value: Any, path: str = "") -> str | None:
+    """Where a document has a NaN or infinite number, like ``loads[3]["p_mw"] is nan``."""
+    if isinstance(value, Mapping):
+        items = ((f'{path}["{k}"]' if path else str(k), v) for k, v in value.items())
+    elif isinstance(value, (list, tuple)):
+        items = ((f"{path}[{k}]", v) for k, v in enumerate(value))
+    elif isinstance(value, (float, np.floating)) and not np.isfinite(value):
+        return f"{path} is {value}"
+    else:
+        return None
+    return next((found for at, v in items if (found := _not_finite(v, at))), None)
+
+
 def _native(network: Network) -> NativeNetwork:
+    if not isinstance(network, Network) and isinstance(getattr(network, "network", None), Network):
+        raise TypeError(f"expected an openflux.Network; give the .network of this {type(network).__name__}")
     if not isinstance(network, Network):
         raise TypeError(f"expected an openflux.Network, got {type(network).__name__}")
     return network._native

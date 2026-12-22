@@ -47,6 +47,10 @@ cargo install --locked --git https://github.com/d1ff1cult0/OpenFlux openflux-cli
 
 ## A first look
 
+The numbers are those of
+[`pglib_opf_case118_ieee.m`](validation/cases/pglib/pglib_opf_case118_ieee.m), saved as
+`case118.m`.
+
 ```python
 import openflux
 
@@ -59,18 +63,18 @@ limit = openflux.maximum_loading(net)
 limit.lambda_max, limit.critical_bus      # 1.043, 38
 
 openflux.solve_outages(net)               # every N-1 outage, on all cores
-# <openflux.BatchResult: 184 of 186 outages converged>
+# <openflux.BatchResult: 185 of 186 outages converged>
 ```
 
 ```console
 $ openflux screen example:ieee118
 base case       10 overload(s), highest loading 196.7 %
-outages         186: 135 secure, 49 with new violations, 1 cutting off load, 1 without solution
+outages         186: 135 secure, 49 with new or worse violations, 1 cutting off load, 1 without solution
 
-outage  status         max loading  on branch  new overloads  lowest voltage  load lost
+outage  status         max loading  on branch  new or worse overloads  lowest voltage  load lost
 65-68   not converged
-38-65   converged      256.8 %      24-70      16             0.867 at 44
-68-69   converged      513.6 %      69-77      14             0.914 at 47
+38-65   converged      256.8 %      24-70      16                      0.867 at 44
+68-69   converged      513.6 %      69-77      14                      0.914 at 47
 ...
 ```
 

@@ -21,7 +21,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use openflux_core::{BranchId, GenId, Network, validate};
+use openflux_core::{BranchId, GenId, Network, missing_ratings, validate};
 use openflux_solver::batch::{Outage, OutageCase, screen_outages};
 use openflux_solver::{AcOptions, Method, PowerFlowError, PowerFlowSolution, solve_ac, solve_dc};
 
@@ -34,7 +34,7 @@ pub const FORMAT: &str = "openflux.screening-result";
 /// Current format version.
 pub const VERSION: u32 = 0;
 
-/// An overload of the base case counts as new if the loading grows by more than
+/// An overload of the base case counts as worse if the loading grows by more than
 /// this (percentage points).
 const WORSE_LOADING: f64 = 5.0;
 /// Loading in percent of rating A above which a branch counts as overloaded.
@@ -326,9 +326,14 @@ pub struct OutageRow {
     /// Loadings and voltages; all empty without a solution.
     #[serde(flatten)]
     pub limits: Limits,
-    /// Overloads that the base case does not have, or that are more than 5
-    /// percentage points worse.
+    /// Branches overloaded here and not in the base case.
     pub new_overloads: usize,
+    /// Branches overloaded in the base case whose loading grows by more than 5
+    /// percentage points.
+    pub worse_overloads: usize,
+    /// The branches of both counts (1-based positions in the network), highest
+    /// loading first.
+    pub affected_branches: Vec<usize>,
     /// Buses outside their voltage limits that are within them in the base case.
     pub new_voltage_violations: usize,
     /// Number of separate parts of the network that are still supplied.
@@ -337,8 +342,15 @@ pub struct OutageRow {
     pub lost_buses: Vec<u64>,
     /// Load at these buses (MW).
     pub lost_load_mw: f64,
-    /// Converged, no new violation, no load lost.
+    /// Converged, no new or worse violation, no load lost.
     pub secure: bool,
+}
+
+impl OutageRow {
+    /// New overloads, worse overloads and new voltage violations together.
+    pub fn violations(&self) -> usize {
+        self.new_overloads + self.worse_overloads + self.new_voltage_violations
+    }
 }
 
 /// A finished screening.
@@ -352,13 +364,13 @@ pub struct Screening {
 
 impl Screening {
     /// Positions in [`Self::outages`], most severe first: no solution, then the
-    /// number of new violations, the load lost and the highest loading.
+    /// number of new or worse violations, the load lost and the highest loading.
     pub fn by_severity(&self) -> Vec<usize> {
         let key = |i: usize| {
             let r = &self.outages[i];
             (
                 r.status != "converged",
-                r.new_overloads + r.new_voltage_violations,
+                r.violations(),
                 r.lost_load_mw,
                 r.limits.max_loading_percent.unwrap_or(0.0),
             )
@@ -417,17 +429,22 @@ pub(crate) fn measure(
 }
 
 impl State {
-    /// Overloads and voltage violations that `base` does not have.
-    fn new_violations(&self, base: &Self, overload_percent: f64) -> (usize, usize) {
-        let worse = |(now, was): &(&Option<f64>, &Option<f64>)| {
-            let (now, was) = (now.unwrap_or(0.0), was.unwrap_or(0.0));
-            now > overload_percent && (was <= overload_percent || now > was + WORSE_LOADING)
-        };
+    /// Branches overloaded here and not in `base`, and those overloaded in both
+    /// and clearly more so here.
+    fn overloads(&self, base: &Self, overload_percent: f64) -> (Vec<usize>, Vec<usize>) {
+        let loading = |s: &Self, k: usize| s.loading[k].unwrap_or(0.0);
+        (0..self.loading.len())
+            .filter(|&k| {
+                let (now, was) = (loading(self, k), loading(base, k));
+                now > overload_percent && (was <= overload_percent || now > was + WORSE_LOADING)
+            })
+            .partition(|&k| loading(base, k) <= overload_percent)
+    }
+
+    /// Buses outside their voltage limits here and not in `base`.
+    fn new_voltage_violations(&self, base: &Self) -> usize {
         let voltage = self.voltage_violated.iter().zip(&base.voltage_violated);
-        (
-            self.loading.iter().zip(&base.loading).filter(worse).count(),
-            voltage.filter(|(now, was)| **now && !**was).count(),
-        )
+        voltage.filter(|(now, was)| **now && !**was).count()
     }
 }
 
@@ -460,6 +477,8 @@ fn row(
         iterations: None,
         limits: Limits::default(),
         new_overloads: 0,
+        worse_overloads: 0,
+        affected_branches: Vec::new(),
         new_voltage_violations: 0,
         islands: case.islands,
         lost_buses: case
@@ -473,12 +492,19 @@ fn row(
     match &case.result {
         Ok(sol) => {
             let (limits, state) = measure(net, sol, overload_percent);
-            let (overloads, voltage) = state.new_violations(base, overload_percent);
+            let (new, worse) = state.overloads(base, overload_percent);
             row.iterations = Some(sol.convergence.iterations);
             row.limits = limits;
-            row.new_overloads = overloads;
-            row.new_voltage_violations = voltage;
-            row.secure = overloads + voltage == 0 && lost_load == 0.0;
+            row.new_overloads = new.len();
+            row.worse_overloads = worse.len();
+            row.new_voltage_violations = state.new_voltage_violations(base);
+            let mut affected = [new, worse].concat();
+            affected.sort_by(|&a, &b| {
+                let (a, b) = (state.loading[a], state.loading[b]);
+                b.unwrap_or(0.0).total_cmp(&a.unwrap_or(0.0))
+            });
+            row.affected_branches = affected.iter().map(|k| k + 1).collect();
+            row.secure = row.violations() == 0 && lost_load == 0.0;
         }
         Err(e) => row.status = error_status(e),
     }
@@ -556,13 +582,14 @@ pub fn run_screening(
     match &result {
         Ok(s) => {
             let count = |f: fn(&OutageRow) -> bool| s.outages.iter().filter(|r| f(r)).count();
-            let warnings: Vec<_> = validate(net).warnings().cloned().collect();
+            let mut warnings: Vec<_> = validate(net).warnings().cloned().collect();
+            warnings.extend(missing_ratings(net));
             doc["status"] = json!("converged");
             doc["base"] = json!(s.base);
             doc["summary"] = json!({
                 "outages": s.outages.len(),
                 "secure": count(|r| r.secure),
-                "with_new_violations": count(|r| r.new_overloads + r.new_voltage_violations > 0),
+                "with_new_violations": count(|r| r.violations() > 0),
                 "with_lost_load": count(|r| r.lost_load_mw != 0.0),
                 "without_solution": count(|r| r.status != "converged"),
             });
@@ -599,7 +626,7 @@ pub fn outages_csv(net: &Network, screening: &Screening) -> String {
         "branches,from_to,status,secure,max_loading_percent,max_loading_branch,overloads,\
          new_overloads,vm_min_pu,vm_min_bus,vm_max_pu,vm_max_bus,voltage_violations,\
          new_voltage_violations,islands,lost_buses,lost_load_mw,iterations,\
-         generators,lost_generation_mw,name\n",
+         generators,lost_generation_mw,name,worse_overloads,affected_branches\n",
     );
     fn cell<T: ToString>(v: Option<T>) -> String {
         v.map_or(String::new(), |v| v.to_string())
@@ -631,6 +658,8 @@ pub fn outages_csv(net: &Network, screening: &Screening) -> String {
             list(&r.generators),
             cell(r.lost_generation_mw),
             r.name.as_deref().map_or(String::new(), quoted),
+            r.worse_overloads.to_string(),
+            list(&r.affected_branches),
         ]
         .join(",");
         out.push('\n');
@@ -775,6 +804,8 @@ mod tests {
         assert_eq!(rows[1]["branches"], json!([2]));
         assert_eq!(rows[1]["max_loading_branch"], 1);
         assert_eq!(rows[1]["new_overloads"], 1);
+        assert_eq!(rows[1]["worse_overloads"], 0);
+        assert_eq!(rows[1]["affected_branches"], json!([1]));
         assert_eq!(rows[1]["new_voltage_violations"], 1);
         // Without 3-4, bus 4 is dark and the rest is solved.
         assert_eq!(rows[3]["status"], "converged");
@@ -837,6 +868,44 @@ mod tests {
             let doc = run(&format!(",\"overload_percent\":{wrong}"));
             assert_eq!(doc["status"], "bad_request");
         }
+    }
+
+    #[test]
+    fn worse_overloads_are_counted_apart_from_new_ones() {
+        // With this limit the base case already has the overload of branch 1.
+        let run = |limit: f64| -> Value {
+            let request = format!(r#"{{"network":{NET},"overload_percent":{limit}}}"#);
+            serde_json::from_str(&handle_screening_json(&request, 1)).unwrap()
+        };
+        let base = run(100.0)["base"]["max_loading_percent"].as_f64().unwrap();
+        let doc = run(base - 0.01);
+        assert_eq!(doc["base"]["overloads"], 1);
+        let rows = doc["outages"].as_array().unwrap();
+        let count = |name: &str| rows.iter().map(|r| r[name].as_u64().unwrap()).sum::<u64>();
+        assert!(count("worse_overloads") > 0, "{doc}");
+        for row in rows {
+            let both =
+                row["new_overloads"].as_u64().unwrap() + row["worse_overloads"].as_u64().unwrap();
+            assert_eq!(
+                row["affected_branches"].as_array().unwrap().len() as u64,
+                both
+            );
+            assert!(both == 0 || row["secure"] == false);
+        }
+    }
+
+    #[test]
+    fn a_network_without_ratings_gets_a_warning() {
+        let warned = |net: &str| {
+            let text = handle_screening_json(&format!(r#"{{"network":{net}}}"#), 1);
+            text.contains("no_branch_ratings")
+        };
+        assert!(!warned(NET));
+        let mut net: Value = serde_json::from_str(NET).unwrap();
+        for branch in net["branches"].as_array_mut().unwrap() {
+            branch.as_object_mut().unwrap().remove("rate_a_mva");
+        }
+        assert!(warned(&net.to_string()));
     }
 
     #[test]
@@ -954,7 +1023,7 @@ mod tests {
         );
         let csv = outages_csv(&net, &s);
         assert!(
-            csv.trim_end().ends_with(",2,40,\"Unit 2, with a line\""),
+            csv.trim_end().ends_with(",2,40,\"Unit 2, with a line\",0,"),
             "{csv}"
         );
     }

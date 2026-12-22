@@ -24,7 +24,7 @@ use openflux_io::series::{Profile, SeriesError, SeriesOptions, network_at, run_s
 use openflux_io::{
     Import, IoError, api, continuation, import_network, json, matpower, psse, results,
 };
-use openflux_solver::batch::{Outage, Scenarios, solve_outages, solve_scenarios};
+use openflux_solver::batch::{Outage, Scenarios, screen_outages, solve_scenarios};
 use openflux_solver::problem::checked_partition;
 use openflux_solver::ybus::Ybus;
 use openflux_solver::{
@@ -152,16 +152,24 @@ fn table(
 }
 
 /// Result tables of a batch: one row per variant, NaN without a solution.
-struct Collector<'a> {
-    net: &'a Network,
+struct Collector {
     statuses: Vec<&'static str>,
     iterations: Vec<usize>,
     /// Name, width and values of the requested tables.
     tables: Vec<(String, usize, Vec<f64>)>,
 }
 
-impl<'a> Collector<'a> {
-    fn new(net: &'a Network, count: usize, outputs: Vec<String>) -> PyResult<Self> {
+/// What a batch keeps of one variant.
+struct Row {
+    status: &'static str,
+    iterations: usize,
+    /// The values of every requested table; empty without a solution.
+    cells: Vec<Vec<f64>>,
+    lost_load_mw: f64,
+}
+
+impl Collector {
+    fn new(net: &Network, count: usize, outputs: Vec<String>) -> PyResult<Self> {
         let tables = outputs
             .into_iter()
             .map(|name| {
@@ -177,46 +185,58 @@ impl<'a> Collector<'a> {
             })
             .collect::<PyResult<_>>()?;
         Ok(Self {
-            net,
             statuses: vec![""; count],
             iterations: vec![0; count],
             tables,
         })
     }
 
-    /// Stores a result; the branches `out` were out of service for it.
-    fn put(
-        &mut self,
-        row: usize,
-        out: &[BranchId],
-        result: Result<PowerFlowSolution, PowerFlowError>,
-    ) {
+    /// The requested values of a solution of `net`, in which everything that is
+    /// out for this variant is out of service.
+    fn row(&self, net: &Network, result: Result<PowerFlowSolution, PowerFlowError>) -> Row {
+        let mut row = Row {
+            status: "converged",
+            iterations: 0,
+            cells: Vec::new(),
+            lost_load_mw: 0.0,
+        };
         let sol = match result {
             Ok(sol) => sol,
             Err(e) => {
-                self.statuses[row] = results::error_status(&e);
-                return;
+                row.status = results::error_status(&e);
+                return row;
             }
         };
-        self.statuses[row] = "converged";
-        self.iterations[row] = sol.convergence.iterations;
-        let (net, base) = (self.net, self.net.base_mva());
-        for (name, width, values) in &mut self.tables {
-            let cells = &mut values[row * *width..(row + 1) * *width];
-            for (k, x) in cells.iter_mut().enumerate() {
-                *x = match name.as_str() {
-                    "vm_pu" => sol.vm_pu[k],
-                    "va_deg" => sol.va_rad[k].to_degrees(),
+        row.iterations = sol.convergence.iterations;
+        let base = net.base_mva();
+        let supplied = |k: usize, value: f64| match sol.bus_kinds[k] {
+            BusKind::Isolated => f64::NAN,
+            _ => value,
+        };
+        let values = |(name, width, _): &(String, usize, Vec<f64>)| {
+            (0..*width)
+                .map(|k| match name.as_str() {
+                    "vm_pu" => supplied(k, sol.vm_pu[k]),
+                    "va_deg" => supplied(k, sol.va_rad[k].to_degrees()),
                     "generator_p_mw" => sol.gen_p_pu[k] * base,
                     "generator_q_mvar" => sol.gen_q_pu[k] * base,
                     "p_from_mw" => sol.branch_flows[k].p_from_pu * base,
                     "q_from_mvar" => sol.branch_flows[k].q_from_pu * base,
                     "p_to_mw" => sol.branch_flows[k].p_to_pu * base,
                     "q_to_mvar" => sol.branch_flows[k].q_to_pu * base,
-                    _ if out.iter().any(|b| b.index() == k) => f64::NAN,
                     _ => results::branch_loading_percent(net, &sol, k).unwrap_or(f64::NAN),
-                };
-            }
+                })
+                .collect()
+        };
+        row.cells = self.tables.iter().map(values).collect();
+        row
+    }
+
+    fn put(&mut self, at: usize, row: Row) {
+        self.statuses[at] = row.status;
+        self.iterations[at] = row.iterations;
+        for ((_, width, values), cells) in self.tables.iter_mut().zip(row.cells) {
+            values[at * *width..(at + 1) * *width].copy_from_slice(&cells);
         }
     }
 
@@ -412,14 +432,15 @@ impl NativeNetwork {
         let mut out = Collector::new(net, count, outputs)?;
         py.detach(|| {
             solve_scenarios(net, &scenarios, &options, threads, |i, r| {
-                out.put(i, &[], r)
+                out.put(i, out.row(net, r))
             })
         })
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
         out.finish(py)
     }
 
-    /// One power flow per set of branches (0-based) taken out of service.
+    /// One power flow per set of branches (0-based) taken out of service, and the
+    /// load (MW) that each cuts off.
     #[allow(clippy::too_many_arguments)]
     fn solve_outages<'py>(
         &self,
@@ -431,10 +452,13 @@ impl NativeNetwork {
         max_iterations: usize,
         flat_start: bool,
         enforce_q_limits: bool,
-    ) -> PyResult<BatchTables<'py>> {
+    ) -> PyResult<(BatchTables<'py>, Vec<f64>)> {
         check_tolerance(tolerance_pu)?;
         let net = &self.net;
-        let outages = branch_sets(net, outages)?;
+        let outages: Vec<Outage> = branch_sets(net, outages)?
+            .into_iter()
+            .map(Outage::from)
+            .collect();
         let options = AcOptions {
             tolerance_pu,
             max_iterations,
@@ -442,12 +466,24 @@ impl NativeNetwork {
             enforce_q_limits,
         };
         let mut out = Collector::new(net, outages.len(), outputs)?;
-        py.detach(|| {
-            solve_outages(net, &outages, &options, threads, |i, r| {
-                out.put(i, &outages[i], r)
+        let rows = py.detach(|| {
+            let method = Method::AcNewtonRaphson;
+            screen_outages(net, &outages, None, method, &options, threads, |case| {
+                let mut row = out.row(case.network, case.result);
+                let lost = case
+                    .network
+                    .loads()
+                    .iter()
+                    .filter(|l| l.in_service && case.unsupplied.binary_search(&l.bus).is_ok());
+                row.lost_load_mw = lost.fold(0.0, |sum, l| sum + l.p_pu) * net.base_mva();
+                row
             })
         });
-        out.finish(py)
+        let lost = rows.iter().map(|r| r.lost_load_mw).collect();
+        for (i, row) in rows.into_iter().enumerate() {
+            out.put(i, row);
+        }
+        Ok((out.finish(py)?, lost))
     }
 
     /// `openflux.screening-result` document as JSON text, and the positions of

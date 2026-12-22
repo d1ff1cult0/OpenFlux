@@ -340,7 +340,7 @@ off from every slack and PV bus, that part is left out and the rest is solved.
 A part that keeps a PV bus is solved with that bus as its slack.
 
 - `base`: the limit fields below for the base case
-- `summary`: `outages`, `secure`, `with_new_violations`, `with_lost_load`,
+- `summary`: `outages`, `secure`, `with_new_violations` (new or worse), `with_lost_load`,
   `without_solution` (counts; one outage can be in the two middle ones)
 - `outages[]`, in the order asked for:
   - `branches[]`, `status` (a power-flow status), `iterations`
@@ -351,13 +351,15 @@ A part that keeps a PV bus is solved with that bus as its slack.
     `vm_max_pu`, `vm_max_bus`, `voltage_violations` (buses outside their
     limits by more than 1e-9 pu). `null` without a solution; the voltage
     fields also for DC, the loading fields also if no branch has a rating
-  - `new_overloads`: overloads that the base case does not have, or whose
-    loading is more than 5 percentage points higher
+  - `new_overloads`: branches overloaded here and not in the base case
+  - `worse_overloads`: branches overloaded in the base case too, whose loading is
+    more than 5 percentage points higher here
+  - `affected_branches[]`: the branches of both counts, highest loading first
   - `new_voltage_violations`: violations at buses that are within their limits
     in the base case
   - `islands`: separate parts that are still supplied; `lost_buses[]`: numbers
     of the buses that are not; `lost_load_mw`: their load
-  - `secure`: converged, no new violation of either kind, and no load lost
+  - `secure`: converged, no new or worse violation of any kind, and no load lost
 - `validation[]`: warnings, as in power-flow results
 
 `openflux screen --format csv` writes `outages[]` as a table, with an extra column

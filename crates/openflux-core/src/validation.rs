@@ -67,6 +67,8 @@ pub enum IssueCode {
     MultipleSlacks,
     /// The network has no energized bus.
     EmptyNetwork,
+    /// No branch in service has a rating (see [`missing_ratings`]).
+    NoBranchRatings,
 }
 
 impl IssueCode {
@@ -91,6 +93,7 @@ impl IssueCode {
             Self::IslandWithoutSlack => "island_without_slack",
             Self::MultipleSlacks => "multiple_slacks",
             Self::EmptyNetwork => "empty_network",
+            Self::NoBranchRatings => "no_branch_ratings",
         }
     }
 }
@@ -181,6 +184,19 @@ fn kind_name(kind: BusKind) -> &'static str {
         BusKind::Slack => "slack",
         BusKind::Isolated => "isolated",
     }
+}
+
+/// Warns if no branch in service has a rating, so that a study of loadings finds
+/// no overload whatever happens. It is not part of [`validate`]: a power flow
+/// needs no ratings.
+pub fn missing_ratings(net: &Network) -> Option<Issue> {
+    let mut on = net.branches().iter().filter(|b| b.in_service).peekable();
+    (on.peek().is_some() && on.all(|b| b.rate_a_mva.is_none())).then(|| Issue {
+        severity: Severity::Warning,
+        code: IssueCode::NoBranchRatings,
+        message: "no branch has a rating (rate A): loadings are unknown and no overload is found"
+            .into(),
+    })
 }
 
 /// Validates a network. See the module documentation.

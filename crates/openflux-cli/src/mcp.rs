@@ -9,7 +9,7 @@ use std::io::{BufRead, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use openflux_core::{Network, validate};
+use openflux_core::{Network, missing_ratings, validate};
 use openflux_io::json::LoadDoc;
 use openflux_io::screening::{self, LostGeneration, OutageSet, Rules};
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, run_series};
@@ -590,7 +590,8 @@ fn number(v: &Value, decimals: usize) -> String {
 
 fn describe(args: DescribeArgs) -> Result<String, String> {
     let (net, notes) = open(&args.case)?;
-    let checked = validate(&net);
+    let mut checked = validate(&net);
+    checked.issues.extend(missing_ratings(&net));
     let (generation, load) = balance::set_points_mw(&net);
     let out_of_service = net.branches().iter().filter(|b| !b.in_service).count();
     let mut out = format!(

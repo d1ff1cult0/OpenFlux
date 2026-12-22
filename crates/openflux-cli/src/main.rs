@@ -12,7 +12,7 @@ mod mcp;
 mod report;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use openflux_core::{Network, validate};
+use openflux_core::{Network, missing_ratings, validate};
 use openflux_io::matpower_writer::to_matpower;
 use openflux_io::screening::{self, LostGeneration, OutageSet, Rules};
 use openflux_io::series::{self, Profile, SeriesError, SeriesOptions};
@@ -440,7 +440,8 @@ fn main() -> ExitCode {
                 Ok(n) => n,
                 Err(c) => return c,
             };
-            let report = validate(&net);
+            let mut report = validate(&net);
+            report.issues.extend(missing_ratings(&net));
             if let CheckFormat::Json = format {
                 let doc = results::check_to_json(&net);
                 println!(
