@@ -127,11 +127,39 @@ A wind farm of 30 MW, nearly twice the firm capacity, loses about 1 % of its ene
 12 %. Every extra megawatt brings less than the one before: the last 40 MW, from 80 to 120, bring 51 GWh a year,
 where the first 40 bring 98.
 
+## Solar on the same connection
+
+The wind farm needs its full connection in few hours, and the sun often shines in others. So a solar plant can share
+the connection, which is called cable pooling in the Netherlands. At the same bus the limit holds for the sum of both. The solar
+profile comes from a low-voltage network of SimBench; those of the 110 kV network are for whole
+medium-voltage grids, wind included.
+
+```python
+village = simbench.get_simbench_net("1-LV-semiurb4--0-sw")
+sun = village.profiles["renewables"].loc[hours, "PV5"]
+
+def produced(wind_mw, solar_mw):
+    return (wind_mw * wind + solar_mw * sun).clip(upper=limit).sum() / 1000
+
+for solar_mw in [30, 60]:
+    extra = produced(30, solar_mw) - produced(30, 0)
+    possible = solar_mw * sun.sum() / 1000
+    print(f"30 MW wind + {solar_mw} MW solar: {extra:.1f} GWh more, of {possible:.1f} possible")
+```
+
+```text
+30 MW wind + 30 MW solar: 18.8 GWh more, of 20.3 possible
+30 MW wind + 60 MW solar: 36.9 GWh more, of 40.6 possible
+```
+
+The bus that has room for 16 MW in every hour can take 90 MW of wind and solar together, if both may be curtailed, and
+the solar plant still delivers 91 % of its energy.
+
 ## Before you use such numbers
 
 - **The new plant takes all of the curtailment.** Who reduces first, and who pays, is a matter of rules and contracts.
 - **The wind is the same everywhere.** The new farm follows the profile of its neighbours, so it wants to produce exactly
-  when the line is full. That is the worst case. A solar plant at the same bus fills other hours.
+  when the line is full. That is the worst case.
 - **Curtailment is preventive here.** Output is reduced so that the network would survive an outage, before there is one.
   Without `outages` you get the room if the plant is switched off right after a fault. At this bus that
   changes little, because one line sets the limit with and without outages.

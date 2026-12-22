@@ -74,6 +74,9 @@ Last updated: 2026-12-22. Version: 0.6.0.
 
 ## Log
 
+- 2026-12-22: The guide on flexible connections has a section on wind and solar at one connection: next to 30 MW of wind, 60 MW of solar
+  still delivers 91 % of its energy, where 16 MW fits in every hour.
+
 - 2026-12-22: Version 0.6.0: the connection capacity in every time step (`capacity_scenarios`, `pandapower.capacity_timeseries`), and
   2 to 9 times faster after outages. Guide on flexible connections: the room for a wind farm at one bus in every hour of a SimBench year, with N-1.
   The firm capacity is 16 MW; a farm of 30 MW loses 1.1 % of its energy, one of 60 MW 12 %.
