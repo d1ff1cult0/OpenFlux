@@ -9,10 +9,6 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
-### Added
-
-- `openflux mcp`: AI assistants can ask for the connection capacity (`connection_capacity`).
-
 ## [0.5.0] - 2026-12-22
 
 Validation is unchanged: 99 of 99 scored checks, with the same largest errors as 0.4.0.
@@ -25,6 +21,7 @@ Validation is unchanged: 99 of 99 scored checks, with the same largest errors as
   function `connectionCapacity`. In the Simulation lab it is the experiment "Connection capacity", with a drawing of
   the network, a table, and a link that opens the network with the addition in the workbench. Compared with 190,095 PYPOWER power flows
   ([spec](spec/power-flow.md#6d-connection-capacity)).
+- `openflux mcp`: AI assistants can ask for the connection capacity (`connection_capacity`).
 - Twelve guides open as a notebook in Google Colab; ten of them are made from the text of the guide
   (`content/learn/notebooks.py`).
 - Guide: a map of the connection capacity of a 110 kV network, with N-1 and the planning cases of SimBench.

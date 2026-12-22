@@ -25,7 +25,7 @@ Last updated: 2026-12-22. Version: 0.5.0.
   regressions against the baseline.
   Largest AC errors: Pg 1.6e-9 MW (case2383wp_k), Qf 1.1e-9 MVAr
   (case588_sdet), Va 4.0e-11 deg, Vm 1.2e-13 pu.
-- **Rust checks** (2026-12-22): `cargo test --workspace` 147 passed, 0 failed
+- **Rust checks** (2026-12-22): `cargo test --workspace` 148 passed, 0 failed
   (1 ignored); `cargo clippy --workspace --all-targets -- -D warnings` clean;
   `cargo fmt --all --check` clean.
 - **Benchmarks** (baseline `benchmarks/baseline-macos-aarch64.json`, macOS

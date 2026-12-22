@@ -330,14 +330,19 @@ slack bus sets no limit, nor does one without a solution as the network is.
 
 The search assumes that a power above a violating one violates a limit too. That is not a theorem: a plant
 can relieve a line at first and overload it later, and in a loop the opposite can happen over a
-small range. With outages, an answer is tried in all of them, again whenever one of them lowers it, so that the power
-reported was solved in each. Close to voltage collapse the equations can have more than one solution; the search starts
-from the solution without the addition, and may stop where it meets another one. The buses are also independent questions: the capacities of two buses cannot be added.
+small range. With outages, an answer is tried in all of them, and again whenever one of them lowers it, so the
+power reported was solved in each. Close to voltage collapse the equations can have more than one solution. The
+search starts from the solution without the addition, and may stop where it meets another one. The
+buses are also independent questions: the capacities of two buses cannot be added.
 
-The answers for the 14-, 24- and 30-bus PGLib cases, with and without outages, were compared with
-power flows of PYPOWER: none of the 340 answers violates a limit there, each named limit is
-violated by 0.11 % more, and the assumption held for 24 smaller powers per answer (190,095 power flows). The same holds in 120 power flows of pandapower for its Oberrhein network with the
-iron losses of the transformers set to zero. OpenFlux puts those at the bus instead of in the loading of the
+The answers for the 14-, 24- and 30-bus PGLib cases, for generation and load, with and without outages, were
+compared with 190,095 power flows of PYPOWER. None of the 340 answers violates a limit there, nor does any of 24
+smaller powers per answer. With 0.11 % more power the named limit is violated, with one exception: a plant at bus 6
+of the 24-bus case after the outage of 6-10, which leaves that bus at 0.62 pu. There OpenFlux meets a second solution at
+267.6 MW, as PYPOWER does from the same starting point; from another one the capacity is higher.
+
+In 120 power flows of pandapower for its Oberrhein network, with the iron losses of the transformers set to
+zero, the answers and their limits hold too. OpenFlux puts those losses at the bus instead of in the loading of the
 transformer; with them, capacities that a transformer limits came out up to 0.4 % higher than in pandapower.
 
 ## 7. DC power flow
