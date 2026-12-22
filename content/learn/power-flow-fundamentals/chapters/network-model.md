@@ -37,16 +37,35 @@ off-nominal ratio $\tau$ (the tap ratio), and for a phase-shifting
 transformer a phase shift $\theta_\text{sh}$.
 
 OpenFlux, like MATPOWER, uses one branch model for both lines and
-transformers: the pi model above, with a complex ratio
+transformers: the pi model above behind an ideal transformer with the complex ratio
 $N = \tau e^{j\theta_\text{sh}}$ at the from end. A line is the special case
-$\tau = 1$, $\theta_\text{sh} = 0$. The branch currents in terms of the end
-voltages are
+$\tau = 1$, $\theta_\text{sh} = 0$.
+
+![The branch model: bus f, an ideal transformer with ratio N to 1, an internal point x, and from there the pi model to bus t](transformer-branch.svg "The branch model for lines and transformers. Behind the ideal transformer the voltage is that of bus f divided by N.")
+
+The ideal transformer divides the voltage by $N$ and passes on all power:
+
+$$
+V_x = \frac{V_f}{N}, \qquad V_f I_f^* = V_x I_x^*
+\quad\Rightarrow\quad I_f = \frac{I_x}{N^*}.
+$$
+
+With a positive $\theta_\text{sh}$ the voltage $V_x$ therefore lags $V_f$ by that angle. Now write down
+the currents into the pi model, with $y_s = 1/(r + jx)$:
+
+$$
+I_x = \left(y_s + j\tfrac{b}{2}\right) V_x - y_s V_t, \qquad
+I_t = \left(y_s + j\tfrac{b}{2}\right) V_t - y_s V_x.
+$$
+
+Putting in $V_x = V_f/N$ and dividing the first equation by $N^*$ gives the branch currents in
+terms of the voltages at its ends. The diagonal element at the from end has $N N^* = \tau^2$ under
+it, the others $N$ or its conjugate:
 
 $$
 \begin{bmatrix} I_f \\ I_t \end{bmatrix} =
 \begin{bmatrix} Y_{ff} & Y_{ft} \\ Y_{tf} & Y_{tt} \end{bmatrix}
 \begin{bmatrix} V_f \\ V_t \end{bmatrix},
-\qquad y_s = \frac{1}{r + jx},
 $$
 
 $$
@@ -92,9 +111,17 @@ nonzero: about 0.3 %. Power-flow solvers exploit this, which is why networks
 of thousands of buses solve in milliseconds.
 
 ::::example[Assembling Y for a three-bus network]
-The three-bus network `of_3bus_xfmr` from the case library has a line 1–2
-with $r = 0.02$, $x = 0.06$, $b = 0.06$ pu, a line 2–3 with $r = 0.03$,
-$x = 0.12$, $b = 0.04$ pu, and a transformer 1–3. Find $Y_{12}$ and $Y_{22}$.
+The three-bus network `of_3bus_xfmr` from the case library has two lines, a
+transformer and a shunt at bus 3 that draws 2 MW and delivers 10 Mvar at 1 pu. The base
+is 100 MVA.
+
+| Branch | $r$ (pu) | $x$ (pu) | $b$ (pu) | $\tau$ | $\theta_\text{sh}$ |
+|:--|--:|--:|--:|--:|--:|
+| Line 1–2 | 0.02 | 0.06 | 0.06 | 1 | 0° |
+| Transformer 1–3 | 0.005 | 0.08 | 0 | 0.98 | -2° |
+| Line 2–3 | 0.03 | 0.12 | 0.04 | 1 | 0° |
+
+Find $Y_{12}$ and $Y_{22}$, and then $Y_{31}$ and $Y_{33}$.
 
 :::solution
 The series admittance of line 1–2 is
@@ -112,9 +139,24 @@ Y_{22} = (5 - j15) + j\tfrac{0.06}{2} + (1.961 - j7.843) + j\tfrac{0.04}{2}
 = 6.961 - j22.793\ \text{pu}.
 $$
 
-Compare with the matrix in the figure below. Bus 1 and bus 3 are joined by
-a transformer with $\tau = 0.98$ and a phase shift of $-2°$, so there
-$Y_{13} \ne Y_{31}$.
+The transformer has $y_{13} = 1/(0.005 + j0.08) = 0.778 - j12.451$ pu. Bus 1 is its from bus,
+so $Y_{31}$ is the element $Y_{tf}$:
+
+$$
+Y_{31} = \frac{-y_{13}}{0.98\,e^{-j2°}} = -1.237 + j12.670\ \text{pu}.
+$$
+
+$Y_{13}$ has $e^{+j2°}$ instead and is $-0.350 + j12.725$ pu. At bus 3, the to end, the diagonal has the
+series admittance without the ratio. The shunt is $(2 + j10)/100$ pu, because a capacitor
+that delivers reactive power has a positive susceptance:
+
+$$
+Y_{33} = (0.778 - j12.451) + (1.961 - j7.843) + j\tfrac{0.04}{2} + (0.02 + j0.10)
+= 2.759 - j20.174\ \text{pu}.
+$$
+
+At bus 1 the ratio does count: $Y_{11} = (5 - j15) + j0.03 + y_{13}/0.98^2 = 5.810 - j27.935$ pu.
+Compare with the matrix in the figure below.
 :::
 ::::
 

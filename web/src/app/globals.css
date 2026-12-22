@@ -582,6 +582,21 @@ input[type="range"] {
   min-height: 24px;
 }
 
+.load-slider {
+  width: 90px;
+}
+.load-percent {
+  width: 62px;
+}
+@media (max-width: 860px) {
+  .tool-group:has(> .load-slider) {
+    flex: 1 1 100%;
+  }
+  .load-slider {
+    flex: 1;
+  }
+}
+
 .segmented {
   display: inline-flex;
   border: 1px solid var(--rule-strong);
@@ -1471,6 +1486,20 @@ table.data td.ok {
   padding: 4px 0;
   max-width: 100%;
 }
+/* A shadow at an edge says that there is more to scroll to; the covers move with the content. */
+.math-display,
+.lesson-table {
+  --cover: var(--paper);
+  background:
+    linear-gradient(to right, var(--cover) 40%, transparent) left / 36px 100% no-repeat local,
+    linear-gradient(to left, var(--cover) 40%, transparent) right / 36px 100% no-repeat local,
+    linear-gradient(to right, rgb(22 32 42 / 0.22), transparent) left / 12px 100% no-repeat scroll,
+    linear-gradient(to left, rgb(22 32 42 / 0.22), transparent) right / 12px 100% no-repeat scroll;
+}
+.note .math-display,
+.quiz .math-display {
+  --cover: var(--ground);
+}
 .band-paper {
   background: var(--paper);
 }
@@ -1944,6 +1973,11 @@ table.data td.ok {
   height: calc(100vh - 230px);
   min-height: 220px;
   max-height: none;
+}
+@media (max-width: 560px) {
+  .embed .network-sketch svg {
+    height: calc(100vh - 360px);
+  }
 }
 @media (max-width: 860px) {
   .network-top {

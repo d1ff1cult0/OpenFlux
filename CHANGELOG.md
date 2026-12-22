@@ -23,9 +23,14 @@ Validation is unchanged: 99 of 99 scored checks, with the same largest errors as
 - `reproducibility` of `run_timeseries` and `screen_timeseries`: versions, options, and hashes of the network
   and the profiles.
 - Notebook: a year of quarter-hours on a SimBench network.
+- Course: the transformer model with its derivation and a figure, distribution factors worked out by hand,
+  outages of generators, and what enforced reactive limits do to the N-1 result and the largest load.
+- Grid workbench: the load can be typed as a percentage.
 
 ### Changed
 
+- Teach page: an assignment without a seed text gets a new one, so that two courses no longer have the same
+  variants. The question says how loading is measured.
 - `from_pandapower(net).screen()` compares currents with `max_i_ka`, as pandapower does. It compared the power in
   MVA before, which at 0.95 pu called a line at 103 % secure. Pass `loading="power"` for the old percentages.
 - It takes out a three-winding transformer as a whole. Before, each of its three windings was an outage,
@@ -41,6 +46,9 @@ Validation is unchanged: 99 of 99 scored checks, with the same largest errors as
   be for many elements.
 - `run_timeseries` with profiles of different lengths used the steps of the first. That is an error now.
 - The power of a generator that is out of service is 0 in `res_gen`, as in pandapower, and not NaN.
+- Course: the N-1 table and the voltage-collapse margin of the 14-bus network did not say that they hold only if the
+  generators can supply any amount of reactive power, and the data of two worked examples were missing.
+- Embedded networks fit their frame on a phone.
 - Clearer errors for text instead of numbers in a profile or its columns, a time step that occurs twice, and
   names that `log_variables` does not know.
 

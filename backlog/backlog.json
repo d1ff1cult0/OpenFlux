@@ -1023,6 +1023,51 @@
         "guide and benchmark script"
       ],
       "notes": "Done 2026-12-22. Not done: state of charge of storage units, other controllers."
+    },
+    {
+      "id": "screen-time-series",
+      "title": "N-1 for every time step",
+      "area": "python",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [
+        "pandapower-time-series"
+      ],
+      "acceptance": [
+        "every line and transformer out in every time step",
+        "loading by current, compared with pandapower",
+        "guide"
+      ],
+      "notes": "Done 2026-12-22: `screen_scenarios`, `openflux.pandapower.screen_timeseries`. 720 random outage cases agree with pandapower within 0.034 percentage points."
+    },
+    {
+      "id": "course-review",
+      "title": "Course and Teach page tested by a lecturer's and a student's reading",
+      "area": "content",
+      "priority": 2,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "errors and gaps found are corrected",
+        "new numbers checked with PYPOWER"
+      ],
+      "notes": "Done 2026-12-22. The reactive-limit numbers of the 14-bus network were repeated with a separate limit loop around PYPOWER."
+    },
+    {
+      "id": "lecturer-pack",
+      "title": "Exercises with worked solutions, learning outcomes and a marking scheme",
+      "area": "content",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [
+        "course-review"
+      ],
+      "acceptance": [
+        "numerical exercises for chapters 1 to 5 with worked solutions",
+        "every number checked by a test or script",
+        "learning outcomes and estimated hours per chapter"
+      ],
+      "notes": ""
     }
   ]
 }

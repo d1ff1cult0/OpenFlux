@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { tableCsv } from "@/components/chartTable";
 import { CopyCode } from "@/components/CopyCode";
 import { DataTable, fmt, type Column } from "@/components/DataTable";
-import { keyTable, makeVariants, MAX_STUDENTS, questionText, studentTable, variantNetwork, workbenchPath, type Assignment, type Variant } from "@/engine/assignment";
+import { keyTable, makeVariants, MAX_STUDENTS, newSeed, questionText, studentTable, variantNetwork, workbenchPath, type Assignment, type Variant } from "@/engine/assignment";
 import { balanceGeneration, download, solve } from "@/engine/client";
 import { embedCode } from "@/engine/embed";
 import type { NetworkDoc } from "@/engine/types";
@@ -122,6 +122,8 @@ export function AssignmentMaker({ cases }: { cases: TeachCase[] }) {
     const { signal } = (running.current = new AbortController());
     const { title, balance } = cases.find((c) => c.id === caseId)!;
     const count = Number(students);
+    const text = seed.trim() || newSeed();
+    setSeed(text);
     setError(null);
     setMade(null);
     setProgress("Loading the network…");
@@ -133,7 +135,7 @@ export function AssignmentMaker({ cases }: { cases: TeachCase[] }) {
       // The options of the workbench, so that the links lead to the same solution.
       const run = async (network: NetworkDoc) => (await solve({ network, method: "ac", options: { enforce_q_limits: false } })).result;
       const base = await run(variantNetwork(net, 100));
-      const variants = await makeVariants({ caseId, net, students: count, seed }, run, { signal, onProgress: (done) => setProgress(`Solved ${done} of ${count}`) });
+      const variants = await makeVariants({ caseId, net, students: count, seed: text }, run, { signal, onProgress: (done) => setProgress(`Solved ${done} of ${count}`) });
       setMade({ caseId, title, balance, net, variants, site: window.location.origin, baseLosses: base.summary?.branch_losses_mw });
       setProgress(`${count} ${count === 1 ? "variant" : "variants"} ready`);
     } catch (err) {
@@ -155,8 +157,8 @@ export function AssignmentMaker({ cases }: { cases: TeachCase[] }) {
           <input id={`${id}students`} type="number" min={1} max={MAX_STUDENTS} step={1} required value={students} onChange={(e) => change(() => setStudents(e.target.value))} />
         </div>
         <div className="tool-group">
-          <label htmlFor={`${id}seed`}>Seed text (optional)</label>
-          <input id={`${id}seed`} type="text" maxLength={100} autoComplete="off" value={seed} onChange={(e) => change(() => setSeed(e.target.value))} aria-describedby={`${id}seedhelp`} />
+          <label htmlFor={`${id}seed`}>Seed text</label>
+          <input id={`${id}seed`} type="text" maxLength={100} autoComplete="off" placeholder="made for you" value={seed} onChange={(e) => change(() => setSeed(e.target.value))} aria-describedby={`${id}seedhelp`} />
         </div>
         <button type="submit" className="primary">
           Make the assignment
@@ -164,8 +166,8 @@ export function AssignmentMaker({ cases }: { cases: TeachCase[] }) {
         <span role="status">{progress}</span>
       </form>
       <p id={`${id}seedhelp`} className="teach-note">
-        The same network and seed text always give the same variants, and a larger group keeps those of a smaller one. Choose a new text each year and keep it to yourself: whoever
-        knows it can make the answer key here. Keep the files you download: a later version of the engine or of a network can change the variants.
+        The same network and seed text always give the same variants, and a larger group keeps those of a smaller one. Leave it empty for a new text. Note it down and keep it to
+        yourself: whoever knows it can make the answer key here. Keep the files you download: a later version of the engine or of a network can change the variants.
       </p>
       {error && (
         <div className="notice bad" role="alert">

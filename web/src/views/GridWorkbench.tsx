@@ -497,6 +497,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const [linkNote, setLinkNote] = useState("");
   const [solvedFor, setSolvedFor] = useState<{ net: NetworkDoc; method: string } | null>(null);
   const [loadScale, setLoadScale] = useState(1);
+  /** What is typed in the box for the load, until it loses the focus. */
+  const [loadText, setLoadText] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -910,8 +912,16 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           <input id="scale" type="range" min={LOAD_SCALE.min} max={LOAD_SCALE.max} step={0.01} value={loadScale} onChange={(e) => {
             setLoadScale(Number(e.target.value));
             setLinkNote("");
-          }} style={{ width: 90 }} />
-          <span className="mono" style={{ width: 44 }}>{(loadScale * 100).toFixed(0)}%</span>
+          }} className="load-slider" />
+          <input type="number" className="load-percent mono" aria-label="Load in percent" min={Math.round(100 * LOAD_SCALE.min)} max={Math.round(100 * LOAD_SCALE.max)} step={1} value={loadText ?? Math.round(100 * loadScale)} onChange={(e) => {
+            setLoadText(e.target.value);
+            const scale = Number(e.target.value) / 100;
+            if (scale >= LOAD_SCALE.min && scale <= LOAD_SCALE.max) {
+              setLoadScale(scale);
+              setLinkNote("");
+            }
+          }} onBlur={() => setLoadText(null)} />
+          <span>%</span>
         </div>
         <div className="tool-group" style={{ marginLeft: "auto", justifyContent: "flex-end" }}>
           <button onClick={screen} disabled={result?.status !== "converged"} title="Take every branch out of service in turn, in the Simulation lab, starting from the network as shown">
@@ -1038,7 +1048,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                 <section>
                   <p style={{ color: "var(--text-2)", margin: 0 }}>
                     Click a bus or branch in the diagram, or choose one in the Buses or Branches tab, to inspect and edit it. Every change is re-solved immediately by the Rust engine running in your browser.
-                    Try taking a heavily loaded branch out of service, or raising the load slider until the Newton iteration fails.
+                    Try taking a heavily loaded branch out of service, or raising the load slider until a voltage leaves its limits.
                   </p>
                   <p style={{ color: "var(--text-2)", margin: "8px 0 0" }}>
                     The model and the equations behind the results are explained in the course{" "}

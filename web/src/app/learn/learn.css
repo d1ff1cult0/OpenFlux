@@ -763,6 +763,12 @@
   flex-shrink: 0;
   transform: translateY(2px);
 }
+/* The text wraps beside the button, and only the verdict goes to a line of its own. */
+.quiz-choice > input + span {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: calc(100% - 52px);
+}
 .quiz-choice.correct {
   border-color: var(--ok);
   box-shadow: inset 3px 0 0 var(--ok);

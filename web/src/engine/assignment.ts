@@ -60,6 +60,13 @@ export function randomFrom(text: string): () => number {
   };
 }
 
+/** Text for a new set of variants that nobody can guess, such as `k3fp-9xwm-t7qa`. */
+export function newSeed(): string {
+  const letters = "abcdefghjkmnpqrstuvwxyz23456789";
+  const picked = Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => letters[n % letters.length]);
+  return [0, 4, 8].map((i) => picked.slice(i, i + 4).join("")).join("-");
+}
+
 function shuffled<T>(items: readonly T[], random: () => number): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
@@ -220,12 +227,12 @@ Find your number in the list. It gives you a load level and a line.
 3. Solve the AC power flow and give
    a) the total losses in the branches, in MW
    b) the lowest voltage, in per unit, and its bus
-   c) the highest loading of a branch, in percent of its rating, and which branch it is
+   c) the highest loading of a branch, in percent of its rating, and which branch it is. The loading is the apparent power in MVA at the end where it is larger, divided by the rating
    d) the number of overloaded branches (above 100 %)
 4. Explain in your own words
    a) why the voltage is lowest at that bus. Where does its power come from, and did the loss of your line change that?
    b) how the losses differ from those of the unchanged network. Try the load level and the line one at a time. Why are the losses not proportional to the load?
-   c) one measure that lowers the highest loading without disconnecting load. Try it, and say why it works and what it makes worse.
+   c) one measure that lowers the highest loading without disconnecting load. Try it, and say why it works. What does it cost, and does it make anything worse?
 
 The link in your row opens your case in OpenFlux, so that you can check your numbers.`;
 }

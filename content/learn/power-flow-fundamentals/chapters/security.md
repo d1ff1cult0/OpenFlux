@@ -39,13 +39,15 @@ load behind it is cut off, whatever the ratings are.
 
 ### Screening
 
-To check the criterion, take each branch out in turn and solve a power flow:
-$N$ solutions for N-1, and $N(N-1)/2$ for every pair (N-2). The DC
+To check the criterion, take each line, transformer and generator out in turn and solve a power
+flow: $N$ solutions for N-1, and $N(N-1)/2$ for every pair (N-2). The DC
 approximation makes this very fast, but it sees no voltages and no reactive
 power. OpenFlux solves the full AC equations for every outage.
 
-The IEEE 14-bus network has 20 branches. In the case of the library, none is
-loaded above 60.3% of its rating. Three outages still cause new violations:
+The IEEE 14-bus network has 20 branches. In the case of the library, whose generators hold
+1.00 pu and not the higher voltages of the textbook case, none is
+loaded above 60.3% of its rating. Three outages still cause new violations, even if the
+generators can supply any amount of reactive power:
 
 | Outage | Highest loading | Lowest voltage |
 |:--|--:|--:|
@@ -59,9 +61,34 @@ with 291 MW: more than the sum, because the losses rise too. The other two
 outages overload nothing but let a voltage fall below its limit of 0.94 pu. A DC
 power flow would have missed them.
 
+Generators fail too. The lab can take them out in turn as well, and lets the others share what is
+lost. Without the machine at bus 3, which produces no active power but 67 Mvar, the voltage there
+falls to 0.926 pu. Without the generator at bus 1 the rest of the network cannot supply the load at
+all.
+
 ::tool[Screen all 20 outages in the simulation lab]{href="/engineer/lab?case=pglib_case14_ieee&experiment=n-1&method=ac&run=1"}
 
 ::tool[See the network without branch 1-2]{href="/engineer/grid?case=pglib_case14_ieee&out=1&lesson=power-flow-fundamentals/security"}
+
+### When generators reach their reactive limits
+
+The table above is too optimistic. Before any outage, the generator at bus 2 already supplies
+65 Mvar where its limit is 30, and the one at bus 3 supplies 67 Mvar where its limit is 40. With
+the limits enforced, a generator that reaches one no longer holds its voltage: its bus becomes a
+PQ bus ([chapter 4](/learn/power-flow-fundamentals/power-flow#bus-types)). The intact network still has a
+solution then, but the screening changes completely:
+
+| Outcome of the 20 outages | Any reactive power | Limits enforced |
+|:--|--:|--:|
+| Secure | 17 | 7 |
+| New violations | 3 | 4 |
+| No solution | 0 | 9 |
+
+Branch 1-2 is one of the nine. An outage without a solution means that the generators cannot hold
+up the voltages in this state; in reality load would have to be shed. Always check which of the two
+calculations a study has made.
+
+::tool[Screen the outages with the limits enforced]{href="/engineer/lab?case=pglib_case14_ieee&experiment=n-1&method=ac&qlimits=1&run=1"}
 
 ### Where the flow goes
 
@@ -78,9 +105,48 @@ factors are $+1$ for branches 1-2 and 2-3. In a meshed network the flow divides.
 factors follow from a second table, the *power transfer distribution factors* (PTDF):
 the change of every flow when 1 MW more enters at one bus and leaves at the slack bus.
 
+::::example[Distribution factors of the three-bus network]
+Find the PTDF of all three branches for bus 2 and bus 3, with bus 1 as the slack. Use them for the
+flows of chapter 4, and derive the LODF of branch 1-2 for the outage of branch 1-3.
+
+:::solution
+Chapter 4 has the matrix of the DC power flow. With 1 pu entering at bus 2 and leaving at bus 1,
+
+$$
+\begin{bmatrix} 25 & -8.33 \\ -8.33 & 20.83 \end{bmatrix}
+\begin{bmatrix} \theta_2 \\ \theta_3 \end{bmatrix}
+= \begin{bmatrix} 1 \\ 0 \end{bmatrix}
+\quad\Rightarrow\quad \theta_2 = 0.04615,\ \theta_3 = 0.01846.
+$$
+
+The flows are $P_{12} = (0 - 0.04615)/0.06 = -0.769$, $P_{13} = (0 - 0.01846)/0.08 = -0.231$ and
+$P_{23} = (0.04615 - 0.01846)/0.12 = 0.231$. For bus 3, with the 1 in the second row,
+$\theta_2 = 0.01846$ and $\theta_3 = 0.05538$:
+
+| Branch | PTDF for bus 2 | PTDF for bus 3 |
+|:--|--:|--:|
+| 1-2 | -0.769 | -0.308 |
+| 1-3 | -0.231 | -0.692 |
+| 2-3 | 0.231 | -0.308 |
+
+Bus 2 injects 40 MW and bus 3 draws 120 MW, so
+$P_{12} = -0.769 \cdot 40 + 0.308 \cdot 120 = 6.2$ MW, as in chapter 4.
+
+For the LODF, think of the outage of branch 1-3 as a transfer from bus 1 to bus 3 that cancels its
+flow. Of each MW that enters at bus 1 and leaves at bus 3, 0.308 takes branch 1-2 and 0.692 branch 1-3
+itself. The transfer has to push all power out of 1-3, so
+
+$$
+\text{LODF}_{12,13} = \frac{0.308}{1 - 0.692} = 1.
+$$
+
+All of the flow moves to branch 1-2, as there is no other path.
+:::
+::::
+
 The factors are quick to use, and markets and operators work with them. They are also
 an approximation. Take the outage of branch 1-2 in the IEEE 14-bus network, starting
-from the flows of the AC solution:
+from the flows of the AC solution. A negative flow runs from the second bus to the first:
 
 | Branch | Before | LODF | Estimate | AC power flow |
 |:--|--:|--:|--:|--:|
@@ -188,26 +254,25 @@ along the tangent, then correct it with Newton's method. The extended system
 stays regular at the nose, so the method can go around it onto the lower part.
 
 For the IEEE 14-bus network, with loads and generation growing together, the
-engine finds:
+engine finds, for a load of 259 MW at the start:
 
-| | Intact | Without branch 1-2 |
+| Largest load | Intact | Without branch 1-2 |
 |:--|--:|--:|
-| Load at the start | 259 MW | 259 MW |
-| Largest load | 943 MW | 296 MW |
-| Margin | 684 MW | 37 MW |
+| Any reactive power from the generators | 943 MW | 296 MW |
+| Limits of the generators at buses 2, 3, 6 and 8 enforced | 410 MW | 215 MW |
 
-One line makes the difference between a margin of more than twice the load and
-hardly any.
+One line makes the difference between a comfortable margin and hardly any. With the reactive limits,
+the network without that line cannot even supply its present load. (The second row was found with
+repeated power flows, with no limit on the slack bus; the continuation power flow of the lab does
+not enforce limits.)
 
 ::tool[Trace the PV curves of the IEEE 14-bus network]{href="/engineer/lab?case=pglib_case14_ieee&experiment=maximum-loading&direction=load_and_generation&run=1"}
 
 :::warning[The nose is not the operating limit]
 Networks leave their permitted range long before the nose. In the intact IEEE
 14-bus network the first voltage falls below 0.94 pu at 1.36 times the load,
-while the nose is at 3.64 times. The nose itself is optimistic too: this
-calculation lets generators supply any amount of reactive power. A real
-generator reaches its limit, stops holding its voltage, and the collapse comes
-earlier.
+while the nose is at 3.64 times. And that nose lets the generators supply any
+amount of reactive power: with their limits it comes at 1.58 times the load.
 :::
 
 ## Self-test

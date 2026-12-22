@@ -25,7 +25,7 @@ Last updated: 2026-12-22. Version: 0.3.0.
   regressions against the baseline.
   Largest AC errors: Pg 1.6e-9 MW (case2383wp_k), Qf 1.1e-9 MVAr
   (case588_sdet), Va 4.0e-11 deg, Vm 1.2e-13 pu.
-- **Rust checks** (2026-12-22): `cargo test --workspace` 140 passed, 0 failed
+- **Rust checks** (2026-12-22): `cargo test --workspace` 142 passed, 0 failed
   (1 ignored); `cargo clippy --workspace --all-targets -- -D warnings` clean;
   `cargo fmt --all --check` clean.
 - **Benchmarks** (baseline `benchmarks/baseline-macos-aarch64.json`, macOS
@@ -73,6 +73,11 @@ Last updated: 2026-12-22. Version: 0.3.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+- 2026-12-22: N-1 for every time step (`screen_timeseries`), loading by current, and corrections to the pandapower
+  import. Course chapters 3 to 5 corrected after a test reading: reactive limits change the 14-bus N-1 result
+  from 17 secure outages to 7, checked with a separate limit loop around PYPOWER. Teach page makes a seed text
+  of its own. Web: 213 unit and 61 browser tests passed, no accessibility violations.
 
 - **2026-12-22**: Version 0.3.0, after two user tests (an engineer with pandapower nets, a student and an engineer on the website). (1) Enforced reactive limits of pandapower nets were wrong: the external grid got limits of 0 MVAr. Ten networks now agree with `pandapower.runpp(enforce_q_lims=True)` within 1e-7 pu; `case300` has no solution with limits in either. (2) `missing_generation_mw`: an outage is not secure if a separate part cannot supply its load within `p_max`; IEEE 118 goes from 135 to 131 secure branch outages. New and worse overloads are counted apart. (3) `PandapowerCase.screen()` names the elements, and `run_timeseries` solves profiles for pandapower nets (ten SimBench networks, 15 buses to extra-high voltage, agree within 1e-8 pu; a year on 97 buses in 1.4 s). (4) PSS/E: a missing section line is an error, a cut-off file and dropped ratings B and C give notes. (5) Website: workbench and lab share one network per tab (`web/src/engine/current.ts`), addresses follow the changes, Undo, notices for reactive limits and for IEEE cases without their original set points, PV curve of any bus. (6) Guides: Newton-Raphson in NumPy, the load-flow fractal with an interactive map, a new N-1 guide. Results: 140 Rust tests, 270 Python tests, 59 browser tests, no accessibility violations, validation 99/99 without regressions.
 

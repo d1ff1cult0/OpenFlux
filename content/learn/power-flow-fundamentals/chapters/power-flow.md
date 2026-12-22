@@ -251,16 +251,18 @@ solves again.
 
 ::interactive[The three-bus network solved by the OpenFlux engine. All values are the engine's results for the inputs you set.]{component="power-flow" case="of_3bus_xfmr" show="results,convergence"}
 
-Increase the load at bus 3 step by step. Its voltage falls, the losses grow
-faster than the load, and the solver needs more iterations. At some point no
-solution exists at all: the network cannot transport that much power at any
+Increase the load at bus 3 in large steps, from 120 to 500, 800 and 900 MW. Its voltage
+falls, the losses grow faster than the load, and the solver needs more iterations. Between 930
+and 940 MW the solution disappears: the network cannot transport that much power at any
 voltage. This is the *maximum loadability* of the network, the
 tip of the nose curve of
 [chapter 5](/learn/power-flow-fundamentals/security). Near it, the
 Jacobian becomes singular and Newton's method fails.
 
-The same experiment on a larger network: open the IEEE 14-bus network in the
-grid workbench and raise the load with its slider.
+On a larger network, open the IEEE 14-bus network in the grid workbench and raise the load with
+its slider. At 160 %, the end of the slider, the lowest voltage has fallen from 0.963 to
+0.924 pu, well out of its permitted range, but there still is a solution. How much further the
+load can grow is the subject of chapter 5.
 
 ::tool[Open the IEEE 14-bus network in the grid workbench]{href="/engineer/grid?case=pglib_case14_ieee&lesson=power-flow-fundamentals/power-flow"}
 
@@ -291,7 +293,8 @@ $$
 and the bus injections become linear in the angles: $P = B'\theta$, with
 $B'$ built like $Y$ from the reactances $1/x$ alone. This *DC power flow* (no
 direct current involved; the name refers to its resemblance to a resistive DC
-circuit) solves in one linear step and always has a solution. It ignores
+circuit) solves in one linear step. It has a solution for any load, however large, as long as
+every part of the network has a slack bus. It ignores
 reactive power, voltage magnitudes and losses. It is the model behind most
 market coupling and contingency screening, where speed matters more than
 voltage detail. The grid workbench solves both: switch its method between AC
@@ -299,7 +302,7 @@ and DC to compare.
 
 ::::example[DC power flow on the three-bus network]
 Use the DC approximation on the three-bus network, ignoring the transformer's
-tap and phase shift and the shunt at bus 3. The reactances are
+tap and phase shift and the shunt at bus 3. The reactances of chapter 3 are
 $x_{12} = 0.06$, $x_{23} = 0.12$ and $x_{13} = 0.08$ pu. Bus 2 injects
 $60 - 20 = 40$ MW, bus 3 draws 120 MW, and bus 1 is the slack with
 $\theta_1 = 0$.

@@ -114,3 +114,31 @@ test("the page fits a phone", async ({ page }) => {
   await make(page, "IEEE 118-bus system", 3, "");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
+
+test("without a seed text every assignment is new, and the text is shown", async ({ page }) => {
+  const form = page.locator("form");
+  const seeds = [];
+  for (let i = 0; i < 2; i++) {
+    await page.goto("/teach");
+    await form.getByLabel("Students").fill("3");
+    await form.getByRole("button", { name: "Make the assignment" }).click();
+    await expect(form.getByRole("status")).toHaveText("3 variants ready");
+    seeds.push(await form.getByLabel("Seed text").inputValue());
+  }
+  expect(seeds[0]).toMatch(/^\w{4}-\w{4}-\w{4}$/);
+  expect(seeds[1]).not.toBe(seeds[0]);
+});
+
+test("the load of the workbench can be typed", async ({ page }) => {
+  await page.goto("/engineer/grid?case=pglib_case14_ieee");
+  const inspector = page.locator(".inspector");
+  await expect(inspector).toContainText("converged");
+  const box = page.getByRole("spinbutton", { name: "Load in percent" });
+  await box.fill("88");
+  await expect(inspector).toContainText("loads × 0.88");
+  await expect(page.getByRole("slider", { name: "Load" })).toHaveValue("0.88");
+  await box.fill("8"); // on the way to something else
+  await expect(inspector).toContainText("loads × 0.88");
+  await box.blur();
+  await expect(box).toHaveValue("88");
+});
