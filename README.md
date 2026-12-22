@@ -157,7 +157,9 @@ Then open http://localhost:3000 (`OPENFLUX_PORT` changes the host port).
 `web.Dockerfile` (web app with the WebAssembly engine and case library) and
 `server.Dockerfile` (`openflux-server`, reachable only from the web container).
 The root `.env` is read at runtime and never baked into an image; the response
-cache is kept in a named volume.
+cache is kept in a named volume. To run a public instance, follow
+[deploy/README.md](deploy/README.md): TLS, operator details, data licences,
+logs and backups.
 
 ## Repository map
 
@@ -176,6 +178,7 @@ cache is kept in a named volume.
 | `benchmarks/` | Committed benchmark baseline(s) |
 | `web/` | Next.js platform: views, data connectors, licence enforcement, engine client |
 | `docker/`, `compose.yaml` | Container builds and compose deployment |
+| `deploy/` | Guide and reverse-proxy configuration for public instances |
 | `.github/` | CI workflow, issue and pull-request templates, CODEOWNERS |
 | `spec/` | Mathematics, formats, incremental solving |
 | `backlog/` | Machine-readable backlog |

@@ -165,3 +165,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose build
+      - name: Check the configuration for public deployments
+        env:
+          OPENFLUX_DOMAIN: grid.example.org
+        run: |
+          docker compose -f compose.yaml -f deploy/compose.public.yaml config --quiet
+          docker run --rm -e OPENFLUX_DOMAIN -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile

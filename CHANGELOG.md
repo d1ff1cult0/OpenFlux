@@ -24,6 +24,8 @@ Content of the first release, 0.1.0.
   arrays. The corpus runs from Python with documents identical to the CLI's.
   Wheels for Linux, macOS and Windows (Python 3.10 and later) are built and
   tested in CI; not published on PyPI.
+- Deployment guide for operators with a tested reverse-proxy configuration
+  (`deploy/`).
 - `openflux check --format json` writes an `openflux.check-report` v0.
 - Validation: reference set `validation/references/cpf/` (point-of-collapse
   Newton on PYPOWER, `generate_references.py --set cpf`) with `cpf` and
@@ -78,6 +80,9 @@ Content of the first release, 0.1.0.
 
 - Simulation lab: a slow answer for a previously selected case could replace
   the network of the current one.
+- The API rate limiter drops the hashed address of a client within ten minutes
+  after its last request, as the privacy page says. Before, it kept them until
+  50,000 clients had called or the server restarted.
 - Grid workbench: a slow answer for a previously chosen case no longer
   replaces the current network.
 - Environment variables that are set but blank count as unset in the web app

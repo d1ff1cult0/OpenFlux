@@ -1,0 +1,31 @@
+# Reverse proxy for a public OpenFlux instance; see README.md in this directory.
+# Caddy obtains and renews the TLS certificate and redirects HTTP to HTTPS.
+{
+	# There is no access log. Error messages can carry the visitor's address:
+	# shorten it and leave the request headers out.
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask 16 32
+				request>client_ip ip_mask 16 32
+				request>remote_port delete
+				request>headers delete
+			}
+		}
+	}
+}
+
+{$OPENFLUX_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 10MB
+	}
+	reverse_proxy {$OPENFLUX_UPSTREAM:web:3000} {
+		# The API limits calls per client address and believes these headers,
+		# so a visitor must not be able to choose them.
+		header_up X-Real-IP {remote_host}
+		header_up -CF-Connecting-IP
+	}
+}
