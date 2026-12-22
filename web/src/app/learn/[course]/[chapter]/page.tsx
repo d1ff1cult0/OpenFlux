@@ -22,7 +22,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const x = await load(params);
   if (!x) return { title: "Lesson not found" };
   return {
-    title: `${x.chapter.title} | ${x.course.meta.title}`,
+    // Search results cut a title after about 60 characters.
+    title: x.chapter.title.length > 30 ? x.chapter.title : `${x.chapter.title} | ${x.course.meta.title}`,
     description: x.chapter.summary,
     alternates: { canonical: `/learn/${x.course.meta.id}/${x.chapter.id}` },
     robots: x.course.meta.visibility === "private" ? { index: false, follow: false } : undefined,
@@ -37,6 +38,7 @@ export default async function ChapterPage({ params }: Params) {
   const i = m.chapters.findIndex((c) => c.id === chapter.id);
   const prev = m.chapters[i - 1];
   const next = m.chapters[i + 1];
+  const url = `${SITE_URL}/learn/${m.id}/${chapter.id}`;
 
   const toc = (
     <nav aria-label="Chapters of this course">
@@ -76,12 +78,29 @@ export default async function ChapterPage({ params }: Params) {
       {m.visibility === "public" && (
         <StructuredData
           data={{
-            "@type": "BreadcrumbList",
-            itemListElement: [
-              { name: "Learn", item: `${SITE_URL}/learn` },
-              { name: m.title, item: `${SITE_URL}/learn/${m.id}` },
-              { name: chapter.title, item: `${SITE_URL}/learn/${m.id}/${chapter.id}` },
-            ].map((x, i) => ({ "@type": "ListItem", position: i + 1, ...x })),
+            "@graph": [
+              {
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                  { name: "Learn", item: `${SITE_URL}/learn` },
+                  { name: m.title, item: `${SITE_URL}/learn/${m.id}` },
+                  { name: chapter.title, item: url },
+                ].map((x, i) => ({ "@type": "ListItem", position: i + 1, ...x })),
+              },
+              {
+                "@type": ["TechArticle", "LearningResource"],
+                headline: chapter.title,
+                description: chapter.summary,
+                url,
+                image: `${url}/opengraph-image`,
+                dateModified: m.updated,
+                inLanguage: "en",
+                isAccessibleForFree: true,
+                license: m.licence.url,
+                author: m.authors.map((name) => ({ "@type": "Organization", name, url: SITE_URL })),
+                isPartOf: { "@type": "Course", name: m.title, url: `${SITE_URL}/learn/${m.id}` },
+              },
+            ],
           }}
         />
       )}

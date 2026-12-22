@@ -16,6 +16,8 @@ Numerical-behaviour changes must state before/after validation numbers
 - Guide: feeder reconfiguration, with all 50,751 radial layouts of the 33-bus network of Baran
   and Wu solved in under a second, also as a notebook.
 - The notebooks open in Google Colab and set themselves up there.
+- Every lesson and guide has its own preview picture when a link to it is shared, and the site has a
+  plain-text overview for AI assistants (`/llms.txt`).
 
 ### Fixed
 
