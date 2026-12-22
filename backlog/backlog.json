@@ -422,6 +422,20 @@
       "notes": "Done 2026-12-22: crates/openflux-cli/src/mcp.rs. Tried with the MCP Python SDK 2.4.0 over the handshake and the 2026-07-28 revision. A cancelled request still runs to its end."
     },
     {
+      "id": "network-pages",
+      "title": "A page for every test network",
+      "area": "web",
+      "priority": 2,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "Data, solved power flow, source, licence and citation of every library case on a page of its own",
+        "The solution shown is the one the workbench finds",
+        "Downloads as MATPOWER, JSON and CSV; pages in the sitemap with their own description"
+      ],
+      "notes": "Done 2026-12-22: web/src/app/engineer/networks, written at build time by web/scripts/build-cases.mjs. Seven networks have no solution with the set points in their file; their pages show the balanced one and say so."
+    },
+    {
       "id": "difficult-corpus",
       "title": "Known-difficult case collection (tier 'difficult')",
       "area": "validation",

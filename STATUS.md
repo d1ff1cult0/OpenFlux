@@ -74,6 +74,17 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 A page for every test network
+
+- `/engineer/networks` lists the 34 networks of the case library; each has a page with
+  its data, solved AC power flow, diagram, origin, citation, licence and downloads.
+  `build-cases.mjs` solves them with the command when the site is built. The texts come
+  from the headers of the case files.
+- Seven networks have no solution with the set points in their file. Their pages show the
+  balanced one, and name both sums.
+- The Docker images failed to build since the example cases went into the command, as
+  the build did not copy `validation/cases`. Fixed.
+
 ### 2026-12-22 Tools for AI assistants
 
 - `openflux mcp` serves describe, solve, screen, maximum loading and load profile over

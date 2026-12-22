@@ -5,6 +5,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
+import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 export interface CaseMeta {
   id: string;
@@ -15,7 +16,21 @@ export interface CaseMeta {
   source: string;
   license: string;
   tags?: string[];
+  tier: string;
+  /** Why a case outside the core tier is there. */
+  reason: string | null;
+  /** Whose set points the solution has: the file's, or balanced ones; null without a solution. */
+  dispatch: "file" | "balanced" | null;
 }
+
+/** The name for people; the select boxes mark the difficult ones in the description. */
+export function caseTitle(c: CaseMeta): string {
+  const text = (c.description ?? c.name).replace(/^Difficult: /, "").replace(/ \(OpenFlux analytical test\)$/, "");
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+/** The AC power flow of a case, written by scripts/build-cases.mjs. */
+export type CaseSolution = Pick<PowerFlowResult, "summary" | "buses" | "branches">;
 
 const DIR = path.join(process.cwd(), "public", "cases");
 
@@ -24,7 +39,11 @@ export async function caseIndex(): Promise<CaseMeta[]> {
   return raw.cases;
 }
 
-export async function caseNetwork(id: string): Promise<unknown | null> {
+export async function caseSolution(c: CaseMeta): Promise<CaseSolution | null> {
+  return c.dispatch ? JSON.parse(await fs.readFile(path.join(DIR, `${c.id}.solution.json`), "utf8")) : null;
+}
+
+export async function caseNetwork(id: string): Promise<NetworkDoc | null> {
   if (!/^[a-z0-9_]+$/.test(id)) return null;
   const meta = (await caseIndex()).find((c) => c.id === id);
   if (!meta) return null;

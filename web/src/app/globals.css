@@ -1735,3 +1735,93 @@ table.data td.ok {
   border: 1px solid var(--rule);
   padding: 12px;
 }
+
+/* Pages of the test networks */
+.network-page {
+  gap: 28px;
+  overflow-wrap: anywhere;
+}
+.network-page table {
+  overflow-wrap: normal;
+}
+.network-list .table-wrap {
+  max-height: none;
+}
+.network-list h2 {
+  margin: 14px 0 -10px;
+}
+.network-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+.network-table {
+  max-height: 520px;
+  overflow: auto;
+  background: var(--paper);
+}
+.network-table th {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+.network-sketch {
+  margin: 0;
+  padding: 16px;
+  background: var(--paper);
+  border-top: 2px solid var(--ink);
+}
+.network-sketch svg {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+}
+.network-sketch path {
+  fill: none;
+  stroke-linecap: round;
+}
+.network-sketch .line {
+  stroke: #7c8894;
+}
+.network-sketch .transformer {
+  stroke: #8a5a12;
+}
+.network-sketch .bus {
+  stroke: #44505c;
+}
+.network-sketch .generator {
+  stroke: #0b6e69;
+}
+.network-sketch figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 12px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.network-sketch .key::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #44505c;
+}
+.network-sketch .key.generator::before {
+  background: #0b6e69;
+}
+.network-sketch .key.transformer::before {
+  width: 16px;
+  height: 3px;
+  border-radius: 0;
+  vertical-align: middle;
+  background: #8a5a12;
+}
+@media (max-width: 860px) {
+  .network-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

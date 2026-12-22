@@ -24,6 +24,9 @@ Content of the first release, 0.1.0.
   load profiles as tools for AI assistants (Model Context Protocol, revisions 2024-11-05
   to 2026-07-28, over standard input and output).
 - Built-in cases for every command: `example:ieee14`, `example:epri39`, `example:ieee118`.
+- A page for every network of the case library (`/engineer/networks`): bus and branch
+  data, the solved AC power flow, a diagram, what to cite, and downloads as MATPOWER,
+  JSON and CSV.
 - `openflux.pypsa`: `pf(n)` solves the AC power flow of all snapshots of a PyPSA network
   and fills the same tables as `n.pf()`, also with a distributed slack. A month of hours
   on the German example network (585 buses) takes 0.7 s instead of 12.5 s, or 1.2 s

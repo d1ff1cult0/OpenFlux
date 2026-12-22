@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { listCourses } from "@/learn/store";
+import { caseIndex } from "@/platform/caseLibrary";
 import { requestSiteUrl } from "@/platform/siteUrl";
 import { PILLARS } from "@/site";
 
@@ -10,5 +11,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lessons = listCourses()
     .filter((c) => c.meta.visibility === "public")
     .flatMap((c) => [`/learn/${c.meta.id}`, ...c.meta.chapters.map((x) => `/learn/${c.meta.id}/${x.id}`)]);
-  return [...new Set([...pages, ...lessons])].map((path) => ({ url: `${base}${path}` }));
+  const networks = (await caseIndex()).map((c) => `/engineer/networks/${c.id}`);
+  return [...new Set([...pages, ...lessons, ...networks])].map((path) => ({ url: `${base}${path}` }));
 }
