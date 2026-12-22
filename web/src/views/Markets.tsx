@@ -198,7 +198,7 @@ export function MarketsView() {
           loading={data.loading}
           foot={frames.length ? <><SourceLine provenance={provenance.slice(0, 1)} />{frames.map(([z, f]) => <span key={z}>{z}: <QualityLine frame={f} /></span>)}</> : undefined}
         >
-          {frames.length ? <Chart option={priceOption} height={360} ariaLabel="Day-ahead price time series by bidding zone" /> : <Placeholder>{data.loading ? "Loading prices…" : "Select at least one zone"}</Placeholder>}
+          {frames.length ? <Chart option={priceOption} height={360} ariaLabel="Day-ahead price time series by bidding zone" credit={provenance} /> : <Placeholder>{data.loading ? "Loading prices…" : "Select at least one zone"}</Placeholder>}
         </Figure>
         <Figure title="Statistics" sub={`${range.start} to ${range.end}; Brussels local days`} loading={data.loading}>
           <DataTable
@@ -226,14 +226,14 @@ export function MarketsView() {
         </Figure>
         <div className="grid cols-2">
           <Figure title="Price duration curve" sub="share of time the price exceeds a level" loading={data.loading}>
-            {frames.length ? <Chart option={durationOption} height={300} ariaLabel="Price duration curves" /> : <Placeholder>No data</Placeholder>}
+            {frames.length ? <Chart option={durationOption} height={300} ariaLabel="Price duration curves" credit={provenance} /> : <Placeholder>No data</Placeholder>}
           </Figure>
           <Figure title={`${focusZone ?? ""}: daily mean and range`} loading={data.loading}>
-            {dailyOption ? <Chart option={dailyOption} height={300} ariaLabel="Daily mean price with min–max band" /> : <Placeholder>No data</Placeholder>}
+            {dailyOption ? <Chart option={dailyOption} height={300} ariaLabel="Daily mean price with min–max band" credit={provenance} /> : <Placeholder>No data</Placeholder>}
           </Figure>
         </div>
         <Figure title={`${focusZone ?? ""}: price by day and hour`} sub="hourly means, Brussels time" loading={data.loading}>
-          {heatOption ? <Chart option={heatOption} height={Math.max(260, (heat?.days.length ?? 10) * 13 + 50)} ariaLabel="Heatmap of price by day and hour" /> : <Placeholder>No data</Placeholder>}
+          {heatOption ? <Chart option={heatOption} height={Math.max(260, (heat?.days.length ?? 10) * 13 + 50)} ariaLabel="Heatmap of price by day and hour" credit={provenance} /> : <Placeholder>No data</Placeholder>}
         </Figure>
       </div>
     </>

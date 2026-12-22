@@ -108,7 +108,7 @@ export function LoadProfile({ run, request, profile }: { run: SeriesRun | null; 
               same names with <code>generation</code> set generators.
             </Placeholder>
           )}
-          {option && <Chart option={option} height={490} ariaLabel="Load, highest branch loading, and lowest and highest voltage in every step of the profile" table={false} />}
+          {option && <Chart option={option} height={490} ariaLabel="Load, highest branch loading, and lowest and highest voltage in every step of the profile" table={false} credit={profile?.source?.attribution ?? (profile?.status === "synthetic" ? "synthetic load profile" : undefined)} />}
         </Figure>
         <Figure title="Steps" sub="most severe first; select one for details">
           {run ? (

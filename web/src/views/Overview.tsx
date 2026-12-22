@@ -193,7 +193,7 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
       })()}
       <div className="grid" style={{ gridTemplateColumns: "minmax(0,1fr) 230px", gap: 12 }}>
         {ready ? (
-          <Chart option={option} height={430} ariaLabel="Choropleth map of day-ahead electricity prices by bidding zone" onEvent={onEvent} table={false} />
+          <Chart option={option} height={430} ariaLabel="Choropleth map of day-ahead electricity prices by bidding zone" onEvent={onEvent} table={false} credit={provenance} />
         ) : (
           <Placeholder>Loading map…</Placeholder>
         )}
@@ -289,7 +289,7 @@ function ZonePrice({ zone }: { zone: string }) {
           <div className="reading"><span className="k">Resolution</span><span className="v">{frame?.resolutionMinutes}<small>min</small></span></div>
         </div>
       )}
-      {option ? <Chart option={option} height={240} ariaLabel={`Day-ahead price in ${name}`} /> : !res.loading && <Placeholder>No data</Placeholder>}
+      {option ? <Chart option={option} height={240} ariaLabel={`Day-ahead price in ${name}`} credit={frame?.provenance} /> : !res.loading && <Placeholder>No data</Placeholder>}
     </Figure>
   );
 }
@@ -482,7 +482,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
             ))}
           </div>
         )}
-        {mixOption ? <Chart option={mixOption} height={340} ariaLabel={`Stacked generation by source in ${countryName}`} /> : !mix.loading && <Placeholder>No data</Placeholder>}
+        {mixOption ? <Chart option={mixOption} height={340} ariaLabel={`Stacked generation by source in ${countryName}`} credit={frame?.provenance} /> : !mix.loading && <Placeholder>No data</Placeholder>}
       </Figure>
 
       <div className="grid cols-2">
@@ -499,7 +499,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
             ) : undefined
           }
         >
-          {sankeyOption ? <Chart option={sankeyOption} height={340} ariaLabel="Sankey diagram of the electricity balance" /> : <Placeholder>{mix.loading || flows.loading ? "Loading…" : "Needs generation and flow data"}</Placeholder>}
+          {sankeyOption ? <Chart option={sankeyOption} height={340} ariaLabel="Sankey diagram of the electricity balance" credit={[...(frame?.provenance ?? []), ...(flowFrame?.provenance ?? [])]} /> : <Placeholder>{mix.loading || flows.loading ? "Loading…" : "Needs generation and flow data"}</Placeholder>}
         </Figure>
         <Figure
           title="Cross-border physical flows"
@@ -509,7 +509,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
         >
           {ff && isWithheld(ff) && <WithheldNotice w={ff} />}
           {flows.error && <div className="notice bad">Flow data unavailable: {flows.error}</div>}
-          {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" /> : !flows.loading && <Placeholder>No data</Placeholder>}
+          {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" credit={flowFrame?.provenance} /> : !flows.loading && <Placeholder>No data</Placeholder>}
         </Figure>
       </div>
 
@@ -537,7 +537,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
               <div className="reading"><span className="k">Max</span><span className="v">{fmt(ciStats.max, 0)}</span></div>
             </div>
           )}
-          {ciOption ? <Chart option={ciOption} height={240} ariaLabel="Estimated carbon intensity over time" /> : <Placeholder>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
+          {ciOption ? <Chart option={ciOption} height={240} ariaLabel="Estimated carbon intensity over time" credit={frame?.provenance} /> : <Placeholder>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
         </Figure>
         <Figure title="Generation shares" sub="share of total generation in the period" loading={mix.loading} foot={frame ? <SourceLine provenance={frame.provenance} /> : undefined}>
           <DataTable

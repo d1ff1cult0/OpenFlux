@@ -485,7 +485,7 @@ export function ForecastingView() {
           foot={foot}
         >
           {fan ? (
-            <Chart option={fan} height={340} ariaLabel={`Actual ${what} and ${selectedLabel} forecast with 25–75 % and 10–90 % quantile bands`} />
+            <Chart option={fan} height={340} credit={provenance} ariaLabel={`Actual ${what} and ${selectedLabel} forecast with 25–75 % and 10–90 % quantile bands`} />
           ) : (
             <Placeholder>{res.loading ? loadingNote : "No forecasts"}</Placeholder>
           )}
@@ -504,10 +504,10 @@ export function ForecastingView() {
             }
             foot={foot}
           >
-            {cov ? <Chart option={cov} height={300} ariaLabel="Reliability diagram: nominal versus observed coverage per model" /> : <Placeholder>{res.loading ? "Running backtest…" : "No data"}</Placeholder>}
+            {cov ? <Chart option={cov} height={300} credit={provenance} ariaLabel="Reliability diagram: nominal versus observed coverage per model" /> : <Placeholder>{res.loading ? "Running backtest…" : "No data"}</Placeholder>}
           </Figure>
           <Figure title="Error by horizon" sub="MAE by hour ahead, all issue days" loading={res.loading} foot={foot}>
-            {hor ? <Chart option={hor} height={300} ariaLabel="Mean absolute error by forecast horizon per model" /> : <Placeholder>{res.loading ? "Running backtest…" : "No data"}</Placeholder>}
+            {hor ? <Chart option={hor} height={300} credit={provenance} ariaLabel="Mean absolute error by forecast horizon per model" /> : <Placeholder>{res.loading ? "Running backtest…" : "No data"}</Placeholder>}
           </Figure>
         </div>
 

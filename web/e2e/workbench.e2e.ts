@@ -243,3 +243,18 @@ test("the files of the engine are asked for by version, so that a cache cannot m
   expect(version).toMatch(/^[0-9a-f]{12}$/);
   expect(new Set(asked)).toEqual(new Set(["worker.js", "openflux_wasm.js", "openflux_wasm_bg.wasm"].map((f) => `${f}?v=${version}`)));
 });
+
+test("saves the diagram as a vector drawing with its source", async ({ page }) => {
+  await open(page, "pglib_case14_ieee");
+  await expect(page.getByText("converged", { exact: true })).toBeVisible();
+  const waiting = page.waitForEvent("download");
+  await page.locator(".export-menu summary").click();
+  await page.getByRole("button", { name: "Diagram (.svg)" }).click();
+  const file = await waiting;
+  expect(file.suggestedFilename()).toBe("pglib_opf_case14_ieee-diagram.svg");
+  const svg = await readFile(await file.path(), "utf8");
+  // 20 branches, 14 buses and the legend.
+  expect(svg.match(/<path/g)!.length).toBeGreaterThan(34);
+  expect(svg).toContain("CC-BY-4.0");
+  expect(svg).not.toMatch(/NaN|undefined/);
+});

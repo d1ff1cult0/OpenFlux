@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
 import { Chart } from "@/components/Chart";
@@ -11,6 +11,8 @@ import { DispatchNotice } from "@/components/DispatchNotice";
 import { ExportMenu } from "@/components/ExportMenu";
 import { Ends } from "@/components/Ends";
 import { ImportNotes } from "@/components/ImportNotes";
+import { creditText, finishSvg, svgToPng } from "@/components/chartImage";
+import { drawNetwork, LEGEND_HEIGHT, legendSvg, SvgPen, type ColorMode, type DrawFigure, type Scene, type Selection } from "@/components/networkDrawing";
 import { addGenerator, addLoad, applyChanges, gridQuery, LOAD_SCALE, type GridLink } from "@/engine/gridLink";
 import { readHandoff } from "@/engine/handoff";
 import { layoutNetwork, type Layout } from "@/engine/layout";
@@ -18,35 +20,6 @@ import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFi
 import { busNames, endNames } from "@/engine/names";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
-/* ───────────── colour scales ───────────── */
-
-function lerp(a: number[], b: number[], t: number) {
-  return a.map((v, i) => Math.round(v + (b[i] - v) * t));
-}
-const RED = [179, 38, 30];
-const GREY = [150, 150, 142];
-const BLUE = [13, 94, 166];
-function voltageColor(vm: number, lo = 0.94, hi = 1.06): string {
-  if (!Number.isFinite(vm)) return "#c9c9c1";
-  if (vm < 1) return `rgb(${lerp(GREY, RED, Math.min(1, (1 - vm) / (1 - lo))).join(",")})`;
-  return `rgb(${lerp(GREY, BLUE, Math.min(1, (vm - 1) / (hi - 1))).join(",")})`;
-}
-function deltaColor(d: number, span = 0.03): string {
-  if (!Number.isFinite(d)) return "#c9c9c1";
-  const t = Math.min(1, Math.abs(d) / span);
-  return `rgb(${lerp(GREY, d < 0 ? RED : BLUE, t).join(",")})`;
-}
-function loadingStyle(pct: number | null | undefined, inService: boolean): { color: string; width: number; dash?: number[] } {
-  if (!inService) return { color: "#b9b9b2", width: 1, dash: [3, 3] };
-  if (pct === null || pct === undefined) return { color: "#c4c4bc", width: 1 };
-  if (pct > 100) return { color: "#b3261e", width: 3 };
-  if (pct > 90) return { color: "#d9772b", width: 2.2 };
-  if (pct > 70) return { color: "#c9a227", width: 1.6 };
-  return { color: "#a9a9a1", width: 1.1 };
-}
-
-type ColorMode = "voltage" | "delta" | "kind";
-type Selection = { type: "bus"; id: number } | { type: "branch"; index: number } | null;
 
 /* ───────────── network canvas ───────────── */
 
@@ -58,6 +31,7 @@ function NetworkCanvas({
   colorMode,
   selection,
   onSelect,
+  figure,
 }: {
   net: NetworkDoc;
   layout: Layout;
@@ -66,6 +40,8 @@ function NetworkCanvas({
   colorMode: ColorMode;
   selection: Selection;
   onSelect: (s: Selection) => void;
+  /** Receives a function that draws what is in view as SVG elements. */
+  figure: Ref<DrawFigure>;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
@@ -129,6 +105,17 @@ function NetworkCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection]);
 
+  const scene = useMemo<Scene>(
+    () => ({ net, layout, result, busRes, baseRes, colorMode, selection, transform, genBuses, loadBuses }),
+    [net, layout, result, baseRes, busRes, colorMode, selection, transform, genBuses, loadBuses],
+  );
+  useImperativeHandle(figure, () => () => {
+    const el = canvas.current!;
+    const pen = new SvgPen();
+    drawNetwork(pen, { ...scene, selection: null }, el.clientWidth, el.clientHeight);
+    return { width: el.clientWidth, height: el.clientHeight + LEGEND_HEIGHT, drawing: pen.toString() + legendSvg(colorMode, el.clientHeight) };
+  }, [scene, colorMode]);
+
   const draw = useCallback(() => {
     const el = canvas.current;
     if (!el) return;
@@ -142,80 +129,8 @@ function NetworkCanvas({
     const ctx = el.getContext("2d")!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const { x: tx, y: ty, k } = transform;
-    const P = (id: number) => {
-      const p = layout.get(id);
-      return p ? [p.x * k + tx, p.y * k + ty] : null;
-    };
-    const big = net.buses.length > 800;
-
-    // branches: draw normal first, then stressed on top
-    const order = net.branches.map((b, i) => ({ b, i, r: result?.branches?.[i] }));
-    order.sort((a, z) => (a.r?.loading_percent ?? 0) - (z.r?.loading_percent ?? 0));
-    for (const { b, i, r } of order) {
-      const a = P(b.from);
-      const c = P(b.to);
-      if (!a || !c) continue;
-      const st = loadingStyle(r?.loading_percent, b.in_service !== false);
-      const sel = selection?.type === "branch" && selection.index === i;
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(c[0], c[1]);
-      ctx.setLineDash(st.dash ?? []);
-      ctx.strokeStyle = sel ? "#1b1d1f" : st.color;
-      ctx.lineWidth = sel ? st.width + 2 : big ? Math.max(0.6, st.width * 0.7) : st.width;
-      ctx.stroke();
-      if (b.kind === "transformer" && k > 1.4 && !big) {
-        const mx = (a[0] + c[0]) / 2;
-        const my = (a[1] + c[1]) / 2;
-        ctx.setLineDash([]);
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = sel ? "#1b1d1f" : st.color;
-        ctx.beginPath();
-        ctx.arc(mx - 2, my, 3, 0, 2 * Math.PI);
-        ctx.arc(mx + 2, my, 3, 0, 2 * Math.PI);
-        ctx.stroke();
-      }
-    }
-    ctx.setLineDash([]);
-
-    // buses
-    const r0 = big ? Math.max(1.6, Math.min(5, 1.4 * Math.sqrt(k))) : Math.max(3, Math.min(9, 3.2 * Math.sqrt(k)));
-    for (const bus of net.buses) {
-      const p = P(bus.id);
-      if (!p || p[0] < -20 || p[1] < -20 || p[0] > w + 20 || p[1] > h + 20) continue;
-      const res = busRes.get(bus.id);
-      let fill = "#c9c9c1";
-      if (colorMode === "voltage" && res) fill = voltageColor(res.vm_pu, bus.vm_min_pu ?? 0.94, bus.vm_max_pu ?? 1.06);
-      if (colorMode === "delta" && res) {
-        const base = baseRes.get(bus.id);
-        fill = base ? deltaColor(res.vm_pu - base.vm_pu) : "#c9c9c1";
-      }
-      if (colorMode === "kind") fill = bus.kind === "slack" ? "#1b1d1f" : genBuses.has(bus.id) ? "#0d5ea6" : loadBuses.has(bus.id) ? "#d9853b" : "#a9a9a1";
-      const violated = res && ((bus.vm_min_pu != null && res.vm_pu < bus.vm_min_pu - 1e-9) || (bus.vm_max_pu != null && res.vm_pu > bus.vm_max_pu + 1e-9));
-      const sel = selection?.type === "bus" && selection.id === bus.id;
-      const r = bus.kind === "slack" ? r0 * 1.3 : r0;
-      ctx.beginPath();
-      if (genBuses.has(bus.id) || bus.kind === "slack") ctx.rect(p[0] - r, p[1] - r, 2 * r, 2 * r);
-      else ctx.arc(p[0], p[1], r, 0, 2 * Math.PI);
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.lineWidth = sel ? 2.4 : violated ? 1.8 : 0.8;
-      ctx.strokeStyle = sel ? "#1b1d1f" : violated ? "#b3261e" : "#ffffff";
-      ctx.stroke();
-      if (sel && big) {
-        // The bus itself is a dot of a few pixels.
-        ctx.beginPath();
-        ctx.arc(p[0], p[1], r + 6, 0, 2 * Math.PI);
-        ctx.stroke();
-      }
-      if (!big && k > 2.2) {
-        ctx.fillStyle = "#4d5156";
-        ctx.font = "10px IBM Plex Mono";
-        ctx.fillText(String(bus.id), p[0] + r + 2, p[1] - r - 1);
-      }
-    }
-  }, [net, layout, result, baseRes, busRes, colorMode, selection, transform, genBuses, loadBuses]);
+    drawNetwork(ctx, scene, w, h);
+  }, [scene]);
 
   useEffect(() => {
     draw();
@@ -525,6 +440,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
   const [method, setMethod] = useState<"ac" | "dc">(link.method ?? "ac");
   const [qLimits, setQLimits] = useState(!!link.qLimits);
   const [colorMode, setColorMode] = useState<ColorMode>("voltage");
+  const drawFigure = useRef<DrawFigure>(null);
   const [selection, setSelection] = useState<Selection>(null);
   const [tab, setTab] = useState<InspectorTab>("inspect");
   const [solveInfo, setSolveInfo] = useState<{ ms: number; where: EngineLocation } | null>(null);
@@ -565,7 +481,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
     setImportNotes([]);
     setLinkNote("");
     setError(null);
-  }, []);
+  }, [setSelection]);
 
   useEffect(() => {
     if (caseId === "handoff:network") {
@@ -730,6 +646,15 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
     });
   };
 
+  const saveDiagram = async (format: "svg" | "png") => {
+    const figure = drawFigure.current?.();
+    if (!figure || !net) return;
+    const source = info ? `${info.name}, ${info.source} (${info.license})${edits || loadScale !== 1 ? ", changed" : ""}` : undefined;
+    const { svg, height } = finishSvg(`<svg>${figure.drawing}</svg>`, figure.width, figure.height, `Network diagram of ${net.name || "a network"}`, creditText(source));
+    const name = `${net.name || "network"}-diagram`;
+    if (format === "svg") download(`${name}.svg`, svg, "image/svg+xml");
+    else download(`${name}.png`, await svgToPng(svg, figure.width, height), "image/png");
+  };
   const exportMatpower = async () => {
     if (!effective) return;
     const changes = [edits > 0 && `${edits} edit(s)`, loadScale !== 1 && `loads scaled to ${(loadScale * 100).toFixed(0)}%`].filter(Boolean);
@@ -751,7 +676,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
         yAxis: { type: "log", name: "‖F‖∞ pu", axisLabel: { formatter: (v: number) => v.toExponential(0) } },
         series: [
           { type: "line", symbol: "circle", symbolSize: 5, data: result.convergence.mismatch_history_pu, color: "#0d5ea6",
-            markLine: { symbol: "none", silent: true, label: { formatter: "tolerance", fontSize: 10 }, lineStyle: { color: "#2d7a4a", type: "dashed" }, data: [{ yAxis: result.convergence.tolerance_pu }] } },
+            markLine: { symbol: "none", silent: true, label: { formatter: "tolerance", position: "insideEndTop", fontSize: 10 }, lineStyle: { color: "#2d7a4a", type: "dashed" }, data: [{ yAxis: result.convergence.tolerance_pu }] } },
         ],
       },
     [result],
@@ -838,6 +763,8 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
               { label: "Experiment (.json)", detail: "Network, settings and results in one reproducible file", run: exportExperiment, disabled: !result },
               { label: "MATPOWER case (.m)", detail: "The network as shown, for MATPOWER, pandapower and others", run: () => void exportMatpower(), disabled: !effective },
               { label: "OpenFlux network (.json)", detail: "The network as shown, for the openflux command and Python", run: () => effective && download(`${effective.name || "network"}.json`, effective), disabled: !effective },
+              { label: "Diagram (.svg)", detail: "What is in view, as a vector drawing for a paper or report", run: () => void saveDiagram("svg"), disabled: !layout.size },
+              { label: "Diagram (.png)", detail: "The same as an image, for slides", run: () => void saveDiagram("png"), disabled: !layout.size },
             ]}
           />
         </div>
@@ -846,7 +773,7 @@ export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: Gr
         <div className="canvas-area">
           {busy && <div className="loading-bar" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 }} />}
           {net && layout.size > 0 ? (
-            <NetworkCanvas net={net} layout={layout} result={result} baseline={baseline} colorMode={colorMode} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
+            <NetworkCanvas figure={drawFigure} net={net} layout={layout} result={result} baseline={baseline} colorMode={colorMode} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
           ) : (
             <div className="placeholder" style={{ height: "100%" }}>{net ? `Arranging ${net.buses.length.toLocaleString("en-GB")} buses. The results are already there.` : "Loading network…"}</div>
           )}

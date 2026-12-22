@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chartTable, formatCell, tableCsv, tableElsewhere, withTable, type ChartTable } from "./chartTable";
+import { creditText, finishSvg, svgToPng } from "./chartImage";
+import { download } from "@/engine/client";
+import type { Provenance } from "@/platform/types";
 import * as echarts from "echarts/core";
 import { BarChart, HeatmapChart, LineChart, MapChart, SankeyChart, ScatterChart } from "echarts/charts";
 import {
@@ -15,7 +18,7 @@ import {
   VisualMapComponent,
   AriaComponent,
 } from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
+import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
 import type { EChartsCoreOption } from "echarts/core";
 
 echarts.use([
@@ -35,6 +38,7 @@ echarts.use([
   VisualMapComponent,
   AriaComponent,
   CanvasRenderer,
+  SVGRenderer,
 ]);
 
 const AXIS = { color: "#5b6772", fontFamily: "Archivo Variable, Archivo, sans-serif", fontSize: 11 };
@@ -98,21 +102,38 @@ export interface ChartProps {
    * when an equivalent table is already next to the chart.
    */
   table?: ChartTable | false;
+  /** Where the data comes from, for the credit line of a saved figure. */
+  credit?: Provenance[] | string;
 }
 
 const MAX_ROWS = 1000;
 
+const fileName = (caption: string) => caption.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "chart";
+
+/** The chart as it is on the screen, with the selected series and range, as an SVG document. */
+function chartSvg(live: echarts.ECharts, option: EChartsCoreOption, description: string, credit: string) {
+  const [width, height] = [live.getWidth(), live.getHeight()];
+  const state = live.getOption() as { legend?: { selected?: object }[]; dataZoom?: { type: string; start: number; end: number }[] };
+  const off = echarts.init(null, "openflux", { renderer: "svg", ssr: true, width, height });
+  try {
+    off.setOption({ ...option, animation: false });
+    off.setOption({
+      ...(state.legend?.length ? { legend: state.legend.map((l) => ({ selected: l.selected })) } : {}),
+      // The slider is a control, not part of the figure.
+      ...(state.dataZoom?.length ? { dataZoom: state.dataZoom.map((z) => ({ start: z.start, end: z.end, ...(z.type === "slider" ? { show: false } : {}) })) } : {}),
+    });
+    return { width, ...finishSvg(off.renderToSVGString(), width, height, description, credit) };
+  } finally {
+    off.dispose();
+  }
+}
+
 function ChartData({ caption, get }: { caption: string; get: () => ChartTable | null }) {
   const [open, setOpen] = useState(false);
   const t = useMemo(() => (open ? get() : null), [open, get]);
-  const download = () => {
+  const save = () => {
     if (!t) return;
-    const url = URL.createObjectURL(new Blob([tableCsv(t)], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${caption.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "chart"}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    download(`${fileName(caption)}.csv`, tableCsv(t), "text/csv");
   };
   return (
     <details className="chart-data" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
@@ -152,7 +173,7 @@ function ChartData({ caption, get }: { caption: string; get: () => ChartTable | 
           </div>
           <p className="chart-data-foot">
             {t.rows.length > MAX_ROWS ? `First ${MAX_ROWS} of ${t.rows.length} rows. ` : `${t.rows.length} rows. `}
-            <button type="button" className="linklike" onClick={download}>
+            <button type="button" className="linklike" onClick={save}>
               Download CSV
             </button>
           </p>
@@ -164,7 +185,7 @@ function ChartData({ caption, get }: { caption: string; get: () => ChartTable | 
   );
 }
 
-export function Chart({ option, height = 300, ariaLabel, onEvent, className, table }: ChartProps) {
+export function Chart({ option, height = 300, ariaLabel, onEvent, className, table, credit }: ChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
 
@@ -196,11 +217,27 @@ export function Chart({ option, height = 300, ariaLabel, onEvent, className, tab
 
   const getTable = useMemo(() => (table === false || tableElsewhere(option) ? null : () => table || chartTable(option as Record<string, unknown>)), [option, table]);
   const chartEl = <div ref={ref} className={className} style={{ width: "100%", height }} role="img" aria-label={ariaLabel} />;
-  if (!getTable) return chartEl;
+  const saveFigure = async (format: "svg" | "png") => {
+    if (!chart.current) return;
+    const { svg, width, height: total } = chartSvg(chart.current, option, ariaLabel, creditText(credit));
+    if (format === "svg") download(`${fileName(ariaLabel)}.svg`, svg, "image/svg+xml");
+    else download(`${fileName(ariaLabel)}.png`, await svgToPng(svg, width, total), "image/png");
+  };
   return (
     <>
       {chartEl}
-      <ChartData caption={ariaLabel} get={getTable} />
+      <div className="chart-foot">
+        <div className="chart-save" role="group" aria-label={`Save figure: ${ariaLabel}`}>
+          Save figure
+          <button type="button" className="linklike" onClick={() => saveFigure("svg")}>
+            SVG
+          </button>
+          <button type="button" className="linklike" onClick={() => saveFigure("png")}>
+            PNG
+          </button>
+        </div>
+        {getTable && <ChartData caption={ariaLabel} get={getTable} />}
+      </div>
     </>
   );
 }

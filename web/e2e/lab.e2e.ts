@@ -179,3 +179,14 @@ test("a link runs the example year", async ({ page }) => {
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page).toHaveURL(/experiment=load-profile&generation=follows&balance=1&run=1$/);
 });
+
+test("saves a chart as SVG and PNG", async ({ page }) => {
+  await page.goto(`/engineer/lab?case=${CASE}&experiment=maximum-loading&direction=load_and_generation&run=1`);
+  const save = page.getByRole("group", { name: /^Save figure: Voltage of the weakest buses/ });
+  const [svg] = await Promise.all([page.waitForEvent("download"), save.getByRole("button", { name: "SVG" }).click()]);
+  const text = fs.readFileSync(await svg.path(), "utf8");
+  expect(text).toContain("total load (MW)");
+  expect(text).toContain("Figure: OpenFlux, openflux.eu");
+  const [png] = await Promise.all([page.waitForEvent("download"), save.getByRole("button", { name: "PNG" }).click()]);
+  expect(fs.readFileSync(await png.path()).subarray(1, 4).toString()).toBe("PNG");
+});

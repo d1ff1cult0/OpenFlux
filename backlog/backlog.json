@@ -481,6 +481,19 @@
       "notes": "Done 2026-12-22: openflux_solver::sensitivity, openflux.matrices. Not in the command or the browser yet."
     },
     {
+      "id": "figure-export",
+      "title": "Save charts and network diagrams for papers and reports",
+      "area": "web",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "SVG and PNG of every chart and of the workbench diagram, as on the screen",
+        "The source of the data is in the figure; synthetic data is named as such"
+      ],
+      "notes": "Done 2026-12-22: components/chartImage.ts, components/networkDrawing.ts."
+    },
+    {
       "id": "difficult-corpus",
       "title": "Known-difficult case collection (tier 'difficult')",
       "area": "validation",

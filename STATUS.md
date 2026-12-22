@@ -74,6 +74,13 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Figures for papers and reports
+
+- Every chart has "Save figure: SVG, PNG", as it is on the screen (selected series and
+  range), on white, with a credit line that names the data source. The export menu of the
+  workbench saves the diagram the same way; the canvas and the SVG share one drawing
+  function (`web/src/components/networkDrawing.ts`).
+
 ### 2026-12-22 A course chapter on a year of operation
 
 - Chapter 6 of Power flow fundamentals: load profiles, the load duration curve, losses at

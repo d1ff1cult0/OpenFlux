@@ -205,7 +205,7 @@ export async function engineVersion(): Promise<string> {
 }
 
 export function download(filename: string, data: unknown, type = "application/json") {
-  const blob = new Blob([typeof data === "string" ? data : JSON.stringify(data, null, 1)], { type });
+  const blob = data instanceof Blob ? data : new Blob([typeof data === "string" ? data : JSON.stringify(data, null, 1)], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

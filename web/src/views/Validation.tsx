@@ -96,7 +96,7 @@ export function ValidationView() {
         type: "scatter",
         symbolSize: 6,
         data: pts.filter((p) => p.q === q),
-        markLine: q === qs[0] ? { symbol: "none", silent: true, lineStyle: { color: "#b3261e", type: "dashed" }, label: { formatter: "tolerance", color: "#b3261e", fontSize: 10 }, data: [{ yAxis: 1 }] } : undefined,
+        markLine: q === qs[0] ? { symbol: "none", silent: true, lineStyle: { color: "#b3261e", type: "dashed" }, label: { formatter: "tolerance", position: "insideEndTop", color: "#b3261e", fontSize: 10 }, data: [{ yAxis: 1 }] } : undefined,
       })),
     };
   }, [r, rows, caseInfo]);

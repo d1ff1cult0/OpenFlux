@@ -876,9 +876,20 @@ table.data td {
 table.data td.r {
   font-variant-numeric: tabular-nums;
 }
+.chart-foot {
+  margin-top: 6px;
+  min-height: 28px;
+}
+.chart-save {
+  float: right;
+  display: flex;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
 /* Folded data table under a chart: its text alternative. */
 .chart-data {
-  margin-top: 6px;
   font-size: var(--fs-sm);
 }
 .chart-data > summary {
