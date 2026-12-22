@@ -20,7 +20,9 @@ content/learn/
 `summary`, `level`, `authors`, `licence`, `visibility` (`public` here), `order`
 (optional; lower comes first on the Learn page),
 `related` (links to tools), `updated` and `chapters`, each with `id`,
-`number`, `title` and `summary`. Copy
+`number`, `title` and `summary`. With `"notebook": "examples/guides/<id>.ipynb"` a chapter also becomes
+a Jupyter notebook, opened with a button on its page: run `python content/learn/notebooks.py` after every
+change to it. Copy
 [power-flow-fundamentals/course.json](power-flow-fundamentals/course.json) as
 a starting point.
 

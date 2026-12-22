@@ -74,6 +74,10 @@ Last updated: 2026-12-22. Version: 0.4.0.
 
 ## Log
 
+- 2026-12-22: Python guides open as notebooks in Google Colab (`content/learn/notebooks.py` makes nine of them from
+  the text of the guides; a test checks that they are up to date). All nine were executed with 0.4.0 and pandapower 3.5.6, and give the
+  outputs of the guides. The specification has the formula for loading by current.
+
 - 2026-12-22: Guide on PV hosting capacity, after pandapower's tutorial, with 10,000 random build-outs. All 50 build-outs
   compared with `pandapower.runpp` end at the same total and the same limit (`benchmarks/hosting_capacity.py`).
 

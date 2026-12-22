@@ -166,6 +166,23 @@ Following MATPOWER `pfsoln`:
 The per-generator split is a convention; bus totals are what the network
 equations determine, and they are what the validation compares.
 
+### Branch loading
+
+With the flows $S_f$ and $S_t$ at the two ends of a branch in MVA and its rating
+$S_\text{rate}$ (`rate_a_mva`), the loading in percent is
+
+$$
+100\,\frac{\max(|S_f|, |S_t|)}{S_\text{rate}} \quad\text{(by power, the default)}, \qquad
+100\,\frac{\max(|S_f|/|V_f|,\ |S_t|/|V_t|)}{S_\text{rate}} \quad\text{(by current)},
+$$
+
+with the voltages in per unit. By current, the rating stands for the current
+$I_\text{rate} = S_\text{rate}/(\sqrt{3}\,V_\text{base})$ at each end, which is a thermal limit in
+kA: the loading is $100\,I/I_\text{rate}$. The two agree at 1 pu; at 0.95 pu a line at 98 % of its
+rating by power carries 103 % of its current. pandapower uses the current of lines with
+$I_\text{rate}$ = `max_i_ka · df · parallel`, and OpenFlux's import of its nets sets
+$S_\text{rate}$ to match. Results and the `openflux.screening-request` name the choice `loading`.
+
 ## 6a. Reactive-limit enforcement (PV→PQ switching)
 
 Off by default; enabled with `AcOptions::enforce_q_limits`, the request option

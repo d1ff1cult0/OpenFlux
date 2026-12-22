@@ -168,7 +168,7 @@ export default async function Page() {
 
         <p>
           Guides with complete examples: <Link href="/learn/guides/n-1-python">N-1 analysis</Link>, <Link href="/learn/guides/ptdf-lodf-python">PTDF and LODF</Link>,{" "}
-          <Link href="/learn/guides/pypsa-ac-power-flow">PyPSA snapshots</Link> and <Link href="/learn/guides/pandapower-from-ppc">why pandapower and MATPOWER can differ</Link>.
+          <Link href="/learn/guides/pypsa-ac-power-flow">PyPSA snapshots</Link> and <Link href="/learn/guides/pandapower-from-ppc">why pandapower and MATPOWER can differ</Link>. Each has a link that runs it in Google Colab.
         </p>
 
         <h2 id="pypsa">With PyPSA</h2>

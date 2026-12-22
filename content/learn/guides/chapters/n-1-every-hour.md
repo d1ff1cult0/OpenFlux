@@ -168,11 +168,15 @@ line 53 (HV1 Line 54) + line 74 (HV1 Line 75)     66.5
 `openflux.screen_scenarios` does the same for a MATPOWER or PSS/E file. It takes a table with a
 row per hour and a column per load, and one for the generators:
 
+```sh
+curl -O https://openflux.eu/cases/pglib_case118_ieee.m
+```
+
 ```python
 import numpy as np
 import openflux
 
-grid = openflux.load("pglib_opf_case118_ieee.m")
+grid = openflux.load("pglib_case118_ieee.m")
 document = grid.to_dict()
 load = np.array([unit["p_mw"] for unit in document["loads"]])
 generation = np.array([unit["p_mw"] for unit in document["generators"]])

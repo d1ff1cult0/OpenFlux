@@ -118,7 +118,14 @@ For the others: put the generators in service first in `gen` (2), move `BR_B` of
 transformers to bus shunts (3), give the slack bus a generator that is in service (4), and
 give the first generator at a bus the summed limits and the others none (5).
 
-Or let OpenFlux read the MATPOWER file and write the pandapower net:
+Or let OpenFlux read the MATPOWER file, here from the
+[network library](https://openflux.eu/engineer/networks/pglib_case24_ieee_rts), and write the pandapower
+net:
+
+```sh
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.4.0
+curl -O https://openflux.eu/cases/pglib_case24_ieee_rts.m
+```
 
 ```python
 import openflux
@@ -133,9 +140,6 @@ print(f"{np.abs(net.res_bus.vm_pu.to_numpy() - openflux.solve(case).buses['vm_pu
 ```text
 5e-11 pu
 ```
-
-This needs the [`openflux-engine` package](/engineer/install) and the case file from the
-[network library](https://openflux.eu/engineer/networks/pglib_case24_ieee_rts).
 
 ## Limits of this comparison
 

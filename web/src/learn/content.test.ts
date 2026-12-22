@@ -88,6 +88,11 @@ describe("shipped learning content", () => {
         expect(course.meta.chapters.map((c) => c.number)).toEqual(course.meta.chapters.map((_, i) => i + 1));
       });
 
+      it("has the notebooks that its chapters name", () => {
+        const missing = course.meta.chapters.flatMap((c) => (c.notebook && !fs.existsSync(path.resolve("..", c.notebook)) ? [c.notebook] : []));
+        expect(missing).toEqual([]);
+      });
+
       for (const meta of course.meta.chapters) {
         it(`chapter ${meta.id} parses, and everything it refers to exists`, () => {
           const ch = loadChapter(course, meta.id)!;

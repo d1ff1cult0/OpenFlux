@@ -115,6 +115,7 @@ export default async function ChapterPage({ params }: Params) {
           <h1 id="lesson-title">{chapter.title}</h1>
           <div className="lesson-meta">
             <span>{chapter.minutes} min read</span>
+            {chapter.notebook && <a href={`${REPO_URL.replace("https://github.com", "https://colab.research.google.com/github")}/blob/main/${chapter.notebook}`}>Run it in Google Colab</a>}
             <BookmarkButton course={m.id} chapter={chapter.id} />
           </div>
           {m.notice && <p className="course-notice">{m.notice}</p>}

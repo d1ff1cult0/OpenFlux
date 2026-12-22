@@ -74,6 +74,8 @@ export interface ChapterMeta {
   title: string;
   summary?: string;
   status?: "complete" | "in-progress";
+  /** Path in the repository of a notebook with the same content; opened in Google Colab. */
+  notebook?: string;
   /** Estimated reading time in minutes, computed when the chapter is loaded. */
   minutes?: number;
 }

@@ -11,6 +11,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Eleven guides open as a notebook in Google Colab; nine of them are made from the text of the guide
+  (`content/learn/notebooks.py`).
 - Guide: PV hosting capacity of a pandapower net with 10,000 random build-outs, and the largest plant at every bus.
 
 ## [0.4.0] - 2026-12-22

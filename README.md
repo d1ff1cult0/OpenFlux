@@ -82,7 +82,8 @@ More: [Python guide](crates/openflux-python/README.md) with pandapower and PyPSA
 notebooks with results ([a tour](examples/python-tour.ipynb),
 [linear factors against full AC](examples/linear-factors.ipynb),
 [every radial layout of a feeder](examples/feeder-reconfiguration.ipynb),
-[a year on a distribution network](examples/simbench-year.ipynb)), [command-line guide](crates/openflux-cli/README.md),
+[a year on a distribution network](examples/simbench-year.ipynb), and
+[one for each Python guide](examples/guides)), [command-line guide](crates/openflux-cli/README.md),
 [tools for AI assistants](crates/openflux-cli/README.md#with-an-ai-assistant).
 
 ## Checked
