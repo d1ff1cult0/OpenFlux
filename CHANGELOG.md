@@ -18,6 +18,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 - The guides are grouped by what they are for: outages and limits, how much fits on the grid, files and programs, and how
   power flow works.
+- The home page opens two more studies: the connection capacity, and wind and solar on one connection.
 
 ### Fixed
 

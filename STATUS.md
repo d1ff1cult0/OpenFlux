@@ -74,6 +74,9 @@ Last updated: 2026-12-22. Version: 0.6.0.
 
 ## Log
 
+- 2026-12-22: The home page has cards for the connection capacity and for wind and solar on one connection, with pictures from
+  `npm run screenshots`.
+
 - 2026-12-22: The 16 guides are in four groups (`part` in `course.json`), on the Learn page, on their own page and in the side menu.
 
 - 2026-12-22: Interactive figure `shared-connection` in the guide on flexible connections: choose the wind and solar power at one bus and

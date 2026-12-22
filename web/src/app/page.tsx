@@ -42,7 +42,7 @@ const STUDIES = [
   {
     href: "/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1",
     image: "study-year.webp",
-    alt: "Heat map of the heaviest branch loading for every hour of a year.",
+    alt: "Load, highest branch loading and lowest and highest voltage in every hour of a year.",
     title: "Run a year in a second",
     text: "8,760 hourly power flows of the New England system for a made-up load year. Use your own profile, or the measured load of a country.",
   },
@@ -59,6 +59,20 @@ const STUDIES = [
     alt: "Diagram of the IEEE 118-bus system with overloaded lines in red.",
     title: "Switch off a critical line",
     text: "Without the line between buses 38 and 65, sixteen branches are overloaded instead of ten. Look for a way out.",
+  },
+  {
+    href: "/engineer/lab?case=pglib_case118_ieee&experiment=capacity&connect=generation&run=1",
+    image: "study-capacity.webp",
+    alt: "Drawing of a network in which darker buses can take more generation.",
+    title: "Find room for a power plant",
+    text: "The largest plant at every bus that keeps all limits, and what stops a larger one. Add the loss of any line with one tick.",
+  },
+  {
+    href: "/learn/guides/flexible-connection#solar-on-the-same-connection",
+    image: "study-share.webp",
+    alt: "Hourly wind and solar power in one week, with the part above the limit of the grid in red.",
+    title: "Put wind and solar on one connection",
+    text: "Choose the size of both and see how much energy a full grid curtails, over 8,784 hours of a 110 kV test network.",
   },
 ];
 
