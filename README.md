@@ -32,7 +32,7 @@ flows](https://openflux.eu/explore/overview), and an [HTTP API](https://openflux
 **Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.5.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.0
 ```
 
 `pip install openflux` is an unrelated project. To try it without installing anything, open
@@ -119,7 +119,9 @@ N-1 for every hour of a year on a 110 kV SimBench network, 887,000 power flows: 
 `openflux.pandapower.screen_timeseries(net, profiles)` ([guide](https://openflux.eu/learn/guides/n-1-every-hour)).
 
 The largest plant at each of the 82 buses of another 110 kV network that keeps all limits after every one of 116
-outages: 1 s with `from_pandapower(net).capacity(outages="branches")` ([guide](https://openflux.eu/learn/guides/connection-capacity)).
+outages: 0.4 s with `from_pandapower(net).capacity(outages="branches")` ([guide](https://openflux.eu/learn/guides/connection-capacity)).
+The same at one bus for every hour of a year: 2.2 minutes with `capacity_timeseries`, to see what a wind farm
+with a flexible connection loses ([guide](https://openflux.eu/learn/guides/flexible-connection)).
 
 Intel i5-8400 (2017), pandapower 3.5.6, lightsim2grid 0.13.1 (1.4.0 for the year), PyPSA 1.4.0, tolerance 1e-8 pu,
 outages that do not split the network. The time of `runpp` includes building its model and

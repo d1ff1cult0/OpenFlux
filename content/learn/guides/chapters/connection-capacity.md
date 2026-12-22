@@ -7,7 +7,7 @@ lines, transformers and voltages stay within their limits, also after the outage
 or transformer (N-1), with six combinations of load, wind and sun.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.5.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.0
 pip install "pandapower==3.5.6" "simbench==1.6.3"
 ```
 
@@ -162,6 +162,8 @@ limit named in the table is violated.
   to the network and calculate again. For many plants at once there is the
   [Monte Carlo method](/learn/guides/hosting-capacity).
 - The search assumes that a power above a violating one violates a limit too.
+- The answer holds for the worst case. A plant that can reduce its output in those hours may be larger:
+  [flexible connections](/learn/guides/flexible-connection) shows what that costs.
 - What an outage violates by itself is not held against a bus, as long as the plant does not make it
   clearly worse: 5 percentage points for a loading, 0.005 pu for a voltage.
   [N-1 analysis](/learn/guides/n-1-python) finds those outages.

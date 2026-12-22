@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-22. Version: 0.5.0.
+Last updated: 2026-12-22. Version: 0.6.0.
 
 ## What works
 
@@ -73,6 +73,10 @@ Last updated: 2026-12-22. Version: 0.5.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+- 2026-12-22: Version 0.6.0: the connection capacity in every time step (`capacity_scenarios`, `pandapower.capacity_timeseries`), and
+  2 to 9 times faster after outages. Guide on flexible connections: the room for a wind farm at one bus in every hour of a SimBench year, with N-1.
+  The firm capacity is 16 MW; a farm of 30 MW loses 1.1 % of its energy, one of 60 MW 12 %.
 
 - 2026-12-22: Version 0.5.0: connection capacity. For every bus the largest generation or load that violates no
   limit the network keeps without it, optionally after every outage too, and what sets the limit: `openflux capacity`,

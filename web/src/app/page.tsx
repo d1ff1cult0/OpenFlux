@@ -94,7 +94,7 @@ const AUDIENCES = [
       { href: "/engineer/convert", label: "Convert a PSS/E file" },
       { href: "/engineer/lab?case=pglib_case118_ieee&experiment=capacity&connect=generation&run=1", label: "How much can each bus take?" },
       { href: "/learn/guides/connection-capacity", label: "Make a connection-capacity map" },
-      { href: "/learn/guides/n-1-python", label: "N-1 analysis in Python" },
+      { href: "/learn/guides/flexible-connection", label: "What curtailment costs a wind farm" },
       { href: "/learn/guides/n-1-every-hour", label: "N-1 for every hour of a year" },
       { href: "/engineer/api", label: "HTTP API" },
     ],
@@ -128,7 +128,7 @@ const BIBTEX = `@software{openflux,
   author = {{The OpenFlux contributors}},
   year   = {2026},
   url    = {${REPO_URL}},
-  note   = {Apache-2.0. Version 0.5.0}
+  note   = {Apache-2.0. Version 0.6.0}
 }`;
 
 const YEAR = `import simbench

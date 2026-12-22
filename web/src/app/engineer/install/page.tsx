@@ -25,7 +25,7 @@ openflux capacity ${CASE}.json --n-1
 openflux cpf ${CASE}.json`;
 
 const COLAB = (name: string) => `${REPO_URL.replace("https://github.com", "https://colab.research.google.com/github")}/blob/main/examples/${name}.ipynb`;
-const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.5.0`;
+const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.6.0`;
 const python = `import openflux
 
 net = openflux.load("${CASE}.json")
