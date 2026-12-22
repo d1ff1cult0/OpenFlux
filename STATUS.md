@@ -73,6 +73,15 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 Links to an edited network
+
+- "Copy link" in the Grid workbench gives an address such as
+  `/engineer/grid?case=pglib_case14_ieee&set=b3s:0&load=1.1`. Before it is offered, the
+  edits are replayed on the library case and must give exactly the network on screen;
+  otherwise, or above 4,000 characters, the page refers to Export.
+- Changes from a link are now also made if the case itself has no solution. Before,
+  outages in a link to such a case were dropped.
+
 ### 2026-12-22 Speed next to other tools, where visitors see it
 
 - The measured N-1 times next to pandapower and lightsim2grid moved from the README of

@@ -11,6 +11,7 @@ import { DataTable, fmt } from "@/components/DataTable";
 import { DispatchNotice } from "@/components/DispatchNotice";
 import { ExportMenu } from "@/components/ExportMenu";
 import { ImportNotes } from "@/components/ImportNotes";
+import { addGenerator, addLoad, applyChanges, gridQuery, LOAD_SCALE, type GridLink } from "@/engine/gridLink";
 import { readHandoff } from "@/engine/handoff";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
@@ -463,19 +464,14 @@ function BusInspector({ net, id, result, baseline, edit }: { net: NetworkDoc; id
       <section>
         <button
           onClick={() =>
-            edit((n) => {
-              n.loads.push({ bus: id, p_mw: 10, q_mvar: 0, in_service: true });
-            })
+            edit((n) => addLoad(n, id))
           }
         >
           Add load
         </button>{" "}
         <button
           onClick={() =>
-            edit((n) => {
-              n.generators.push({ bus: id, p_mw: 50, q_mvar: 0, vm_setpoint_pu: 1, q_min_mvar: -50, q_max_mvar: 50, in_service: true });
-              if (n.buses.find((b) => b.id === id)?.kind === "pq") n.buses.find((b) => b.id === id)!.kind = "pv";
-            })
+            edit((n) => addGenerator(n, id))
           }
         >
           Add generator
@@ -521,7 +517,8 @@ function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index:
 
 const clone = (n: NetworkDoc): NetworkDoc => structuredClone(n);
 
-export function GridWorkbenchView({ initialCase, outages, balance, handedOver, lesson }: { initialCase?: string; outages?: number[]; balance?: boolean; handedOver?: boolean; lesson?: { href: string; title: string } } = {}) {
+export function GridWorkbenchView({ link = {}, handedOver, lesson }: { link?: GridLink; handedOver?: boolean; lesson?: { href: string; title: string } } = {}) {
+  const { caseId: initialCase, balance } = link;
   const [cases, setCases] = useState<CaseInfo[]>([]);
   const [caseId, setCaseId] = useState(handedOver ? "handoff:network" : (initialCase ?? "pglib_case118_ieee"));
   const [original, setOriginal] = useState<NetworkDoc | null>(null);
@@ -529,14 +526,15 @@ export function GridWorkbenchView({ initialCase, outages, balance, handedOver, l
   const [layout, setLayout] = useState<Layout>(new Map());
   const [result, setResult] = useState<PowerFlowResult | null>(null);
   const [baseline, setBaseline] = useState<PowerFlowResult | null>(null);
-  const [method, setMethod] = useState<"ac" | "dc">("ac");
-  const [qLimits, setQLimits] = useState(false);
+  const [method, setMethod] = useState<"ac" | "dc">(link.method ?? "ac");
+  const [qLimits, setQLimits] = useState(!!link.qLimits);
   const [colorMode, setColorMode] = useState<ColorMode>("voltage");
   const [selection, setSelection] = useState<Selection>(null);
   const [tab, setTab] = useState<InspectorTab>("inspect");
   const [solveInfo, setSolveInfo] = useState<{ ms: number; where: EngineLocation } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importNotes, setImportNotes] = useState<string[]>([]);
+  const [linkNote, setLinkNote] = useState("");
   const [solvedFor, setSolvedFor] = useState<{ net: NetworkDoc; method: string } | null>(null);
   const [edits, setEdits] = useState(0);
   const [loadScale, setLoadScale] = useState(1);
@@ -560,6 +558,7 @@ export function GridWorkbenchView({ initialCase, outages, balance, handedOver, l
     setEdits(edited ? 1 : 0);
     setLoadScale(1);
     setImportNotes([]);
+    setLinkNote("");
     setError(null);
   }, []);
 
@@ -634,19 +633,42 @@ export function GridWorkbenchView({ initialCase, outages, balance, handedOver, l
       return c;
     });
     setEdits((e) => e + 1);
+    setLinkNote("");
   }, []);
 
-  // Outages from a link are applied once the intact network is solved, so that it is the baseline.
-  const pendingOutages = useRef(outages ?? []);
+  // The changes of a link are made once the case itself is solved, so that it is the baseline.
+  const pending = useRef<GridLink | null>(link.outages || link.add || link.set || link.loadScale ? link : null);
   useEffect(() => {
-    if (!baseline || !pendingOutages.current.length) return;
-    const out = pendingOutages.current;
-    pendingOutages.current = [];
-    edit((n) => {
-      for (const k of out) if (n.branches[k - 1]) n.branches[k - 1].in_service = false;
-    });
-    setSelection({ type: "branch", index: out[0] - 1 });
-  }, [baseline, edit]);
+    if (!result || !net || !pending.current) return;
+    const { outages = [], add, set, loadScale: scale } = pending.current;
+    pending.current = null;
+    if (scale) setLoadScale(scale);
+    if (!outages.length && !add && !set) return;
+    const changed = clone(net);
+    for (const k of outages) if (changed.branches[k - 1]) changed.branches[k - 1].in_service = false;
+    const unfit = applyChanges(changed, { add, set });
+    edit((n) => Object.assign(n, changed));
+    if (unfit) setLinkNote(`${unfit} change(s) of this link do not fit this network`);
+    const branch = outages[0] ?? Number(/^b(\d+)/.exec(set ?? "")?.[1]);
+    if (changed.branches[branch - 1]) setSelection({ type: "branch", index: branch - 1 });
+  }, [result, net, edit]);
+
+  const copyLink = async () => {
+    if (!original || !net) return;
+    const query = gridQuery({ caseId, original, edited: net, loadScale, method, qLimits });
+    if (!query) {
+      setLinkNote("Too many changes for a link; use Export");
+      return;
+    }
+    const url = new URL(`/engineer/grid?${query}`, window.location.href).href;
+    window.history.replaceState(null, "", url);
+    try {
+      await navigator.clipboard.writeText(url);
+      setLinkNote("Link copied");
+    } catch {
+      setLinkNote("The link is in the address bar");
+    }
+  };
 
   const onUpload = async (file: File) => {
     try {
@@ -768,16 +790,23 @@ export function GridWorkbenchView({ initialCase, outages, balance, handedOver, l
         </div>
         <div className="tool-group">
           <label htmlFor="scale">Load</label>
-          <input id="scale" type="range" min={0.5} max={1.6} step={0.01} value={loadScale} onChange={(e) => setLoadScale(Number(e.target.value))} style={{ width: 90 }} />
+          <input id="scale" type="range" min={LOAD_SCALE.min} max={LOAD_SCALE.max} step={0.01} value={loadScale} onChange={(e) => {
+            setLoadScale(Number(e.target.value));
+            setLinkNote("");
+          }} style={{ width: 90 }} />
           <span className="mono" style={{ width: 44 }}>{(loadScale * 100).toFixed(0)}%</span>
         </div>
-        <div className="tool-group" style={{ marginLeft: "auto" }}>
+        <div className="tool-group" style={{ marginLeft: "auto", justifyContent: "flex-end" }}>
           <button onClick={() => result?.status === "converged" && setBaseline(result)} disabled={result?.status !== "converged"} title="Use the current result as the comparison baseline">
             Set baseline
           </button>
           <button onClick={() => original && loadNetwork(original)} disabled={!edits && loadScale === 1}>
             Reset
           </button>
+          <button onClick={() => void copyLink()} disabled={!info || !net} title={info ? "A link that opens this case with your changes" : "A network that is not in the library stays in your browser, so a link cannot contain it"}>
+            Copy link
+          </button>
+          <span role="status" style={{ fontSize: "var(--fs-xs)", color: "var(--text-2)" }}>{linkNote}</span>
           <ExportMenu
             items={[
               { label: "Experiment (.json)", detail: "Network, settings and results in one reproducible file", run: exportExperiment, disabled: !result },

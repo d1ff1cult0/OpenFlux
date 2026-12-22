@@ -47,7 +47,7 @@ in three pillars (Learn, Explore, Engineer) plus Trust:
 | Learn | Courses with typeset maths, worked examples, self-tests, progress and bookmarks; interactive figures compute from the same equations as the text or run the engine. First open course: *Power flow fundamentals* (CC BY 4.0, in [`content/learn`](content/learn/)) |
 | Energy overview | Generation mix, prices and cross-border flows from openly licensed sources |
 | Market explorer | Day-ahead prices for bidding zones whose data may be redistributed |
-| Grid workbench | Load a case or import your own (MATPOWER `.m`, PSS/E `.raw` or `openflux.network` JSON), edit it, solve it in the browser (engine compiled to WebAssembly, running in a Web Worker); networks built in a lesson open here with a link back |
+| Grid workbench | Load a case or import your own (MATPOWER `.m`, PSS/E `.raw` or `openflux.network` JSON), edit it, solve it in the browser (engine compiled to WebAssembly, running in a Web Worker); networks built in a lesson open here with a link back; "Copy link" shares a library case with your edits |
 | Simulation lab | N-1 and N-2 outage screening, load-scaling sweeps and maximum loading (PV curves), on library or imported networks; an experiment is a link that others can open and run, and results export as `openflux.experiment/v0` JSON |
 | Forecasting lab | Transparent baseline forecasts (seasonal naive, profile mean, ridge regression) with rolling-origin backtests and empirical prediction intervals |
 | Convert files | PSS/E RAW files to MATPOWER cases in the browser, without an upload, with a list of what could not be converted exactly |

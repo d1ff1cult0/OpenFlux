@@ -13,6 +13,8 @@ Content of the first release, 0.1.0.
 
 ### Added
 
+- "Copy link" in the Grid workbench: a link that opens a library case with every edit,
+  the load scale and the solver settings, compared against the intact case.
 - Page "Convert files" (`/engineer/convert`): PSS/E RAW to MATPOWER in the browser,
   without an upload; it lists what is approximated or left out.
 - Export to MATPOWER: `openflux convert grid.raw -o grid.m`, `Network.save` and

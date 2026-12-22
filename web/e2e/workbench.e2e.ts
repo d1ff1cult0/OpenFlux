@@ -140,3 +140,34 @@ test("exports the edited network as a MATPOWER case that imports again", async (
   await expect(page.locator("#scale")).toHaveValue("1");
   await expect(page.locator(".inspector")).toContainText("Load285MW");
 });
+
+test("a link rebuilds the case with its edits, against the intact case as baseline", async ({ page }) => {
+  await open(page, "pglib_case14_ieee");
+  await page.getByRole("tab", { name: "Branches" }).click();
+  await page.getByRole("button", { name: "Select branch 3 (2–3)" }).click();
+  await page.getByRole("tab", { name: "Selection" }).click();
+  await page.getByLabel("Branch 3 in service").uncheck();
+  await page.locator("#scale").fill("1.1");
+  await expect(inspector(page)).toContainText("Load285MW");
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await expect(voltage(page, 14)).not.toHaveText("");
+  const shown = await voltage(page, 14).textContent();
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page).toHaveURL(/\/engineer\/grid\?case=pglib_case14_ieee&set=b3s:0&load=1\.1$/);
+
+  await page.goto(page.url());
+  await expect(inspector(page)).toContainText("Load285MW");
+  await expect(page.getByLabel("Branch 3 in service")).not.toBeChecked();
+  await expect(page.locator("#scale")).toHaveValue("1.1");
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await expect(voltage(page, 14)).toHaveText(shown!);
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(inspector(page)).toContainText("Load259MW");
+});
+
+test("a link says when its edits do not fit, and imports have no link", async ({ page }) => {
+  await page.goto("/engineer/grid?case=pglib_case14_ieee&set=b3s:0,b99s:0");
+  await expect(page.getByText("1 change(s) of this link do not fit this network")).toBeVisible();
+  await page.getByLabel("Import a network file").setInputFiles(path.join(ROOT, "validation/cases/openflux/of_2bus.m"));
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeDisabled();
+});
