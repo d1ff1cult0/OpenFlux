@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 /** Commands or code with a button that copies them. */
-export function CopyCode({ children, label }: { children: string; label: string }) {
+export function CopyCode({ children, label, className = "mono api-pre" }: { children: string; label: string; className?: string }) {
   const [note, setNote] = useState("");
   const copy = async () => {
     try {
@@ -17,7 +17,7 @@ export function CopyCode({ children, label }: { children: string; label: string 
   };
   return (
     <div className="copy-code">
-      <pre className="mono api-pre">{children}</pre>
+      <pre className={className}>{children}</pre>
       <div className="copy-code-bar">
         <span role="status">{note}</span>
         <button onClick={copy} aria-label={`Copy: ${label}`}>

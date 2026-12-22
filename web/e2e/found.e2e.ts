@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-/** What programs and lost visitors see. */
+/** What programs, lost visitors and readers in a hurry see. */
 
 test("an address without a page answers 404 and shows the way", async ({ page, problems }) => {
   const response = await page.goto("/engineer/no-such-tool");
@@ -26,4 +26,13 @@ test("a guide has a preview picture of its own", async ({ page, request }) => {
   const response = await request.get(image.pathname);
   expect(response.headers()["content-type"]).toBe("image/png");
   expect((await request.get("/learn/no-such-course/pv-curve/opengraph-image")).status()).toBe(404);
+});
+
+test("code of a guide can be copied, its output cannot", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/learn/guides/pv-curve");
+  await page.getByRole("button", { name: "Copy: import openflux", exact: true }).first().click();
+  await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('openflux.load("pglib_case14_ieee.m")');
+  await expect(page.locator(".copy-code").filter({ hasText: "259 MW now" })).toHaveCount(0);
 });

@@ -1196,3 +1196,17 @@
     padding: 12px;
   }
 }
+
+/* Room for the copy button. */
+.copy-code .lesson-code {
+  padding-bottom: 44px;
+}
+.lesson-body .copy-code-bar,
+.lesson-body .copy-code-bar button {
+  font-family: var(--font-sans);
+}
+/* A long command wraps, so that all of it can be read. */
+.lesson-code.wraps {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

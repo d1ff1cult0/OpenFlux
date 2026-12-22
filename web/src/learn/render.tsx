@@ -1,3 +1,4 @@
+import { CopyCode } from "@/components/CopyCode";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { Interactive } from "./interactive";
@@ -250,6 +251,13 @@ function BlockView({ b, ctx }: { b: Block; ctx: RenderCtx }): ReactNode {
         </p>
       );
     case "code":
+      // Code in a language is there to be run; anything else is output.
+      if (b.lang && b.lang !== "text")
+        return (
+          <CopyCode className={`lesson-code${b.lang === "sh" ? " wraps" : ""}`} label={b.v.trim().split("\n", 1)[0]}>
+            {b.v}
+          </CopyCode>
+        );
       return (
         <pre className="lesson-code">
           <code>{b.v}</code>
