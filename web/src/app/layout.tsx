@@ -6,9 +6,9 @@ import { SITE_URL } from "@/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "OpenFlux: learn, explore and engineer energy systems", template: "%s · OpenFlux" },
+  title: { default: "OpenFlux: power flow and power-system analysis in your browser", template: "%s · OpenFlux" },
   description:
-    "Open-source platform for energy systems: interactive courses on power-system theory, open European electricity data, and a validated Rust power-flow engine that runs in your browser.",
+    "Free and open source: solve AC power flows, screen N-1 outages and draw PV curves in your browser, learn the theory in an interactive course, and explore European electricity data.",
   openGraph: { type: "website", siteName: "OpenFlux" },
   twitter: { card: "summary_large_image" },
 };

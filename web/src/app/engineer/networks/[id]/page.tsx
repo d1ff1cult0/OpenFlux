@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { NetworkPlay } from "@/components/NetworkPlay";
 import { NetworkSketch } from "@/components/NetworkSketch";
 import { PageHead } from "@/components/Shell";
+import { StructuredData } from "@/components/StructuredData";
 import { fmt } from "@/components/format";
 import { PLAY_BUSES, placeNetwork } from "@/engine/placing";
 import type { NetworkDoc } from "@/engine/types";
@@ -54,11 +55,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 /** For search engines that index datasets: https://schema.org/Dataset */
-function datasetJson(c: CaseMeta, net: NetworkDoc, about: string, cite: string[]) {
+function dataset(c: CaseMeta, net: NetworkDoc, about: string, cite: string[]) {
   const licence = caseLicence(c);
   const file = (name: string, type: string, title: string) => ({ "@type": "DataDownload", name: title, encodingFormat: type, contentUrl: `${SITE_URL}/cases/${name}` });
-  const doc = {
-    "@context": "https://schema.org",
+  return {
     "@type": "Dataset",
     name: caseTitle(c),
     alternateName: net.name,
@@ -75,8 +75,6 @@ function datasetJson(c: CaseMeta, net: NetworkDoc, about: string, cite: string[]
       ...(c.dispatch ? [file(`${c.id}-buses.csv`, "text/csv", "Bus voltages of the AC power flow"), file(`${c.id}-branches.csv`, "text/csv", "Branch flows of the AC power flow")] : []),
     ],
   };
-  // "<" could end the script element.
-  return JSON.stringify(doc).replace(/</g, "\\u003c");
 }
 
 export default async function NetworkPage({ params }: Params) {
@@ -108,7 +106,7 @@ export default async function NetworkPage({ params }: Params) {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: datasetJson(c, net, about, cite) }} />
+      <StructuredData data={dataset(c, net, about, cite)} />
       <PageHead title={caseTitle(c)} lead={sentence(net)}>
         <Link className="btn primary" href={link("grid")}>
           Open in the workbench

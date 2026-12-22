@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { StructuredData } from "@/components/StructuredData";
 import { CourseProgress, ReadMark } from "@/learn/reader";
 import { chapterMinutes, findCourse, subjects } from "@/learn/store";
+import { SITE_URL } from "@/site";
 
 type Params = { params: Promise<{ course: string }> };
 
@@ -14,6 +16,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title: course.meta.title,
     description: course.meta.summary,
+    alternates: { canonical: `/learn/${course.meta.id}` },
     robots: course.meta.visibility === "private" ? { index: false, follow: false } : undefined,
   };
 }
@@ -28,6 +31,23 @@ export default async function CoursePage({ params }: Params) {
 
   return (
     <div className="course-page">
+      {m.visibility === "public" && (
+        <StructuredData
+          data={{
+            "@type": "Course",
+            name: m.title,
+            description: m.summary,
+            url: `${SITE_URL}/learn/${m.id}`,
+            provider: { "@type": "Organization", name: "OpenFlux", url: SITE_URL },
+            license: m.licence.url,
+            dateModified: m.updated,
+            inLanguage: "en",
+            isAccessibleForFree: true,
+            offers: { "@type": "Offer", price: 0, priceCurrency: "EUR", category: "Free" },
+            hasPart: m.chapters.map((c) => ({ "@type": "LearningResource", name: c.title, description: c.summary, url: `${SITE_URL}/learn/${m.id}/${c.id}` })),
+          }}
+        />
+      )}
       <nav className="crumbs" aria-label="Breadcrumb">
         <Link href="/learn">Learn</Link>
         {subject && <span>{subject.title}</span>}

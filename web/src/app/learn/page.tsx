@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Bookmarks } from "@/learn/reader";
-import { REPO_URL } from "@/site";
+import { pageMetadata, REPO_URL } from "@/site";
 import { chapterMinutes, listCourses, subjects } from "@/learn/store";
 
 export const metadata: Metadata = {
-  title: "Learn",
+  ...pageMetadata("/learn"),
   description: "Courses on energy systems with live equations, worked examples, self-tests and networks solved by the OpenFlux engine.",
 };
 

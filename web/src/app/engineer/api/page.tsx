@@ -3,11 +3,12 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { CopyCode } from "@/components/CopyCode";
 import { PageHead } from "@/components/Shell";
+import { pageMetadata } from "@/site";
 import { DATASETS, ENDPOINTS } from "@/platform/apiCatalog";
 import { RULES } from "@/platform/openapi";
 
 export const metadata: Metadata = {
-  title: "API",
+  ...pageMetadata("/engineer/api"),
   description: "Open European energy data, the network case library and the OpenFlux power-flow engine over HTTP, with the licence and attribution in every response.",
 };
 

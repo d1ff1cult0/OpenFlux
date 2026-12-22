@@ -19,6 +19,8 @@ export interface Destination {
   label: string;
   /** One sentence: what a visitor can do there. */
   summary: string;
+  /** Title in search results, in the words people search with; the label if absent. */
+  search?: string;
   /** Shown but not yet available. */
   planned?: boolean;
 }
@@ -29,6 +31,8 @@ export interface Pillar {
   href: string;
   /** What the pillar is for, in one line. */
   tagline: string;
+  /** Title in search results; the label if absent. */
+  search?: string;
   items: Destination[];
 }
 
@@ -37,6 +41,7 @@ export const PILLARS: Pillar[] = [
     id: "learn",
     label: "Learn",
     href: "/learn",
+    search: "Free power systems course",
     tagline: "Courses on energy systems, with equations you can change and run.",
     items: [{ href: "/learn", label: "Courses", summary: "Subjects, courses and chapters with worked examples and self-tests." }],
   },
@@ -44,25 +49,27 @@ export const PILLARS: Pillar[] = [
     id: "explore",
     label: "Explore",
     href: "/explore",
+    search: "Open European electricity data",
     tagline: "Open European electricity data: prices, generation, flows.",
     items: [
-      { href: "/explore/overview", label: "Energy overview", summary: "Prices across Europe, generation mix, cross-border flows and carbon intensity for one country." },
-      { href: "/explore/markets", label: "Market explorer", summary: "Day-ahead prices of several bidding zones side by side: time series, duration curves, heatmaps." },
+      { href: "/explore/overview", search: "European electricity prices and generation mix", label: "Energy overview", summary: "Prices across Europe, generation mix, cross-border flows and carbon intensity for one country." },
+      { href: "/explore/markets", search: "Compare day-ahead electricity prices in Europe", label: "Market explorer", summary: "Day-ahead prices of several bidding zones side by side: time series, duration curves, heatmaps." },
     ],
   },
   {
     id: "engineer",
     label: "Engineer",
     href: "/engineer",
+    search: "Power system analysis in the browser",
     tagline: "Network models and simulations on a validated Rust engine.",
     items: [
-      { href: "/engineer/grid", label: "Grid workbench", summary: "Open or import a network, edit it and solve AC or DC power flow in your browser." },
-      { href: "/engineer/lab", label: "Simulation lab", summary: "N-1 and N-2 outage screening, load profiles over a year and maximum loading (PV curves) on library or imported networks, as links and reproducible records." },
-      { href: "/engineer/networks", label: "Test networks", summary: "IEEE, PGLib and other test systems from 2 to 2,853 buses: data, solved power flow and downloads for MATPOWER." },
-      { href: "/engineer/forecasting", label: "Forecasting lab", summary: "Baseline price and load forecasts with rolling backtests and prediction intervals." },
-      { href: "/engineer/convert", label: "Convert files", summary: "PSS/E RAW files to MATPOWER cases, in your browser, with a list of what could not be converted exactly." },
-      { href: "/engineer/api", label: "API", summary: "Open energy data, the case library and the power-flow engine over HTTP, with licences in every response." },
-      { href: "/engineer/install", label: "Run it yourself", summary: "The engine as a command, a Python package or tools for an AI assistant, with pandapower and PyPSA, or the whole platform with Docker." },
+      { href: "/engineer/grid", search: "Online power flow calculator (AC and DC)", label: "Grid workbench", summary: "Open or import a network, edit it and solve AC or DC power flow in your browser." },
+      { href: "/engineer/lab", search: "N-1 contingency analysis and PV curves online", label: "Simulation lab", summary: "N-1 and N-2 outage screening, load profiles over a year and maximum loading (PV curves) on library or imported networks, as links and reproducible records." },
+      { href: "/engineer/networks", search: "IEEE test systems and power flow test cases", label: "Test networks", summary: "IEEE, PGLib and other test systems from 2 to 2,853 buses: data, solved power flow and downloads for MATPOWER." },
+      { href: "/engineer/forecasting", search: "Electricity price and load forecasting", label: "Forecasting lab", summary: "Baseline price and load forecasts with rolling backtests and prediction intervals." },
+      { href: "/engineer/convert", search: "PSS/E RAW to MATPOWER converter", label: "Convert files", summary: "PSS/E RAW files to MATPOWER cases, in your browser, with a list of what could not be converted exactly." },
+      { href: "/engineer/api", search: "Power flow and European energy data API", label: "API", summary: "Open energy data, the case library and the power-flow engine over HTTP, with licences in every response." },
+      { href: "/engineer/install", search: "Power flow in Rust, Python and Docker", label: "Run it yourself", summary: "The engine as a command, a Python package or tools for an AI assistant, with pandapower and PyPSA, or the whole platform with Docker." },
     ],
   },
   {
@@ -71,18 +78,24 @@ export const PILLARS: Pillar[] = [
     href: "/trust",
     tagline: "How far the results can be trusted, and where the data comes from.",
     items: [
-      { href: "/trust/validation", label: "Validation & benchmarks", summary: "The engine checked against PYPOWER on the PGLib corpus, with runtimes." },
+      { href: "/trust/validation", search: "Power flow validation and benchmarks", label: "Validation & benchmarks", summary: "The engine checked against PYPOWER on the PGLib corpus, with runtimes." },
       { href: "/trust/sources", label: "Data sources & licences", summary: "Every data source, its licence and what is withheld on a public server." },
     ],
   },
 ];
 
-/** Title and description of a pillar or tool, for search results and link previews. */
-export function pageMetadata(href: string): { title: string; description: string } {
+export interface PageMetadata {
+  title: string;
+  description: string;
+  /** One address per page, whatever a link adds after the "?". */
+  alternates: { canonical: string };
+}
+
+/** Title, description and address of a pillar or tool, for search results and link previews. */
+export function pageMetadata(href: string): PageMetadata {
   for (const p of PILLARS) {
-    if (p.href === href) return { title: p.label, description: p.tagline };
-    const item = p.items.find((i) => i.href === href);
-    if (item) return { title: item.label, description: item.summary };
+    const page = p.href === href ? { ...p, summary: p.tagline } : p.items.find((i) => i.href === href);
+    if (page) return { title: page.search ?? page.label, description: page.summary, alternates: { canonical: href } };
   }
   throw new Error(`no page ${href} in the site map`);
 }

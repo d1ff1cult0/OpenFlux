@@ -4,6 +4,7 @@ import { PageHead } from "@/components/Shell";
 
 export const metadata: Metadata = {
   title: "About",
+  alternates: { canonical: "/about" },
   description: "OpenFlux is an open-source engineering platform for understanding, analysing and simulating energy systems.",
 };
 

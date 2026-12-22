@@ -1,12 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { CopyCode } from "@/components/CopyCode";
 import { LiveNetwork } from "@/components/LiveNetwork";
+import { StructuredData } from "@/components/StructuredData";
 import { TeX } from "@/learn/math";
 import { caseIndex } from "@/platform/caseLibrary";
-import { REPO_URL } from "@/site";
+import { REPO_URL, SITE_URL } from "@/site";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 interface Timing {
   label: string;
@@ -149,6 +153,24 @@ export default async function Home() {
   const networks = (await caseIndex().catch(() => [])).length;
   return (
     <div className="landing">
+      <StructuredData
+        data={{
+          "@graph": [
+            { "@type": "WebSite", name: "OpenFlux", url: SITE_URL },
+            {
+              "@type": "SoftwareApplication",
+              name: "OpenFlux",
+              description: "Open-source power-system analysis: AC and DC power flow, outage screening, load profiles and PV curves, in the browser, as a command and as a Python package.",
+              url: SITE_URL,
+              applicationCategory: "EducationalApplication",
+              operatingSystem: "Any browser; Linux, macOS and Windows for the command and the Python package",
+              license: "https://www.apache.org/licenses/LICENSE-2.0",
+              offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" },
+              sameAs: [REPO_URL],
+            },
+          ],
+        }}
+      />
       <section className="hero">
         <div className="hero-text">
           <h1>Power-system analysis in your browser</h1>

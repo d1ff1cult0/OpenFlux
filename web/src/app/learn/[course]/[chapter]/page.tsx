@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { StructuredData } from "@/components/StructuredData";
 import { BookmarkButton, MarkReadButton, ReaderNav, ReadMark, VisitTracker } from "@/learn/reader";
 import { Blocks, Inlines } from "@/learn/render";
-import { REPO_URL } from "@/site";
+import { REPO_URL, SITE_URL } from "@/site";
 import { findCourse, loadChapter } from "@/learn/store";
 
 type Params = { params: Promise<{ course: string; chapter: string }> };
@@ -23,6 +24,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title: `${x.chapter.title} | ${x.course.meta.title}`,
     description: x.chapter.summary,
+    alternates: { canonical: `/learn/${x.course.meta.id}/${x.chapter.id}` },
     robots: x.course.meta.visibility === "private" ? { index: false, follow: false } : undefined,
   };
 }
@@ -71,6 +73,18 @@ export default async function ChapterPage({ params }: Params) {
 
   return (
     <div className="reader">
+      {m.visibility === "public" && (
+        <StructuredData
+          data={{
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { name: "Learn", item: `${SITE_URL}/learn` },
+              { name: m.title, item: `${SITE_URL}/learn/${m.id}` },
+              { name: chapter.title, item: `${SITE_URL}/learn/${m.id}/${chapter.id}` },
+            ].map((x, i) => ({ "@type": "ListItem", position: i + 1, ...x })),
+          }}
+        />
+      )}
       <VisitTracker course={m.id} chapter={chapter.id} />
       <ReaderNav sectionIds={chapter.sections.filter((s) => s.level === 2).map((s) => s.id)}>{toc}</ReaderNav>
       <article className="lesson" aria-labelledby="lesson-title">

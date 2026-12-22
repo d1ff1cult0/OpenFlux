@@ -28,6 +28,9 @@ test("every page of the sitemap exists and describes itself", async ({ request, 
     const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1];
     expect(description, url).toBeTruthy();
     descriptions.add(description!);
+    // Links with a case or an experiment in them count for the page itself.
+    expect(html.match(/<link rel="canonical" href="([^"]+)"/)?.[1].replace(/^https:\/\/[^/]+/, ""), url).toBe(url.slice(baseURL!.length).replace(/^\/$/, ""));
+    for (const [, json] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)) expect(JSON.parse(json)["@context"], url).toBe("https://schema.org");
     expect(html, url).toMatch(/<meta property="og:image" content="https:\/\/[^"]+opengraph-image/);
   }
   expect(descriptions.size, "no two pages share a description").toBe(urls.length);

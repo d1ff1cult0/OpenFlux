@@ -5,7 +5,7 @@ import { pageMetadata, REPO_URL } from "@/site";
 import { ConverterView } from "@/views/Converter";
 
 /** What people search for; the navigation has the short label. */
-export const metadata = { ...pageMetadata("/engineer/convert"), title: "PSS/E RAW to MATPOWER converter" };
+export const metadata = pageMetadata("/engineer/convert");
 
 export default function Page() {
   return (
