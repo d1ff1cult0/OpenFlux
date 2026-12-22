@@ -56,6 +56,9 @@ Numerical-behaviour changes must state before/after validation numbers
   of the reference are now never enforced. Results with `enforce_q_limits` agree with
   `pandapower.runpp(enforce_q_lims=True)` within 1e-7 pu on ten networks. Without this
   option results were right.
+- PSS/E files: a missing line between two sections is an error, no longer branches read as
+  generators, and a file that is cut off gets a note.
+- PSS/E and MATPOWER files: a note says when ratings B and C are dropped.
 - Website: an address of an imported network opened the 118-bus case in another browser, with the
   outages of the address. It now says that only the tab with the import has the network.
 - pandapower nets with areas without supply are solved, with NaN there, instead of refused.

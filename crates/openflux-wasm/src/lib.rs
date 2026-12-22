@@ -202,7 +202,7 @@ mod tests {
         let bad: serde_json::Value =
             serde_json::from_str(&super::import_network_json("mpc = [", "x.m")).unwrap();
         assert_eq!(bad["ok"], false);
-        let raw = "0,100,33\n\n\n1,'A',400,3\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n'S',1,0,1\n0\n";
+        let raw = "0,100,33\n\n\n1,'A',400,3\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\n'S',1,0,1\n0\nQ\n";
         let raw: serde_json::Value =
             serde_json::from_str(&super::import_network_json(raw, "Grid.RAW")).unwrap();
         assert_eq!(raw["network"]["name"], "Grid");

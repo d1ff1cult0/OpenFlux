@@ -22,6 +22,9 @@ use crate::{Import, IoError};
 /// Reactance given to branches without any impedance (per unit).
 const ZERO_IMPEDANCE_X_PU: f64 = 1e-5;
 
+/// The note for branches with more than one rating.
+const OTHER_RATINGS: &str = "only the first rating (A) is kept, the others are dropped";
+
 /// A section of a RAW file.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Section {
@@ -75,6 +78,23 @@ const SECTIONS: [(Section, &str); 22] = [
     (Section::Substation, "SUBSTATION"),
 ];
 
+/// Other names that programs write for some of the sections.
+const OTHER_NAMES: [(Section, &str); 4] = [
+    (Section::SwitchingDevice, "SWITCHING DEVICE"),
+    (Section::VscDc, "VSC DC"),
+    (
+        Section::ImpedanceCorrection,
+        "TRANSFORMER IMPEDANCE CORRECTION",
+    ),
+    (Section::MultiTerminalDc, "MULTITERMINAL DC"),
+];
+
+/// The name of a section in messages.
+fn name_of(section: Section) -> &'static str {
+    let named = SECTIONS.iter().find(|(s, _)| *s == section);
+    named.map_or("", |(_, name)| name)
+}
+
 /// Whether a section exists in a version (only those that differ matter).
 fn exists(section: Section, version: u32) -> bool {
     match section {
@@ -84,13 +104,15 @@ fn exists(section: Section, version: u32) -> bool {
     }
 }
 
-/// The section announced by a terminating record, `0 / END OF X DATA, BEGIN Y DATA`.
-fn announced(record: &str) -> Option<Section> {
+/// The section named after `words` in a terminating record,
+/// `0 / END OF X DATA, BEGIN Y DATA`.
+fn section_after(words: &str, record: &str) -> Option<Section> {
     let upper = record.to_ascii_uppercase();
-    let rest = &upper[upper.find("BEGIN ")? + "BEGIN ".len()..];
+    let rest = &upper[upper.find(words)? + words.len()..];
     // The longest name wins: "SYSTEM SWITCHING DEVICE" before "SYSTEM...".
     SECTIONS
         .iter()
+        .chain(&OTHER_NAMES)
         .filter(|(_, name)| rest.trim_start().starts_with(name))
         .max_by_key(|(_, name)| name.len())
         .map(|(s, _)| *s)
@@ -203,6 +225,12 @@ impl Record {
         }
     }
 
+    /// Whether a rating after the first one, at `index`, differs from it.
+    fn other_ratings(&self, index: usize, end: usize) -> bool {
+        let value = |i| self.text(i).parse::<f64>().unwrap_or(0.0);
+        (index + 1..end).any(|i| value(i) > 0.0 && value(i) != value(index))
+    }
+
     fn rating(&self, index: usize, name: &str) -> Result<Option<f64>, IoError> {
         Ok(self.optional(index, name)?.filter(|r| *r > 0.0))
     }
@@ -214,6 +242,8 @@ pub struct RawCase {
     version: u32,
     base_mva: f64,
     sections: BTreeMap<Section, Vec<Record>>,
+    /// The section in which the file stops, if equipment should still follow.
+    stops_in: Option<Section>,
 }
 
 /// Splits the text of a RAW file into sections and fields.
@@ -276,6 +306,7 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
             continue;
         }
         if trimmed == "Q" {
+            current = None;
             break;
         }
         let Some(section) = current else { break };
@@ -284,7 +315,23 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
             .strip_prefix('0')
             .is_some_and(|r| r.is_empty() || r.starts_with([' ', '\t', ',', '/']));
         if ends && !within_record(section, sections.get(&section)) {
-            current = announced(trimmed).or_else(|| {
+            // The next records would be read as other equipment than they are.
+            if let (Some(ended), Some(first)) = (
+                section_after("END OF ", trimmed).filter(|s| *s != section),
+                sections.get(&section).and_then(|r| r.first()),
+            ) {
+                return Err(IoError::Parse {
+                    line,
+                    message: format!(
+                        "this line ends the {} data, but the {name} data begin before line {} and \
+                         do not end; a line such as '0 / END OF {name} DATA' is missing",
+                        name_of(ended),
+                        first.line,
+                        name = name_of(section),
+                    ),
+                });
+            }
+            current = section_after("BEGIN ", trimmed).or_else(|| {
                 let next = order.iter().position(|s| *s == section)? + 1;
                 order.get(next).copied()
             });
@@ -304,6 +351,7 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
     Ok(RawCase {
         version,
         base_mva,
+        stops_in: current.filter(|s| *s <= Section::SwitchedShunt || sections.contains_key(s)),
         sections,
     })
 }
@@ -378,6 +426,12 @@ impl RawCase {
     pub fn to_import(&self, name: &str) -> Result<Import, IoError> {
         let mut net = Network::new(name, self.base_mva);
         let mut notes = Notes::default();
+        if let Some(section) = self.stops_in {
+            notes.add(
+                "the file stops before its last section, so equipment may be missing; it stops in",
+                format!("the {} data", name_of(section)),
+            );
+        }
         self.add_buses(&mut net)?;
         self.add_loads(&mut net, &mut notes)?;
         self.add_shunts(&mut net, &mut notes)?;
@@ -557,6 +611,9 @@ impl RawCase {
                 format!("{} to {} ('{}')", number(from), number(to), r.text(2))
             };
             let in_service = r.integer(shunts + 4, "ST", 1)? != 0;
+            if r.other_ratings(rating, shunts) {
+                notes.add(OTHER_RATINGS, item(net));
+            }
             let (r_pu, x_pu) = Self::series(
                 r.number(3, "R", 0.0)?,
                 r.number(4, "X", 0.0)?,
@@ -692,6 +749,9 @@ impl RawCase {
                 .zip(&lines[2..])
                 .map(|(b, l)| Self::winding(net, l, *b, cw))
                 .collect::<Result<Vec<_>, _>>()?;
+            if lines[2..count].iter().any(|l| l.other_ratings(3, cod)) {
+                notes.add(OTHER_RATINGS, item(net));
+            }
             for l in &lines[2..count] {
                 // The second winding of a two-winding transformer has no controls.
                 if status != 0 && l.integer(cod, "COD", 0)? > 0 {
@@ -1254,7 +1314,7 @@ mod tests {
         // The commutation overlap, which is left out, explains 0.07 MVAr of this.
         assert!((q[0] - 34.37).abs() < 0.12, "{q:?}");
         assert!((q[1] - 40.25).abs() < 0.12, "{q:?}");
-        assert!(import.notes[0].contains("reactive power at the voltage"));
+        assert!(import.notes[1].contains("reactive power at the voltage"));
     }
 
     #[test]
@@ -1267,6 +1327,49 @@ mod tests {
         assert_eq!(notes.len(), 1, "{notes:?}");
         assert!(notes[0].contains("FACTS device 'S1' at bus 2, induction machine at bus 3"));
         assert!(!notes[0].contains("S2"));
+    }
+
+    #[test]
+    fn missing_lines_between_sections_and_an_early_end_are_noticed() {
+        let whole = case(33);
+        assert!(import(&whole).notes.iter().all(|n| !n.contains("stops")));
+
+        let border = "0 / END OF GENERATOR DATA, BEGIN BRANCH DATA\n";
+        assert!(whole.contains(border));
+        let error = parse(&whole.replace(border, "")).unwrap_err().to_string();
+        assert!(error.contains("this line ends the BRANCH data"), "{error}");
+        assert!(
+            error.contains("the GENERATOR data begin before line"),
+            "{error}"
+        );
+
+        let cut = &whole[..whole.find("0 / END OF BRANCH DATA").unwrap()];
+        let notes = import(cut).notes;
+        assert!(
+            notes[0].ends_with("it stops in: the BRANCH data"),
+            "{notes:?}"
+        );
+        // `Q` ends a file at any place.
+        assert!(
+            import(&format!("{cut}Q\n"))
+                .notes
+                .iter()
+                .all(|n| !n.contains("stops"))
+        );
+    }
+
+    #[test]
+    fn a_dropped_rating_is_noted() {
+        let line = |ratings: &str| {
+            let text = format!("{TWO_BUSES}1,2,'1',0,0.1,0,{ratings}\n0\nQ\n");
+            import(&text.replace("0\n1,2,", "1,2,")).notes
+        };
+        assert!(line("100,100,100").is_empty());
+        assert!(line("100,0,0").is_empty());
+        assert_eq!(
+            line("100,120,140"),
+            [format!("{OTHER_RATINGS}: 1 to 2 ('1')")]
+        );
     }
 
     #[test]

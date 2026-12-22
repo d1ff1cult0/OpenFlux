@@ -25,8 +25,8 @@
 use openflux_core::units::deg_to_rad;
 use openflux_core::{Branch, BranchKind, Bus, BusKind, Generator, Load, Network, Shunt};
 
-use crate::IoError;
 use crate::matpower_expr::{Variables, assign_part, evaluate};
+use crate::{Import, IoError};
 
 /// A numeric matrix with the line number of each row.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -682,11 +682,38 @@ impl MatpowerCase {
         }
         Ok(net)
     }
+
+    /// [`Self::to_network`] with a note on what the network does not keep.
+    pub fn to_import(&self, fallback_name: &str) -> Result<Import, IoError> {
+        let network = self.to_network(fallback_name)?;
+        let differs = |row: &&Vec<f64>| row[6..8].iter().any(|r| *r > 0.0 && *r != row[5]);
+        let notes = match self.branch.rows.iter().filter(differs).count() {
+            0 => Vec::new(),
+            1 => vec!["only rating A is kept, ratings B and C of 1 branch are dropped".into()],
+            n => vec![format!(
+                "only rating A is kept, ratings B and C of {n} branches are dropped"
+            )],
+        };
+        Ok(Import { network, notes })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dropped_rating_is_noted() {
+        let notes = |ratings: &str| {
+            let text = format!(
+                "mpc.baseMVA = 100;\nmpc.bus = [\n1 3 0 0 0 0 1 1 0 230 1 1.1 0.9;\n2 1 0 0 0 0 1 1 0 230 1 1.1 0.9];\nmpc.gen = [];\nmpc.branch = [1 2 0 0.1 0 {ratings} 0 0 1 -360 360];"
+            );
+            parse(&text).unwrap().to_import("x").unwrap().notes
+        };
+        assert!(notes("100 100 100").is_empty());
+        assert!(notes("100 0 0").is_empty());
+        assert_eq!(notes("100 120 140").len(), 1);
+    }
 
     #[test]
     fn bus_names_are_read_if_there_is_one_for_every_bus() {

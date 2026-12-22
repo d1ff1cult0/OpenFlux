@@ -84,14 +84,13 @@ pub fn import_text(text: &str, file_name: &str) -> Result<Import, IoError> {
     let extension = path
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase());
-    let exact = |network| Import {
-        network,
-        notes: Vec::new(),
-    };
     match extension.as_deref() {
-        Some("m") => matpower::parse(text)?.to_network(&stem).map(exact),
+        Some("m") => matpower::parse(text)?.to_import(&stem),
         Some("raw") => psse::parse(text)?.to_import(&stem),
-        Some("json") => json::from_json_str(text).map(exact),
+        Some("json") => Ok(Import {
+            network: json::from_json_str(text)?,
+            notes: Vec::new(),
+        }),
         other => Err(IoError::Unsupported(format!(
             "cannot infer the format of {file_name} from extension {:?} (expected .m, .raw or .json)",
             other.unwrap_or("")

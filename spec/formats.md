@@ -99,6 +99,7 @@ and `n = NOMV/Vb` (1 if `NOMV` is 0):
 | Two-winding transformer | One branch with `tap = t1/t2`, `shift = ANG1` and the impedance times `t2²` |
 | Three-winding transformer | An added star bus, numbered above the highest bus number, and three branches with `z1 = (z12 + z31 - z23)/2` and so on; note |
 | Magnetizing admittance | Shunt at the bus of winding 1. `CM` 1: as given; 2: from no-load loss and exciting current; note |
+| Ratings | The first (A) is the limit of the branch; note if another one differs |
 | `COD`, `TAB` | Ratio and angle stay as in the file, impedance corrections are not applied; note |
 | Two-terminal DC line | Fixed loads at both ends (below); note |
 | Switching device (version 35) | Branch with its reactance, or `1e-5` pu if that is 0 |
@@ -110,6 +111,10 @@ follows from the schedule. The converters' reactive power is `P tan(phi)` with
 `cos(phi) = Vdc / (NB 3 sqrt(2)/pi EBAS TR/TAP |V|)`, at the AC voltage in the
 file.
 
+A comment that ends a section (`0 / END OF BRANCH DATA`) has to fit the section that the lines before
+it were read as: where the line between two sections is missing, the file is refused. A file that
+stops before its switched shunts without `Q` gets a note that it may be cut off.
+
 Older versions, change files (`IC = 1`) and version 34 files with switching
 devices are refused. PSS/E is a product of Siemens, which has no part in OpenFlux.
 
@@ -120,8 +125,8 @@ transformers give PowerModels' published solutions.
 ## MATPOWER import
 
 `crates/openflux-io/src/matpower.rs` reads case format version 2: `baseMVA`, `bus`, `gen`,
-`branch` and `bus_name`. Costs, DC lines, ratings B and C, angle limits, areas and zones are
-ignored. An element of a table may be an expression without blanks, such as `12/sqrt(3)`.
+`branch` and `bus_name`. Costs, DC lines, angle limits, areas and zones are
+ignored, and so are ratings B and C, with a note if they differ from rating A. An element of a table may be an expression without blanks, such as `12/sqrt(3)`.
 
 MATPOWER's distribution cases hold loads in kW and impedances in ohm, and end with statements
 that convert them. These are carried out: scalar variables, assignments to parts of the three

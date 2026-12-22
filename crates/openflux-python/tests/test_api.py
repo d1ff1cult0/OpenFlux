@@ -126,7 +126,7 @@ def test_a_psse_file_says_what_it_leaves_out():
     path = RAW_FILES / "three_winding_mag_test.raw"
     with pytest.warns(UserWarning, match="magnetizing admittances"):
         net = openflux.load(path)
-    assert net.name == "three_winding_mag_test" and len(net.notes) == 2
+    assert net.name == "three_winding_mag_test" and len(net.notes) == 3
     assert openflux.solve(net).buses["vm_pu"][0] == pytest.approx(1.0965, abs=5e-4)
     with pytest.warns(UserWarning):
         same = openflux.Network.from_psse(path.read_text(), net.name)

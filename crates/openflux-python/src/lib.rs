@@ -301,10 +301,10 @@ impl NativeNetwork {
     /// Parses the text of a MATPOWER case.
     #[staticmethod]
     fn from_matpower(text: &str, name: &str) -> PyResult<Self> {
-        let net = matpower::parse(text)
-            .and_then(|case| case.to_network(name))
+        let import = matpower::parse(text)
+            .and_then(|case| case.to_import(name))
             .map_err(to_py)?;
-        Ok(net.into())
+        Ok(import.into())
     }
 
     /// Parses the text of a PSS/E RAW file.
