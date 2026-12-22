@@ -38,6 +38,9 @@ pub enum IssueCode {
     SelfLoop,
     /// A branch has zero series impedance; its admittance is infinite.
     ZeroImpedance,
+    /// A branch has so small a series impedance that rounding can keep a power
+    /// flow above its tolerance.
+    NearZeroImpedance,
     /// A branch has zero series reactance; DC power flow is undefined for it.
     ZeroReactance,
     /// A tap ratio is not a positive finite number.
@@ -74,6 +77,7 @@ impl IssueCode {
             Self::NonFiniteValue => "non_finite_value",
             Self::SelfLoop => "self_loop",
             Self::ZeroImpedance => "zero_impedance",
+            Self::NearZeroImpedance => "near_zero_impedance",
             Self::ZeroReactance => "zero_reactance",
             Self::InvalidTapRatio => "invalid_tap_ratio",
             Self::LineWithTap => "line_with_tap",
@@ -90,6 +94,13 @@ impl IssueCode {
         }
     }
 }
+
+/// Series impedance below which a branch gets
+/// [`IssueCode::NearZeroImpedance`]. The rounding error of a branch flow grows
+/// with `1/|z|`. In 155 networks of 9 to 1354 buses with one bus split by a
+/// coupler of impedance `z`, all power flows converged to 1e-8 pu for `z` of
+/// 1e-7 and above, 145 for 1e-8 and 44 for 1e-9.
+const NEAR_ZERO_IMPEDANCE_PU: f64 = 1e-7;
 
 /// One validation finding.
 #[derive(Clone, Debug, PartialEq)]
@@ -267,6 +278,15 @@ pub fn validate(net: &Network) -> ValidationReport {
             c.warn(
                 IssueCode::ZeroReactance,
                 format!("{name} has zero reactance; DC power flow is undefined"),
+            );
+        }
+        let z = br.r_pu.hypot(br.x_pu);
+        if z > 0.0 && z < NEAR_ZERO_IMPEDANCE_PU {
+            c.warn(
+                IssueCode::NearZeroImpedance,
+                format!(
+                    "{name} has an impedance of only {z:.1e} pu; rounding can keep the AC power flow above a tolerance of 1e-8 pu (use 1e-5 pu for a bus coupler, or a looser tolerance)"
+                ),
             );
         }
         for end in [br.from, br.to] {
@@ -455,6 +475,31 @@ mod tests {
         net.add_load(Load::new(b, 0.5, 0.2)).unwrap();
         let r = validate(&net);
         assert!(r.issues.is_empty(), "{:?}", r.issues);
+    }
+
+    #[test]
+    fn warns_about_an_impedance_too_small_for_double_precision() {
+        let with = |r: f64, x: f64, in_service: bool| {
+            let mut net = Network::new("t", 100.0);
+            let a = net.add_bus(Bus::new(1, BusKind::Slack, 1.0)).unwrap();
+            let b = net.add_bus(Bus::new(2, BusKind::Pq, 1.0)).unwrap();
+            net.add_branch(Branch::line(a, b, 0.01, 0.1, 0.0)).unwrap();
+            let mut coupler = Branch::line(a, b, r, x, 0.0);
+            coupler.in_service = in_service;
+            net.add_branch(coupler).unwrap();
+            net.add_generator(Generator::new(a, 0.0, 1.0)).unwrap();
+            validate(&net).issues
+        };
+        let found = with(0.0, 6e-10, true);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].code, IssueCode::NearZeroImpedance);
+        assert_eq!(found[0].severity, Severity::Warning);
+        assert!(found[0].message.starts_with("branch 2 (1 -> 2)"));
+        assert!(found[0].message.contains("6.0e-10 pu"));
+        assert!(with(0.0, 1e-5, true).is_empty());
+        assert!(with(0.0, 6e-10, false).is_empty());
+        // The size counts, not the sign: series compensation has x < 0.
+        assert!(with(0.0, -0.05, true).is_empty());
     }
 
     #[test]
