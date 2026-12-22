@@ -11,7 +11,7 @@ import { DataTable, fmt } from "@/components/DataTable";
 import { DispatchNotice } from "@/components/DispatchNotice";
 import { ExportMenu } from "@/components/ExportMenu";
 import { ImportNotes } from "@/components/ImportNotes";
-import { HANDOFF_KEY } from "@/engine/handoff";
+import { readHandoff } from "@/engine/handoff";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
@@ -521,9 +521,9 @@ function BranchInspector({ net, index, result, edit }: { net: NetworkDoc; index:
 
 const clone = (n: NetworkDoc): NetworkDoc => structuredClone(n);
 
-export function GridWorkbenchView({ initialCase, outages, balance, fromLesson, lesson }: { initialCase?: string; outages?: number[]; balance?: boolean; fromLesson?: boolean; lesson?: { href: string; title: string } } = {}) {
+export function GridWorkbenchView({ initialCase, outages, balance, handedOver, lesson }: { initialCase?: string; outages?: number[]; balance?: boolean; handedOver?: boolean; lesson?: { href: string; title: string } } = {}) {
   const [cases, setCases] = useState<CaseInfo[]>([]);
-  const [caseId, setCaseId] = useState(fromLesson ? "lesson:network" : (initialCase ?? "pglib_case118_ieee"));
+  const [caseId, setCaseId] = useState(handedOver ? "handoff:network" : (initialCase ?? "pglib_case118_ieee"));
   const [original, setOriginal] = useState<NetworkDoc | null>(null);
   const [net, setNet] = useState<NetworkDoc | null>(null);
   const [layout, setLayout] = useState<Layout>(new Map());
@@ -564,13 +564,14 @@ export function GridWorkbenchView({ initialCase, outages, balance, fromLesson, l
   }, []);
 
   useEffect(() => {
-    if (caseId === "lesson:network") {
-      // A network handed over by a lesson's interactive power flow, kept for this tab only.
+    if (caseId === "handoff:network") {
+      // From a lesson's interactive power flow or the converter.
       Promise.resolve()
-        .then(() => JSON.parse(sessionStorage.getItem(HANDOFF_KEY) ?? "null") as NetworkDoc | null)
-        .then((doc) => {
-          if (doc?.format !== "openflux.network") throw new Error("no network was handed over");
-          loadNetwork(doc);
+        .then(readHandoff)
+        .then((h) => {
+          if (!h) throw new Error("no network was handed over");
+          loadNetwork(h.network);
+          setImportNotes(h.notes);
         })
         .catch(() => setCaseId(initialCase ?? "pglib_case118_ieee"));
       return;
@@ -728,7 +729,7 @@ export function GridWorkbenchView({ initialCase, outages, balance, fromLesson, l
           <label htmlFor="case">Network</label>
           <select id="case" value={caseId} onChange={(e) => setCaseId(e.target.value)} style={{ maxWidth: 250 }}>
             {caseId.startsWith("upload:") && <option value={caseId}>{caseId.slice(7)} (imported)</option>}
-            {caseId === "lesson:network" && <option value={caseId}>{net?.name ?? "Network from a lesson"}</option>}
+            {caseId === "handoff:network" && <option value={caseId}>{net?.name ?? "Network"}</option>}
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.description ?? c.name} · {c.buses} buses

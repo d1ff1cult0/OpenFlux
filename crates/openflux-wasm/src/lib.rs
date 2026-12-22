@@ -63,15 +63,17 @@ pub fn import_network_json(text: &str, file_name: &str) -> String {
 }
 
 /// Writes an `openflux.network` document as a MATPOWER case, with the lines of
-/// `comment` at the top. Returns `{"ok":true,"text":"...","name":"..."}`, where
-/// `name` is the name of the case as a MATLAB function and so of the file
-/// without `.m`, or `{"ok":false,"error":"..."}`.
+/// `comment` at the top. Returns
+/// `{"ok":true,"text":"...","name":"...","notes":[...]}`, where `name` is the name
+/// of the case as a MATLAB function and so of the file without `.m`, and the notes
+/// say what the format could not hold, or `{"ok":false,"error":"..."}`.
 pub fn export_matpower_json(network: &str, comment: &str) -> String {
     match openflux_io::json::from_json_str(network) {
         Ok(net) => {
-            let (text, _) = openflux_io::matpower_writer::to_matpower(&net, comment);
+            let (text, notes) = openflux_io::matpower_writer::to_matpower(&net, comment);
             let name = openflux_io::matpower_writer::function_name(&net.name);
-            serde_json::json!({ "ok": true, "text": text, "name": name }).to_string()
+            serde_json::json!({ "ok": true, "text": text, "name": name, "notes": notes })
+                .to_string()
         }
         Err(e) => serde_json::json!({ "ok": false, "error": e.to_string() }).to_string(),
     }
@@ -131,6 +133,19 @@ mod bindings {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_matpower_case_comes_with_its_name_and_notes() {
+        let net = r#"{"format":"openflux.network","version":0,"name":"my grid","base_mva":100,
+          "buses":[{"id":1,"kind":"slack","base_kv":110}],
+          "loads":[{"bus":1,"p_mw":1,"in_service":false}]}"#;
+        let out = super::export_matpower_json(net, "Source: a test");
+        let doc: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(doc["name"], "my_grid");
+        assert_eq!(doc["notes"].as_array().unwrap().len(), 1);
+        assert!(doc["text"].as_str().unwrap().contains("% Source: a test"));
+        assert!(super::export_matpower_json("{", "").contains("\"ok\":false"));
+    }
+
     #[test]
     fn bad_input_is_reported_not_panicking() {
         let out = super::solve_powerflow_json("not json");

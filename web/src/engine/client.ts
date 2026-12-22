@@ -156,12 +156,13 @@ export async function readNetworkFile(file: File): Promise<{ network: NetworkDoc
 
 /**
  * The network as a MATPOWER case. Every line of `comment` stands at the top of the file,
- * for the source and licence of the data. `name` is the file name without `.m`.
+ * for the source and licence of the data. `name` is the file name without `.m`; `notes` say
+ * what the format could not hold, and stand in the file as well.
  */
-export async function matpowerCase(network: NetworkDoc, comment: string): Promise<{ name: string; text: string }> {
-  const { result } = await call<{ ok: boolean; name?: string; text?: string; error?: string }>({ op: "matpower", network, comment });
+export async function matpowerCase(network: NetworkDoc, comment: string): Promise<{ name: string; text: string; notes: string[] }> {
+  const { result } = await call<{ ok: boolean; name?: string; text?: string; notes?: string[]; error?: string }>({ op: "matpower", network, comment });
   if (!result.ok || !result.name || !result.text) throw new Error(result.error ?? "export failed");
-  return { name: result.name, text: result.text };
+  return { name: result.name, text: result.text, notes: result.notes ?? [] };
 }
 
 export async function engineVersion(): Promise<string> {

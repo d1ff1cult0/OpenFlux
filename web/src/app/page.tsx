@@ -184,13 +184,14 @@ export default function Home() {
             <Link href="/engineer">Engineer</Link>
           </h2>
           <p>
-            Network models and simulations on the OpenFlux engine. Open one of the test networks or import a MATPOWER case, take lines out of service, scale the load, screen
+            Network models and simulations on the OpenFlux engine. Open one of the test networks or import a MATPOWER or PSS/E file, take lines out of service, scale the load, screen
             contingencies and export every experiment with the settings needed to repeat it.
           </p>
           <p className="pillar-links">
             <Link href="/engineer/grid">Grid workbench</Link>
             <Link href="/engineer/lab">Simulation lab</Link>
             <Link href="/engineer/forecasting">Forecasting lab</Link>
+            <Link href="/engineer/convert">Convert files</Link>
           </p>
         </div>
         <Image className="pillar-shot" src="/screens/grid-workbench.png" alt="The grid workbench: the IEEE 118-bus network coloured by voltage, with the inspector listing overloaded branches." width={1280} height={800} />

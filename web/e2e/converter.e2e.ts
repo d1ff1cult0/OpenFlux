@@ -1,0 +1,42 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { expect, ROOT, test } from "./fixtures";
+
+const RAW = path.join(ROOT, "crates/openflux-io/tests/data/powermodels/three_winding_mag_test.raw");
+
+test("converts a PSS/E file without sending it, and opens it in the workbench", async ({ page }) => {
+  await page.goto("/engineer/convert");
+  const uploads: string[] = [];
+  page.on("request", (r) => r.method() !== "GET" && uploads.push(r.url()));
+  await page.getByLabel("Network file to convert").setInputFiles(RAW);
+  await expect(page.locator(".converter")).toContainText("three_winding_mag_test.raw is converted.");
+  await expect(page.locator(".converter")).toContainText("(2 notes)");
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download MATPOWER case" }).click();
+  const file = await waiting;
+  expect(file.suggestedFilename()).toBe("three_winding_mag_test.m");
+  const text = await readFile(await file.path(), "utf8");
+  expect(text).toContain("% Converted from three_winding_mag_test.raw\n% Import: ");
+  expect(uploads).toEqual([]);
+
+  await page.getByRole("button", { name: "Solve it in the Grid workbench" }).click();
+  await expect(page.locator(".inspector")).toContainText("converged");
+  await expect(page.locator(".inspector")).toContainText("(2 notes)");
+});
+
+test("says what the MATPOWER case leaves out", async ({ page }) => {
+  await page.goto("/engineer/convert");
+  const network = {
+    format: "openflux.network", version: 0, name: "two loads", base_mva: 100,
+    buses: [{ id: 1, kind: "slack", base_kv: 110 }],
+    loads: [{ bus: 1, p_mw: 1 }, { bus: 1, p_mw: 2 }, { bus: 1, p_mw: 3, in_service: false }],
+  };
+  await page.getByLabel("Network file to convert").setInputFiles({ name: "grid.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(network)) });
+  await expect(page.locator(".converter")).toContainText("In the MATPOWER case: left out 1 load that is out of service; added 1 load to another load at the same bus.");
+});
+
+test("says why a file cannot be converted", async ({ page }) => {
+  await page.goto("/engineer/convert");
+  await page.getByLabel("Network file to convert").setInputFiles({ name: "old.raw", mimeType: "text/plain", buffer: Buffer.from("0,100,30\n\n\n1,'A',400,3\n0\n") });
+  await expect(page.locator(".converter .notice.bad")).toContainText("version 30");
+});

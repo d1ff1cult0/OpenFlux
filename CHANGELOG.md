@@ -13,6 +13,8 @@ Content of the first release, 0.1.0.
 
 ### Added
 
+- Page "Convert files" (`/engineer/convert`): PSS/E RAW to MATPOWER in the browser,
+  without an upload; it lists what is approximated or left out.
 - Export to MATPOWER: `openflux convert grid.raw -o grid.m`, `Network.save` and
   `Network.to_matpower` in Python, and an export menu in the Grid workbench, with
   the source and licence of the data in the file.

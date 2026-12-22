@@ -423,6 +423,22 @@
       "notes": "2026-12-22: crates/openflux-io/src/psse.rs, tested with PowerModels.jl's RAW/MATPOWER pairs. Not done: a writer, remote voltage regulation, tap control, VSC and multi-terminal DC."
     },
     {
+      "id": "matpower-export",
+      "title": "Export to MATPOWER and a converter page",
+      "area": "engine",
+      "priority": 2,
+      "status": "done",
+      "depends_on": [
+        "psse-import"
+      ],
+      "acceptance": [
+        "every corpus case is identical after writing and reading",
+        "available in the command, Python and the browser",
+        "what the format cannot hold is reported"
+      ],
+      "notes": "2026-12-22: crates/openflux-io/src/matpower_writer.rs, openflux convert -o grid.m, Network.save, export menu in the Grid workbench, /engineer/convert."
+    },
+    {
       "id": "balance-generation",
       "title": "Balance generation (distributed slack)",
       "area": "engine",

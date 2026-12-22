@@ -59,6 +59,7 @@ export const PILLARS: Pillar[] = [
       { href: "/engineer/grid", label: "Grid workbench", summary: "Open or import a network, edit it and solve AC or DC power flow in your browser." },
       { href: "/engineer/lab", label: "Simulation lab", summary: "N-1 and N-2 outage screening, load scaling and maximum loading (PV curves) on library or imported networks, as links and reproducible records." },
       { href: "/engineer/forecasting", label: "Forecasting lab", summary: "Baseline price and load forecasts with rolling backtests and prediction intervals." },
+      { href: "/engineer/convert", label: "Convert files", summary: "PSS/E RAW files to MATPOWER cases, in your browser, with a list of what could not be converted exactly." },
       { href: "/engineer/api", label: "API", summary: "Open energy data, the case library and the power-flow engine over HTTP, with licences in every response." },
       { href: "/engineer/install", label: "Run it yourself", summary: "The engine as a command or a Python package, with pandapower, or the whole platform with Docker." },
     ],

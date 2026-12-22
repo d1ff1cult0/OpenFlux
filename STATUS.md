@@ -73,6 +73,15 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 
 ## Log
 
+### 2026-12-22 A page that converts files
+
+- `/engineer/convert` turns a PSS/E RAW file into a MATPOWER case in the browser. It
+  lists what the import approximates and what the MATPOWER format cannot hold, and
+  can open the network in the Grid workbench. A browser test checks that nothing is
+  uploaded.
+- The hand-over from lessons to the workbench is now shared (`engine/handoff.ts`) and
+  carries the import notes. The link is `?from=handoff`; it was `?from=lesson`.
+
 ### 2026-12-22 Export to MATPOWER
 
 - New writer in `crates/openflux-io/src/matpower_writer.rs`, available in the

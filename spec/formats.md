@@ -74,7 +74,8 @@ demand becomes one load per bus, and bus `GS`/`BS` one shunt per bus.
 `crates/openflux-io/src/psse.rs` reads PSS/E power-flow raw data files (`.raw`),
 versions 32 to 35. It is available as `openflux convert grid.raw`, for every
 other command that takes a case file, as `openflux.load("grid.raw")` in Python
-and with Import in the web app. There is no writer.
+and with Import in the web app, which also has a page that converts files. There
+is no writer.
 
 The import never drops equipment silently: it returns notes on everything that
 is approximated or left out. The CLI prints them on standard error, Python warns
