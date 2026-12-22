@@ -69,9 +69,18 @@ Last updated: 2026-12-22. Version: 0.1.0 (unreleased).
 - Below 768 px the workbench inspector stacks under the diagram rather than
   in a bottom sheet. Backlog: `mobile-pass`.
 - Known engine limitations: Q limits enforced only on request and without
-  PQ-to-PV back-switching, and not along the PV curve; no distributed slack; no tap/phase-shifter control; no HVDC.
+  PQ-to-PV back-switching, and not along the PV curve; generation is shared only by the separate balancing step;
+  no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+### 2026-12-22 Citing, and limitations that were out of date
+
+- `CITATION.cff` (valid according to cffconvert), named after the contributors as in
+  NOTICE, and a README section on citing and on repeating a result.
+- The README said that reactive limits are never enforced and that the difference with
+  pandapower was not understood. Both were solved on 2026-12-09 and later; the README,
+  this file, the changelog and the validation page now say what is true.
 
 ### 2026-12-22 Large networks in the workbench
 

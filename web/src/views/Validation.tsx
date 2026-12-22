@@ -289,7 +289,7 @@ export function ValidationView() {
           <h2>Known limitations</h2>
           <ul>
             <li>Generator reactive-power limits are enforced only on request, without switching back from PQ to PV, and never along the PV curve.</li>
-            <li>No distributed slack, no controllable transformer taps or phase shifters, no HVDC.</li>
+            <li>The slack bus covers the whole mismatch during a power flow; &ldquo;Balance generation&rdquo; shares it over the generators as a separate step. No controllable transformer taps or phase shifters, no HVDC.</li>
             <li>The sparse LU uses a general ordering; very large meshed 2-D grids show heavy fill-in (30 000-bus synthetic grid ≈ 0.8 s, ≈ 270 MB).</li>
             <li>The pandapower cross-check converts an equivalent case, because pandapower&apos;s own MATPOWER import changes the model in five ways; they are listed in <code>validation/README.md</code>.</li>
           </ul>

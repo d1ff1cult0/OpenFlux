@@ -113,9 +113,10 @@ pub struct Generator {
     pub q_pu: f64,
     /// Voltage magnitude set point (per unit) for PV and slack buses.
     pub vm_setpoint_pu: f64,
-    /// Minimum reactive output (per unit). Reported, not enforced (yet).
+    /// Minimum reactive output (per unit). A power flow reports a violation, or enforces
+    /// the limit on request.
     pub q_min_pu: f64,
-    /// Maximum reactive output (per unit). Reported, not enforced (yet).
+    /// Maximum reactive output (per unit); treated like the minimum.
     pub q_max_pu: f64,
     /// Minimum active output (per unit).
     pub p_min_pu: f64,

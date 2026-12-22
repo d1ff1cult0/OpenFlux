@@ -217,7 +217,7 @@ Content of the first release, 0.1.0.
 
 ### Known limitations
 
-- Reactive-power limits are reported, not enforced.
-- No distributed slack, tap/phase-shifter control or HVDC.
+- Reactive-power limits are enforced on request, and not along a PV curve.
+- No tap/phase-shifter control or HVDC; two-terminal lines import as fixed loads.
 - LU fill-in limits scaling on large meshed grids (30 000-bus synthetic grid:
   0.83 s end to end, 281 MB peak heap on the baseline machine).

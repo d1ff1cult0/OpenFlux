@@ -264,13 +264,21 @@ or agent can continue the work without conversation history.
 
 ## Known limitations
 
-- Generator reactive-power limits are checked and reported, not enforced (no PV→PQ switching).
-- No distributed slack, no tap-changer or phase-shifter control, no HVDC.
+- Generator reactive limits are reported by default. `--enforce-q-limits` enforces them
+  by switching buses from PV to PQ, as MATPOWER does, without switching back; along a PV
+  curve they are not enforced.
+- During a power flow the slack bus covers the whole mismatch; `openflux balance` shares
+  it over the generators as a separate step.
+- No control of tap changers or phase shifters and no model of HVDC lines. A two-terminal
+  DC line in a PSS/E file becomes a fixed load at both ends.
+- Balanced networks and steady state only: no unbalanced phases, no short circuits, no
+  dynamics and no optimal power flow.
 - LU fill-in grows quickly on large 2-D synthetic meshes: the 30 000-bus
   synthetic grid takes about 0.83 s end to end with a peak heap of about
   281 MB on the baseline machine (see [benchmarks/README.md](benchmarks/README.md)).
-- pandapower disagrees with PYPOWER on six corpus cases by up to 0.21 pu in
-  voltage magnitude; the cause is under investigation. OpenFlux agrees with PYPOWER.
+- pandapower's own importer changes some MATPOWER cases, by up to 0.21 pu in voltage on
+  six corpus cases. Given an equivalent case, it agrees with PYPOWER and OpenFlux
+  ([the five causes](validation/README.md)).
 
 ## Citing
 
