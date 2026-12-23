@@ -39,6 +39,7 @@ impedances in per unit on the system base. Unbounded limits are `null`.
 | `version` | integer | required | `0` |
 | `name` | string | `""` | Case name |
 | `base_mva` | number | required | System power base (MVA) |
+| `frequency_hz` | number | unknown | Nominal frequency (Hz); not used in calculations |
 | `buses` | array | required | See below |
 | `branches`, `generators`, `loads`, `shunts` | array | `[]` | See below |
 
@@ -46,7 +47,12 @@ impedances in per unit on the system base. Unbounded limits are `null`.
 (`"pq"`, `"pv"`, `"slack"`, `"isolated"`), `base_kv` (kV, line-to-line; 0
 accepted), `vm_pu` (initial magnitude, default 1), `va_deg` (initial angle,
 degrees, default 0; the fixed reference at slack buses), `vm_min_pu` /
-`vm_max_pu` (operating limits, defaults 0.9 / 1.1; reported, not enforced).
+`vm_max_pu` (operating limits, defaults 0.9 / 1.1; reported, not enforced), `area` and `zone` (numbers, default 1;
+not used in calculations).
+
+Branches, generators and loads can have an `id`: one or two visible ASCII characters without quotes that
+tell elements at the same place apart, such as the circuit number of parallel lines. It is only a name: results and
+requests count elements by their position.
 
 **Branch**: `from`, `to` (bus numbers), `kind` (`"line"` or `"transformer"`;
 default transformer if `tap_ratio ≠ 1` or `phase_shift_deg ≠ 0`), `r_pu`,
@@ -114,6 +120,8 @@ and `n = NOMV/Vb` (1 if `NOMV` is 0):
 | Winding ratio `t` | `CW` 1: `WINDV`; 2: `WINDV/Vb`; 3: `WINDV n`. A blank `WINDV` is 1, or `n` with `CW` 3 |
 | Impedance between two windings | `CZ` 1: as given, also if `NOMV` differs from `Vb` (note); 2: times `n1² S/SBASE1-2`; 3: `r = 1e-6 R/SBASE1-2`, `x = sqrt(X² - r²)`, then as 2 |
 | Two-winding transformer | One branch with `tap = t1/t2`, `shift = ANG1` and the impedance times `t2²` |
+| Areas, zones, identifiers of loads, generators and branches, `BASFRQ` | Kept, and not used in calculations |
+| Names of areas and zones, owners, `MBASE`, `ZR`, `ZX`, controls | Not kept |
 | Three-winding transformer | An added star bus, numbered above the highest bus number, and three branches with `z1 = (z12 + z31 - z23)/2` and so on; note |
 | Magnetizing admittance | Shunt at the bus of winding 1. `CM` 1: as given; 2: from no-load loss and exciting current; note |
 | Ratings | The first three (A, B, C); note if there are others that differ. Note if `XFRRAT` or `NXFRAT` says that they are currents |
@@ -147,9 +155,10 @@ Python, and Export in the Grid workbench.
 
 | In the network | In the file |
 |---|---|
-| Base, name | `SBASE`, first title line. Ratings are in MVA (`XFRRAT = NXFRAT = 0`). `BASFRQ = 60`, as the model has no frequency |
+| Base, name | `SBASE`, first title line. Ratings are in MVA (`XFRRAT = NXFRAT = 0`). `BASFRQ` is `frequency_hz`, or 60 if that is not known |
 | Bus | The same number if it is 1 to 999997, otherwise the lowest free one; note. Names have 12 ASCII characters; note if one changes |
 | Bus that holds its voltage, without a generator in service | `IDE = 1` |
+| Area, zone | `AREA`, `ZONE`; 1 if there is none |
 | Load `P0 (z V² + i V + p)` | `PL = p P0`, `IP = i P0`, `YP = z P0`; the same for `Q`, but `YQ = -z Q0` |
 | Generator | Holds its own bus, `MBASE = SBASE`, `ZX = 1`. An infinite limit is 9999; note |
 | Generator in service at a PQ bus | Load of `-P`, `-Q`; note |
@@ -157,7 +166,8 @@ Python, and Export in the Grid workbench.
 | Transformer, or line with a ratio or angle | Two windings, `CW = CZ = CM = 1`, `WINDV1 = tap`, `ANG1 = shift`, `WINDV2 = 1` |
 | Charging `b` of a transformer | Fixed shunts `b/(2 tap²)` at the first and `b/2` at the second bus; note |
 | Ratings | `RATEA`, `RATEB`, `RATEC`; loading limits other than 100 % are left out; note |
-| Several elements at one place | Identifiers 1 to 99, then A0 to ZZ; more is an error |
+| `id` of a load, generator or branch | Kept, if no other element at that place has it (note). Loads of a bus with the same identifier are one record |
+| Elements without `id` | The first free identifier of 1 to 99, then A0 to ZZ; more is an error |
 
 Tests write every case of the corpus, read it again and compare the solutions (1e-9 pu). Other
 programs were a manual check on 2026-12-23, not part of the test suite. The 27 networks of the corpus

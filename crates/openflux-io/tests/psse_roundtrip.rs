@@ -22,6 +22,11 @@ fn check(net: &Network, name: &str) -> (Vec<String>, bool) {
         .collect();
     assert_eq!(others, [""; 0], "{name}");
     let back = back.network;
+    let places = |net: &Network| {
+        let places = net.buses().iter().map(|b| (b.area.max(1), b.zone.max(1)));
+        places.collect::<Vec<_>>()
+    };
+    assert_eq!(places(net), places(&back), "{name}");
     assert_eq!(net.buses().len(), back.buses().len(), "{name}");
     assert_eq!(net.branches().len(), back.branches().len(), "{name}");
     let ratings = |net: &Network| {
@@ -168,4 +173,57 @@ fn many_elements_at_a_bus_have_different_identifiers() {
     assert!(ids.contains("'99'") && ids.contains("'A0'") && ids.contains("'ZZ'"));
     net.add_load(Load::new(a, 0.1, 0.0)).unwrap();
     assert!(to_psse(&net, "").is_err());
+}
+
+/// What contingency, monitor and dynamics files refer to stays as it is.
+#[test]
+fn a_raw_file_keeps_its_areas_and_identifiers() {
+    let text = "0, 100.0, 33, 0, 0, 50.0\ntitle\n\n\
+        1,'SLACK',220,3,7,12,1,1.0,0\n2,'B',220,1,7,3,1,1.0,0\n3,'C',220,2,4,3,1,1.0,0\n0\n\
+        2,'AB',1,7,3,30,10,5,2\n2,'2',1,7,3,10,0\n2,'1',0,7,3,10,0\n0\n0\n\
+        1,'G',0,0,99,-99\n3,'2',10,0,99,-99\n3,'1',20,0,99,-99\n0\n\
+        1,2,'2',0.01,0.1,0\n1,2,'N',0.01,0.1,0\n2,1,'1',0.01,0.1,0\n0\n\
+        2,3,0,'T1',1,1,1\n0,0.1,100\n1,0\n1,0\n0\nQ\n";
+    let net = import_text(text, "x.raw").unwrap().network;
+    assert_eq!(net.frequency_hz, Some(50.0));
+    let (written, notes) = to_psse(&net, "").unwrap();
+    assert!(notes.is_empty(), "{notes:?}");
+    assert!(written.starts_with("0, 100.0, 33, 0, 0, 50.0 "));
+    // One record for the load that is read as constant power and constant current.
+    assert!(
+        written.contains("\n2, 'AB', 1, 7, 3, 30.0, 10.0, 5.0, 2.0, 0.0, 0.0,"),
+        "{written}"
+    );
+    let back = import_text(&written, "x.raw").unwrap().network;
+    let ids = |net: &Network| {
+        let text = |id: Option<openflux_core::ElementId>| id.unwrap().as_str().to_owned();
+        let loads = net.loads().iter().map(|l| (l.bus, text(l.id)));
+        let generators = net.generators().iter().map(|g| (g.bus, text(g.id)));
+        let branches = net.branches().iter().map(|b| (b.from, text(b.id)));
+        loads.chain(generators).chain(branches).collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&net), ids(&back));
+    check(&net, "x");
+
+    // A new line gets a free number, and a repeated one another number.
+    let mut more = net.clone();
+    let added = more.branches()[0].clone();
+    more.add_branch(added).unwrap();
+    more.add_branch(Branch {
+        id: None,
+        ..more.branches()[0].clone()
+    })
+    .unwrap();
+    let (written, notes) = to_psse(&more, "").unwrap();
+    assert!(
+        notes[0].starts_with("gave another identifier to 1 element"),
+        "{notes:?}"
+    );
+    let back = import_text(&written, "x.raw").unwrap().network;
+    let lines = back
+        .branches()
+        .iter()
+        .filter(|b| b.kind == BranchKind::Line);
+    let lines: Vec<_> = lines.map(|b| b.id.unwrap().as_str().to_owned()).collect();
+    assert_eq!(lines, ["2", "N", "1", "3", "4"]);
 }

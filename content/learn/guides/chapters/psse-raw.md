@@ -74,6 +74,7 @@ which the import adds.
 | Generator at a bus of type 1 | Out of service, as in PSS/E; note |
 | Generator with `QT` equal to `QB` | Holds its voltage unless the limits are enforced; note |
 | Tap and phase control, impedance correction tables | Ratio and angle stay as in the file; note |
+| Areas, zones and the identifiers of loads, machines and circuits | Kept, also if you save a RAW file again; owners, machine data and names of areas are not |
 | Ratings A, B and C | Kept. Loadings are percentages of A; an N-1 screening can use B or C after an outage |
 | Ratings that are currents (`XFRRAT` or `NXFRAT` above 0) | The same number in MVA; note. Choose loading from the current for the same percentages |
 | Two-terminal DC line | Fixed loads at both ends, at the scheduled power; note |

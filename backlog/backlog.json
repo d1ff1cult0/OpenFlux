@@ -1144,13 +1144,13 @@
       "title": "Keep areas, zones, owners and circuit identifiers from a RAW file to a RAW file",
       "area": "io",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "a RAW file that is read, changed and written keeps its areas and the identifiers of loads, machines and circuits",
         "an export says what it leaves out"
       ],
-      "notes": "Found on 2026-12-23 by a review from the view of a transmission planner: contingency, monitor and dynamics files refer to these."
+      "notes": "Found on 2026-12-23 by a review from the view of a transmission planner: contingency, monitor and dynamics files refer to these. Done 2026-12-23, without owners, machine data (MBASE, ZX) and names of areas; the format description says so."
     },
     {
       "id": "psse-cz1-voltage",

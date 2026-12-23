@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use openflux_core::units::{deg_to_rad, rad_to_deg};
-use openflux_core::{BranchKind, BusId, BusKind, Network};
+use openflux_core::{BranchKind, BusId, BusKind, ElementId, Network};
 
 use crate::IoError;
 use crate::json::exact_inverse;
@@ -18,6 +18,8 @@ use crate::matpower_writer::{count, rating_notes};
 const MAX_BUS: u64 = 999_997;
 /// What PSS/E takes for a generator without a limit, in MW or Mvar.
 const NO_LIMIT: f64 = 9999.0;
+/// The numbers of areas and zones.
+const GROUPS: std::ops::RangeInclusive<u32> = 1..=9999;
 /// Characters in the name of a bus.
 const NAME: usize = 12;
 /// Characters in a title line.
@@ -56,33 +58,119 @@ fn quoted(text: &str, width: usize) -> String {
     format!("'{short:width$}'")
 }
 
-/// Identifiers of two characters for the elements with the same key.
-struct Identifiers<K>(HashMap<K, usize>);
+/// Two-character identifiers for elements that share a key, such as a bus.
+struct Identifiers<K> {
+    used: HashSet<(K, ElementId)>,
+    /// Where to go on looking for a free one.
+    next: HashMap<K, usize>,
+    /// How many elements had an identifier that another one has already.
+    repeated: usize,
+}
 
-impl<K: std::hash::Hash + Eq> Identifiers<K> {
-    fn new() -> Self {
-        Self(HashMap::new())
+impl<K: std::hash::Hash + Eq + Copy> Identifiers<K> {
+    /// Reserves the identifiers that the elements have. Of those with the same one, the first keeps it.
+    fn of(
+        elements: impl Iterator<Item = (K, Option<ElementId>)>,
+    ) -> (Self, Vec<Option<ElementId>>) {
+        let mut ids = Self {
+            used: HashSet::new(),
+            next: HashMap::new(),
+            repeated: 0,
+        };
+        let own = elements
+            .map(|(key, id)| {
+                let id = id?;
+                let first = ids.used.insert((key, id));
+                ids.repeated += usize::from(!first);
+                first.then_some(id)
+            })
+            .collect();
+        (ids, own)
     }
 
-    /// 1 to 99, then A0 to ZZ.
-    fn next(&mut self, key: K) -> Result<String, IoError> {
+    /// A free one: 1 to 99, then A0 to ZZ.
+    fn free(&mut self, key: K) -> Result<ElementId, IoError> {
         const SECOND: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        let used = self.0.entry(key).or_insert(0);
-        *used += 1;
-        if *used <= 99 {
-            return Ok(format!("'{used:<2}'"));
+        let next = self.next.entry(key).or_insert(0);
+        loop {
+            *next += 1;
+            let text = if *next <= 99 {
+                next.to_string()
+            } else {
+                let (first, second) = ((*next - 100) / 36, (*next - 100) % 36);
+                if first >= 26 {
+                    return Err(IoError::Unsupported(
+                        "more than 1035 elements of one kind at the same place, which a PSS/E RAW \
+                         file has no identifiers for"
+                            .into(),
+                    ));
+                }
+                let first = char::from(b'A' + first as u8);
+                format!("{first}{}", char::from(SECOND[second]))
+            };
+            let id = ElementId::new(&text).expect("letters and digits");
+            if self.used.insert((key, id)) {
+                return Ok(id);
+            }
         }
-        let (first, second) = ((*used - 100) / 36, (*used - 100) % 36);
-        if first >= 26 {
-            return Err(IoError::Unsupported(
-                "more than 1035 elements of one kind at the same place, which a PSS/E RAW file has \
-                 no identifiers for"
-                    .into(),
-            ));
-        }
-        let first = char::from(b'A' + first as u8);
-        Ok(format!("'{first}{}'", char::from(SECOND[second])))
     }
+
+    /// The field of an element: the identifier it keeps, or a free one.
+    fn field(&mut self, key: K, own: Option<ElementId>) -> Result<String, IoError> {
+        let id = own.map_or_else(|| self.free(key), Ok)?;
+        Ok(format!("'{:<2}'", id.as_str()))
+    }
+}
+
+/// The parts of the loads of a bus with one identifier, in per unit at 1 pu:
+/// constant power, current and admittance, each active and reactive.
+struct LoadRecord {
+    bus: BusId,
+    id: Option<ElementId>,
+    in_service: bool,
+    parts: [f64; 6],
+}
+
+/// One record per load, or for all loads of a bus with the same identifier and status,
+/// which is how one record of a RAW file is read.
+fn load_records(net: &Network) -> Vec<LoadRecord> {
+    let mut records: Vec<LoadRecord> = Vec::new();
+    let mut places = HashMap::new();
+    for l in net.loads() {
+        let v = &l.voltage;
+        let part = |power: f64, percent: f64| match percent {
+            0.0 => 0.0,
+            100.0 => power,
+            _ => power * percent / 100.0,
+        };
+        let rest = |power: f64, z: f64, i: f64| part(power, 100.0 - z - i);
+        let parts = [
+            rest(l.p_pu, v.z_p_percent, v.i_p_percent),
+            rest(l.q_pu, v.z_q_percent, v.i_q_percent),
+            part(l.p_pu, v.i_p_percent),
+            part(l.q_pu, v.i_q_percent),
+            part(l.p_pu, v.z_p_percent),
+            // Positive for a capacitor.
+            -part(l.q_pu, v.z_q_percent),
+        ];
+        let next = records.len();
+        let place = match l.id {
+            Some(id) => *places.entry((l.bus, id, l.in_service)).or_insert(next),
+            None => next,
+        };
+        if place == next {
+            records.push(LoadRecord {
+                bus: l.bus,
+                id: l.id,
+                in_service: l.in_service,
+                parts: [0.0; 6],
+            });
+        }
+        for (sum, part) in records[place].parts.iter_mut().zip(parts) {
+            *sum += part;
+        }
+    }
+    records
 }
 
 /// The numbers of the buses in the file: their own, or the lowest free ones for
@@ -127,6 +215,10 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
     let mw = |pu: f64| number(exact_inverse(pu, pu * base, |mw| mw / base));
     let deg = |rad: f64| number(exact_inverse(rad, rad_to_deg(rad), deg_to_rad));
     let status = |on: bool| u8::from(on);
+    let group = |number: u32| {
+        if GROUPS.contains(&number) { number } else { 1 }
+    };
+    let mut repeated = 0;
     let mut notes = Vec::new();
     let numbers = bus_numbers(net, &mut notes);
     let at = |bus: BusId| numbers[bus.index()];
@@ -137,10 +229,11 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
     };
     let written = format!("Written by OpenFlux {}", env!("CARGO_PKG_VERSION"));
     let second = comment.lines().next().filter(|l| !l.trim().is_empty());
-    // Ratings are in MVA (the two zeros). The model has no frequency.
+    // Ratings are in MVA (the two zeros).
     let mut out = format!(
-        "0, {}, 33, 0, 0, 60.0 / {written}\n{}\n{}\n",
+        "0, {}, 33, 0, 0, {} / {written}\n{}\n{}\n",
         number(base),
+        number(net.frequency_hz.unwrap_or(60.0)),
         title(&net.name),
         title(second.unwrap_or(&written)),
     );
@@ -164,12 +257,23 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
         let limits = format!("{}, {}", number(b.vm_max_pu), number(b.vm_min_pu));
         let _ = writeln!(
             out,
-            "{}, {field}, {}, {kind}, 1, 1, 1, {}, {}, {limits}, {limits}",
+            "{}, {field}, {}, {kind}, {}, {}, 1, {}, {}, {limits}, {limits}",
             numbers[i],
             number(b.base_kv),
+            group(b.area),
+            group(b.zone),
             number(b.vm_init_pu),
             deg(b.va_init_rad),
         );
+    }
+    let outside = net.buses().iter();
+    let outside = outside.filter(|b| [b.area, b.zone].iter().any(|n| n > GROUPS.end()));
+    let outside = outside.count();
+    if outside > 0 {
+        notes.push(format!(
+            "wrote 1 for areas and zones above 9999, of {}",
+            count(outside, "bus", "buses")
+        ));
     }
     if renamed > 0 {
         notes.push(format!(
@@ -179,32 +283,22 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
     }
 
     out.push_str("0 / END OF BUS DATA, BEGIN LOAD DATA\n");
-    let mut ids = Identifiers::new();
-    for l in net.loads() {
-        let v = &l.voltage;
-        let part = |power: f64, percent: f64| match percent {
-            0.0 => "0.0".into(),
-            _ => mw(power * percent / 100.0),
-        };
-        let rest = |power: f64, z: f64, i: f64| match (z, i) {
-            (0.0, 0.0) => mw(power),
-            _ => part(power, 100.0 - z - i),
-        };
+    // What a load record says of the area and zone is that of its bus.
+    let place = |bus: BusId| (group(net.bus(bus).area), group(net.bus(bus).zone));
+    let loads = load_records(net);
+    let (mut ids, own) = Identifiers::of(loads.iter().map(|l| (l.bus, l.id)));
+    for (l, own) in loads.iter().zip(own) {
+        let (area, zone) = place(l.bus);
         let _ = writeln!(
             out,
-            "{}, {}, {}, 1, 1, {}, {}, {}, {}, {}, {}, 1, 1, 0",
+            "{}, {}, {}, {area}, {zone}, {}, 1, 1, 0",
             at(l.bus),
-            ids.next(l.bus)?,
+            ids.field(l.bus, own)?,
             status(l.in_service),
-            rest(l.p_pu, v.z_p_percent, v.i_p_percent),
-            rest(l.q_pu, v.z_q_percent, v.i_q_percent),
-            part(l.p_pu, v.i_p_percent),
-            part(l.q_pu, v.i_q_percent),
-            part(l.p_pu, v.z_p_percent),
-            // Positive for a capacitor.
-            part(-l.q_pu, v.z_q_percent),
+            l.parts.map(mw).join(", "),
         );
     }
+    repeated += ids.repeated;
     // PSS/E does not use the power of a generator at a load bus.
     let at_load_bus =
         |bus: BusId, on: bool| on && matches!(net.bus(bus).kind, BusKind::Pq | BusKind::Isolated);
@@ -212,11 +306,12 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
     for g in net.generators() {
         if at_load_bus(g.bus, g.in_service) {
             as_loads += 1;
+            let (area, zone) = place(g.bus);
             let _ = writeln!(
                 out,
-                "{}, {}, 1, 1, 1, {}, {}, 0.0, 0.0, 0.0, 0.0, 1, 1, 0",
+                "{}, {}, 1, {area}, {zone}, {}, {}, 0.0, 0.0, 0.0, 0.0, 1, 1, 0",
                 at(g.bus),
-                ids.next(g.bus)?,
+                ids.field(g.bus, None)?,
                 mw(-g.p_pu),
                 mw(-g.q_pu),
             );
@@ -230,9 +325,9 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
     }
 
     out.push_str("0 / END OF LOAD DATA, BEGIN FIXED SHUNT DATA\n");
-    let mut ids = Identifiers::new();
+    let (mut ids, _) = Identifiers::of(std::iter::empty());
     let mut shunt = |out: &mut String, bus: BusId, on: bool, g: f64, b: f64| {
-        let id = ids.next(bus)?;
+        let id = ids.field(bus, None)?;
         let _ = writeln!(
             out,
             "{}, {id}, {}, {}, {}",
@@ -267,7 +362,9 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
     }
 
     out.push_str("0 / END OF FIXED SHUNT DATA, BEGIN GENERATOR DATA\n");
-    let mut ids = Identifiers::new();
+    let written = net.generators().iter();
+    let written = written.filter(|g| !at_load_bus(g.bus, g.in_service));
+    let (mut ids, own) = Identifiers::of(written.clone().map(|g| (g.bus, g.id)));
     let mut unlimited = 0;
     let mut limit = |pu: f64| {
         if pu.is_finite() {
@@ -276,15 +373,12 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
         unlimited += 1;
         number(NO_LIMIT.copysign(pu))
     };
-    for g in net.generators() {
-        if at_load_bus(g.bus, g.in_service) {
-            continue;
-        }
+    for (g, own) in written.zip(own) {
         let _ = writeln!(
             out,
             "{}, {}, {}, {}, {}, {}, {}, 0, {}, 0.0, 1.0, 0.0, 0.0, 1.0, {}, 100.0, {}, {}, 1, 1.0",
             at(g.bus),
-            ids.next(g.bus)?,
+            ids.field(g.bus, own)?,
             mw(g.p_pu),
             mw(g.q_pu),
             limit(g.q_max_pu),
@@ -296,6 +390,7 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
             limit(g.p_min_pu),
         );
     }
+    repeated += ids.repeated;
     if unlimited > 0 {
         notes.push(format!(
             "wrote {} of generators as 9999 MW or Mvar, which PSS/E takes for no limit",
@@ -304,11 +399,12 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
     }
 
     // Lines and transformers between two buses share their identifiers.
-    let mut ids = Identifiers::new();
+    let ends = |b: &openflux_core::Branch| (b.from.min(b.to), b.from.max(b.to));
+    let (mut ids, own) = Identifiers::of(net.branches().iter().map(|b| (ends(b), b.id)));
     let mut lines = String::new();
     let mut transformers = String::new();
-    for b in net.branches() {
-        let id = ids.next((b.from.min(b.to), b.from.max(b.to)))?;
+    for (b, own) in net.branches().iter().zip(own) {
+        let id = ids.field(ends(b), own)?;
         let (from, to, on) = (at(b.from), at(b.to), status(b.in_service));
         let (r, x) = (number(b.r_pu), number(b.x_pu));
         let rate = [b.rate_a_mva, b.rate_b_mva, b.rate_c_mva]
@@ -333,6 +429,13 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
                 number(b.b_pu),
             )
         };
+    }
+    repeated += ids.repeated;
+    if repeated > 0 {
+        notes.push(format!(
+            "gave another identifier to {} that had the same one as another at the same place",
+            count(repeated, "element", "elements")
+        ));
     }
     notes.extend(rating_notes(net, "PSS/E"));
     out.push_str("0 / END OF GENERATOR DATA, BEGIN BRANCH DATA\n");

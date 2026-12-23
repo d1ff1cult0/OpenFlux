@@ -626,6 +626,8 @@ impl MatpowerCase {
                 va_init_rad: deg_to_rad(row[8]),
                 vm_min_pu: row[12],
                 vm_max_pu: row[11],
+                area: row[6] as u32,
+                zone: row[10] as u32,
             })?;
             if row[2] != 0.0 || row[3] != 0.0 {
                 net.add_load(Load::new(id, pu(row[2]), pu(row[3])))?;
@@ -647,6 +649,7 @@ impl MatpowerCase {
             let bus = lookup(&net, row[0], line, "generator")?;
             net.add_generator(Generator {
                 bus,
+                id: None,
                 p_pu: pu(row[1]),
                 q_pu: pu(row[2]),
                 q_max_pu: pu(row[3]),
@@ -671,6 +674,7 @@ impl MatpowerCase {
             net.add_branch(Branch {
                 from,
                 to,
+                id: None,
                 kind,
                 r_pu: row[2],
                 x_pu: row[3],

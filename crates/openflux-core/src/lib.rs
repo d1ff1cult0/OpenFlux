@@ -26,6 +26,6 @@ pub mod validation;
 
 pub use ids::{BranchId, BusId, GenId, LoadId, ShuntId};
 pub use network::{
-    Branch, BranchKind, Bus, BusKind, Generator, Load, Network, Shunt, VoltageShares,
+    Branch, BranchKind, Bus, BusKind, ElementId, Generator, Load, Network, Shunt, VoltageShares,
 };
 pub use validation::{Issue, IssueCode, Severity, ValidationReport, missing_ratings, validate};

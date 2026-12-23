@@ -567,6 +567,7 @@ fn altered(case: &std::path::Path, changes: &Changes) -> Result<(Network, String
     }
     for l in &changes.add_load {
         doc.loads.push(LoadDoc {
+            id: None,
             bus: l.bus,
             p_mw: l.p_mw,
             const_z_p_percent: 0.0,

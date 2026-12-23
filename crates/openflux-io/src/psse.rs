@@ -16,7 +16,8 @@ use std::collections::BTreeMap;
 
 use openflux_core::units::deg_to_rad;
 use openflux_core::{
-    Branch, BranchKind, Bus, BusId, BusKind, Generator, Load, Network, Shunt, VoltageShares,
+    Branch, BranchKind, Bus, BusId, BusKind, ElementId, Generator, Load, Network, Shunt,
+    VoltageShares,
 };
 
 use crate::{Import, IoError};
@@ -228,6 +229,20 @@ impl Record {
     }
 
     /// Whether a rating after the first one, at `index`, differs from it.
+    /// An area or a zone, which is 1 if the field is blank.
+    fn group(&self, index: usize, name: &str) -> Result<u32, IoError> {
+        let number = self.integer(index, name, 1)?;
+        u32::try_from(number).map_err(|_| self.error(format!("{name} is negative: {number}")))
+    }
+
+    /// The identifier of an element, which is 1 if the field is blank.
+    fn id(&self, index: usize) -> Option<ElementId> {
+        match self.text(index) {
+            "" => ElementId::new("1"),
+            text => ElementId::new(text),
+        }
+    }
+
     /// Whether ratings after the first three say something else than those.
     fn other_ratings(&self, index: usize, end: usize) -> bool {
         let value = |i| self.text(i).parse::<f64>().unwrap_or(0.0);
@@ -250,6 +265,7 @@ impl Record {
 pub struct RawCase {
     version: u32,
     base_mva: f64,
+    frequency_hz: Option<f64>,
     /// Whether transformers and other branches are rated on current.
     on_current: [bool; 2],
     sections: BTreeMap<Section, Vec<Record>>,
@@ -279,6 +295,7 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
         ));
     }
     let base_mva = id.number(1, "SBASE", 100.0)?;
+    let frequency_hz = id.optional(5, "BASFRQ")?.filter(|f| *f > 0.0);
     if base_mva < 1e-6 {
         return Err(id.error(format!(
             "SBASE must be positive and not almost zero, found {base_mva}"
@@ -366,6 +383,7 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
     Ok(RawCase {
         version,
         base_mva,
+        frequency_hz,
         on_current,
         stops_in: current.filter(|s| *s <= Section::SwitchedShunt || sections.contains_key(s)),
         sections,
@@ -442,6 +460,7 @@ impl RawCase {
     /// Builds the network. `name` becomes its name.
     pub fn to_import(&self, name: &str) -> Result<Import, IoError> {
         let mut net = Network::new(name, self.base_mva);
+        net.frequency_hz = self.frequency_hz;
         let mut notes = Notes::default();
         if let Some(section) = self.stops_in {
             notes.add(
@@ -503,6 +522,8 @@ impl RawCase {
                 va_init_rad: deg_to_rad(r.number(8, "VA", 0.0)?),
                 vm_max_pu: r.number(9, "NVHI", 1.1)?,
                 vm_min_pu: r.number(10, "NVLO", 0.9)?,
+                area: r.group(4, "AREA")?,
+                zone: r.group(5, "ZONE")?,
             })
             .map_err(|e| r.error(e.to_string()))?;
         }
@@ -520,6 +541,7 @@ impl RawCase {
             let bus = self.bus(net, r, 0, "I")?;
             let number = net.bus(bus).external_id;
             let in_service = r.integer(2, "STATUS", 1)? != 0;
+            let id = r.id(1);
             let value = |index, name| r.number(index, name, 0.0);
             let (p, q) = (value(5, "PL")?, value(6, "QL")?);
             let (ip, iq) = (value(7, "IP")?, value(8, "IQ")?);
@@ -535,6 +557,7 @@ impl RawCase {
                 let (p, q) = (value(14, "DGENP")?, value(15, "DGENQ")?);
                 if p != 0.0 || q != 0.0 {
                     net.add_load(Load {
+                        id,
                         in_service,
                         ..Load::new(bus, self.pu(-p), self.pu(-q))
                     })?;
@@ -546,12 +569,14 @@ impl RawCase {
             }
             if p != 0.0 || q != 0.0 || [ip, iq, yp, yq] == [0.0; 4] {
                 net.add_load(Load {
+                    id,
                     in_service,
                     ..Load::new(bus, self.pu(p), self.pu(q))
                 })?;
             }
             if ip != 0.0 || iq != 0.0 {
                 net.add_load(Load {
+                    id,
                     in_service,
                     voltage: VoltageShares {
                         i_p_percent: 100.0,
@@ -614,6 +639,7 @@ impl RawCase {
             let value = |index, name, default| r.number(index, name, default).map(|v| self.pu(v));
             net.add_generator(Generator {
                 bus,
+                id: r.id(1),
                 p_pu: value(2, "PG", 0.0)?,
                 q_pu: value(3, "QG", 0.0)?,
                 q_max_pu: value(4, "QT", 9999.0)?,
@@ -675,6 +701,7 @@ impl RawCase {
             );
             let [rate_a_mva, rate_b_mva, rate_c_mva] = r.ratings(rating)?;
             net.add_branch(Branch {
+                id: r.id(2),
                 rate_a_mva,
                 rate_b_mva,
                 rate_c_mva,
@@ -714,6 +741,7 @@ impl RawCase {
             let x = r.number(3, "X", 0.0)?;
             let [rate_a_mva, rate_b_mva, rate_c_mva] = r.ratings(4)?;
             net.add_branch(Branch {
+                id: r.id(2),
                 rate_a_mva,
                 rate_b_mva,
                 rate_c_mva,
@@ -806,6 +834,7 @@ impl RawCase {
             };
             let (cw, cz, cm) = (code(4, "CW", 3)?, code(5, "CZ", 3)?, code(6, "CM", 2)?);
             let status = r.integer(11, "STAT", 1)?;
+            let id = r.id(3);
             let windings = buses
                 .iter()
                 .zip(&lines[2..])
@@ -873,6 +902,7 @@ impl RawCase {
             let transformer = |w: &Winding, to, (r_pu, x_pu), ratio, shift, in_service| Branch {
                 from: w.bus,
                 to,
+                id,
                 kind: BranchKind::Transformer,
                 r_pu,
                 x_pu,
@@ -930,6 +960,8 @@ impl RawCase {
                         // Not a real bus, so no operating limits.
                         vm_min_pu: 0.0,
                         vm_max_pu: 2.0,
+                        area: net.bus(buses[0]).area,
+                        zone: net.bus(buses[0]).zone,
                     })
                     .map_err(|e| r.error(e.to_string()))?;
                 next_bus += 1;

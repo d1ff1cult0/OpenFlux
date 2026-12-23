@@ -30,6 +30,30 @@ pub enum BusKind {
     Isolated,
 }
 
+/// What tells elements of one kind at the same place apart, such as the circuit
+/// number of parallel lines: one or two visible ASCII characters, as in PSS/E.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ElementId([u8; 2]);
+
+impl ElementId {
+    /// Reads an identifier; `None` if the text, without blanks around it, is
+    /// empty, longer than two characters, or has quotes or other than visible ASCII characters.
+    pub fn new(text: &str) -> Option<Self> {
+        let allowed = |c: &u8| c.is_ascii_graphic() && !matches!(c, b'\'' | b'"');
+        match text.trim().as_bytes() {
+            [a] if allowed(a) => Some(Self([*a, b' '])),
+            [a, b] if allowed(a) && allowed(b) => Some(Self([*a, *b])),
+            _ => None,
+        }
+    }
+
+    /// The identifier as text.
+    pub fn as_str(&self) -> &str {
+        let text = std::str::from_utf8(&self.0).unwrap_or_default();
+        text.trim_end()
+    }
+}
+
 /// A network node with a nominal voltage.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bus {
@@ -54,6 +78,10 @@ pub struct Bus {
     pub vm_min_pu: f64,
     /// Upper operating limit of the voltage magnitude (per unit).
     pub vm_max_pu: f64,
+    /// Number of the area that the bus belongs to. Not used in calculations.
+    pub area: u32,
+    /// Number of the zone that the bus belongs to. Not used in calculations.
+    pub zone: u32,
 }
 
 /// Physical kind of a branch. Both kinds use the same π-model; the kind is
@@ -82,6 +110,8 @@ pub struct Branch {
     pub from: BusId,
     /// Bus at the impedance side.
     pub to: BusId,
+    /// Tells parallel branches apart, if the source data has it.
+    pub id: Option<ElementId>,
     /// Line or transformer.
     pub kind: BranchKind,
     /// Series resistance (per unit).
@@ -112,6 +142,8 @@ pub struct Branch {
 pub struct Generator {
     /// Connection bus.
     pub bus: BusId,
+    /// Tells the generators of a bus apart, if the source data has it.
+    pub id: Option<ElementId>,
     /// Scheduled active power output (per unit). At the slack bus this is only
     /// an initial value; the solver determines the actual output.
     pub p_pu: f64,
@@ -138,6 +170,8 @@ pub struct Generator {
 pub struct Load {
     /// Connection bus.
     pub bus: BusId,
+    /// Tells the loads of a bus apart, if the source data has it.
+    pub id: Option<ElementId>,
     /// Active power consumption at 1 pu voltage (per unit).
     pub p_pu: f64,
     /// Reactive power consumption at 1 pu voltage (per unit).
@@ -219,6 +253,8 @@ pub enum ModelError {
 pub struct Network {
     /// Optional case name.
     pub name: String,
+    /// Nominal frequency, if known. Not used in calculations.
+    pub frequency_hz: Option<f64>,
     base: PerUnitBase,
     buses: Vec<Bus>,
     branches: Vec<Branch>,
@@ -233,6 +269,7 @@ impl Network {
     pub fn new(name: impl Into<String>, base_mva: f64) -> Self {
         Self {
             name: name.into(),
+            frequency_hz: None,
             base: PerUnitBase::new(base_mva),
             buses: Vec::new(),
             branches: Vec::new(),
@@ -451,6 +488,8 @@ impl Bus {
             va_init_rad: 0.0,
             vm_min_pu: 0.9,
             vm_max_pu: 1.1,
+            area: 1,
+            zone: 1,
         }
     }
 }
@@ -461,6 +500,7 @@ impl Branch {
         Self {
             from,
             to,
+            id: None,
             kind: BranchKind::Line,
             r_pu,
             x_pu,
@@ -498,6 +538,7 @@ impl Generator {
     pub fn new(bus: BusId, p_pu: f64, vm_setpoint_pu: f64) -> Self {
         Self {
             bus,
+            id: None,
             p_pu,
             q_pu: 0.0,
             vm_setpoint_pu,
@@ -515,6 +556,7 @@ impl Load {
     pub fn new(bus: BusId, p_pu: f64, q_pu: f64) -> Self {
         Self {
             bus,
+            id: None,
             p_pu,
             q_pu,
             voltage: VoltageShares::default(),

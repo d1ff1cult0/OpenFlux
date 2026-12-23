@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use openflux_core::units::{deg_to_rad, rad_to_deg};
 use openflux_core::{
-    Branch, BranchKind, Bus, BusKind, Generator, Load, Network, Shunt, VoltageShares,
+    Branch, BranchKind, Bus, BusKind, ElementId, Generator, Load, Network, Shunt, VoltageShares,
 };
 
 use crate::IoError;
@@ -58,6 +58,9 @@ pub struct NetworkDoc {
     pub name: String,
     /// System base (MVA).
     pub base_mva: f64,
+    /// Nominal frequency (Hz). Not used in calculations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frequency_hz: Option<f64>,
     /// Buses.
     pub buses: Vec<BusDoc>,
     /// Lines and transformers.
@@ -113,6 +116,12 @@ pub struct BusDoc {
     /// Upper voltage limit (pu). Default 1.1.
     #[serde(default = "vmax")]
     pub vm_max_pu: f64,
+    /// Number of the area. Default 1. Not used in calculations.
+    #[serde(default = "first", skip_serializing_if = "is_first")]
+    pub area: u32,
+    /// Number of the zone. Default 1. Not used in calculations.
+    #[serde(default = "first", skip_serializing_if = "is_first")]
+    pub zone: u32,
 }
 
 /// A branch.
@@ -123,6 +132,9 @@ pub struct BranchDoc {
     pub from: u64,
     /// To bus number.
     pub to: u64,
+    /// One or two characters that tell parallel branches apart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     /// `"line"` or `"transformer"`. Default: transformer if `tap_ratio != 1`
     /// or `phase_shift_deg != 0`, else line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -163,6 +175,9 @@ pub struct BranchDoc {
 pub struct GenDoc {
     /// Bus number.
     pub bus: u64,
+    /// One or two characters that tell those of a bus apart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     /// Active output (MW).
     pub p_mw: f64,
     /// Reactive output (MVAr), used only at PQ buses. Default 0.
@@ -188,6 +203,14 @@ pub struct GenDoc {
     pub in_service: bool,
 }
 
+fn first() -> u32 {
+    1
+}
+
+fn is_first(value: &u32) -> bool {
+    *value == 1
+}
+
 fn hundred() -> f64 {
     100.0
 }
@@ -207,6 +230,9 @@ fn is_zero(value: &f64) -> bool {
 pub struct LoadDoc {
     /// Bus number.
     pub bus: u64,
+    /// One or two characters that tell those of a bus apart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     /// Active demand at 1 pu voltage (MW).
     pub p_mw: f64,
     /// Reactive demand at 1 pu voltage (MVAr). Default 0.
@@ -311,11 +337,13 @@ pub fn to_doc(net: &Network) -> NetworkDoc {
     let ext = |b: openflux_core::BusId| net.bus(b).external_id;
     let mw = |pu: f64| exact_inverse(pu, pu * base, |mw| mw / base);
     let deg = |rad: f64| exact_inverse(rad, rad_to_deg(rad), deg_to_rad);
+    let id = |id: Option<ElementId>| id.map(|id| id.as_str().to_owned());
     NetworkDoc {
         format: FORMAT.into(),
         version: VERSION,
         name: net.name.clone(),
         base_mva: base,
+        frequency_hz: net.frequency_hz,
         buses: net
             .buses()
             .iter()
@@ -333,6 +361,8 @@ pub fn to_doc(net: &Network) -> NetworkDoc {
                 va_deg: deg(b.va_init_rad),
                 vm_min_pu: b.vm_min_pu,
                 vm_max_pu: b.vm_max_pu,
+                area: b.area,
+                zone: b.zone,
             })
             .collect(),
         branches: net
@@ -341,6 +371,7 @@ pub fn to_doc(net: &Network) -> NetworkDoc {
             .map(|br| BranchDoc {
                 from: ext(br.from),
                 to: ext(br.to),
+                id: id(br.id),
                 kind: Some(match br.kind {
                     BranchKind::Line => "line".into(),
                     BranchKind::Transformer => "transformer".into(),
@@ -362,6 +393,7 @@ pub fn to_doc(net: &Network) -> NetworkDoc {
             .iter()
             .map(|g| GenDoc {
                 bus: ext(g.bus),
+                id: id(g.id),
                 p_mw: mw(g.p_pu),
                 q_mvar: mw(g.q_pu),
                 vm_setpoint_pu: g.vm_setpoint_pu,
@@ -377,6 +409,7 @@ pub fn to_doc(net: &Network) -> NetworkDoc {
             .iter()
             .map(|l| LoadDoc {
                 bus: ext(l.bus),
+                id: id(l.id),
                 p_mw: mw(l.p_pu),
                 q_mvar: mw(l.q_pu),
                 const_z_p_percent: l.voltage.z_p_percent,
@@ -410,6 +443,17 @@ pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
     let base = doc.base_mva;
     let pu = |mw: f64| mw / base;
     let mut net = Network::new(doc.name.clone(), base);
+    net.frequency_hz = doc.frequency_hz;
+    let id = |id: &Option<String>, what: &str| {
+        match id {
+        None => Ok(None),
+        Some(text) => ElementId::new(text).map(Some).ok_or_else(|| {
+            IoError::Unsupported(format!(
+                "the id {text:?} of {what} (expected one or two visible ASCII characters, no quotes)"
+            ))
+        }),
+    }
+    };
     for b in &doc.buses {
         net.add_bus(Bus {
             external_id: b.id,
@@ -425,6 +469,8 @@ pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
             va_init_rad: deg_to_rad(b.va_deg),
             vm_min_pu: b.vm_min_pu,
             vm_max_pu: b.vm_max_pu,
+            area: b.area,
+            zone: b.zone,
         })?;
     }
     let bus = |net: &Network, id: u64, what: &str| {
@@ -447,6 +493,7 @@ pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
         net.add_branch(Branch {
             from: bus(&net, br.from, &what)?,
             to: bus(&net, br.to, &what)?,
+            id: id(&br.id, &what)?,
             kind,
             r_pu: br.r_pu,
             x_pu: br.x_pu,
@@ -463,6 +510,7 @@ pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
     for (k, g) in doc.generators.iter().enumerate() {
         net.add_generator(Generator {
             bus: bus(&net, g.bus, &format!("generator {}", k + 1))?,
+            id: id(&g.id, &format!("generator {}", k + 1))?,
             p_pu: pu(g.p_mw),
             q_pu: pu(g.q_mvar),
             vm_setpoint_pu: g.vm_setpoint_pu,
@@ -476,6 +524,7 @@ pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
     for (k, l) in doc.loads.iter().enumerate() {
         net.add_load(Load {
             bus: bus(&net, l.bus, &format!("load {}", k + 1))?,
+            id: id(&l.id, &format!("load {}", k + 1))?,
             p_pu: pu(l.p_mw),
             q_pu: pu(l.q_mvar),
             voltage: VoltageShares {

@@ -11,6 +11,8 @@ it("names the ends of a branch if at least one has a name", () => {
 it("counts parallel circuits, in either direction", () => {
   const line = (from: number, to: number) => ({ from, to, r_pu: 0, x_pu: 0.1 });
   expect(branchNames({ branches: [line(1, 2), line(15, 21), line(21, 15), line(15, 21)] })).toEqual(["1–2", "15–21 #1", "21–15 #2", "15–21 #3"]);
+  expect(branchNames({ branches: [{ ...line(1, 2), id: "2" }, { ...line(2, 1), id: "N" }] })).toEqual(["1–2 #2", "2–1 #N"]);
+  expect(branchNames({ branches: [{ ...line(1, 2), id: "2" }, line(1, 2)] })).toEqual(["1–2 #1", "1–2 #2"]);
 });
 
 it("puts solved voltages in a network, but not those of isolated buses", () => {

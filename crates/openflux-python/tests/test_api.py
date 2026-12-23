@@ -147,6 +147,20 @@ def test_a_printed_result_shows_the_main_values():
     assert "iteration" in str(openflux.solve(net, max_iterations=1))
 
 
+def test_a_psse_file_keeps_areas_and_identifiers(tmp_path):
+    net = openflux.load(RAW_FILES / "case24.raw")
+    net.save(tmp_path / "again.raw")
+    before, after = net.to_dict(), openflux.load(tmp_path / "again.raw").to_dict()
+    assert {bus.get("area", 1) for bus in before["buses"]} == {1, 2, 3, 4}
+    for table in ("buses", "generators", "loads"):
+        assert before[table] == after[table]
+
+    def circuits(doc):
+        return sorted((b["from"], b["to"], b["id"], b["rate_b_mva"]) for b in doc["branches"])
+
+    assert circuits(before) == circuits(after)
+
+
 def test_a_psse_file_says_what_it_leaves_out():
     path = RAW_FILES / "three_winding_mag_test.raw"
     with pytest.warns(UserWarning, match="magnetizing admittances"):

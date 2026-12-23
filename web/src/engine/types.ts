@@ -8,10 +8,15 @@ export interface BusDoc {
   va_deg?: number;
   vm_min_pu?: number | null;
   vm_max_pu?: number | null;
+  /** 1 if absent. */
+  area?: number;
+  zone?: number;
 }
 export interface BranchDoc {
   from: number;
   to: number;
+  /** One or two characters that tell parallel branches apart. */
+  id?: string;
   kind?: "line" | "transformer";
   r_pu: number;
   x_pu: number;
@@ -28,6 +33,7 @@ export interface BranchDoc {
 }
 export interface GenDoc {
   bus: number;
+  id?: string;
   p_mw?: number;
   q_mvar?: number;
   vm_setpoint_pu?: number;
@@ -39,6 +45,7 @@ export interface GenDoc {
 }
 export interface LoadDoc {
   bus: number;
+  id?: string;
   p_mw: number;
   q_mvar?: number;
   /** Parts that are a constant impedance (z) or a constant current (i); the rest is constant power. */

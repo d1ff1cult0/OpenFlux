@@ -5,16 +5,20 @@ export function busNames(net: Pick<NetworkDoc, "buses"> | null): Map<number, str
   return new Map((net?.buses ?? []).filter((b) => b.name && b.name !== String(b.id)).map((b) => [b.id, b.name!]));
 }
 
-/** "49–54" for a branch; where several connect the same buses, "49–54 #2" with its number among them. */
+/** "49–54" for a branch; where several connect the same buses, "49–54 #2" with the identifier from the file, or its number among them. */
 export function branchNames(net: Pick<NetworkDoc, "branches"> | null): string[] {
   const ends = (net?.branches ?? []).map((b) => [Math.min(b.from, b.to), Math.max(b.from, b.to)].join());
   const count = new Map<string, number>();
   for (const e of ends) count.set(e, (count.get(e) ?? 0) + 1);
   const seen = new Map<string, number>();
+  // Only if they tell all branches between two buses apart.
+  const known = new Map<string, Set<string>>();
+  (net?.branches ?? []).forEach((b, i) => known.set(ends[i], (known.get(ends[i]) ?? new Set()).add(b.id ?? "")));
+  const identified = (e: string) => known.get(e)!.size === count.get(e) && !known.get(e)!.has("");
   return (net?.branches ?? []).map((b, i) => {
     const circuit = (seen.get(ends[i]) ?? 0) + 1;
     seen.set(ends[i], circuit);
-    return `${b.from}–${b.to}${count.get(ends[i])! > 1 ? ` #${circuit}` : ""}`;
+    return `${b.from}–${b.to}${count.get(ends[i])! > 1 ? ` #${identified(ends[i]) ? b.id : circuit}` : ""}`;
   });
 }
 

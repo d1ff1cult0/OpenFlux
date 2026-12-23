@@ -224,11 +224,11 @@ pub fn to_matpower(net: &Network, comment: &str) -> (String, Vec<String>) {
                 mw(loads[i][1]),
                 mw(shunts[i][0]),
                 mw(shunts[i][1]),
-                1.0,
+                f64::from(b.area),
                 b.vm_init_pu,
                 deg(b.va_init_rad),
                 b.base_kv,
-                1.0,
+                f64::from(b.zone),
                 b.vm_max_pu,
                 b.vm_min_pu,
             ],
@@ -348,6 +348,8 @@ mod tests {
             va_init_rad: 0.0,
             vm_min_pu: 0.9,
             vm_max_pu: 1.1,
+            area: 2,
+            zone: 7,
         };
         let a = net
             .add_bus(bus(7, BusKind::Slack, Some("O'Brien\n% x")))
