@@ -71,6 +71,91 @@ fn every_corpus_case_has_the_same_power_flow_after_a_psse_round_trip() {
     assert!(solved > 20, "{solved}");
 }
 
+/// The same file in version 30: the shunts are part of the buses.
+fn as_version_30(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let at = |name: &str| {
+        lines
+            .iter()
+            .position(|l| l.starts_with("0 / END OF") && l.contains(&format!("END OF {name} DATA")))
+            .unwrap()
+    };
+    let (bus, load, shunt) = (at("BUS"), at("LOAD"), at("FIXED SHUNT"));
+    let fields = |l: &str| l.split(", ").map(str::to_owned).collect::<Vec<_>>();
+    let mut total = std::collections::HashMap::<String, [f64; 2]>::new();
+    for f in lines[load + 1..shunt].iter().map(|l| fields(l)) {
+        if f[2] == "1" {
+            let sum = total.entry(f[0].clone()).or_default();
+            sum[0] += f[3].parse::<f64>().unwrap();
+            sum[1] += f[4].parse::<f64>().unwrap();
+        }
+    }
+    let mut out = lines[0].replacen(", 33, 0, 0, 60.0 / Written", " / PSS/E-30.3", 1);
+    out += &format!("\n{}\n{}\n", lines[1], lines[2]);
+    for l in &lines[3..bus] {
+        // A name has blanks but no commas here.
+        let f = fields(l);
+        let [g, b] = total.get(&f[0]).copied().unwrap_or_default();
+        let start = f[..4].join(", ");
+        out += &format!(
+            "{start}, {g:?}, {b:?}, {}, {}, {}, {}, {}\n",
+            f[4], f[5], f[7], f[8], f[6]
+        );
+    }
+    for l in lines[bus..load]
+        .iter()
+        .chain(["0 / END OF LOAD DATA, BEGIN GENERATOR DATA"].iter())
+    {
+        out += &format!("{l}\n");
+    }
+    for l in &lines[shunt + 1..at("TRANSFORMER")] {
+        out += &format!("{l}\n");
+    }
+    // The sections that follow, in the order of this version; all are empty.
+    let names = [
+        "TRANSFORMER",
+        "AREA",
+        "TWO-TERMINAL DC",
+        "VSC DC LINE",
+        "SWITCHED SHUNT",
+        "IMPEDANCE CORRECTION",
+        "MULTI-TERMINAL DC",
+        "MULTI-SECTION LINE",
+        "ZONE",
+        "INTER-AREA TRANSFER",
+        "OWNER",
+        "FACTS DEVICE",
+    ];
+    for (k, name) in names.iter().enumerate() {
+        let next = names.get(k + 1).map(|n| format!(", BEGIN {n} DATA"));
+        out += &format!("0 / END OF {name} DATA{}\n", next.unwrap_or_default());
+    }
+    out
+}
+
+#[test]
+fn a_file_of_version_30_has_the_same_power_flow() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../validation/cases/pglib");
+    for name in [
+        "case14_ieee",
+        "case24_ieee_rts",
+        "case73_ieee_rts",
+        "case118_ieee",
+    ] {
+        let net = load_network(&root.join(format!("pglib_opf_{name}.m"))).unwrap();
+        let old = as_version_30(&to_psse(&net, "").unwrap().0);
+        let back = import_text(&old, "x.raw").unwrap().network;
+        let [a, b] = [&net, &back].map(|n| solve_ac(n, &AcOptions::default()).unwrap());
+        for (x, y) in a.vm_pu.iter().zip(&b.vm_pu) {
+            assert!((x - y).abs() < 1e-9, "{name}: {x} and {y}");
+        }
+        assert!((a.va_rad[1] - b.va_rad[1]).abs() < 1e-9);
+        if let Ok(folder) = std::env::var("OPENFLUX_OLD_RAW") {
+            std::fs::write(Path::new(&folder).join(format!("{name}.raw")), &old).unwrap();
+        }
+    }
+}
+
 #[test]
 fn a_psse_file_survives_its_own_format() {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/powermodels");

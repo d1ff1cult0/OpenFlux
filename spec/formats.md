@@ -95,7 +95,7 @@ demand becomes one load per bus, and bus `GS`/`BS` one shunt per bus.
 ## PSS/E RAW import
 
 `crates/openflux-io/src/psse.rs` reads PSS/E power-flow raw data files (`.raw`),
-versions 32 to 35. It is available as `openflux convert grid.raw`, for every
+versions 29 to 35. It is available as `openflux convert grid.raw`, for every
 other command that takes a case file, as `openflux.load("grid.raw")` in Python
 and with Import in the web app, which also has a page that converts files.
 
@@ -112,8 +112,8 @@ and `n = NOMV/Vb` (1 if `NOMV` is 0):
 | Load `YP`, `YQ` | Shunt `g = YP`, `b = YQ` (exact) |
 | Load `IP`, `IQ` | One more load, of constant current |
 | Distributed generation of a load (`DGENP`, `DGENQ`, version 34 and later) | Negative load; note |
-| Fixed shunt | Shunt |
-| Switched shunt | Shunt at `BINIT`; note if it is not locked |
+| Fixed shunt, or `GL` and `BL` of a bus up to version 30 | Shunt |
+| Switched shunt | Shunt at `BINIT`, in service up to version 31, which has no `STAT`; note if it is not locked |
 | Generator | Generator that holds its own bus at `VS`; note if it regulates another bus. At a bus of type 1 it is out of service, as in PSS/E; note. `QT = QB` fixes the reactive power only if the limits are enforced; note |
 | Branch `GI`, `BI`, `GJ`, `BJ` | Shunts at its two buses; note |
 | Branch with `R = X = 0` | `x = 1e-5` pu; note |
@@ -121,6 +121,7 @@ and `n = NOMV/Vb` (1 if `NOMV` is 0):
 | Impedance between two windings | `CZ` 1: as given, also if `NOMV` differs from `Vb` (note); 2: times `n1² S/SBASE1-2`; 3: `r = 1e-6 R/SBASE1-2`, `x = sqrt(X² - r²)`, then as 2 |
 | Two-winding transformer | One branch with `tap = t1/t2`, `shift = ANG1` and the impedance times `t2²` |
 | Areas, zones, identifiers of loads, generators and branches, `BASFRQ` | Kept, and not used in calculations |
+| Voltage limits up to version 30, which has none | 0.9 and 1.1 pu |
 | Names of areas and zones, owners, `MBASE`, `ZR`, `ZX`, controls | Not kept |
 | Three-winding transformer | An added star bus, numbered above the highest bus number, and three branches with `z1 = (z12 + z31 - z23)/2` and so on; note |
 | Magnetizing admittance | Shunt at the bus of winding 1. `CM` 1: as given; 2: from no-load loss and exciting current; note |
@@ -140,12 +141,19 @@ A comment that ends a section (`0 / END OF BRANCH DATA`) has to fit the section 
 it were read as: where the line between two sections is missing, the file is refused. A file that
 stops before its switched shunts without `Q` gets a note that it may be cut off.
 
+The version is the third number of the first line, or in files that do not have it there, the one in the
+comment (`/ PSS/E-29.3`). Up to version 30 the switched shunts come before the impedance corrections. The layouts of
+versions 29 to 31 follow the readers of MATPOWER and PowerFlowData.jl; for the switched shunts of version 31 no
+file was at hand.
+
 Older versions, change files (`IC = 1`) and version 34 files with switching
 devices are refused. PSS/E is a product of Siemens, which has no part in OpenFlux.
 
 The reader is tested against PowerModels.jl: RAW and MATPOWER files of the same
 networks give the same voltages (within 1e-6 pu), and three-winding
-transformers give PowerModels' published solutions.
+transformers give PowerModels' published solutions. For version 30, VeraGridEngine 7.0.5 finds the same
+voltages as OpenFlux in four test networks (within 1e-15 pu), and the version 29 case of MATPOWER's tests is
+solved at the voltages in the file (largest mismatch 1e-9 pu).
 
 ## PSS/E RAW export
 

@@ -1,4 +1,4 @@
-//! PSS/E power-flow raw data files (`.raw`), versions 32 to 35.
+//! PSS/E power-flow raw data files (`.raw`), versions 29 to 35.
 //!
 //! A RAW file is a list of sections, each a list of free-format records and a
 //! terminating record that starts with `0`. [`parse`] splits a file into
@@ -82,7 +82,7 @@ const SECTIONS: [(Section, &str); 22] = [
 ];
 
 /// Other names that programs write for some of the sections.
-const OTHER_NAMES: [(Section, &str); 4] = [
+const OTHER_NAMES: [(Section, &str); 5] = [
     (Section::SwitchingDevice, "SWITCHING DEVICE"),
     (Section::VscDc, "VSC DC"),
     (
@@ -90,6 +90,7 @@ const OTHER_NAMES: [(Section, &str); 4] = [
         "TRANSFORMER IMPEDANCE CORRECTION",
     ),
     (Section::MultiTerminalDc, "MULTITERMINAL DC"),
+    (Section::InterAreaTransfer, "AREA TRANSACTION"),
 ];
 
 /// The name of a section in messages.
@@ -103,8 +104,37 @@ fn exists(section: Section, version: u32) -> bool {
     match section {
         Section::SystemWide | Section::SwitchingDevice | Section::Substation => version >= 34,
         Section::InductionMachine => version >= 33,
+        Section::Gne => version >= 32,
+        // Before version 31, fixed shunts are part of the bus records.
+        Section::FixedShunt => version >= 31,
         _ => true,
     }
+}
+
+/// The sections of a version, in file order.
+fn sections_of(version: u32) -> Vec<Section> {
+    let all = SECTIONS.iter().map(|(s, _)| *s);
+    let mut order: Vec<Section> = all.filter(|s| exists(*s, version)).collect();
+    if version <= 30 {
+        order.retain(|s| *s != Section::SwitchedShunt);
+        let after = order.iter().position(|s| *s == Section::VscDc);
+        order.insert(after.map_or(0, |k| k + 1), Section::SwitchedShunt);
+    }
+    order
+}
+
+/// The version in the comment of the first line, such as `/ PSS/E-29.3` or `/ PSS(tm)E-30 RAW`:
+/// old files have it only there.
+fn version_in_comment(first: &str) -> Option<f64> {
+    let upper = first.to_ascii_uppercase();
+    let program = &upper[upper.find("PSS")? + 3..];
+    let (between, rest) = program.split_once('E')?;
+    if between.len() > 5 {
+        return None;
+    }
+    let rest = rest.trim_start_matches(['-', ' ']);
+    let end = rest.find(|c: char| !(c.is_ascii_digit() || c == '.'));
+    rest[..end.unwrap_or(rest.len())].parse().ok()
 }
 
 /// The section named after `words` in a terminating record,
@@ -228,7 +258,6 @@ impl Record {
         }
     }
 
-    /// Whether a rating after the first one, at `index`, differs from it.
     /// An area or a zone, which is 1 if the field is blank.
     fn group(&self, index: usize, name: &str) -> Result<u32, IoError> {
         let number = self.integer(index, name, 1)?;
@@ -301,18 +330,23 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
             "SBASE must be positive and not almost zero, found {base_mva}"
         )));
     }
-    let version = match id.optional(2, "REV")? {
+    let revision = match id.optional(2, "REV")? {
+        Some(v) => Some(v),
+        None => version_in_comment(first),
+    };
+    let version = match revision {
         // The revision may have a minor part, such as 35.3.
-        Some(v @ 32.0..36.0) => v.trunc() as u32,
+        Some(v @ 29.0..36.0) => v.trunc() as u32,
         Some(v) => {
             return Err(IoError::Unsupported(format!(
-                "PSS/E RAW version {v} (versions 32 to 35 can be read)"
+                "PSS/E RAW version {v} (versions 29 to 35 can be read)"
             )));
         }
         None => {
             return Err(IoError::Unsupported(
-                "a PSS/E RAW file without a version number in its first line, as written before \
-                 version 31 (versions 32 to 35 can be read)"
+                "a PSS/E RAW file without a version number in its first line, as old files are. \
+                 Versions 29 to 35 can be read: if you know that it is one of them, put its \
+                 number third in that line, as in `0, 100.0, 30`"
                     .into(),
             ));
         }
@@ -325,11 +359,7 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
     lines.next();
     lines.next();
 
-    let order: Vec<Section> = SECTIONS
-        .iter()
-        .map(|(s, _)| *s)
-        .filter(|s| exists(*s, version))
-        .collect();
+    let order = sections_of(version);
     let mut current = Some(order[0]);
     let mut sections: BTreeMap<Section, Vec<Record>> = BTreeMap::new();
     for (line, text) in lines {
@@ -513,19 +543,32 @@ impl RawCase {
                 other => return Err(r.error(format!("unknown bus type code {other}"))),
             };
             let name = r.text(1);
-            net.add_bus(Bus {
+            // Before version 31, a shunt comes after IDE, and there are no voltage limits.
+            let old = self.version <= 30;
+            let (area, voltage) = if old { (6, 8) } else { (4, 7) };
+            let limit = |index, name, default| match old {
+                true => Ok(default),
+                false => r.number(index, name, default),
+            };
+            let bus = net.add_bus(Bus {
                 external_id: r.bus_number(0, "I")?,
                 name: (!name.is_empty()).then(|| name.to_string()),
                 kind,
                 base_kv: r.number(2, "BASKV", 0.0)?,
-                vm_init_pu: r.number(7, "VM", 1.0)?,
-                va_init_rad: deg_to_rad(r.number(8, "VA", 0.0)?),
-                vm_max_pu: r.number(9, "NVHI", 1.1)?,
-                vm_min_pu: r.number(10, "NVLO", 0.9)?,
-                area: r.group(4, "AREA")?,
-                zone: r.group(5, "ZONE")?,
-            })
-            .map_err(|e| r.error(e.to_string()))?;
+                vm_init_pu: r.number(voltage, "VM", 1.0)?,
+                va_init_rad: deg_to_rad(r.number(voltage + 1, "VA", 0.0)?),
+                vm_max_pu: limit(9, "NVHI", 1.1)?,
+                vm_min_pu: limit(10, "NVLO", 0.9)?,
+                area: r.group(area, "AREA")?,
+                zone: r.group(area + 1, "ZONE")?,
+            });
+            let bus = bus.map_err(|e| r.error(e.to_string()))?;
+            if old {
+                let (g, b) = (r.number(4, "GL", 0.0)?, r.number(5, "BL", 0.0)?);
+                if g != 0.0 || b != 0.0 {
+                    net.add_shunt(Shunt::new(bus, self.pu(g), self.pu(b)))?;
+                }
+            }
         }
         Ok(())
     }
@@ -600,14 +643,18 @@ impl RawCase {
             })?;
         }
         // Version 35 has an identifier after the bus and a node after the regulated bus.
-        let (mode, status, initial) = if self.version >= 35 {
-            (2, 4, 11)
-        } else {
-            (1, 3, 9)
+        // Before version 32 there is no status.
+        let (mode, status, initial) = match self.version {
+            35.. => (2, Some(4), 11),
+            32..35 => (1, Some(3), 9),
+            _ => (1, None, 7),
         };
         for r in self.records(Section::SwitchedShunt) {
             let bus = self.bus(net, r, 0, "I")?;
-            let in_service = r.integer(status, "STAT", 1)? != 0;
+            let in_service = match status {
+                Some(index) => r.integer(index, "STAT", 1)? != 0,
+                None => true,
+            };
             net.add_shunt(Shunt {
                 in_service,
                 ..Shunt::new(bus, 0.0, self.pu(r.number(initial, "BINIT", 0.0)?))
@@ -1296,6 +1343,58 @@ mod tests {
     }
 
     #[test]
+    fn old_files_name_their_version_in_a_comment() {
+        let v = version_in_comment;
+        assert_eq!(
+            v("0, 100.00   / PSS/E-29.3    WED, SEP 15 2021  21:04"),
+            Some(29.3)
+        );
+        assert_eq!(
+            v("0, 100.0 / PSS(tm)E-30 RAW created by rawd30"),
+            Some(30.0)
+        );
+        assert_eq!(v("0, 100.0 / PSS(R)E 30 RAW created"), Some(30.0));
+        assert_eq!(v("0, 100.0 / PSS\u{ae}E-31.0"), Some(31.0));
+        assert_eq!(v("0, 100.0 / May 16, 2017; Simulator Version 20"), None);
+        assert_eq!(v("0, 100.0 / PSSE case of the year 2020"), None);
+        let error = parse("0, 100.0 / a case\n\n\n1,'A',400,3\n0\nQ\n").unwrap_err();
+        assert!(
+            error.to_string().contains("put its number third"),
+            "{error}"
+        );
+        let error = parse("0, 100.0 / PSS/E-26.2\n\n\n1,'A',400,3\n0\nQ\n").unwrap_err();
+        assert!(error.to_string().contains("29 to 35"), "{error}");
+    }
+
+    #[test]
+    fn sections_of_old_files_have_another_order() {
+        // Shunts at the buses, no voltage limits, and switched shunts before the
+        // impedance corrections, without a status.
+        let text = "0, 100.0 / PSS/E-30.3\n\n\n\
+            1,'A',110,3,0,0,4,5,1.02,-3,1\n2,'B',110,1,2,-30,4,6,1.01,-4,1\n0\n\
+            2,'1',1,4,6,50,10,0,0,0,0,1\n0\n\
+            1,'1',50,0,99,-99,1.02,0,100,0,1,0,0,1,1,100,99,0,1,1\n0\n\
+            1,-2,'1',0.01,0.1,0.02,80,90,95,0,0,0,0,1,10,1,1\n0\n0\n4,1,0,5,'AREA'\n0\n0\n0\n\
+            2,1,1.05,0.95,0,100,'   ',40,2,20\n0 / end of shunt cards\n\
+            1,0,1,30,1.1\n0\n0\n0\n6,'ZONE'\n0\n4,5,'A',10\n0 / end of area transaction cards\n\
+            1,'OWNER'\n0\n0\n";
+        let import = import(text);
+        let net = &import.network;
+        assert_eq!(import.notes.len(), 1, "{:?}", import.notes);
+        assert!(import.notes[0].contains("BINIT"));
+        let bus = &net.buses()[1];
+        assert_eq!((bus.area, bus.zone, bus.vm_init_pu), (4, 6, 1.01));
+        assert_eq!((bus.vm_min_pu, bus.vm_max_pu), (0.9, 1.1));
+        let shunts: Vec<_> = net
+            .shunts()
+            .iter()
+            .map(|s| (s.g_pu, s.b_pu, s.in_service))
+            .collect();
+        assert_eq!(shunts, [(0.02, -0.3, true), (0.0, 0.4, true)]);
+        assert_eq!(net.branches()[0].rate_c_mva, Some(95.0));
+    }
+
+    #[test]
     fn splits_free_format_records() {
         let f = |t: &str| split_fields(t);
         assert_eq!(
@@ -1562,8 +1661,8 @@ mod tests {
             Ok(_) => panic!("accepted: {text}"),
             Err(e) => e.to_string(),
         };
-        assert!(error("0,100,30\n\n\n1,'A',400,3\n0\n").contains("version 30"));
-        assert!(error("0,100 / PSS/E-29\n\n\n1\n").contains("without a version"));
+        assert!(error("0,100,28\n\n\n1,'A',400,3\n0\n").contains("version 28"));
+        assert!(error("0,100 / a case\n\n\n1\n").contains("without a version"));
         assert!(error("1,100,33\n").contains("IC = 1"));
         assert!(error("").contains("empty"));
         let bad = |line: &str| error(&format!("0,100,33\n\n\n1,'A',400,3\n{line}\n0\n"));

@@ -120,7 +120,7 @@ class Network:
 
     @classmethod
     def from_psse(cls, text: str, name: str = "") -> Network:
-        """Parse the text of a PSS/E RAW file (versions 32 to 35). Warns like ``from_file``."""
+        """Parse the text of a PSS/E RAW file (versions 29 to 35). Warns like ``from_file``."""
         return cls(NativeNetwork.from_psse(text, name))._with_warnings()
 
     @classmethod

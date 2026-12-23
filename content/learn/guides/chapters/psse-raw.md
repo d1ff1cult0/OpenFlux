@@ -1,7 +1,7 @@
 # Open a PSS/E RAW file without PSS/E and convert it to MATPOWER
 
 A `.raw` file is text, so it can be read without a PSS/E licence. OpenFlux reads versions
-32 to 35, solves the power flow and writes a MATPOWER case. The quickest way is the
+29 to 35, solves the power flow and writes a MATPOWER case. The quickest way is the
 converter page. It works in your browser: the file is not uploaded.
 
 ::tool[Convert a RAW file in the browser]{href="/engineer/convert"}
@@ -12,8 +12,9 @@ The version is the third number on the first line of the file:
 0,    100.00, 33, 0, 1, 60.00
 ```
 
-Here 100 is the system base in MVA and 33 the version. Other versions are refused with a
-message; if you can, have the file saved again as version 33.
+Here 100 is the system base in MVA and 33 the version. Old files often have only two numbers there and
+the version in the comment behind them (`/ PSS/E-29.3`), which is read as well. Other versions are
+refused with a message; if you can, have the file saved again as version 33.
 
 ## With the command
 

@@ -13,6 +13,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 - [Formula sheet](https://openflux.eu/learn/power-flow-fundamentals/formulas) in the course: per unit, the pi model, Y-bus, Newton-Raphson with its Jacobian, Gauss-Seidel, fast decoupled, DC power flow, PTDF and LODF, PV curves and yearly losses. Lessons and guides print without menus.
 - Areas, zones, the frequency and the identifiers of loads, generators and circuits stay as they are when a PSS/E file is read, changed and written again (`area`, `zone`, `frequency_hz` and `id` in the network format; MATPOWER files keep areas and zones). Parallel circuits are named by their identifier on the website.
+- PSS/E files of versions 29, 30 and 31 can be read, also if the version is only in the comment of the first line. A section that ends with "end of area transaction cards" is no longer refused.
 - Connection capacity with outages can judge them by rating B or C, as the screening does: `outage_rating` in Python and the JSON request, `--outage-rating` on the command line, and the choice "Rating" on the website.
 
 ## [0.12.0] - 2026-12-23

@@ -172,8 +172,8 @@ def test_a_psse_file_says_what_it_leaves_out():
     assert same.to_dict() == net.to_dict()
     # The notes belong to the import, not to the document.
     assert openflux.Network.from_dict(net.to_dict()).notes == []
-    with pytest.raises(ValueError, match="version 30"):
-        openflux.Network.from_psse("0,100,30\n\n\n1,'A',400,3\n0\n")
+    with pytest.raises(ValueError, match="version 28"):
+        openflux.Network.from_psse("0,100,28\n\n\n1,'A',400,3\n0\n")
 
 
 def test_a_network_is_saved_as_a_matpower_case(tmp_path):

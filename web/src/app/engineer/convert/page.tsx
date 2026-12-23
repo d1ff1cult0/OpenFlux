@@ -19,7 +19,7 @@ export default function Page() {
 
         <h2 id="converted">From PSS/E</h2>
         <p>
-          PSS/E power-flow raw data of versions 32 to 35: buses, loads, fixed and switched shunts, generators, branches, and transformers with two or three windings.
+          PSS/E power-flow raw data of versions 29 to 35: buses, loads, fixed and switched shunts, generators, branches, and transformers with two or three windings.
           The result is a balanced single-phase network in per unit.
         </p>
         <ul>

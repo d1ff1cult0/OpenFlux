@@ -5,7 +5,7 @@
 //! here.
 //!
 //! * [`matpower`]: MATPOWER case files (`.m`, case format version 2).
-//! * [`psse`]: PSS/E power-flow raw data files (`.raw`, versions 32 to 35).
+//! * [`psse`]: PSS/E power-flow raw data files (`.raw`, versions 29 to 35).
 //! * [`matpower_writer`] and [`psse_writer`]: the same two, written.
 //! * [`json`]: the native OpenFlux network format (`openflux.network`, JSON).
 //! * [`results`]: machine-readable power-flow results (`openflux.powerflow-result`).
