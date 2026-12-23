@@ -1,7 +1,8 @@
 # Exercises with solutions
 
 Fourteen exercises on the six chapters, ordered by chapter. All but the last two need only a
-calculator. Try each one before you open its solution: getting stuck shows what to read again.
+calculator; the [formula sheet](/learn/power-flow-fundamentals/formulas) has the formulas. Try each one before you
+open its solution: getting stuck shows what to read again.
 
 The base is 100 MVA unless stated otherwise. The results of the network calculations were checked with the OpenFlux
 engine.

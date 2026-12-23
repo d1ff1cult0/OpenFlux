@@ -70,3 +70,12 @@ test("mixes wind and solar on one connection", async ({ page }) => {
   await figure.getByRole("slider", { name: /^Week of/ }).fill("2");
   await expect(week).toHaveAccessibleName(/^The week of 8 Jan to 14 Jan/);
 });
+
+test("a lesson prints without the navigation", async ({ page }) => {
+  await page.goto("/learn/power-flow-fundamentals/formulas");
+  await expect(page.locator(".topbar")).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("heading", { name: "Formula sheet" })).toBeVisible();
+  for (const part of [".topbar", ".subnav", ".reader-toc-side", ".lesson-pager", ".site-footer"]) await expect(page.locator(part)).toBeHidden();
+  await expect(page.locator(".lesson-licence")).toBeVisible();
+});

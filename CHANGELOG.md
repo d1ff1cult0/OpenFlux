@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- [Formula sheet](https://openflux.eu/learn/power-flow-fundamentals/formulas) in the course: per unit, the pi model, Y-bus, Newton-Raphson with its Jacobian, Gauss-Seidel, fast decoupled, DC power flow, PTDF and LODF, PV curves and yearly losses. Lessons and guides print without menus.
+
 ## [0.12.0] - 2026-12-23
 
 ### Added

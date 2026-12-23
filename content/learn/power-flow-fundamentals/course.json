@@ -13,7 +13,7 @@
     { "href": "/engineer/lab", "label": "Simulation lab: outages, load scaling and load profiles" },
     { "href": "/trust/validation", "label": "How the engine is validated" }
   ],
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "chapters": [
     { "id": "per-unit", "number": 1, "title": "The per-unit system", "summary": "Base quantities, transformers in per unit and changing base." },
     { "id": "three-phase", "number": 2, "title": "Balanced three-phase systems", "summary": "Phasors, complex power, line and phase quantities, and a first look at unbalance." },
@@ -21,6 +21,7 @@
     { "id": "power-flow", "number": 4, "title": "The power-flow problem", "summary": "Bus types, the power balance equations, Newton-Raphson and the DC approximation." },
     { "id": "security", "number": 5, "title": "Security and voltage collapse", "summary": "The N-1 criterion, outage screening, PV curves and the largest load a network can carry." },
     { "id": "year-of-operation", "number": 6, "title": "A year of operation", "summary": "Load profiles, the load duration curve, losses over a year, hours of overload and what an hourly series leaves out." },
-    { "id": "exercises", "number": 7, "title": "Exercises with solutions", "summary": "Fourteen worked exercises, from per-unit impedances and Newton-Raphson by hand to N-1 limits, voltage collapse and yearly losses." }
+    { "id": "exercises", "number": 7, "title": "Exercises with solutions", "summary": "Fourteen worked exercises, from per-unit impedances and Newton-Raphson by hand to N-1 limits, voltage collapse and yearly losses." },
+    { "id": "formulas", "number": 8, "title": "Formula sheet", "summary": "The load flow formulas on one page to print: per unit, three phases, the pi model, Y-bus, Newton-Raphson with its Jacobian, DC power flow, PTDF and LODF, PV curves and yearly losses." }
   ]
 }

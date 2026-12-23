@@ -2642,3 +2642,17 @@ table.data td.ok {
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }
+
+/* On paper: the page itself, without the navigation. */
+@media print {
+  .topbar,
+  .pillars,
+  .subnav,
+  .site-footer,
+  .skip-link {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}
