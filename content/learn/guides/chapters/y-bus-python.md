@@ -7,7 +7,7 @@ without building the matrix again, removes buses with Kron reduction, and reads 
 ## From line data, with a loop
 
 ```sh
-pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.13.0
+pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.14.0
 curl -O https://openflux.eu/cases/pglib_case118_ieee.m
 ```
 

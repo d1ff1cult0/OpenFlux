@@ -10,7 +10,7 @@ on this, with 50 random build-outs. This guide does the same study with 10,000 i
 why 50 are not enough.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.13.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.14.0
 pip install "pandapower==3.5.6"
 ```
 

@@ -20,7 +20,7 @@ openflux capacity example:ieee118 --n-1
 openflux cpf example:ieee118`;
 
 const COLAB = (name: string) => `${REPO_URL.replace("https://github.com", "https://colab.research.google.com/github")}/blob/main/examples/${name}.ipynb`;
-const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.13.0`;
+const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.14.0`;
 const python = `import openflux
 
 net = openflux.load("example:ieee118")   # or your own file, such as "grid.raw"
@@ -160,7 +160,7 @@ export default function Page() {
         <p>
           A year of quarter-hours on a SimBench network of 97 buses takes 1.4 s. pandapower&apos;s own time series takes 3.2 minutes, or 1.6 with lightsim2grid. How to do that is in the{" "}
           <Link href="/learn/guides/pandapower-time-series">guide on time series</Link>. <Link href="/learn/guides/n-1-every-hour">N-1 for every hour of a year</Link> on a 110 kV network,
-          887,000 power flows, takes 27 s. A <Link href="/learn/guides/connection-capacity">map of the connection capacity</Link> shows how much every substation can still take.
+          887,000 power flows, takes 27 s. <Link href="/learn/guides/tap-changer-python">Tap changers</Link> move from step to step as in pandapower. A <Link href="/learn/guides/connection-capacity">map of the connection capacity</Link> shows how much every substation can still take.
         </p>
 
         <p>
@@ -181,7 +181,10 @@ export default function Page() {
         <ul>
           <li>There is no optimal power flow, unit commitment or investment planning.</li>
           <li>There are no short circuits, no dynamics and no unbalanced phases.</li>
-          <li>Tap changers and phase shifters stay where the file puts them, and HVDC lines have no model of their own.</li>
+          <li>
+            Tap changers are controlled in <Link href="/learn/guides/tap-changer-python">time series of pandapower networks</Link> only. Phase shifters stay where the file puts them, and HVDC
+            lines have no model of their own.
+          </li>
           <li>Reactive limits of generators are reported, and enforced only if you ask for it. They are not enforced along a PV curve.</li>
         </ul>
         <p>

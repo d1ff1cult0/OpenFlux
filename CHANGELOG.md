@@ -9,6 +9,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-23
+
 ### Added
 
 - Python, `openflux.pandapower`: `distributed_slack=True` in `runpp`, `case.solve` and `run_timeseries`. External grids and generators share the losses in the ratio of their `slack_weight`, as in pandapower. It raised an error before, and still does for outages and connection capacity.

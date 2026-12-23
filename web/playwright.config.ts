@@ -20,6 +20,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // A test that only passes the second time is a defect to look at.
   retries: 0,
+  // The engine starts in a second, and in more than five on a busy machine with a cold server.
+  expect: { timeout: 15_000 },
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: {
     baseURL: external || `http://127.0.0.1:${port}`,

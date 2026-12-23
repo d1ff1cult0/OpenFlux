@@ -410,7 +410,8 @@ Python: `openflux.matrices`.
   back (MATPOWER behaviour, no PQ→PV back-switching).
 - Single or multiple fixed slack buses. A distributed slack is a separate step
   that changes the set points (section 6c), not part of the power flow.
-- No automatic tap-changer, phase-shifter or remote voltage control.
+- No automatic tap-changer, phase-shifter or remote voltage control in a power flow. The Python
+  package moves tap changers between power flows, in time series of pandapower nets.
 - No HVDC or FACTS models (a two-terminal DC line of a PSS/E file is imported as
   fixed loads); balanced positive-sequence model only.
 - Newton's method converges locally; heavily loaded cases or poor initial

@@ -45,7 +45,7 @@ flows](https://openflux.eu/explore/overview); and an [HTTP API](https://openflux
 **Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.13.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.14.0
 ```
 
 `pip install openflux` is an unrelated project. To try it without installing anything, open
@@ -135,6 +135,7 @@ its 24 hours, 22,752 power flows, takes 4.3 s with `openflux.pypsa.screen(n)`.
 A year of quarter-hours (35,136 power flows) on a 97-bus SimBench network: 1.4 s with
 `openflux.pandapower.run_timeseries(net, profiles)` instead of 3.2 minutes with pandapower's
 own (1.6 with lightsim2grid installed), with voltages within 1e-8 pu ([guide](https://openflux.eu/learn/guides/pandapower-time-series)).
+With the tap changers of its two transformers at work it is 4.6 s instead of 18 minutes ([guide](https://openflux.eu/learn/guides/tap-changer-python)).
 
 N-1 for every hour of a year on a 110 kV SimBench network, 887,000 power flows: 27 s with
 `openflux.pandapower.screen_timeseries(net, profiles)` ([guide](https://openflux.eu/learn/guides/n-1-every-hour)).
@@ -162,9 +163,10 @@ also if everything was fine.
   by switching buses from PV to PQ, as MATPOWER does, without switching back; along a PV
   curve they are not enforced.
 - During a power flow the slack bus covers the whole mismatch; `openflux balance` shares
-  it over the generators as a separate step.
-- No control of tap changers or phase shifters and no model of HVDC lines. A two-terminal
-  DC line in a PSS/E file becomes a fixed load at both ends.
+  it over the generators as a separate step. For pandapower and PyPSA networks a distributed slack is an option.
+- Tap changers are controlled in time series of pandapower nets only
+  ([guide](https://openflux.eu/learn/guides/tap-changer-python)); elsewhere they stay where the file puts them,
+  and so do phase shifters. There is no model of HVDC lines: a two-terminal DC line in a PSS/E file becomes a fixed load at both ends.
 - Balanced networks and steady state only: no unbalanced phases, no short circuits, no
   dynamics and no optimal power flow.
 - LU fill-in grows quickly on large 2-D synthetic meshes: the 30 000-bus
