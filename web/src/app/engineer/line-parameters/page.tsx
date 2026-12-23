@@ -75,6 +75,9 @@ export default function Page() {
           <h2 id="next">Then what?</h2>
           <ul>
             <li>
+              The same calculation in Python: <Link href="/learn/guides/line-parameters-python">Carson&apos;s equations and Kron reduction</Link>.
+            </li>
+            <li>
               In per unit, for a network file: <Link href="/engineer/per-unit">the per-unit calculator</Link>.
             </li>
             <li>
