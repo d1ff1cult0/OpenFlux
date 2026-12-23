@@ -9,6 +9,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
 ### Added
 
 - Website: every [test network](https://openflux.eu/engineer/networks) can be downloaded as a PSS/E RAW file.

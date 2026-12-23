@@ -19,7 +19,7 @@ There is no reactive power, there are no losses, and there is nothing to iterate
 exercise, use [Load flow, step by step](/engineer/newton-raphson) and choose *DC*.
 
 ```sh
-pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.11.0
+pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.12.0
 curl -O https://openflux.eu/cases/pglib_case14_ieee.m
 curl -O https://openflux.eu/cases/pglib_case118_ieee.m
 curl -O https://openflux.eu/cases/pglib_case793_goc.m

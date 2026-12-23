@@ -10,7 +10,7 @@ The quickest way is the converter page. It works in your browser: the file is no
 ## In Python
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.11.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.12.0
 curl -O https://openflux.eu/cases/pglib_case14_ieee.m
 curl -O https://openflux.eu/cases/pglib_case118_ieee.m
 ```
@@ -25,9 +25,9 @@ print("".join(open("case14.raw").readlines()[:5]), end="")
 ```
 
 ```text
-0, 100.0, 33, 0, 0, 60.0 / Written by OpenFlux 0.11.0
+0, 100.0, 33, 0, 0, 60.0 / Written by OpenFlux 0.12.0
 pglib_opf_case14_ieee
-Written by OpenFlux 0.11.0
+Written by OpenFlux 0.12.0
 1, '            ', 1.0, 3, 1, 1, 1, 1.0, 0.0, 1.06, 0.94, 1.06, 0.94
 2, '            ', 1.0, 2, 1, 1, 1, 1.0, 0.0, 1.06, 0.94, 1.06, 0.94
 ```

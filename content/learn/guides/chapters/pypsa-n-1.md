@@ -8,7 +8,7 @@ Whether that works for your network can be tested. `openflux.pypsa.screen(n)` ta
 transformer out in turn, in every snapshot, and solves an AC power flow for each.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.11.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.12.0
 pip install "pypsa==1.4.0"
 ```
 
