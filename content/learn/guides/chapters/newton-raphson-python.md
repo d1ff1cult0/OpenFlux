@@ -168,6 +168,7 @@ largest difference 1e-15 pu
   the voltages in the file help.
 - **Reactive limits.** A generator at its limit no longer holds its voltage, and its bus becomes
   a PQ bus.
+- **Loads that depend on the voltage.** They take [two more lines](/learn/guides/zip-load-model).
 - **Islands and errors.** A part without a slack bus makes $J$ singular. A good program says which
   buses, instead of "singular matrix".
 

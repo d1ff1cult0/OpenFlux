@@ -91,6 +91,8 @@ State the direction next to every result.
 
 ## Limits of the method
 
+- **The loads are taken as constant power.** [With constant current or impedance](/learn/guides/zip-load-model) the nose lies
+  much further away, or there is none.
 - **The nose is not the operating limit.** In this network the lowest voltage falls
   below its limit of 0.94 pu just above 1.36 times the load, long before the nose.
 - **Reactive limits are not enforced along the curve.** Generators hold their voltage
