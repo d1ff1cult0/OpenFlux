@@ -101,13 +101,23 @@ export interface PageMetadata {
   description: string;
   /** One address per page, whatever a link adds after the "?". */
   alternates: { canonical: string };
+  /** For a tool: a picture of it in link previews, from scripts/screenshots.mjs. */
+  openGraph?: { type: "website"; siteName: string; images: { url: string; width: number; height: number; alt: string }[] };
 }
 
 /** Title, description and address of a pillar or tool, for search results and link previews. */
 export function pageMetadata(href: string): PageMetadata {
   for (const p of PILLARS) {
     const page = p.href === href ? { ...p, summary: p.tagline } : p.items.find((i) => i.href === href);
-    if (page) return { title: page.search ?? page.label, description: page.summary, alternates: { canonical: href } };
+    if (!page) continue;
+    const tool = p.id === "engineer" && href !== p.href;
+    return {
+      title: page.search ?? page.label,
+      description: page.summary,
+      alternates: { canonical: href },
+      // This replaces the values of the layout, so it repeats them.
+      ...(tool && { openGraph: { type: "website", siteName: "OpenFlux", images: [{ url: `/screens/share-${href.split("/").pop()}.jpg`, width: 1200, height: 630, alt: `The page "${page.label}" of OpenFlux` }] } }),
+    };
   }
   throw new Error(`no page ${href} in the site map`);
 }

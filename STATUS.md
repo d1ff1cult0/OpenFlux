@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.9.0.
 
 ## Log
 
+- 2026-12-23: Link previews with a picture of every tool (`web/public/screens/share-*.jpg`, from `scripts/screenshots.mjs`), and the calculators on the page for teachers.
+
 - 2026-12-23: Guide "Gauss-Seidel load flow in Python" with a notebook: sweeps by network size and acceleration factor on 5 to 118 buses, and the error left by stopping on small voltage changes.
 
 - 2026-12-23: PTDF and LODF calculator at `/engineer/ptdf-lodf`, equal to pandapower's `makePTDF` and `makeLODF` on the 5-bus PJM and IEEE 14-bus systems (`web/src/engine/factors.reference.json`); opened from the Solver tab of the workbench.
@@ -178,7 +180,7 @@ Last updated: 2026-12-23. Version: 0.9.0.
 
 - **2026-12-22**: Original set points for IEEE 14, 30, 57 and 118 (`engine/originalCases.ts`): with them the PGLib networks give PYPOWER's solutions of the original cases (voltages within 3e-12 pu on 14, 57 and 118; the 30-bus case checked against pandapower's copy). `scripts/indexnow.mjs` sends the public sitemap to search engines after a deployment.
 
-- **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 280 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.
+- **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 281 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.
 
 - **2026-12-22**: Page /teach (embed code, studies as links, an assignment with another case for every student; student links checked against the key on 7 networks). Grid workbench: values and flow directions in the diagram, a button to take a branch out of service beside the diagram and above the branch table, totals and largest changes against the baseline, the selection visible on a phone. Tables sort missing values last. Unit tests passed, end-to-end 42 passed, no serious accessibility violations.
 

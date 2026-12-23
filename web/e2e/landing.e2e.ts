@@ -21,6 +21,7 @@ test("every page of the sitemap exists and describes itself", async ({ request, 
   const urls = [...(await (await request.get("/sitemap.xml")).text()).matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
   expect(urls).toContain(`${baseURL}/learn/power-flow-fundamentals/power-flow`);
   const descriptions = new Set<string>();
+  const pictures = new Set<string>();
   for (const url of urls) {
     const res = await request.get(url);
     expect(res.status(), url).toBe(200);
@@ -31,7 +32,14 @@ test("every page of the sitemap exists and describes itself", async ({ request, 
     // Links with a case or an experiment in them count for the page itself.
     expect(html.match(/<link rel="canonical" href="([^"]+)"/)?.[1].replace(/^https:\/\/[^/]+/, ""), url).toBe(url.slice(baseURL!.length).replace(/^\/$/, ""));
     for (const [, json] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)) expect(JSON.parse(json)["@context"], url).toBe("https://schema.org");
-    expect(html, url).toMatch(/<meta property="og:image" content="https:\/\/[^"]+opengraph-image/);
+    // The picture of link previews: that of the site, a lesson or a network, or a screenshot of the tool.
+    const picture = html.match(/<meta property="og:image" content="https:\/\/[^/"]+(\/[^"]*(?:opengraph-image|\/share-)[^"]*)"/)?.[1];
+    expect(picture, url).toBeTruthy();
+    pictures.add(picture!.replaceAll("&amp;", "&"));
   }
   expect(descriptions.size, "no two pages share a description").toBe(urls.length);
+  for (const picture of [...pictures].filter((p) => p.includes("/share-"))) {
+    const res = await request.get(picture);
+    expect(res.headers()["content-type"], picture).toBe("image/jpeg");
+  }
 });

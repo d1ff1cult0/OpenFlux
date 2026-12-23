@@ -58,6 +58,29 @@ export default async function TeachPage() {
           <EmbedMaker cases={cases} site={SITE_URL} />
         </section>
 
+        <section className="prose" aria-labelledby="calculators">
+          <h2 id="calculators">Calculators for checking homework</h2>
+          <p>They take the numbers of any exercise, and show the steps or formulas next to the answer.</p>
+          <ul>
+            <li>
+              <Link href="/engineer/per-unit">Per unit</Link>: lines, cables, transformers and changes of base.
+            </li>
+            <li>
+              <Link href="/engineer/transmission-line">Transmission line</Link>: sending-end voltage, regulation and efficiency with the short, medium and long models side by side.
+            </li>
+            <li>
+              <Link href="/engineer/y-bus">Y-bus</Link>: the admittance matrix, and what every element is made of.
+            </li>
+            <li>
+              <Link href="/engineer/ptdf-lodf">PTDF and LODF</Link>: how a transfer or the outage of a line divides over the network.
+            </li>
+          </ul>
+          <p>
+            For a programming assignment, students can compare their own code with the guides on <Link href="/learn/guides/gauss-seidel-python">Gauss-Seidel</Link> and{" "}
+            <Link href="/learn/guides/newton-raphson-python">Newton-Raphson</Link> in Python.
+          </p>
+        </section>
+
         <section className="prose" aria-labelledby="links">
           <h2 id="links">A study as a link</h2>
           <p>

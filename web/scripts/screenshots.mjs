@@ -14,10 +14,11 @@ const LAB = "/engineer/lab?run=1&experiment=";
  * `at` is the element whose top left corner the picture starts at (default: the page
  * below the navigation), `width` how much of the page it shows (default: the width of
  * the element), `down` how far below that corner to start and `margin` how much to add
- * around it (CSS pixels), `out` its size in pixels, `window` the height of the window.
+ * around it (CSS pixels), `out` its size in pixels, `window` and `screen` the height and width of the window.
  */
 const STUDY = { out: [960, 540], at: ".figure [role=img]" };
 const TOOL = { out: [800, 450], width: 1100 };
+const SHARE = { out: [1200, 630], at: ".topbar", screen: 1200, type: "jpg" };
 const SHOTS = [
   { file: "grid-workbench", path: "/engineer/grid?case=pglib_case118_ieee", out: [1280, 800], width: 1280, window: 894 },
   { file: "explore-overview", path: "/explore/overview", out: [1280, 800], width: 1280 },
@@ -42,13 +43,17 @@ const SHOTS = [
   { ...TOOL, file: "tool-markets", path: "/explore/markets", at: ".content" },
   { ...TOOL, file: "tool-validation", path: "/trust/validation" },
   { ...TOOL, file: "tool-sources", path: "/trust/sources" },
+  // Link previews: the top of the page as somebody sees it who opens the link.
+  { ...SHARE, file: "share-grid", path: "/engineer/grid?case=pglib_case118_ieee", window: 630 },
+  { ...SHARE, file: "share-lab", path: `${LAB}load-profile&case=pglib_case39_epri&balance=1`, at: ".content" },
+  ...["networks", "forecasting", "convert", "per-unit", "y-bus", "ptdf-lodf", "transmission-line", "api", "install", "python"].map((page) => ({ ...SHARE, file: `share-${page}`, path: `/engineer/${page}` })),
 ].filter((s) => s.file.includes(process.argv[3] ?? ""));
 
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 1600 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
   for (const s of SHOTS) {
-    await page.setViewportSize({ width: 1280, height: s.window ?? 1600 });
+    await page.setViewportSize({ width: s.screen ?? 1280, height: s.window ?? 1600 });
     await page.goto(BASE + s.path, { waitUntil: "load", timeout: 90_000 });
     await page.waitForFunction(() => !document.querySelector(".loading-bar") && !/Loading[^\n]*…/.test(document.body.innerText), null, { timeout: 90_000 }).catch(() => {});
     await page.waitForTimeout(5000);
@@ -59,8 +64,11 @@ try {
     const width = (s.width ?? box.width) + 2 * margin;
     const height = (width * s.out[1]) / s.out[0];
     const shot = await page.screenshot({ clip: { x: box.x - margin, y: box.y - margin + (s.down ?? 0), width, height } });
-    await sharp(shot).resize(...s.out).webp({ quality: 84 }).toFile(new URL(`../public/screens/${s.file}.webp`, import.meta.url).pathname);
-    console.log(`public/screens/${s.file}.webp`);
+    const picture = sharp(shot).resize(...s.out);
+    const name = `public/screens/${s.file}.${s.type ?? "webp"}`;
+    // Not every program that shows link previews can read WebP.
+    await (s.type === "jpg" ? picture.jpeg({ quality: 84, mozjpeg: true }) : picture.webp({ quality: 84 })).toFile(new URL(`../${name}`, import.meta.url).pathname);
+    console.log(name);
   }
 } finally {
   await browser.close();
