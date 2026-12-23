@@ -255,7 +255,7 @@ def test_the_ratio_of_switches_with_an_impedance():
 
 @pytest.mark.parametrize(
     ("name", "value"),
-    [("distributed_slack", True), ("tdpf", True), ("run_control", True), ("trafo_loading", "power")],
+    [("tdpf", True), ("run_control", True), ("trafo_loading", "power")],
 )
 def test_options_without_a_counterpart_are_refused_everywhere(name, value):
     net = nw.case9()
@@ -461,3 +461,92 @@ def test_generators_at_one_bus_divide_the_reactive_power_as_in_pandapower(limits
     )
     np.testing.assert_allclose(steps["res_gen.q_mvar"].iloc[1], ours.res_gen.q_mvar, atol=1e-4)
     np.testing.assert_allclose(steps["res_gen.p_mw"].iloc[1], ours.res_gen.p_mw, atol=1e-4)
+
+
+def test_loads_with_unequal_phases_are_noted():
+    notes = from_pandapower(with_everything()).notes
+    assert "asymmetric loads and generators count with the sum of their phases, as in runpp: 1" in notes
+    assert not any("asymmetric" in note for note in from_pandapower(nw.case9()).notes)
+
+
+def weighted(make, by="p_mw"):
+    net = make()
+    net.gen["slack_weight"] = net.gen[by].clip(lower=0) / 100
+    return net
+
+
+def with_a_generator_at_the_external_grid():
+    net = nw.case9()
+    pp.create_gen(net, net.ext_grid.bus[0], 20.0, slack_weight=3.0)
+    net.gen["slack_weight"] = [1.0, 2.0, 3.0]
+    return net
+
+
+def with_two_external_grids_at_a_bus():
+    net = weighted(nw.case9)
+    pp.create_ext_grid(net, net.ext_grid.bus[0], slack_weight=2.0)
+    return net
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: weighted(nw.case39),
+        lambda: weighted(nw.case118),
+        lambda: weighted(nw.case300),
+        lambda: weighted(nw.example_multivoltage),
+        with_a_generator_at_the_external_grid,
+        with_two_external_grids_at_a_bus,
+    ],
+)
+@pytest.mark.parametrize("own_share", [1.0, 0.0])
+def test_a_distributed_slack_as_in_pandapower(make, own_share):
+    net = make()
+    net.ext_grid["slack_weight"] *= own_share
+    result = runpp(net, distributed_slack=True)
+    pp.runpp(net, distributed_slack=True, tolerance_mva=1e-9, max_iteration=30)
+    np.testing.assert_allclose(result.res_bus.vm_pu, net.res_bus.vm_pu, atol=1e-7)
+    np.testing.assert_allclose(result.res_bus.va_degree, net.res_bus.va_degree, atol=1e-5)
+    np.testing.assert_allclose(result.res_gen.p_mw, net.res_gen.p_mw, atol=1e-4)
+    np.testing.assert_allclose(result.res_gen.q_mvar, net.res_gen.q_mvar, atol=1e-4)
+    np.testing.assert_allclose(result.res_ext_grid.p_mw, net.res_ext_grid.p_mw, atol=1e-4)
+    np.testing.assert_allclose(result.res_line.loading_percent, net.res_line.loading_percent, atol=1e-4)
+
+
+def test_a_distributed_slack_in_time_steps_and_where_it_is_refused():
+    net = weighted(nw.case118)
+    pp.set_user_pf_options(net, distributed_slack=True)
+    # The last step has far more load than the network can carry.
+    table = pd.DataFrame([net.load.p_mw * f for f in (0.8, 1.1, 9.0)], index=["low", "high", "none"])
+    profiles = {("load", "p_mw"): table}
+    with pytest.warns(UserWarning, match="1 of 3 time steps have no solution"):
+        result = run_timeseries(net, profiles, log_variables=[("res_bus", "vm_pu"), ("res_gen", "p_mw")])
+    assert list(result.converged) == [True, True, False]
+    assert result["res_bus.vm_pu"].loc["none"].isna().all()
+    assert result.reproducibility["options"]["distributed_slack"] is True
+    for step in ("low", "high"):
+        one = copy.deepcopy(net)
+        one.load["p_mw"] = table.loc[step]
+        pp.runpp(one, tolerance_mva=1e-9)
+        np.testing.assert_allclose(result["res_gen.p_mw"].loc[step], one.res_gen.p_mw, atol=1e-4)
+        np.testing.assert_allclose(result["res_bus.vm_pu"].loc[step], one.res_bus.vm_pu, atol=1e-7)
+
+    case = from_pandapower(net)
+    np.testing.assert_allclose(case.solve(distributed_slack=False).res_gen.p_mw, net.gen.p_mw, atol=1e-9)
+    for study in (
+        lambda **k: case.screen([("line", 0)], **k),
+        lambda **k: case.capacity(buses=[4], **k),
+        lambda **k: screen_timeseries(net, {("load", "p_mw"): table[:2]}, outages=[("line", 0)], **k),
+    ):
+        with pytest.raises(ValueError, match="distributed_slack=True is for runpp"):
+            study()
+        study(distributed_slack=False)
+
+    with pytest.raises(ValueError, match="sum above 0"):
+        zero = nw.case9()
+        zero.ext_grid["slack_weight"] = 0.0
+        runpp(zero, distributed_slack=True)
+    with pytest.raises(ValueError, match="needs one bus with an external grid or slack generator, and there are 2"):
+        two = nw.case9()
+        pp.create_ext_grid(two, 4)
+        runpp(two, distributed_slack=True)

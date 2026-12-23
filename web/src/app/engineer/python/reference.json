@@ -2246,7 +2246,26 @@
      {
       "code": "distributed_slack=True"
      },
+     " works in ",
+     {
+      "code": "runpp",
+      "to": "openflux.pandapower.runpp"
+     },
      ", ",
+     {
+      "code": "PandapowerCase.solve",
+      "to": "openflux.pandapower.PandapowerCase.solve"
+     },
+     " and ",
+     {
+      "code": "run_timeseries",
+      "to": "openflux.pandapower.run_timeseries"
+     },
+     ", with the ",
+     {
+      "code": "slack_weight"
+     },
+     " of external grids and generators; other studies refuse it. ",
      {
       "code": "tdpf=True"
      },
@@ -2942,6 +2961,25 @@
          {
           "code": "openflux.solve",
           "to": "openflux.solve"
+         },
+         "."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "With ",
+         {
+          "code": "distributed_slack=True"
+         },
+         " the external grids and generators share the losses and the missing generation in the ratio of their ",
+         {
+          "code": "slack_weight"
+         },
+         ", as in ",
+         {
+          "code": "pandapower.runpp",
+          "to": "openflux.pandapower.runpp"
          },
          "."
         ]

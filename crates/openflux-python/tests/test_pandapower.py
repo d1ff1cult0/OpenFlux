@@ -472,7 +472,7 @@ def test_the_reactive_limits_stored_in_the_net_count_in_every_study():
     assert abs(free.to_numpy() - expected).max() > 1e-3
     record = run_timeseries(net, profile).reproducibility
     defaults = {"tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": False}
-    assert record["options"] == defaults | {"enforce_q_limits": True}
+    assert record["options"] == defaults | {"enforce_q_limits": True, "distributed_slack": False}
     other = {("load", "p_mw"): profile["load", "p_mw"] * 1.01}
     again = run_timeseries(net, other).reproducibility
     assert again["profile_hash"] != record["profile_hash"]

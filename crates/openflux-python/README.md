@@ -253,8 +253,9 @@ directions raise `UnsupportedElementsError`. DC lines (`dcline`) are two generat
 other than bus names, and costs, are not converted.
 
 Every function takes the options of `pandapower.runpp` and uses those that `set_user_pf_options` has stored in the
-net. `distributed_slack=True`, `tdpf=True`, `run_control=True` and `trafo_loading="power"` are not supported and raise a
-`ValueError`. Screening and capacity use `max_loading_percent` of lines and transformers and the voltage limits of the
+net. `distributed_slack=True` works in `runpp`, `case.solve` and `run_timeseries`: external grids and generators share the
+losses in the ratio of their `slack_weight`. Outages and connection capacity refuse it. `tdpf=True`, `run_control=True` and
+`trafo_loading="power"` are not supported and raise a `ValueError`. Screening and capacity use `max_loading_percent` of lines and transformers and the voltage limits of the
 buses, or 0.9 to 1.1 pu where the net has none.
 
 Voltage-dependent loads (`const_z_p_percent` and the like) are part of the model, also after an outage. Where several

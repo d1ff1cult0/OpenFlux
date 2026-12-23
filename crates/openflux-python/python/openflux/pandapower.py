@@ -23,8 +23,9 @@ Options of ``pandapower.runpp`` can be given to every function here, and those t
 ``consider_line_temperature``, ``neglect_open_switch_branches``, ``switch_rx_ratio``,
 ``enforce_p_lims`` and ``enforce_q_lims``. ``tolerance_mva`` and ``max_iteration`` are used, and those
 that change nothing in a solution, such as ``algorithm``, ``init`` and ``numba``, are ignored.
-``distributed_slack=True``, ``tdpf=True``, ``run_control=True`` and ``trafo_loading="power"`` raise a
-``ValueError``.
+``distributed_slack=True`` works in :func:`runpp`, :meth:`PandapowerCase.solve` and
+:func:`run_timeseries`, with the ``slack_weight`` of external grids and generators; other studies refuse it.
+``tdpf=True``, ``run_control=True`` and ``trafo_loading="power"`` raise a ``ValueError``.
 
 One thing is not as in pandapower. Loads that depend on the voltage (``const_z_p_percent`` and
 the like) each follow their own numbers here; pandapower applies the plain mean of the loads at a bus to
@@ -104,7 +105,6 @@ _MODEL_OPTIONS = {
 # Options that change the result in a way that this module does not know: the value that does not,
 # and what happens without.
 _REFUSED_OPTIONS = {
-    "distributed_slack": (False, "the external grids cover all losses and all missing generation"),
     "tdpf": (False, "resistances do not depend on the loading"),
     "run_control": (False, "the present tap positions and set points are used"),
     "trafo_loading": ("current", "the loading of transformers is that of their current"),
@@ -116,7 +116,7 @@ _IDLE_OPTIONS = {
     "tdpf_delay_s", "tdpf_update_r_theta", "use_umfpack", "permc_spec", "v_debug",
 }  # fmt: skip
 _SOLVER_OPTIONS = {"tolerance_mva", "max_iteration"}
-_RUNPP_OPTIONS = {*_MODEL_OPTIONS, *_REFUSED_OPTIONS, *_IDLE_OPTIONS, *_SOLVER_OPTIONS}
+_RUNPP_OPTIONS = {*_MODEL_OPTIONS, *_REFUSED_OPTIONS, *_IDLE_OPTIONS, *_SOLVER_OPTIONS, "distributed_slack"}
 # Results that run_timeseries can keep, and what it needs for them.
 _FLOWS = ("p_{}_mw", "q_{}_mvar", "pl_mw", "ql_mvar", "i_{}_ka")
 _LOGGED = {
@@ -212,12 +212,84 @@ class PandapowerCase:
         )
 
     def solve(self, **options: Any) -> PandapowerResult:
-        """AC power flow; ``options`` as for :func:`openflux.solve`."""
-        return self.results(solve(self.network, "ac", **self._options(options)))
+        """AC power flow; ``options`` as for :func:`openflux.solve`.
 
-    def _options(self, options: Mapping[str, Any]) -> dict[str, Any]:
-        """Options of the solver: these, and else those the net was converted with."""
+        With ``distributed_slack=True`` the external grids and generators share the losses and the
+        missing generation in the ratio of their ``slack_weight``, as in ``pandapower.runpp``.
+        """
+        given = self._options(options, spread=True)
+        network = self.network
+        if given.pop("distributed_slack"):
+            schedule = [[g["p_mw"] for g in self._document["generators"]]]
+            power, found = self._spread(network, {"generator_p_mw": np.array(schedule)}, given)
+            if not found[0]:
+                raise NotConvergedError("not_converged", "no solution with a distributed slack")
+            units = [g | {"p_mw": float(p)} for g, p in zip(self._document["generators"], power[0], strict=True)]
+            network = Network.from_dict(self._document | {"generators": units})
+        return self.results(solve(network, "ac", **given))
+
+    def _shares(self) -> np.ndarray:
+        """The part of a distributed slack that every generator of ``network`` takes, 1 together."""
+        weights = np.zeros(len(self.generators))
+        kinds = {b["id"]: b["kind"] for b in self._document["buses"]}
+        units = self._document["generators"]
+        for k, (element, index) in enumerate(self.generators):
+            on = units[k]["in_service"] and kinds[units[k]["bus"]] != "isolated"
+            if on and element in ("ext_grid", "gen") and "slack_weight" in self._net[element]:
+                weights[k] = self._net[element].slack_weight[index]
+        if "slack_weight" in self._net.xward and (self._net.xward.slack_weight * self._net.xward.in_service).any():
+            raise ValueError("a distributed slack with a slack_weight of net.xward is not supported")
+        if (count := sum(kind == "slack" for kind in kinds.values())) != 1:
+            raise ValueError(
+                f"a distributed slack needs one bus with an external grid or slack generator, and there are {count}; "
+                "make the others generators with a slack_weight"
+            )
+        if not np.isfinite(weights).all() or weights.sum() <= 0:
+            raise ValueError("the slack_weight of the external grids and generators must have a sum above 0")
+        return weights / weights.sum()
+
+    def _spread(
+        self, network: Network, set_points: Mapping[str, Any], options: Mapping[str, Any]
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """The power of every generator with a distributed slack, for each row of ``set_points``, and
+        whether it was found.
+
+        What the slack bus supplies beyond its schedule is handed to all, until nothing is left. Only
+        the losses change by that, so every pass leaves a few percent of the rest.
+        """
+        share = self._shares()
+        buses = {b["id"]: b["kind"] for b in self._document["buses"]}
+        slack = [k for k, g in enumerate(self._document["generators"]) if g["in_service"] and buses[g["bus"]] == "slack"]
+        power = np.array(set_points["generator_p_mw"], dtype=float)
+        found = np.zeros(len(power), dtype=bool)
+        rows = np.arange(len(power))
+        enough = 10 * options.get("tolerance_pu", 1e-8) * network.base_mva
+        for _ in range(50):
+            now = {name: table[rows] for name, table in set_points.items() if table is not None}
+            now["generator_p_mw"] = power[rows]
+            batch = solve_scenarios(network, **now, outputs=["generator_p_mw"], **options)
+            left = (batch.generator_p_mw - power[rows])[:, slack].sum(axis=1)
+            solved = np.isfinite(left)
+            rows, left = rows[solved], left[solved]
+            power[rows] += left[:, None] * share
+            done = np.abs(left) <= enough
+            found[rows[done]] = True
+            rows = rows[~done]
+            if not len(rows):
+                break
+        return power, found
+
+    def _options(self, options: Mapping[str, Any], *, spread: bool = False) -> dict[str, Any]:
+        """Options of the solver: these, and else those the net was converted with. With ``spread``
+        that includes ``distributed_slack``, and without it is an error to ask for it."""
         given = dict(options)
+        asked = given.pop("distributed_slack", None)
+        shared = self._model["distributed_slack"] if asked is None else bool(asked)
+        if shared and not spread:
+            raise ValueError(
+                "distributed_slack=True is for runpp, PandapowerCase.solve and run_timeseries. With "
+                "distributed_slack=False the external grids cover all losses and all missing generation."
+            )
         for name in [k for k in given if k in _RUNPP_OPTIONS]:
             value = given.pop(name)
             if name == "enforce_q_lims":
@@ -233,7 +305,7 @@ class PandapowerCase:
                 f"static generators beyond their reactive limits: {count}. The network depends on enforce_q_lims; "
                 f"convert it with from_pandapower(net, enforce_q_lims={not enforced})"
             )
-        return given
+        return given | {"distributed_slack": shared} if spread else given
 
     def screen(self, outages: Any = "branches", **options: Any) -> pd.DataFrame:
         """N-1 screening as a table that names the elements of the net.
@@ -907,15 +979,20 @@ def run_timeseries(
     model: dict[str, Any] = {k: options.pop(k) for k in list(options) if k in _RUNPP_OPTIONS}
     series = _prepare(net, profiles, time_steps, model | {"ignore_unsupported": ignore_unsupported})
     case, index = series.case, series.index
-    options = case._options(options)
+    options = case._options(options, spread=True)
+    shared = options["distributed_slack"]
+    solver = {k: v for k, v in options.items() if k != "distributed_slack"}
 
     parts: dict[tuple[str, str], list[np.ndarray]] = {key: [] for key in wanted}
     converged = []
     for set_points in series.pieces(numbers=4 * len(case.branches) + 2 * len(case._model["kv"])):
-        batch = solve_scenarios(series.network, **set_points, outputs=_BATCH_OUTPUTS, **options)
-        converged.append(batch.converged)
+        found: Any = True
+        if shared:
+            set_points["generator_p_mw"], found = case._spread(series.network, set_points, solver)
+        batch = solve_scenarios(series.network, **set_points, outputs=_BATCH_OUTPUTS, **solver)
+        converged.append(batch.converged & found)
         tables = case._express(
-            batch.vm_pu,
+            np.where(converged[-1][:, None], batch.vm_pu, np.nan),
             batch.va_deg,
             batch.p_from_mw + 1j * batch.q_from_mvar,
             batch.p_to_mw + 1j * batch.q_to_mvar,
@@ -1443,6 +1520,9 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
 
     net = _copied(net)
     model_options, solver, notes = _read_options(net, options)
+    stored = (net.get("user_pf_options") or {}).get("distributed_slack", False)
+    asked = options.get("distributed_slack")
+    shared_slack = bool(stored if asked is None else asked)
     _check_buses(net)
     unsupported = {}
     for name in _UNSUPPORTED:
@@ -1494,6 +1574,9 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
 
         _add_auxiliary_elements(net)
         notes.append(f"{len(net.dcline)} DC lines are two generators each")
+    unequal = sum(len(net[e]) for e in ("asymmetric_load", "asymmetric_sgen") if e in net)
+    if unequal:
+        notes.append(f"asymmetric loads and generators count with the sum of their phases, as in runpp: {unequal}")
 
     _init_runpp_options(
         net,
@@ -1710,6 +1793,7 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
         "options": model_options,
         "solver": solver,
         "beyond_q_limits": beyond,
+        "distributed_slack": shared_slack,
     }
     net["gen"] = own_gens
     elements = [("branch", k) for k in range(len(branch))]
