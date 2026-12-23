@@ -287,3 +287,21 @@ test("judges outages by rating B, in networks that have one", async ({ page }) =
   await page.selectOption("#lab-case", CASE);
   await expect(page.getByLabel("Rating", { exact: true })).toHaveCount(0);
 });
+
+test("a network chosen while the last one is still on its way is the one that opens", async ({ page }) => {
+  await page.goto(`/engineer/lab?case=${CASE}`);
+  await expect.poll(() => page.evaluate(() => JSON.stringify(sessionStorage))).toContain(CASE);
+  await page.route(/engineer\/lab\?.*_rsc/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue().catch(() => {});
+  });
+  // The first is the one that the list shows before anything is chosen.
+  for (const [id, branches] of [["pglib_case118_ieee", 186], ["pglib_case30_ieee", 41]] as const) {
+    await page.goto("/engineer/lab");
+    await page.locator(`#lab-case option[value="${id}"]`).waitFor({ state: "attached" });
+    await page.selectOption("#lab-case", id);
+    await page.getByRole("button", { name: "Run experiment" }).click();
+    await expect(page.locator(".reading").filter({ hasText: "Outages" })).toContainText(String(branches));
+    await page.evaluate((last) => sessionStorage.setItem("openflux.current", JSON.stringify({ caseId: last })), CASE);
+  }
+});

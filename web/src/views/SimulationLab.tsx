@@ -120,10 +120,15 @@ export function SimulationLabView() {
     setProgress(null);
     setError(null);
   };
+  /** Without a network in the address, the one that was open last in this tab. */
+  const resume = useRef(!initial.from && !initial.caseId);
   const chooseCase = (id: string, doc: NetworkDoc | null = null) => {
-    if (id === caseId && !doc && !isChanged(changes)) return;
+    // The last network of this tab may still be on its way; a new address stops that.
+    const resuming = resume.current;
+    resume.current = false;
+    if (id === caseId && !doc && !isChanged(changes) && !resuming) return;
     // The address may hold a link to an experiment on the other network.
-    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+    if (window.location.search || resuming) window.history.replaceState(null, "", window.location.pathname);
     start.current = false;
     setMissing(false);
     setChanges({});
@@ -138,8 +143,6 @@ export function SimulationLabView() {
   // A link that asks for it starts its experiment once the network is there.
   const start = useRef(autoRun);
   const router = useRouter();
-  /** Without a network in the address, the one that was open last in this tab. */
-  const resume = useRef(!initial.from && !initial.caseId);
   useEffect(() => {
     if (resume.current) {
       const last = current();
