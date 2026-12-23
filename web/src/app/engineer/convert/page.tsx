@@ -27,7 +27,7 @@ export default function Page() {
           <li>Line shunts and magnetizing admittances become bus shunts. Loads of constant current stay so, except in a MATPOWER file, which has constant power only.</li>
           <li>A two-terminal DC line becomes a fixed load at both ends, at its scheduled power.</li>
           <li>VSC and multi-terminal DC lines, FACTS devices and induction machines are left out.</li>
-          <li>Only the first rating of a branch, A, is kept.</li>
+          <li>Ratings A, B and C are kept, and so are areas, zones and the identifiers of loads, machines and circuits. Owners and machine data are not.</li>
         </ul>
         <p>
           Whatever is approximated or left out in your file is listed after the conversion and in the comment at the top of the MATPOWER case. Costs and angle limits
@@ -42,7 +42,7 @@ export default function Page() {
           <li>MATPOWER transformers can have line charging, and those of PSS/E cannot: it becomes a shunt at each end.</li>
           <li>A generator at a bus that does not hold its voltage becomes a negative load, because PSS/E takes a load bus to have no generation.</li>
           <li>Buses with a number above 999,997 get another one, and names are cut at 12 characters.</li>
-          <li>The network model has no frequency or machine data. The file says 60 Hz and a source reactance of 1 pu, which a power flow does not use. Change them for anything else.</li>
+          <li>A MATPOWER case has no frequency or machine data. The file says 60 Hz and a source reactance of 1 pu, which a power flow does not use. Change them for anything else.</li>
         </ul>
         <p>
           PSS/E can apply the reactive limits of generators and MATPOWER does not by default. If the voltages differ, look at that setting first.

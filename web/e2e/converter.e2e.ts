@@ -53,8 +53,8 @@ test("converts a MATPOWER case to a PSS/E file that can be read again", async ({
 
 test("says why a file cannot be converted", async ({ page }) => {
   await page.goto("/engineer/convert");
-  await page.getByLabel("Network file to convert").setInputFiles({ name: "old.raw", mimeType: "text/plain", buffer: Buffer.from("0,100,30\n\n\n1,'A',400,3\n0\n") });
-  await expect(page.locator(".converter .notice.bad")).toContainText("version 30");
+  await page.getByLabel("Network file to convert").setInputFiles({ name: "old.raw", mimeType: "text/plain", buffer: Buffer.from("0,100,28\n\n\n1,'A',400,3\n0\n") });
+  await expect(page.locator(".converter .notice.bad")).toContainText("version 28");
 });
 
 test("says that a PSS/E file is cut off", async ({ page }) => {
