@@ -29,6 +29,7 @@ use crate::ac::{AcOptions, AcPowerFlow};
 use crate::balance::share;
 use crate::dc::solve_dc;
 use crate::error::PowerFlowError;
+use crate::interrupt::{INTERVAL, checkpoint, join_in};
 use crate::lu::LuFactors;
 use crate::solution::{Method, PowerFlowSolution};
 
@@ -71,6 +72,7 @@ pub(crate) fn run<W, T: Send>(
     if threads == 1 {
         let mut state = worker();
         for i in 0..count {
+            checkpoint();
             sink(i, task(&mut state, i));
         }
         return;
@@ -78,10 +80,13 @@ pub(crate) fn run<W, T: Send>(
     let next = AtomicUsize::new(0);
     // Bounded, so results do not pile up if the sink is the slower side.
     let (send, receive) = mpsc::sync_channel(4 * threads);
+    let join_in = join_in();
     std::thread::scope(|scope| {
         for _ in 0..threads {
             let (send, next, worker, task) = (send.clone(), &next, &worker, &task);
+            let join_in = &join_in;
             scope.spawn(move || {
+                join_in();
                 let mut state = worker();
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
@@ -92,8 +97,16 @@ pub(crate) fn run<W, T: Send>(
             });
         }
         drop(send);
-        for (i, result) in receive {
-            sink(i, result);
+        // Moved here to be dropped before the threads are joined, if the caller
+        // stops: a thread can be waiting to send.
+        let receive = receive;
+        loop {
+            match receive.recv_timeout(INTERVAL) {
+                Ok((i, result)) => sink(i, result),
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+            checkpoint();
         }
     });
 }

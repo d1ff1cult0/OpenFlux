@@ -167,7 +167,7 @@ constant power.
 - **pandapower** has the same four columns in `net.load`, and `runpp` uses them by default. `openflux.pandapower` does too, in
   power flows, [N-1](/learn/guides/n-1-python) and [time series](/learn/guides/pandapower-time-series). There is one difference:
   if loads with *different* shares are at one bus, pandapower 3.5 applies the plain mean of the shares to all power at that bus, whatever the
-  size of the loads. OpenFlux lets each load follow its own.
+  size of the loads ([reported](https://github.com/e2nIEE/pandapower/issues/3187)). OpenFlux lets each load follow its own.
 - **PSS/E** files give each load `PL, QL` (constant power), `IP, IQ` (constant current) and `YP, YQ` (constant admittance), in MW and Mvar at
   1 pu. [The import](/learn/guides/psse-raw) keeps all three.
 - **MATPOWER** case files have only constant power, with shares for the whole system as an option of the solver.

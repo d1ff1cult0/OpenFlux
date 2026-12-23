@@ -27,6 +27,7 @@ pub mod batch;
 pub mod cpf;
 pub mod dc;
 pub mod error;
+pub mod interrupt;
 pub mod lu;
 pub mod problem;
 pub mod sensitivity;

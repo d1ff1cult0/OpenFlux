@@ -7,6 +7,7 @@
 //! release the interpreter lock, so threads run in parallel.
 
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -26,6 +27,7 @@ use openflux_io::screening::{
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, network_at, run_series};
 use openflux_io::{Import, IoError, api, continuation, examples, json, matpower, psse, results};
 use openflux_solver::batch::{Outage, Scenarios, screen_outages, solve_scenarios};
+use openflux_solver::interrupt::interruptible;
 use openflux_solver::problem::checked_partition;
 use openflux_solver::ybus::Ybus;
 use openflux_solver::{
@@ -61,6 +63,23 @@ fn parse_method(name: &str) -> PyResult<Method> {
 
 fn solver_error(e: PowerFlowError) -> PyErr {
     PyValueError::new_err(e.to_string())
+}
+
+/// Runs `work` without the interpreter lock, and gives up when Python has a signal, such as Ctrl-C.
+fn watched<T: Send>(py: Python<'_>, work: impl FnOnce() -> T + Send) -> PyResult<T> {
+    let raised = Arc::new(Mutex::new(None));
+    let error = raised.clone();
+    let signal = move || {
+        let found = Python::attach(|py| py.check_signals()).err();
+        let stop = found.is_some();
+        *error.lock().unwrap() = found;
+        stop
+    };
+    let result = py.detach(|| interruptible(signal, work));
+    result.ok_or_else(|| {
+        let error = raised.lock().unwrap().take();
+        error.expect("work stops only for an error")
+    })
 }
 
 /// The bytes of a table, for `numpy.frombuffer`.
@@ -594,7 +613,7 @@ impl NativeNetwork {
             initialization: initialization(flat_start),
             enforce_q_limits,
         };
-        let (head, rows) = py.detach(|| {
+        let (head, rows) = watched(py, || {
             let (head, result) = api::run_powerflow_head(&self.net, method, &options);
             let rows = result.ok().map(|sol| {
                 (
@@ -604,7 +623,7 @@ impl NativeNetwork {
                 )
             });
             (head.to_string(), rows)
-        });
+        })?;
         let tables = rows.map(|(b, g, l)| result_tables(py, &b, &g, &l));
         Ok((head, tables.transpose()?))
     }
@@ -640,7 +659,7 @@ impl NativeNetwork {
             initialization: initialization(flat_start),
             enforce_q_limits,
         };
-        let (doc, result) = py.detach(|| run_balance(&self.net, &options));
+        let (doc, result) = watched(py, || run_balance(&self.net, &options))?;
         Ok((result.ok().map(|b| b.network.into()), doc.to_string()))
     }
 
@@ -671,11 +690,11 @@ impl NativeNetwork {
             enforce_q_limits,
         };
         let mut out = Collector::new(net, count, outputs)?;
-        py.detach(|| {
+        watched(py, || {
             solve_scenarios(net, &scenarios, &options, threads, |i, r| {
                 out.put(i, out.row(net, r))
             })
-        })
+        })?
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
         out.finish(py)
     }
@@ -707,14 +726,14 @@ impl NativeNetwork {
             enforce_q_limits,
         };
         let mut out = Collector::new(net, outages.len(), outputs)?;
-        let rows = py.detach(|| {
+        let rows = watched(py, || {
             let method = Method::AcNewtonRaphson;
             screen_outages(net, &outages, None, method, &options, threads, |case| {
                 let mut row = out.row(case.network, case.result);
                 row.lost_load_mw = case.lost_load_pu * net.base_mva();
                 row
             })
-        });
+        })?;
         let lost = rows.iter().map(|r| r.lost_load_mw).collect();
         for (i, row) in rows.into_iter().enumerate() {
             out.put(i, row);
@@ -750,11 +769,11 @@ impl NativeNetwork {
             initialization: initialization(flat_start),
             enforce_q_limits,
         };
-        Ok(py.detach(|| {
+        watched(py, || {
             let (doc, result) = run_screening(&self.net, &set, rules, method, &options, threads);
             let order = result.map_or(Vec::new(), |s| s.by_severity());
             (doc.to_string(), order)
-        }))
+        })
     }
 
     /// `openflux.capacity-result` document as JSON text.
@@ -790,10 +809,10 @@ impl NativeNetwork {
             initialization: initialization(flat_start),
             enforce_q_limits,
         };
-        Ok(py.detach(|| {
+        watched(py, || {
             let (doc, _) = capacity::run_capacity(&self.net, &study, &options, threads);
             doc.to_string()
-        }))
+        })
     }
 
     /// The study of [`Self::capacity`] in every scenario of [`Self::solve_scenarios`].
@@ -836,14 +855,14 @@ impl NativeNetwork {
             enforce_q_limits,
         };
         let mut rows: Vec<Result<Vec<[f64; 4]>, &'static str>> = vec![Err(""); count];
-        let buses = py.detach(|| {
+        let buses = watched(py, || {
             capacity::capacity_scenarios(net, &scenarios, &study, &options, threads, |i, r| {
                 rows[i] = match r {
                     Ok(c) => Ok(c.buses.iter().map(capacity_cells).collect()),
                     Err(e) => Err(results::error_status(&e)),
                 };
             })
-        });
+        })?;
         let statuses = rows
             .iter()
             .map(|r| r.as_ref().err().copied().unwrap_or("converged"));
@@ -905,7 +924,7 @@ impl NativeNetwork {
         };
         let entries = set.outages(net);
         let mut out = ScreeningCollector::new(count, entries.len(), net.branches().len());
-        py.detach(|| {
+        watched(py, || {
             screen_scenarios(
                 net,
                 &scenarios,
@@ -916,7 +935,7 @@ impl NativeNetwork {
                 threads,
                 |i, r| out.put(i, r),
             );
-        });
+        })?;
         let entries = entries.iter().map(|o| {
             (
                 o.branches.iter().map(|b| b.index()).collect(),
@@ -953,7 +972,7 @@ impl NativeNetwork {
             threads,
         };
         let profile = Profile::parse(profile).map_err(to_py)?;
-        let (doc, result) = py.detach(|| run_series(&self.net, &profile, &options));
+        let (doc, result) = watched(py, || run_series(&self.net, &profile, &options))?;
         match result {
             Err(SeriesError::Profile(message)) => Err(PyValueError::new_err(message)),
             Err(SeriesError::Network(_)) => Ok((doc.to_string(), Vec::new())),
@@ -1108,11 +1127,11 @@ impl NativeNetwork {
             initialization: initialization(flat_start),
             ..CpfOptions::default()
         };
-        Ok(py.detach(|| {
+        watched(py, || {
             continuation::run_continuation(&self.net, &options)
                 .0
                 .to_string()
-        }))
+        })
     }
 }
 

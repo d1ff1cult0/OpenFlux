@@ -13,6 +13,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 - Guide: [ZIP loads in a power flow](https://openflux.eu/learn/guides/zip-load-model), with two lines for your own Newton-Raphson, voltage reduction and the loading limit on the 33-bus feeder.
 
+### Fixed
+
+- Python: Ctrl-C, or stopping the kernel of a notebook, ends a long study within about a power flow. It had to finish first, which could take minutes.
+
 ## [0.10.0] - 2026-12-23
 
 ### Added

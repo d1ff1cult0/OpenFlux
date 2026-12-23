@@ -319,3 +319,23 @@ def test_capacity_in_scenarios_equals_single_studies():
     np.testing.assert_allclose(default.max_mw, given.max_mw, rtol=1e-12)
     with pytest.raises(ValueError, match="no bus 99"):
         openflux.capacity_scenarios(net, load_p_mw=load[None], buses=[99])
+
+
+@pytest.mark.parametrize("threads", [1, 3])
+def test_ctrl_c_stops_a_long_study(threads):
+    import _thread
+    import threading
+    import time
+
+    network = openflux.load("example:ieee118")
+    count = 2_000_000 // len(network.to_dict()["loads"])
+    loads = np.tile([load["p_mw"] for load in network.to_dict()["loads"]], (count, 1))
+    before = openflux.solve_scenarios(network, load_p_mw=loads[:3]).vm_pu
+    timer = threading.Timer(0.3, _thread.interrupt_main)
+    timer.start()
+    started = time.monotonic()
+    with pytest.raises(KeyboardInterrupt):
+        while time.monotonic() - started < 60:
+            openflux.solve_scenarios(network, load_p_mw=loads, threads=threads)
+    assert time.monotonic() - started < 5
+    np.testing.assert_array_equal(openflux.solve_scenarios(network, load_p_mw=loads[:3]).vm_pu, before)

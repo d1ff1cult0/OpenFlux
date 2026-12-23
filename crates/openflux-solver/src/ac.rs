@@ -533,6 +533,7 @@ impl AcPowerFlow {
         warm_start: Option<&[Complex64]>,
         factors: &mut Option<LuFactors>,
     ) -> Result<PowerFlowSolution, PowerFlowError> {
+        crate::interrupt::checkpoint();
         if net.structural_fingerprint() != self.fingerprint {
             return Err(PowerFlowError::StaleStructure);
         }
