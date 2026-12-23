@@ -97,6 +97,7 @@ const AUDIENCES = [
     links: [
       { href: "/engineer/networks", label: "Test networks with solutions" },
       { href: "/engineer/install", label: "Python, pandapower and PyPSA" },
+      { href: "/learn/guides/pypsa-n-1", label: "Is 70 % line loading N-1 secure?" },
       { href: "/learn/guides/pandapower-time-series", label: "A year on a pandapower net in seconds" },
       { href: "/learn/guides/hosting-capacity", label: "PV hosting capacity, 10,000 samples" },
       { href: "/learn/guides", label: "Guides: PV curves, N-1, PTDF and LODF" },
