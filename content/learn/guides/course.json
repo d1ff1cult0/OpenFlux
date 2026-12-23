@@ -16,7 +16,7 @@
     { "href": "/engineer/install", "label": "Install the command and the Python package" },
     { "href": "/learn/power-flow-fundamentals", "label": "The theory: power flow fundamentals" }
   ],
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "chapters": [
     { "id": "n-1-python", "notebook": "examples/guides/n-1-python.ipynb", "number": 1, "part": "Outages and limits", "title": "N-1 contingency analysis in Python", "summary": "Run an AC N-1 contingency analysis of a pandapower or MATPOWER network in Python, rank the outages and allow for short-time ratings." },
     { "id": "n-1-every-hour", "notebook": "examples/guides/n-1-every-hour.ipynb", "number": 2, "part": "Outages and limits", "title": "N-1 for every hour of a year", "summary": "Run an AC N-1 analysis for all 8,784 hours of a year on a pandapower net in Python, count the hours that are not secure, and find the lines that cause them." },
@@ -36,7 +36,8 @@
     { "id": "gauss-seidel-python", "notebook": "examples/guides/gauss-seidel-python.ipynb", "number": 16, "part": "How power flow works", "title": "Gauss-Seidel load flow in Python", "summary": "A Gauss-Seidel load flow with PV buses in Python, with the number of iterations on 5 to 118 buses, the best acceleration factor, and why the usual stopping rule can be 1 degree off." },
     { "id": "backward-forward-sweep", "notebook": "examples/guides/backward-forward-sweep.ipynb", "number": 17, "part": "How power flow works", "title": "Backward/forward sweep load flow in Python (33-bus feeder)", "summary": "A backward/forward sweep load flow for radial distribution feeders in Python, checked on the 33-bus feeder of Baran and Wu, for a year of hours at once, up to the loading limit." },
     { "id": "newton-raphson-python", "notebook": "examples/guides/newton-raphson-python.ipynb", "number": 18, "part": "How power flow works", "title": "Write a Newton-Raphson power flow in Python", "summary": "A complete Newton-Raphson AC power flow in less than 60 lines of Python and NumPy, step by step: admittance matrix, Jacobian and iteration, checked on the IEEE 14 and 118-bus networks." },
-    { "id": "ieee-14-bus", "number": 19, "part": "How power flow works", "title": "IEEE 14-bus system: power flow solution with all voltages and angles", "summary": "The textbook power flow solution of the IEEE 14-bus system: voltages, angles, generator outputs and losses, with a link and a script that reproduce it." },
-    { "id": "load-flow-fractal", "notebook": "examples/guides/load-flow-fractal.ipynb", "number": 20, "part": "How power flow works", "title": "Why the starting point matters: the load-flow fractal", "summary": "Newton-Raphson can end at the wrong voltage. An interactive map of a two-bus power flow shows which starting points lead where, with a fractal boundary and the NumPy code." }
+    { "id": "newton-raphson-matlab", "number": 19, "part": "How power flow works", "title": "Load flow in MATLAB or Octave: Newton-Raphson and Gauss-Seidel", "summary": "Short MATLAB functions for the Y-bus, Newton-Raphson, Gauss-Seidel, line flows and losses, without a toolbox, checked on a 3-bus exercise and the IEEE 14 and 118-bus systems." },
+    { "id": "ieee-14-bus", "number": 20, "part": "How power flow works", "title": "IEEE 14-bus system: power flow solution with all voltages and angles", "summary": "The textbook power flow solution of the IEEE 14-bus system: voltages, angles, generator outputs and losses, with a link and a script that reproduce it." },
+    { "id": "load-flow-fractal", "notebook": "examples/guides/load-flow-fractal.ipynb", "number": 21, "part": "How power flow works", "title": "Why the starting point matters: the load-flow fractal", "summary": "Newton-Raphson can end at the wrong voltage. An interactive map of a two-bus power flow shows which starting points lead where, with a fractal boundary and the NumPy code." }
   ]
 }

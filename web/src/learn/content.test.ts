@@ -79,6 +79,17 @@ describe("shipped learning content", () => {
     for (const c of courses) expect(ids.has(c.meta.subject), `${c.meta.id}: subject ${c.meta.subject}`).toBe(true);
   });
 
+  it("has the files in examples/matlab as the code of the MATLAB guide", () => {
+    const folder = path.resolve("../examples/matlab");
+    const text = fs.readFileSync(path.join(folder, "../../content/learn/guides/chapters/newton-raphson-matlab.md"), "utf8");
+    const blocks = [...text.matchAll(/```matlab\n([\s\S]*?)```/g)].map((m) => m[1]);
+    const example = fs.readFileSync(path.join(folder, "example.m"), "utf8");
+    const functions = blocks.filter((b) => b.startsWith("function"));
+    expect(functions).toHaveLength(fs.readdirSync(folder).filter((f) => f.endsWith(".m")).length - 1);
+    for (const b of functions) expect(fs.readFileSync(path.join(folder, `${/(\w+)\(/.exec(b)![1]}.m`), "utf8")).toBe(b);
+    for (const b of blocks.filter((x) => !functions.includes(x))) expect(example).toContain(b);
+  });
+
   for (const course of courses) {
     describe(course.meta.id, () => {
       it("has an open licence and unique, numbered chapters", () => {

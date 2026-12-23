@@ -3,7 +3,8 @@
 A complete AC power flow fits in less than 60 lines of NumPy. This guide builds one step by
 step, solves the IEEE 14-bus and 118-bus networks with it, and compares the result with an
 existing program. The derivation of the equations is in the lesson
-[The power-flow problem](/learn/power-flow-fundamentals/power-flow); here is the code.
+[The power-flow problem](/learn/power-flow-fundamentals/power-flow); here is the code. The same exists
+[in MATLAB](/learn/guides/newton-raphson-matlab).
 
 ## The data
 

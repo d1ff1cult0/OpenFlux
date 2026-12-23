@@ -80,7 +80,7 @@ export default async function TeachPage() {
           </ul>
           <p>
             For a programming assignment, students can compare their own code with the guides on <Link href="/learn/guides/gauss-seidel-python">Gauss-Seidel</Link>,{" "}
-            <Link href="/learn/guides/newton-raphson-python">Newton-Raphson</Link> and the <Link href="/learn/guides/backward-forward-sweep">backward/forward sweep</Link> in Python.
+            <Link href="/learn/guides/newton-raphson-python">Newton-Raphson</Link> and the <Link href="/learn/guides/backward-forward-sweep">backward/forward sweep</Link> in Python, or <Link href="/learn/guides/newton-raphson-matlab">in MATLAB</Link>.
           </p>
         </section>
 

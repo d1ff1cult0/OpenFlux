@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.9.0.
 
 ## Log
 
+- 2026-12-23: Guide on load flow in MATLAB or Octave, with the functions in `examples/matlab` (run in Octave 9.4; voltages as OpenFlux for 14 and 118 buses). A test keeps the guide and the files the same.
+
 - 2026-12-23: Calculators tested as a student would use them (table from Excel or MATLAB, decimal commas, kV instead of per unit). Correct input gave no wrong numbers; six kinds of ambiguous input gave a wrong answer without a message, and are now read correctly or refused (`web/src/engine/table.ts`).
 
 - 2026-12-23: Load flow, step by step (`/engineer/newton-raphson`): every mismatch, Jacobian and correction of Newton-Raphson and every sweep of Gauss-Seidel for up to 14 buses, tested against the numbers printed in the lesson and the 3-bus guide and against PYPOWER. The calculators have one page and one item in the navigation.
@@ -188,7 +190,7 @@ Last updated: 2026-12-23. Version: 0.9.0.
 
 - **2026-12-22**: Original set points for IEEE 14, 30, 57 and 118 (`engine/originalCases.ts`): with them the PGLib networks give PYPOWER's solutions of the original cases (voltages within 3e-12 pu on 14, 57 and 118; the 30-bus case checked against pandapower's copy). `scripts/indexnow.mjs` sends the public sitemap to search engines after a deployment.
 
-- **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 330 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.
+- **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 332 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.
 
 - **2026-12-22**: Page /teach (embed code, studies as links, an assignment with another case for every student; student links checked against the key on 7 networks). Grid workbench: values and flow directions in the diagram, a button to take a branch out of service beside the diagram and above the branch table, totals and largest changes against the baseline, the selection visible on a phone. Tables sort missing values last. Unit tests passed, end-to-end 42 passed, no serious accessibility violations.
 

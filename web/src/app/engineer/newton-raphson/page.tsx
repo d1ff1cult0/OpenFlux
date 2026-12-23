@@ -63,7 +63,7 @@ export default function Page() {
               <Link href="/learn/power-flow-fundamentals/power-flow">the lesson on the power-flow problem</Link>.
             </li>
             <li>
-              Program it yourself: <Link href="/learn/guides/newton-raphson-python">Newton-Raphson</Link> and <Link href="/learn/guides/gauss-seidel-python">Gauss-Seidel</Link> in Python.
+              Program it yourself: <Link href="/learn/guides/newton-raphson-python">Newton-Raphson</Link> and <Link href="/learn/guides/gauss-seidel-python">Gauss-Seidel</Link> in Python, or <Link href="/learn/guides/newton-raphson-matlab">both in MATLAB</Link>.
             </li>
             <li>
               Larger networks, outages and drawings: <Link href="/engineer/grid">the Grid workbench</Link>.

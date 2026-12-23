@@ -12,6 +12,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Website: [Load flow, step by step](https://openflux.eu/engineer/newton-raphson): Newton-Raphson and Gauss-Seidel for your own exercise of up to 14 buses, with every mismatch, Jacobian and correction, and iterations to copy as LaTeX. The Grid workbench opens its network in it.
+- Guide: [load flow in MATLAB or Octave](https://openflux.eu/learn/guides/newton-raphson-matlab), with the files in `examples/matlab`.
 - Website: one [page for all calculators](https://openflux.eu/engineer/calculators).
 - Website: the calculators read tables from Excel with decimal commas, matrices from MATLAB on one line, line data as admittances, and charging given per end (½B).
 - Website: a [reference](https://openflux.eu/engineer/python) of every function and class of the Python package, made from its source.
