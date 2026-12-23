@@ -7,6 +7,7 @@ import { add, c, mul, scale, type C } from "../learn/physics";
 export interface TransmissionInput {
   /** Voltage at the load, line to line, kV. */
   v: number;
+  /** 0 for a line that is open at the end. */
   mw: number;
   /** Power factor of the load, above 0 and at most 1. */
   pf: number;
@@ -33,8 +34,8 @@ export interface SendingEnd {
   mw: number;
   mvar: number;
   lossesMw: number;
-  /** Percent. */
-  efficiency: number;
+  /** Percent; null without load. */
+  efficiency: number | null;
   /** Rise of the voltage at the load when it is switched off, percent. */
   regulation: number;
 }
@@ -72,7 +73,7 @@ export function sendingEnd(input: TransmissionInput, model: Model): SendingEnd {
     mw: power.re,
     mvar: power.im,
     lossesMw: power.re - input.mw,
-    efficiency: (100 * input.mw) / power.re,
+    efficiency: input.mw ? (100 * input.mw) / power.re : null,
     regulation: 100 * (size(v) / size(A) / input.v - 1),
   };
 }

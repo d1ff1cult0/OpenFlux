@@ -22,7 +22,7 @@ describe("the sending end of a line", () => {
     }
     expect(size(loadOf(LINE).i)).toBeCloseTo(412, 0);
     // 127 of 135.7 MW there; the current is squared here without rounding.
-    expect(Math.abs(sendingEnd(LINE, "short").efficiency - 93.6)).toBeLessThan(0.3);
+    expect(Math.abs(sendingEnd(LINE, "short").efficiency! - 93.6)).toBeLessThan(0.3);
   });
 
   it("agrees with the line in 2,000 small pieces", () => {
@@ -61,6 +61,16 @@ describe("the sending end of a line", () => {
     }
     const [short, medium, long] = (["short", "medium", "long"] as Model[]).map((m) => size(sendingEnd(LONG, m).v));
     expect(Math.abs(medium - long)).toBeLessThan(Math.abs(short - long) / 5);
+  });
+
+  it("raises the voltage at an open end as in exercise 3 of the fundamentals", () => {
+    // X = 60 ohm, B = 760 uS, 380 kV at the start: 388.9 kV at the open end.
+    const open = { ...LINE, v: 388.9, mw: 0, pf: 1, km: 1, r: 0, x: 60, b: 760 };
+    const s = sendingEnd(open, "medium");
+    expect(size(s.v)).toBeCloseTo(380, 1);
+    expect(s.efficiency).toBeNull();
+    expect(s.regulation).toBeCloseTo(0, 10);
+    expect(s.mvar).toBeLessThan(-100);
   });
 
   it("is a network whose load has the voltage of the question", () => {

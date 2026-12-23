@@ -84,6 +84,9 @@ half susceptance at its end produces: 55 Mvar.
 The line is balanced when its inductance takes in what its capacitance produces, $I^2X = V^2B$. That is so
 for a load equal to the *surge impedance* $\sqrt{X/B} = 281\ \Omega$, and for a power of
 $380^2/281 = 514$ MW, the *natural load*. Below it a line is a source of reactive power, above it a consumer.
+
+The [transmission line calculator](/engineer/transmission-line) does this for your own line, with and without
+load. With 388.9 kV and 0 MW at the open end and the data above, the medium model gives 380 kV at the start.
 :::
 ::::
 

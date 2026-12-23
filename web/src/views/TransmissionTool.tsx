@@ -10,7 +10,7 @@ import { Calculator, type Field } from "./PerUnitTools";
 
 const LINE = {
   v: { label: "Voltage at the load", unit: "kV", start: 210 },
-  mw: { label: "Active power of the load", unit: "MW", start: 127.5 },
+  mw: { label: "Active power of the load", unit: "MW", start: 127.5, must: "zero" },
   pf: { label: "Power factor of the load", unit: "", start: 0.85, must: "share" },
   km: { label: "Length", unit: "km", start: 140 },
   r: { label: "Resistance", unit: "Ω/km", start: 0.12, must: "zero" },
@@ -33,7 +33,7 @@ const ROWS: [string, (s: SendingEnd) => string][] = [
   ["Active power", (s) => `${sign(s.mw, 2)} MW`],
   ["Reactive power", (s) => `${sign(s.mvar, 2)} Mvar`],
   ["Losses", (s) => `${sign(s.lossesMw, 2)} MW`],
-  ["Efficiency", (s) => `${sign(s.efficiency, 2)} %`],
+  ["Efficiency", (s) => (s.efficiency === null ? "–" : `${sign(s.efficiency, 2)} %`)],
   ["Voltage regulation", (s) => `${sign(s.regulation, 2)} %`],
   ["A = D", (s) => phasor(s.A, 5)],
   ["B", (s) => phasor(s.B, 2, "Ω")],
@@ -46,9 +46,9 @@ function Phasors({ input, s }: { input: TransmissionInput; s: SendingEnd }) {
   const first = s.A;
   const total = unit(s.v);
   const { i } = loadOf(input);
-  const current = scale(i, 0.45 / size(i));
+  const current = size(i) ? scale(i, 0.45 / size(i)) : null;
   const load: C = { re: 1, im: 0 };
-  const points = [{ re: 0, im: 0 }, first, total, current, load];
+  const points = [{ re: 0, im: 0 }, first, total, ...(current ? [current] : []), load];
   const [left, right] = [Math.min(...points.map((p) => p.re)), Math.max(...points.map((p) => p.re))];
   const [low, high] = [Math.min(...points.map((p) => p.im)), Math.max(...points.map((p) => p.im))];
   const k = Math.min(420 / (right - left), 230 / Math.max(high - low, 0.1));
@@ -57,10 +57,12 @@ function Phasors({ input, s }: { input: TransmissionInput; s: SendingEnd }) {
   const arrows: [name: string, from: C, to: C, label: string, dx: number, dy: number][] = [
     ["load", { re: 0, im: 0 }, load, "V_R", 6, 16],
     ["part", { re: 0, im: 0 }, first, "A V_R", -52, -8],
-    ["part", first, total, "B I_R", 8, 4],
     ["total", { re: 0, im: 0 }, total, "V_S", -10, -8],
-    ["current", { re: 0, im: 0 }, current, "I_R", 6, current.im > 0 ? -4 : 14],
   ];
+  // Without load no current flows there, and both voltages differ only by A.
+  if (current) {
+    arrows.push(["part", first, total, "B I_R", 8, 4], ["current", { re: 0, im: 0 }, current, "I_R", 6, current.im > 0 ? -4 : 14]);
+  }
   return (
     <svg className="phasors" viewBox={`0 0 540 ${height}`} role="img" aria-label={`Phasor diagram: the voltage at the sending end is ${phasor(s.v, 1, "kV")}, that at the load ${input.v} kV at 0°`}>
       <defs>
@@ -127,7 +129,7 @@ export function TransmissionTool() {
         return (
           <>
             <p>
-              The load takes {short(input.mw, 5)} MW and {sign(load.mvar, 1)} Mvar: {phasor(load.i, 1, "A")}.
+              {input.mw === 0 ? "Nothing is connected at the end of the line." : `The load takes ${short(input.mw, 5)} MW and ${sign(load.mvar, 1)} Mvar: ${phasor(load.i, 1, "A")}.`}
             </p>
             <div className="transmission-scroll" tabIndex={0} role="region" aria-label="Sending end by line model">
               <table>

@@ -83,6 +83,9 @@ export default function Page() {
           <h2 id="next">Then what?</h2>
           <ul>
             <li>
+              Voltage drop, regulation and efficiency of the same line: <Link href="/engineer/transmission-line">the transmission line calculator</Link>.
+            </li>
+            <li>
               Why engineers calculate this way: <Link href="/learn/power-flow-fundamentals/per-unit">the lesson on the per-unit system</Link>, and{" "}
               <Link href="/learn/power-flow-fundamentals/network-model">the branch model with tap ratio</Link>.
             </li>

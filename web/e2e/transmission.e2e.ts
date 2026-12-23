@@ -16,6 +16,13 @@ test("the sending end of a line, and the same line as a load flow", async ({ pag
   await expect(page.getByText("must be above 0 and at most 1")).toBeVisible();
   await pf.fill("0.85");
 
+  // The open line of exercise 3 of the fundamentals.
+  const fields = { "Voltage at the load": "388.9", "Active power of the load": "0", Length: "200", Resistance: "0", Reactance: "0.30", "Shunt susceptance": "3.8" };
+  for (const [name, value] of Object.entries(fields)) await page.getByLabel(name, { exact: true }).fill(value);
+  await expect(page.getByText("Nothing is connected at the end of the line.")).toBeVisible();
+  await expect(row("Voltage, line to line").getByRole("cell").nth(1)).toHaveText("380.03 kV ∠ 0.00°");
+  await page.reload();
+
   // The engine must find the voltage at the load that the calculation started from: 1 pu of 210 kV.
   await page.getByRole("button", { name: "Open as a load flow" }).click();
   await expect(page).toHaveURL(/\/engineer\/grid#network=/);
