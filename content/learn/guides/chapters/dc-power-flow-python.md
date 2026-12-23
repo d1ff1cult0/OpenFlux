@@ -28,14 +28,11 @@ curl -O https://openflux.eu/cases/pglib_case2383wp_k.m
 ```
 
 ```python
-import warnings
-
 import numpy as np
 import openflux
 from scipy.sparse import csr_array
 from scipy.sparse.linalg import spsolve
 
-warnings.filterwarnings("ignore", message=".*only rating A is kept")
 
 def in_service(elements):
     return [e for e in elements if e.get("in_service", True)]

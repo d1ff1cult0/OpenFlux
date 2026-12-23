@@ -12,9 +12,20 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Website: every [test network](https://openflux.eu/engineer/networks) can be downloaded as a PSS/E RAW file.
+- Ratings B and C of branches are kept, from and to MATPOWER and PSS/E files (`rate_b_mva`, `rate_c_mva`). A screening can judge outages by one of them while the base case has rating A: `openflux.screen(net, outage_rating="b")`, `openflux screen --outage-rating b`, and in the Simulation lab.
+- Website: the reactive limits and highest output of a generator and the angle of a phase shifter can be changed in the Grid workbench, and the table of outages has the highest voltage.
+- PSS/E import: distributed generation of loads (version 34 and later) becomes a negative load, and names can have double quotes.
+
+### Changed
+
+- PSS/E import: a generator in service at a bus of type 1 is out of service, as in PSS/E, with a note. Before, it was counted, without a note.
+- PSS/E import: new notes on ratings that are currents, on generators whose two reactive limits are equal, and on transformers with impedances in system units (`CZ = 1`) whose nominal voltage is not that of the bus.
+- Website: parallel branches are numbered among themselves (15–21 #2) instead of by their place in the network. MATPOWER and PSS/E files from the workbench hold the solved voltages.
 
 ### Fixed
 
+- PSS/E export: the file said that ratings are currents (`XFRRAT` and `NXFRAT` of 1), while they are MVA. Files written by 0.11.0 have this mistake; set the fourth and fifth number of the first line to 0, or write them again.
+- PSS/E import: a blank `WINDV` with `CW = 3` is the nominal voltage of the winding, not the base voltage of the bus.
 - Website: the validation page was wider than a phone. A test now opens every page at that width.
 
 ## [0.11.0] - 2026-12-23

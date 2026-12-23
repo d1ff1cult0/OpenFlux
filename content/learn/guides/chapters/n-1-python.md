@@ -157,6 +157,25 @@ print(result.outages["branches"][first], result.outages["max_loading_percent"][f
 The loading is 109.6 % here and 106.3 % above, because a MATPOWER rating is a power and one of
 pandapower a current. `loading="current"` gives the second one.
 
+MATPOWER and PSS/E files can have three ratings for a branch. A holds all the time, and B is often what the branch can carry for
+a limited time after an outage. `outage_rating="b"` keeps rating A for the network before the outage and takes B after it. The
+24-bus reliability test system has both:
+
+```sh
+curl -O https://openflux.eu/cases/pglib_case24_ieee_rts.m
+```
+
+```python
+rts = openflux.load("pglib_case24_ieee_rts.m")
+for rating in ("a", "b"):
+    print(rating, openflux.screen(rts, outage_rating=rating).summary["secure"], "of 38 outages are secure")
+```
+
+```text
+a 22 of 38 outages are secure
+b 27 of 38 outages are secure
+```
+
 For all voltages and loadings instead of counts and extremes, use `solve_outages`:
 
 ```python

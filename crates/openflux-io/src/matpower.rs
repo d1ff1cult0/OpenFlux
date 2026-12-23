@@ -667,6 +667,7 @@ impl MatpowerCase {
             } else {
                 BranchKind::Line
             };
+            let rating = |r: f64| (r > 0.0).then_some(r);
             net.add_branch(Branch {
                 from,
                 to,
@@ -676,7 +677,9 @@ impl MatpowerCase {
                 b_pu: row[4],
                 tap_ratio: if ratio == 0.0 { 1.0 } else { ratio },
                 phase_shift_rad: deg_to_rad(shift_deg),
-                rate_a_mva: (row[5] > 0.0).then_some(row[5]),
+                rate_a_mva: rating(row[5]),
+                rate_b_mva: rating(row[6]),
+                rate_c_mva: rating(row[7]),
                 max_loading_percent: 100.0,
                 in_service: row[10] > 0.0,
             })?;
@@ -684,17 +687,10 @@ impl MatpowerCase {
         Ok(net)
     }
 
-    /// [`Self::to_network`] with a note on what the network does not keep.
+    /// [`Self::to_network`] with notes, of which this format needs none.
     pub fn to_import(&self, fallback_name: &str) -> Result<Import, IoError> {
         let network = self.to_network(fallback_name)?;
-        let differs = |row: &&Vec<f64>| row[6..8].iter().any(|r| *r > 0.0 && *r != row[5]);
-        let notes = match self.branch.rows.iter().filter(differs).count() {
-            0 => Vec::new(),
-            1 => vec!["only rating A is kept, ratings B and C of 1 branch are dropped".into()],
-            n => vec![format!(
-                "only rating A is kept, ratings B and C of {n} branches are dropped"
-            )],
-        };
+        let notes = Vec::new();
         Ok(Import { network, notes })
     }
 }
@@ -704,16 +700,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_dropped_rating_is_noted() {
-        let notes = |ratings: &str| {
+    fn all_three_ratings_are_kept() {
+        let ratings = |ratings: &str| {
             let text = format!(
                 "mpc.baseMVA = 100;\nmpc.bus = [\n1 3 0 0 0 0 1 1 0 230 1 1.1 0.9;\n2 1 0 0 0 0 1 1 0 230 1 1.1 0.9];\nmpc.gen = [];\nmpc.branch = [1 2 0 0.1 0 {ratings} 0 0 1 -360 360];"
             );
-            parse(&text).unwrap().to_import("x").unwrap().notes
+            let import = parse(&text).unwrap().to_import("x").unwrap();
+            assert!(import.notes.is_empty());
+            let b = &import.network.branches()[0];
+            (b.rate_a_mva, b.rate_b_mva, b.rate_c_mva)
         };
-        assert!(notes("100 100 100").is_empty());
-        assert!(notes("100 0 0").is_empty());
-        assert_eq!(notes("100 120 140").len(), 1);
+        assert_eq!(ratings("100 0 0"), (Some(100.0), None, None));
+        assert_eq!(
+            ratings("100 120 140"),
+            (Some(100.0), Some(120.0), Some(140.0))
+        );
     }
 
     #[test]

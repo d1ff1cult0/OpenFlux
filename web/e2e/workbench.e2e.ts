@@ -122,7 +122,7 @@ test("imports a PSS/E file and says what it approximates", async ({ page }) => {
   await page.getByLabel("Import a network file").setInputFiles(path.join(ROOT, "crates/openflux-io/tests/data/powermodels/three_winding_mag_test.raw"));
   await expect(page.locator("#case")).toHaveValue("upload:three_winding_mag_test.raw");
   await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
-  await page.getByText("The file holds more than OpenFlux can represent (3 notes)").click();
+  await page.getByText("The file holds more than OpenFlux can represent (2 notes)").click();
   await expect(page.getByText(/three-winding transformers become three branches/)).toBeVisible();
   await page.getByRole("tab", { name: "Buses" }).click();
   await expect(voltage(page, 1001, true)).toHaveText("1.0965");
@@ -507,4 +507,23 @@ test("the results come as tables for LaTeX", async ({ page }) => {
   const { bus } = readJson(ROOT, "validation/references/pglib_case14_ieee.json").ac;
   for (const [i, id] of bus.id.entries()) expect(text).toContain(`    ${id} & ${bus.vm_pu[i].toFixed(4)} & `);
   expect(text).toContain("AC power flow, solved with OpenFlux");
+});
+
+test("exports the solved voltages, and the limits that were changed", async ({ page }) => {
+  await open(page, "of_2bus");
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await page.getByRole("button", { name: "Select bus 1", exact: true }).click();
+  await page.getByRole("tab", { name: "Selection" }).click();
+  const limit = page.getByRole("spinbutton", { name: "Highest Q", exact: true });
+  await limit.fill("33");
+  await limit.press("Enter");
+  await expect(inspector(page)).toContainText("Modified: 1 edit(s)");
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+  await page.locator(".export-menu > summary").click();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /^PSS\/E file/ }).click()]);
+  const text = await readFile(await file.path(), "utf8");
+  const records = text.split("\n").map((line) => line.split(",").map((s) => s.trim()));
+  expect(Number(records[4][7])).toBeCloseTo(closedForm(0.5, 0.2), 8);
+  const generator = records[records.findIndex((r) => r[0].includes("BEGIN GENERATOR DATA") || r.join().includes("BEGIN GENERATOR DATA")) + 1];
+  expect(Number(generator[4])).toBe(33);
 });

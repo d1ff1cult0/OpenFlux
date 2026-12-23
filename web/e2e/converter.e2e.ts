@@ -10,7 +10,7 @@ test("converts a PSS/E file without sending it, and opens it in the workbench", 
   page.on("request", (r) => r.method() !== "GET" && uploads.push(r.url()));
   await page.getByLabel("Network file to convert").setInputFiles(RAW);
   await expect(page.locator(".converter")).toContainText("three_winding_mag_test.raw is converted.");
-  await expect(page.locator(".converter")).toContainText("(3 notes)");
+  await expect(page.locator(".converter")).toContainText("(2 notes)");
   const waiting = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download MATPOWER case" }).click();
   const file = await waiting;
@@ -21,7 +21,7 @@ test("converts a PSS/E file without sending it, and opens it in the workbench", 
 
   await page.getByRole("button", { name: "Solve it in the Grid workbench" }).click();
   await expect(page.locator(".inspector")).toContainText("converged");
-  await expect(page.locator(".inspector")).toContainText("(3 notes)");
+  await expect(page.locator(".inspector")).toContainText("(2 notes)");
 });
 
 test("says what the MATPOWER case leaves out", async ({ page }) => {

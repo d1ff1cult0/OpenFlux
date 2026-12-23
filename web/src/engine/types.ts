@@ -19,6 +19,9 @@ export interface BranchDoc {
   tap_ratio?: number;
   phase_shift_deg?: number;
   rate_a_mva?: number | null;
+  /** Ratings for a limited time after an outage. */
+  rate_b_mva?: number | null;
+  rate_c_mva?: number | null;
   /** Loading above which it is overloaded, in percent of the rating; 100 if absent. */
   max_loading_percent?: number;
   in_service?: boolean;
@@ -131,13 +134,17 @@ export interface PowerFlowResult {
 /** 1-based positions taken out together: branches, or an object with generators. */
 export type Outage = number[] | { name?: string; branches?: number[]; generators?: number[] };
 
+export type Rating = "a" | "b" | "c";
+
 export interface ScreeningRequest {
   network: NetworkDoc;
   method?: "ac" | "dc";
   /** Default: every in-service branch in turn. */
   outages?: Outage[];
-  /** Loading in percent of rating A above which a branch counts as overloaded; default 100. */
+  /** Loading in percent of the rating above which a branch counts as overloaded; default 100. */
   overload_percent?: number;
+  /** The rating that applies after an outage; the base case has rating A, the default. */
+  outage_rating?: Rating;
   options?: PowerFlowRequest["options"];
 }
 

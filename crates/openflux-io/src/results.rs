@@ -329,12 +329,21 @@ pub fn error_status(err: &PowerFlowError) -> &'static str {
 /// Loading of branch `k` in percent of its rating, `max(|S_from|, |S_to|) / rate_a`;
 /// `None` without a rating or out of service.
 pub fn branch_loading_percent(net: &Network, sol: &PowerFlowSolution, k: usize) -> Option<f64> {
+    power_percent(net, sol, k, net.branches()[k].rate_a_mva)
+}
+
+/// Apparent power of branch `k` in percent of `rate` (MVA).
+pub(crate) fn power_percent(
+    net: &Network,
+    sol: &PowerFlowSolution,
+    k: usize,
+    rate: Option<f64>,
+) -> Option<f64> {
     let (br, f) = (&net.branches()[k], &sol.branch_flows[k]);
     let base = net.base_mva();
     let sf = f.p_from_pu.hypot(f.q_from_pu) * base;
     let st = f.p_to_pu.hypot(f.q_to_pu) * base;
-    br.rate_a_mva
-        .filter(|_| br.in_service)
+    rate.filter(|_| br.in_service)
         .map(|r| 100.0 * sf.max(st) / r)
 }
 
@@ -342,11 +351,20 @@ pub fn branch_loading_percent(net: &Network, sol: &PowerFlowSolution, k: usize) 
 /// with the power at each end divided by the voltage there. The rating is then the
 /// current of `rate_a` at nominal voltage.
 pub fn branch_current_percent(net: &Network, sol: &PowerFlowSolution, k: usize) -> Option<f64> {
+    current_percent(net, sol, k, net.branches()[k].rate_a_mva)
+}
+
+/// Current of branch `k` in percent of that of `rate` (MVA) at nominal voltage.
+pub(crate) fn current_percent(
+    net: &Network,
+    sol: &PowerFlowSolution,
+    k: usize,
+    rate: Option<f64>,
+) -> Option<f64> {
     let (br, f) = (&net.branches()[k], &sol.branch_flows[k]);
     let from = f.p_from_pu.hypot(f.q_from_pu) / sol.vm_pu[br.from.index()];
     let to = f.p_to_pu.hypot(f.q_to_pu) / sol.vm_pu[br.to.index()];
-    br.rate_a_mva
-        .filter(|_| br.in_service)
+    rate.filter(|_| br.in_service)
         .map(|r| 100.0 * from.max(to) * net.base_mva() / r)
 }
 

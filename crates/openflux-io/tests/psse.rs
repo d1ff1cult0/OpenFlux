@@ -25,13 +25,11 @@ fn solve(net: &Network) -> Vec<(u64, f64, f64)> {
 fn raw_and_matpower_files_of_a_network_have_the_same_solution() {
     for case in ["case24", "case30"] {
         let raw = read(&format!("{case}.raw"));
+        assert!(raw.notes.is_empty(), "{:?}", raw.notes);
         // Only case24 has different ratings A, B and C.
-        assert_eq!(raw.notes.len(), usize::from(case == "case24"));
-        assert!(
-            raw.notes.iter().all(|n| n.contains("rating")),
-            "{:?}",
-            raw.notes
-        );
+        let more = raw.network.branches().iter();
+        let more = more.filter(|b| b.rate_b_mva > b.rate_a_mva).count();
+        assert_eq!(more > 0, case == "case24");
         let (a, b) = (
             solve(&raw.network),
             solve(&read(&format!("{case}.m")).network),

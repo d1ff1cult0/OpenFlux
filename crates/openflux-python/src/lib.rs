@@ -22,7 +22,7 @@ use openflux_io::matpower_writer::to_matpower;
 use openflux_io::psse_writer::to_psse;
 use openflux_io::results::{BranchRow, BusRow, GeneratorRow};
 use openflux_io::screening::{
-    Loading, LostGeneration, NamedOutage, OutageRow, OutageSet, Rules, ScenarioScreening,
+    Loading, LostGeneration, NamedOutage, OutageRow, OutageSet, Rating, Rules, ScenarioScreening,
     check_overload_percent, run_screening, screen_scenarios,
 };
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, network_at, run_series};
@@ -175,7 +175,12 @@ fn outage_set(net: &Network, name: &str, list: Option<Vec<OutageEntry>>) -> PyRe
     }
 }
 
-fn rules(overload_percent: f64, loading: &str, lost_generation: &str) -> PyResult<Rules> {
+fn rules(
+    net: &Network,
+    overload_percent: f64,
+    (loading, outage_rating): (&str, &str),
+    lost_generation: &str,
+) -> PyResult<Rules> {
     check_overload_percent(overload_percent).map_err(PyValueError::new_err)?;
     let lost_generation =
         LostGeneration::from_name(lost_generation).map_err(PyValueError::new_err)?;
@@ -183,6 +188,7 @@ fn rules(overload_percent: f64, loading: &str, lost_generation: &str) -> PyResul
         overload_percent,
         lost_generation,
         loading: Loading::from_name(loading).map_err(PyValueError::new_err)?,
+        outage_rating: Rating::from_name(outage_rating, net).map_err(PyValueError::new_err)?,
     })
 }
 
@@ -764,11 +770,13 @@ impl NativeNetwork {
         enforce_q_limits: bool,
         overload_percent: f64,
         loading: &str,
+        outage_rating: &str,
     ) -> PyResult<(String, Vec<usize>)> {
         check_tolerance(tolerance_pu)?;
         let method = parse_method(method)?;
         let set = outage_set(&self.net, outages, list)?;
-        let rules = rules(overload_percent, loading, lost_generation)?;
+        let rating = (loading, outage_rating);
+        let rules = rules(&self.net, overload_percent, rating, lost_generation)?;
         let options = AcOptions {
             tolerance_pu,
             max_iterations,
@@ -915,12 +923,14 @@ impl NativeNetwork {
         enforce_q_limits: bool,
         overload_percent: f64,
         loading: &str,
+        outage_rating: &str,
     ) -> PyResult<ScreeningTables<'py>> {
         check_tolerance(tolerance_pu)?;
         let net = &self.net;
         let method = parse_method(method)?;
         let set = outage_set(net, outages, list)?;
-        let rules = rules(overload_percent, loading, lost_generation)?;
+        let rating = (loading, outage_rating);
+        let rules = rules(net, overload_percent, rating, lost_generation)?;
         let scenarios = scenarios(net, count, load_p_mw, load_q_mvar, generator_p_mw)?;
         let options = AcOptions {
             tolerance_pu,

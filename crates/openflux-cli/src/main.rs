@@ -16,7 +16,7 @@ use openflux_core::{Network, missing_ratings, validate};
 use openflux_io::capacity;
 use openflux_io::matpower_writer::to_matpower;
 use openflux_io::psse_writer::to_psse;
-use openflux_io::screening::{self, Loading, LostGeneration, OutageSet, Rules};
+use openflux_io::screening::{self, Loading, LostGeneration, OutageSet, Rating, Rules};
 use openflux_io::series::{self, Profile, SeriesError, SeriesOptions};
 use openflux_io::{api, balance, continuation, json, results};
 use openflux_solver::{AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError};
@@ -180,6 +180,23 @@ impl From<LoadingArg> for Loading {
 }
 
 #[derive(Copy, Clone, Debug, ValueEnum)]
+enum RatingArg {
+    A,
+    B,
+    C,
+}
+
+impl RatingArg {
+    fn name(self) -> &'static str {
+        match self {
+            Self::A => "a",
+            Self::B => "b",
+            Self::C => "c",
+        }
+    }
+}
+
+#[derive(Copy, Clone, Debug, ValueEnum)]
 enum ScreenFormat {
     /// Machine-readable JSON (openflux.screening-result v0).
     Json,
@@ -324,6 +341,10 @@ enum Command {
         /// power, or the current (the power divided by the voltage in per unit).
         #[arg(long, value_enum, default_value = "power")]
         loading: LoadingArg,
+        /// The rating that applies after an outage: B is often the one for a
+        /// limited time. The base case has rating A.
+        #[arg(long, value_enum, default_value = "a")]
+        outage_rating: RatingArg,
         /// Number of outages in the summary.
         #[arg(long, default_value_t = 15)]
         top: usize,
@@ -687,6 +708,7 @@ fn main() -> ExitCode {
             threads,
             overload_percent,
             loading,
+            outage_rating,
             top,
             format,
             output,
@@ -711,10 +733,18 @@ fn main() -> ExitCode {
                 None if pairs => OutageSet::Pairs,
                 None => outages.into(),
             };
+            let outage_rating = match Rating::from_name(outage_rating.name(), &net) {
+                Ok(rating) => rating,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    return ExitCode::from(2);
+                }
+            };
             let rules = Rules {
                 overload_percent,
                 lost_generation: lost_generation.into(),
                 loading: loading.into(),
+                outage_rating,
             };
             let (doc, result) =
                 screening::run_screening(&net, &outages, rules, method.into(), &options, threads);

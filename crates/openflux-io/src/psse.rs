@@ -24,8 +24,8 @@ use crate::{Import, IoError};
 /// Reactance given to branches without any impedance (per unit).
 const ZERO_IMPEDANCE_X_PU: f64 = 1e-5;
 
-/// The note for branches with more than one rating.
-const OTHER_RATINGS: &str = "only the first rating (A) is kept, the others are dropped";
+/// The note for branches with more than three ratings.
+const OTHER_RATINGS: &str = "only the first three ratings (A, B, C) are kept";
 
 /// A section of a RAW file.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -228,13 +228,20 @@ impl Record {
     }
 
     /// Whether a rating after the first one, at `index`, differs from it.
+    /// Whether ratings after the first three say something else than those.
     fn other_ratings(&self, index: usize, end: usize) -> bool {
         let value = |i| self.text(i).parse::<f64>().unwrap_or(0.0);
-        (index + 1..end).any(|i| value(i) > 0.0 && value(i) != value(index))
+        let kept = [index, index + 1, index + 2].map(value);
+        (index + 3..end).any(|i| value(i) > 0.0 && !kept.contains(&value(i)))
     }
 
-    fn rating(&self, index: usize, name: &str) -> Result<Option<f64>, IoError> {
-        Ok(self.optional(index, name)?.filter(|r| *r > 0.0))
+    /// Ratings A, B and C, of which 0 means that there is none.
+    fn ratings(&self, index: usize) -> Result<[Option<f64>; 3], IoError> {
+        let one = |k: usize, name| -> Result<_, IoError> {
+            let value = self.optional(index + k, name)?;
+            Ok(value.filter(|r| *r > 0.0))
+        };
+        Ok([one(0, "RATEA")?, one(1, "RATEB")?, one(2, "RATEC")?])
     }
 }
 
@@ -423,7 +430,8 @@ struct Winding {
     shift_rad: f64,
     /// Nominal winding voltage relative to the bus base voltage.
     nominal: f64,
-    rate_a_mva: Option<f64>,
+    /// A, B and C.
+    ratings: [Option<f64>; 3],
 }
 
 impl RawCase {
@@ -665,8 +673,11 @@ impl RawCase {
                 notes,
                 || item(net),
             );
+            let [rate_a_mva, rate_b_mva, rate_c_mva] = r.ratings(rating)?;
             net.add_branch(Branch {
-                rate_a_mva: r.rating(rating, "RATEA")?,
+                rate_a_mva,
+                rate_b_mva,
+                rate_c_mva,
                 max_loading_percent: 100.0,
                 in_service,
                 ..Branch::line(from, to, r_pu, x_pu, r.number(5, "B", 0.0)?)
@@ -701,8 +712,11 @@ impl RawCase {
             let from = self.bus(net, r, 0, "I")?;
             let to = self.bus(net, r, 1, "J")?;
             let x = r.number(3, "X", 0.0)?;
+            let [rate_a_mva, rate_b_mva, rate_c_mva] = r.ratings(4)?;
             net.add_branch(Branch {
-                rate_a_mva: r.rating(4, "RATE1")?,
+                rate_a_mva,
+                rate_b_mva,
+                rate_c_mva,
                 max_loading_percent: 100.0,
                 in_service: r.integer(16, "STAT", 1)? != 0,
                 ..Branch::line(
@@ -752,7 +766,7 @@ impl RawCase {
             ratio,
             shift_rad: deg_to_rad(r.number(2, "ANG", 0.0)?),
             nominal,
-            rate_a_mva: r.rating(3, "RATA")?,
+            ratings: r.ratings(3)?,
         })
     }
 
@@ -865,7 +879,9 @@ impl RawCase {
                 b_pu: 0.0,
                 tap_ratio: ratio,
                 phase_shift_rad: shift,
-                rate_a_mva: w.rate_a_mva,
+                rate_a_mva: w.ratings[0],
+                rate_b_mva: w.ratings[1],
+                rate_c_mva: w.ratings[2],
                 max_loading_percent: 100.0,
                 in_service,
             };
@@ -1487,17 +1503,25 @@ mod tests {
     }
 
     #[test]
-    fn a_dropped_rating_is_noted() {
+    fn three_ratings_are_kept() {
         let line = |ratings: &str| {
             let text = format!("{TWO_BUSES}1,2,'1',0,0.1,0,{ratings}\n0\nQ\n");
-            import(&text.replace("0\n1,2,", "1,2,")).notes
+            let import = import(&text.replace("0\n1,2,", "1,2,"));
+            assert!(import.notes.is_empty());
+            let b = &import.network.branches()[0];
+            (b.rate_a_mva, b.rate_b_mva, b.rate_c_mva)
         };
-        assert!(line("100,100,100").is_empty());
-        assert!(line("100,0,0").is_empty());
-        assert_eq!(
-            line("100,120,140"),
-            [format!("{OTHER_RATINGS}: 1 to 2 ('1')")]
-        );
+        assert_eq!(line("100,0,0"), (Some(100.0), None, None));
+        assert_eq!(line("100,120,140"), (Some(100.0), Some(120.0), Some(140.0)));
+        // Version 34 has twelve, of which a fourth that differs is worth a note.
+        let late = |ratings: &str| {
+            let text = case(34).replace("60, 0, 0, 0,", ratings);
+            let import = import(&text);
+            let noted = import.notes.iter().any(|n| n.starts_with(OTHER_RATINGS));
+            (import.network.branches()[0].rate_c_mva, noted)
+        };
+        assert_eq!(late("60, 70, 80, 80,"), (Some(80.0), false));
+        assert_eq!(late("60, 70, 80, 90,"), (Some(80.0), true));
     }
 
     #[test]

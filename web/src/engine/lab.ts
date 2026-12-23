@@ -1,7 +1,7 @@
 import { parseCountryMonth, type CountryMonth } from "./countryLoad";
 import { parseRef, refQuery, type NetworkRef } from "./current";
 import { ELEMENTS, type Elements } from "./screening";
-import type { LoadingDirection } from "./types";
+import type { BranchDoc, LoadingDirection, NetworkDoc, Rating } from "./types";
 
 /** The experiments of the Simulation lab and their settings in the address, so that a link holds a complete experiment. */
 
@@ -17,7 +17,7 @@ export type Experiment = keyof typeof EXPERIMENTS;
 
 export type Connect = "generation" | "load";
 
-/** Percent of rating A. */
+/** Percent of the rating that applies after an outage. */
 export const OVERLOAD = { min: 50, max: 300 };
 
 export interface LabSettings extends NetworkRef {
@@ -37,10 +37,31 @@ export interface LabSettings extends NetworkRef {
   elements: Elements;
   /** Outages: loading in percent above which a branch counts as overloaded. */
   overload: number;
+  /** Outages: the rating that applies after one. */
+  rating: Rating;
   /** Outages: hold generators at their reactive limits. */
   qLimits: boolean;
   /** Share the difference between generation and load over all generators first. */
   balance: boolean;
+}
+
+/** The ratings that make a difference in a network: many files repeat rating A as B and C. */
+export function ratingsOf(net: Pick<NetworkDoc, "branches"> | null): Rating[] {
+  const b = net?.branches.some((x) => x.rate_b_mva != null && x.rate_b_mva !== x.rate_a_mva);
+  const c = net?.branches.some((x) => x.rate_c_mva != null && x.rate_c_mva !== (x.rate_b_mva ?? x.rate_a_mva));
+  return ["a", ...(b ? ["b" as const] : []), ...(c ? ["c" as const] : [])];
+}
+
+/** Changes rating A, and B and C along with it where they only repeat it. */
+export function setRating(b: BranchDoc, mva: number | null): void {
+  for (const field of ["rate_b_mva", "rate_c_mva"] as const) if (b[field] != null && b[field] === b.rate_a_mva) b[field] = mva;
+  b.rate_a_mva = mva;
+}
+
+/** The network with the rating that applies after an outage as rating A, as the engine chooses it. */
+export function withRating(net: NetworkDoc, rating: Rating): NetworkDoc {
+  if (rating === "a") return net;
+  return { ...net, branches: net.branches.map((b) => ({ ...b, rate_a_mva: (rating === "c" ? b.rate_c_mva : null) ?? b.rate_b_mva ?? b.rate_a_mva })) };
 }
 
 /** Only the settings that the experiment uses. */
@@ -61,6 +82,7 @@ export function labQuery(s: LabSettings): string {
   if (s.experiment === "load-scaling") q.set("step", String(s.step));
   if (s.experiment === "n-1" && s.elements !== "branches") q.set("elements", s.elements);
   if ((s.experiment === "n-1" || s.experiment === "n-2") && s.overload !== 100) q.set("overload", String(s.overload));
+  if ((s.experiment === "n-1" || s.experiment === "n-2") && s.rating !== "a") q.set("rating", s.rating);
   if ((s.experiment === "n-1" || s.experiment === "n-2") && s.method === "ac" && s.qLimits) q.set("qlimits", "1");
   if (s.balance) q.set("balance", "1");
   return `${refQuery(s, "scale")}&${q}`;
@@ -78,6 +100,8 @@ export function parseLabQuery(get: (name: string) => string | undefined): Partia
   if (elements && Object.hasOwn(ELEMENTS, elements)) out.elements = elements as Elements;
   const overload = Number(get("overload"));
   if (overload >= OVERLOAD.min && overload <= OVERLOAD.max) out.overload = overload;
+  const rating = get("rating");
+  if (rating === "b" || rating === "c") out.rating = rating;
   const load = parseCountryMonth(get("load"), get("month"));
   if (load) out.load = load;
   const generation = get("generation");

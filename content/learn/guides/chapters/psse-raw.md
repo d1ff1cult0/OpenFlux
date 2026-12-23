@@ -26,7 +26,6 @@ openflux convert three_winding_mag_test.raw -o three_winding.m
 ```
 
 ```text
-note: three_winding_mag_test.raw: only the first rating (A) is kept, the others are dropped: 1001 to 1002 to 1003 ('1')
 note: three_winding_mag_test.raw: three-winding transformers become three branches to an added bus: 1001 to 1002 to 1003 ('1') at bus 1004
 note: three_winding_mag_test.raw: magnetizing admittances become shunts at the first winding's bus, which stay when the transformer is taken out: 1001 to 1002 to 1003 ('1')
 ```
@@ -75,7 +74,7 @@ which the import adds.
 | Generator at a bus of type 1 | Out of service, as in PSS/E; note |
 | Generator with `QT` equal to `QB` | Holds its voltage unless the limits are enforced; note |
 | Tap and phase control, impedance correction tables | Ratio and angle stay as in the file; note |
-| Ratings A, B and C | Only A; note if they differ |
+| Ratings A, B and C | Kept. Loadings are percentages of A; an N-1 screening can use B or C after an outage |
 | Ratings that are currents (`XFRRAT` or `NXFRAT` above 0) | The same number in MVA; note. Choose loading from the current for the same percentages |
 | Two-terminal DC line | Fixed loads at both ends, at the scheduled power; note |
 | VSC and multi-terminal DC, FACTS, induction machines | Left out; note |
@@ -87,7 +86,7 @@ with controls that move, the voltages can differ from the solved case in PSS/E.
 
 The MATPOWER file has more limits of its own. It has one load and one shunt per bus, so
 elements at the same bus are added up, and elements out of service are dropped. It
-contains no costs, angle limits or ratings B and C, so it is a case for power flow, not
+contains no costs or angle limits, so it is a case for power flow, not
 for optimal power flow.
 
 ## Check the result
@@ -109,10 +108,8 @@ print(f"{difference:.0e} pu largest difference, notes: {len(solved_case.notes)}"
 ```
 
 ```text
-7e-06 pu largest difference, notes: 1
+7e-06 pu largest difference, notes: 0
 ```
-
-The note is about ratings B and C, which do not change the voltages.
 
 OpenFlux has been tested against PowerModels.jl on RAW files, not against PSS/E itself,
 which was not available. How every field is translated is in the

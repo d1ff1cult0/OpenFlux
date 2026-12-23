@@ -53,7 +53,8 @@ default transformer if `tap_ratio ≠ 1` or `phase_shift_deg ≠ 0`), `r_pu`,
 `x_pu` (series impedance, required), `b_pu` (total charging susceptance,
 default 0), `tap_ratio` (off-nominal ratio on the from side, default 1),
 `phase_shift_deg` (default 0), `rate_a_mva` (rating; `null`/absent =
-unlimited), `max_loading_percent` (loading above which it counts as overloaded, in
+unlimited), `rate_b_mva` and `rate_c_mva` (ratings for a limited time after an outage;
+used only where a study asks for them), `max_loading_percent` (loading above which it counts as overloaded, in
 percent of the rating, default 100; a study's `overload_percent` is a percentage of
 this limit), `in_service` (default true).
 
@@ -115,7 +116,7 @@ and `n = NOMV/Vb` (1 if `NOMV` is 0):
 | Two-winding transformer | One branch with `tap = t1/t2`, `shift = ANG1` and the impedance times `t2²` |
 | Three-winding transformer | An added star bus, numbered above the highest bus number, and three branches with `z1 = (z12 + z31 - z23)/2` and so on; note |
 | Magnetizing admittance | Shunt at the bus of winding 1. `CM` 1: as given; 2: from no-load loss and exciting current; note |
-| Ratings | The first (A) is the limit of the branch; note if another one differs. Note if `XFRRAT` or `NXFRAT` says that they are currents |
+| Ratings | The first three (A, B, C); note if there are others that differ. Note if `XFRRAT` or `NXFRAT` says that they are currents |
 | `COD`, `TAB` | Ratio and angle stay as in the file, impedance corrections are not applied; note |
 | Two-terminal DC line | Fixed loads at both ends (below); note |
 | Switching device (version 35) | Branch with its reactance, or `1e-5` pu if that is 0 |
@@ -155,7 +156,7 @@ Python, and Export in the Grid workbench.
 | Line | Branch |
 | Transformer, or line with a ratio or angle | Two windings, `CW = CZ = CM = 1`, `WINDV1 = tap`, `ANG1 = shift`, `WINDV2 = 1` |
 | Charging `b` of a transformer | Fixed shunts `b/(2 tap²)` at the first and `b/2` at the second bus; note |
-| Rating | `RATEA`; loading limits other than 100 % are left out; note |
+| Ratings | `RATEA`, `RATEB`, `RATEC`; loading limits other than 100 % are left out; note |
 | Several elements at one place | Identifiers 1 to 99, then A0 to ZZ; more is an error |
 
 Tests write every case of the corpus, read it again and compare the solutions (1e-9 pu). Other
@@ -174,7 +175,7 @@ PSS/E itself was not available.
 
 `crates/openflux-io/src/matpower.rs` reads case format version 2: `baseMVA`, `bus`, `gen`,
 `branch` and `bus_name`. Costs, DC lines, angle limits, areas and zones are
-ignored, and so are ratings B and C, with a note if they differ from rating A. An element of a table may be an expression without blanks, such as `12/sqrt(3)`.
+ignored. An element of a table may be an expression without blanks, such as `12/sqrt(3)`.
 
 MATPOWER's distribution cases hold loads in kW and impedances in ohm, and end with statements
 that convert them. These are carried out: scalar variables, assignments to parts of the three
@@ -376,8 +377,9 @@ function `screenOutages` and the web worker (`op: "screen"`). Strict.
 | `method` | `"ac"` | `"ac"` or `"dc"` |
 | `outages` | `"branches"` | `"branches"` (every in-service branch in turn, N-1), `"pairs"` (every pair of them, N-2), `"generators"` (every in-service generator in turn), `"all"` (every branch, then every generator), or a list. An entry of the list is a list of branches taken out together, or an object with `branches`, `generators` and `name`, all optional. Branches and generators are 1-based positions in the network |
 | `lost_generation` | `"share"` | What covers the output that lost generators have in the base case. `"share"`: the other generators in the same part of the network, in proportion to the room each has from its base-case output to `p_max_mw` (`p_min_mw` if the lost ones consume); the slack bus covers what does not fit and the change in losses. `"slack"`: the slack bus covers all of it. If the slack bus has no generator left, the first bus with one becomes the slack bus |
-| `overload_percent` | 100 | Loading in percent of `rate_a_mva` above which a branch counts as overloaded, in the base case and in every outage |
-| `loading` | `"power"` | What a loading compares with `rate_a_mva`: `"power"`, the larger apparent power of the two ends, or `"current"`, each divided by the voltage in per unit at its end, so that the rating is a current at nominal voltage |
+| `overload_percent` | 100 | Loading in percent of the rating above which a branch counts as overloaded, in the base case and in every outage |
+| `outage_rating` | `"a"` | The rating that applies after an outage: `"a"`, `"b"` or `"c"`. A branch without rating C has its rating B there, and without B its rating A. The loadings of the outages are percentages of that rating, and an overload is new or worse compared with the base case on that same rating. `base` always refers to rating A. If no branch has the rating, the answer is `bad_request` |
+| `loading` | `"power"` | What a loading compares with the rating: `"power"`, the larger apparent power of the two ends, or `"current"`, each divided by the voltage in per unit at its end, so that the rating is a current at nominal voltage |
 | `options` | | As in `openflux.powerflow-request` |
 
 ## `openflux.screening-result` v0

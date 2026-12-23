@@ -74,6 +74,7 @@ class NativeNetwork:
         enforce_q_limits: bool,
         overload_percent: float,
         loading: str,
+        outage_rating: str,
     ) -> tuple[str, list[int]]: ...
     def capacity(
         self,
@@ -132,6 +133,7 @@ class NativeNetwork:
         enforce_q_limits: bool,
         overload_percent: float,
         loading: str,
+        outage_rating: str,
     ) -> tuple[list[str], dict[str, tuple[int, bytearray]], list[tuple[list[int], list[int]]]]: ...
     def solve_profile(
         self,

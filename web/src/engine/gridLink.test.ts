@@ -36,9 +36,9 @@ describe("workbench links", () => {
     addLoad(edited, 20);
     addLoad(edited, 1);
     edited.branches[0] = { ...edited.branches[0], r_pu: 1e-7, x_pu: 1 / 3, rate_a_mva: null };
-    edited.branches[1] = { ...edited.branches[1], tap_ratio: 1.025, in_service: false, rate_a_mva: 1e21 };
+    edited.branches[1] = { ...edited.branches[1], tap_ratio: 1.025, phase_shift_deg: -5, in_service: false, rate_a_mva: 1e21, rate_b_mva: 70, rate_c_mva: 80 };
     Object.assign(edited.generators[0], { p_mw: -5.5, vm_setpoint_pu: 1.02 });
-    Object.assign(edited.generators[1], { p_mw: 12, in_service: false });
+    Object.assign(edited.generators[1], { p_mw: 12, q_min_mvar: 4, q_max_mvar: null, p_max_mw: 60, in_service: false });
     Object.assign(edited.loads[0], { q_mvar: 4 });
     Object.assign(edited.loads[2], { p_mw: 7 });
     const q = link(edited, { loadScale: 1.1, method: "dc", qLimits: true })!;

@@ -1001,6 +1001,7 @@ def screen(
     enforce_q_limits: bool = False,
     overload_percent: float = 100.0,
     loading: str = "power",
+    outage_rating: str = "a",
 ) -> ScreeningResult:
     """Screen outages against the limits (N-1, or N-2 with ``pairs=True``).
 
@@ -1031,6 +1032,10 @@ def screen(
     :func:`solve`; with ``loading="current"`` it is the power divided by the voltage in per unit
     at that end, so the rating is a current at nominal voltage. Without ratings there are no overloads to
     find, which gives a warning.
+
+    The base case is judged by rating A of the branches. ``outage_rating="b"`` (or ``"c"``) judges the
+    outages by another one, often what a branch can carry for a limited time; a branch without it keeps
+    its rating A. The loadings of the outages are then percentages of that rating.
     """
     native = _native(network)
     if outages is not None and pairs:
@@ -1046,6 +1051,7 @@ def screen(
         enforce_q_limits,
         overload_percent,
         loading,
+        outage_rating,
     )
     result = ScreeningResult(json.loads(text), order)
     _warn_without_ratings(result)
@@ -1174,6 +1180,7 @@ def screen_scenarios(
     enforce_q_limits: bool = False,
     overload_percent: float = 100.0,
     loading: str = "power",
+    outage_rating: str = "a",
 ) -> ScenarioScreening:
     """Screen the same outages in many scenarios, such as N-1 for every hour of a year.
 
@@ -1200,6 +1207,7 @@ def screen_scenarios(
             enforce_q_limits,
             overload_percent,
             loading,
+            outage_rating,
         )
     )
 

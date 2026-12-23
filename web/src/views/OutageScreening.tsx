@@ -11,10 +11,11 @@ import { Figure, Placeholder } from "@/components/Figure";
 import { ViolationList } from "@/components/ViolationList";
 import { keep, refQuery, remember, type NetworkRef } from "@/engine/current";
 import { solve } from "@/engine/client";
+import { withRating } from "@/engine/lab";
 import { branchNames, busNames, endNames, generatorNames } from "@/engine/names";
 import { generatorChanges, withOutage } from "@/engine/outage";
 import { bySeverity, outcome, summarize, violations, type Elements, type OutageDepth, type Outcome } from "@/engine/screening";
-import type { NetworkDoc, NetworkLimits, OutageRow } from "@/engine/types";
+import type { NetworkDoc, NetworkLimits, OutageRow, Rating } from "@/engine/types";
 
 /** Outages drawn in the chart, and rows listed in the table. */
 const DRAWN = 25;
@@ -32,13 +33,15 @@ const SUBTITLE: Record<Elements, string> = {
 };
 
 /** Result of the N-1 and N-2 experiments: totals, the worst outages, and all of them. */
-export function OutageScreening({ net, screened, method, overload, depth, elements, base, rows, network, balance, qLimits }: {
+export function OutageScreening({ net, screened, method, overload, rating, depth, elements, base, rows, network, balance, qLimits }: {
   net: NetworkDoc | null;
   /** The network of the results, after balancing. */
   screened: NetworkDoc | null;
   method: "ac" | "dc";
   /** Loading in percent above which a branch counts as overloaded. */
   overload: number;
+  /** The rating that applies after an outage. */
+  rating: Rating;
   depth: OutageDepth;
   elements: Elements;
   base: NetworkLimits | null;
@@ -53,6 +56,7 @@ export function OutageScreening({ net, screened, method, overload, depth, elemen
   const [chosen, setChosen] = useState<string | null>(null);
   const ranked = useMemo(() => (rows ? [...rows].sort(bySeverity) : []), [rows]);
   const rank = useMemo(() => new Map(ranked.map((r, i) => [r, i + 1])), [ranked]);
+  const rated = useMemo(() => screened && withRating(screened, rating), [screened, rating]);
   const totals = useMemo(() => (rows ? summarize(rows) : null), [rows]);
   /** Separate parts of the network before any outage. */
   const parts = useMemo(() => rows?.reduce((n, r) => Math.min(n, r.islands), Infinity) ?? 1, [rows]);
@@ -158,8 +162,8 @@ export function OutageScreening({ net, screened, method, overload, depth, elemen
         sub={depth === 1 ? SUBTITLE[elements] : "each pair of in-service branches taken out of service together"}
         foot={
           <span>
-            Every outage is a full power flow. It is secure when it converges, loses no load, leaves enough generation and adds no violation to the base case: no branch above {overload === 100 ? "rating A" : `${overload} % of rating A`} that was within it before (or is now more than 5 percentage points worse), and no new
-            voltage-limit violation. Loading is the apparent power (MVA) at the end that carries more, in percent of the rating. Where an outage cuts buses off from every generator, their load counts as lost and the rest of the network is solved.{elements !== "branches" && " The other generators take over what a lost one produced, in proportion to the room each has up to its limit; if that is not enough, the outage is short of generation."} No remedial actions are modelled; generator reactive limits are {qLimits && method === "ac" ? "enforced" : "not enforced (see the setting Q limits)"}.
+            Every outage is a full power flow. It is secure when it converges, loses no load, leaves enough generation and adds no violation to the base case: no branch above {overload === 100 ? "" : `${overload} % of `}rating {rating.toUpperCase()} that was within it before (or is now more than 5 percentage points worse), and no new
+            voltage-limit violation. Loading is the apparent power (MVA) at the end that carries more, in percent of the rating{rating !== "a" && ` (${rating.toUpperCase()}, or a lower one for branches without it)`}. Where an outage cuts buses off from every generator, their load counts as lost and the rest of the network is solved.{elements !== "branches" && " The other generators take over what a lost one produced, in proportion to the room each has up to its limit; if that is not enough, the outage is short of generation."} No remedial actions are modelled; generator reactive limits are {qLimits && method === "ac" ? "enforced" : "not enforced (see the setting Q limits)"}.
           </span>
         }
       >
@@ -192,8 +196,8 @@ export function OutageScreening({ net, screened, method, overload, depth, elemen
                     screened && <button onClick={() => void open(selected)}>Open in the workbench</button>
                   )}{" "}
                   {note}
-                  {screened && selected.status === "converged" && violations(selected) > 0 && (
-                    <ViolationList key={key(selected)} net={screened} row={selected} method={method} qLimits={qLimits} overload={overload} name={ends} />
+                  {rated && selected.status === "converged" && violations(selected) > 0 && (
+                    <ViolationList key={key(selected)} net={rated} row={selected} method={method} qLimits={qLimits} overload={overload} name={ends} />
                   )}
                 </>
               )}
@@ -217,7 +221,7 @@ export function OutageScreening({ net, screened, method, overload, depth, elemen
                 { key: "vm", label: "V min", align: "r", value: (r) => r.vm_min_pu, format: pu },
                 { key: "vx", label: "V max", align: "r", value: (r) => r.vm_max_pu, format: pu },
                 { key: "vv", label: "V viol.", title: "buses that the outage takes outside their voltage limits", align: "r", value: (r) => (r.status === "converged" ? r.new_voltage_violations : null), className: (r) => (r.new_voltage_violations ? "bad" : undefined) },
-                { key: "ll", label: "Lost MW", title: "load cut off from every generator", align: "r", value: (r) => r.lost_load_mw, format: (v) => (v === 0 ? "–" : fmt(v as number, 1)) },
+                ...(totals?.with_lost_load ? [{ key: "ll", label: "Lost MW", title: "load cut off from every generator", align: "r" as const, value: (r: OutageRow) => r.lost_load_mw, format: (v: number | string | null) => (v === 0 ? "–" : fmt(v as number, 1)) }] : []),
                 ...(totals?.with_missing_generation ? [{ key: "mg", label: "Short MW", title: "what the remaining generators would have to produce beyond their limits", align: "r" as const, value: (r: OutageRow) => r.missing_generation_mw, format: (v: number | string | null) => (v === 0 ? "–" : fmt(v as number, 1)) }] : []),
                 { key: "rank", label: "Rank", align: "r", value: (r) => rank.get(r) ?? null },
               ]}

@@ -204,7 +204,7 @@ test("screens the network of the workbench as it is, and names what an outage vi
   await expect(list.getByRole("row", { name: "Loading of 1–5" })).toContainText("126 %100 %");
   // As many as the row counts.
   const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Outage 2–4", exact: true }) });
-  const [overloads, voltages] = [await row.getByRole("cell").nth(3).textContent(), await row.getByRole("cell").nth(5).textContent()];
+  const [overloads, voltages] = [await row.getByRole("cell").nth(3).textContent(), await row.getByRole("cell").nth(6).textContent()];
   await expect(list.locator("tbody tr")).toHaveCount(Number(overloads) + Number(voltages));
 
   await page.getByRole("status").getByRole("link", { name: "Open in the workbench" }).click();
@@ -273,4 +273,17 @@ test("finds the connection capacity of every bus, and shows it in the workbench"
   // Bus 4 sets the limit, and is just above its lowest voltage of 0.94 there.
   await page.getByRole("tab", { name: "Buses" }).click();
   await expect(page.getByRole("row").filter({ has: page.getByRole("button", { name: /\b4$/ }) }).first()).toContainText(/0\.940/);
+});
+
+test("judges outages by rating B, in networks that have one", async ({ page }) => {
+  await page.goto("/engineer/lab?case=pglib_case24_ieee_rts&experiment=n-1&run=1");
+  const secure = page.locator(".reading").filter({ hasText: "Secure" }).locator(".v");
+  await expect(secure).toHaveText("22");
+  await page.getByLabel("Rating", { exact: true }).selectOption("b");
+  await page.getByRole("button", { name: "Run experiment" }).click();
+  await expect(secure).toHaveText("27");
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page).toHaveURL(/rating=b/);
+  await page.selectOption("#lab-case", CASE);
+  await expect(page.getByLabel("Rating", { exact: true })).toHaveCount(0);
 });

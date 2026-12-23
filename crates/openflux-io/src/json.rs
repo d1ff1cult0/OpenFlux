@@ -143,6 +143,12 @@ pub struct BranchDoc {
     /// Rating (MVA); `null` or absent means unlimited.
     #[serde(default)]
     pub rate_a_mva: Option<f64>,
+    /// Rating (MVA) for a limited time after an outage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_b_mva: Option<f64>,
+    /// Third rating (MVA), often for a shorter time still.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_c_mva: Option<f64>,
     /// Loading above which the branch is overloaded (% of the rating). Default 100.
     #[serde(default = "hundred", skip_serializing_if = "is_hundred")]
     pub max_loading_percent: f64,
@@ -345,6 +351,8 @@ pub fn to_doc(net: &Network) -> NetworkDoc {
                 tap_ratio: br.tap_ratio,
                 phase_shift_deg: deg(br.phase_shift_rad),
                 rate_a_mva: br.rate_a_mva,
+                rate_b_mva: br.rate_b_mva,
+                rate_c_mva: br.rate_c_mva,
                 max_loading_percent: br.max_loading_percent,
                 in_service: br.in_service,
             })
@@ -446,6 +454,8 @@ pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
             tap_ratio: br.tap_ratio,
             phase_shift_rad: deg_to_rad(br.phase_shift_deg),
             rate_a_mva: br.rate_a_mva,
+            rate_b_mva: br.rate_b_mva,
+            rate_c_mva: br.rate_c_mva,
             max_loading_percent: br.max_loading_percent,
             in_service: br.in_service,
         })?;

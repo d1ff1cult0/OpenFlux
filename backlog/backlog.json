@@ -1,1130 +1,1168 @@
 {
-  "format": "openflux.backlog/v0",
-  "updated": "2026-12-22",
-  "items": [
-    {
-      "id": "core-model",
-      "title": "Typed network model, per-unit conventions, topology and validation",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "openflux-core has no numerics or I/O",
-        "validation issues have stable codes",
-        "MATPOWER bustypes rules applied per island and reported"
-      ],
-      "notes": "crates/openflux-core"
-    },
-    {
-      "id": "ac-newton-raphson",
-      "title": "AC power flow by Newton-Raphson in polar form with prepare/solve split",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "core-model"
-      ],
-      "acceptance": [
-        "converges on all corpus cases where PYPOWER converges",
-        "warm start and StaleStructure detection"
-      ],
-      "notes": "crates/openflux-solver/src/ac.rs; spec/power-flow.md, spec/incremental.md"
-    },
-    {
-      "id": "dc-power-flow",
-      "title": "DC power flow with phase shifts and shunt conductance",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "core-model"
-      ],
-      "acceptance": [
-        "26/26 DC checks pass against PYPOWER"
-      ],
-      "notes": "crates/openflux-solver/src/dc.rs"
-    },
-    {
-      "id": "io-formats",
-      "title": "MATPOWER import, openflux.network JSON, powerflow-request/result documents with reproducibility record",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "core-model"
-      ],
-      "acceptance": [
-        "round trip of every model field",
-        "results from the JSON API carry a reproducibility record"
-      ],
-      "notes": "crates/openflux-io; spec/formats.md"
-    },
-    {
-      "id": "cli-server-wasm",
-      "title": "CLI (openflux), HTTP server (openflux-server) and WebAssembly binding",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "io-formats",
-        "ac-newton-raphson",
-        "dc-power-flow"
-      ],
-      "acceptance": [
-        "solve/check/convert subcommands with documented exit codes",
-        "server endpoints /health, /v0/cases, /v0/powerflow, /v0/validation/run, /v0/benchmarks/baseline",
-        "WASM build via docker/wasm.Dockerfile"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "validation-harness",
-      "title": "Validation harness, 26-case corpus, PYPOWER oracle and baseline",
-      "area": "validation",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "ac-newton-raphson",
-        "dc-power-flow"
-      ],
-      "acceptance": [
-        "score 100% (45/45 scored) on 2026-12-09",
-        "exit codes 4 (failure) and 5 (regression)"
-      ],
-      "notes": "validation/README.md"
-    },
-    {
-      "id": "benchmarks",
-      "title": "Phase benchmarks with synthetic scaling grids and committed baseline",
-      "area": "performance",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "ac-newton-raphson"
-      ],
-      "acceptance": [
-        "benchmarks/baseline-macos-aarch64.json committed",
-        "exit code 6 on regression"
-      ],
-      "notes": "benchmarks/README.md"
-    },
-    {
-      "id": "web-data-platform",
-      "title": "Web data platform: connectors, frames with provenance and quality, licence enforcement, SQLite cache, API",
-      "area": "platform",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "restricted frames withheld in public mode",
-        "per-response licence classification for Energy-Charts"
-      ],
-      "notes": "web/src/platform"
-    },
-    {
-      "id": "web-views",
-      "title": "App shell, Energy overview, Market explorer, Grid workbench, Validation & benchmarks page",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "web-data-platform",
-        "cli-server-wasm"
-      ],
-      "acceptance": [
-        "engine runs in a Web Worker with server fallback",
-        "validation page shows the published report"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "simulation-lab",
-      "title": "Simulation lab: N-1 contingency screening and load-scaling sweep with experiment export",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "web-views"
-      ],
-      "acceptance": [
-        "exports openflux.experiment/v0 JSON with network hash and solver options"
-      ],
-      "notes": "web/src/views/SimulationLab.tsx"
-    },
-    {
-      "id": "sources-legal-ingest",
-      "title": "Data sources & licences page, source registry, privacy/legal/about pages, operator configuration, scheduled ingestion",
-      "area": "platform",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "web-data-platform"
-      ],
-      "acceptance": [
-        "registry lists every source with licence and redistribution status",
-        "operator identity from OPENFLUX_OPERATOR_* env vars",
-        "ingestion disabled with OPENFLUX_INGEST=off"
-      ],
-      "notes": "web/src/platform/registry.ts, operator.ts, ingest.ts"
-    },
-    {
-      "id": "docs-set",
-      "title": "Documentation set: README, ARCHITECTURE, ROADMAP, CONTRIBUTING, AGENTS, specs, compliance, governance",
-      "area": "docs",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "every documented command exists",
-        "numbers quoted only from generated files"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "forecasting-lab",
-      "title": "Forecasting lab: baseline forecasts and backtesting",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "web-data-platform"
-      ],
-      "acceptance": [
-        "baselines (e.g. persistence, seasonal naive) with backtest metrics",
-        "forecast frames have status 'model' and carry input licences",
-        "withheld in public mode when any input is restricted"
-      ],
-      "notes": "platform/forecast.ts (baselines, backtest, residual quantiles), app/api/forecast/backtest, app/forecasting, views/Forecasting.tsx. Verified 2026-12-09: forecast.test.ts covers baselines, leakage, quantiles, coverage and licence propagation; the route withholds when any input is restricted."
-    },
-    {
-      "id": "ci-pipeline",
-      "title": "CI pipeline hardening",
-      "area": "infra",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "CI runs fmt, clippy -D warnings, cargo test, openflux-validate --baseline, openflux-bench --quick (smoke, no regression gate), WASM build, web lint/typecheck/test/build",
-        "cargo audit and npm audit run on every PR and push to main",
-        "PRs touching protected validation files fail without the reference-update label"
-      ],
-      "notes": ".github/workflows/ci.yml. Follow-up: branch-protection, scheduled audit."
-    },
-    {
-      "id": "branch-protection",
-      "title": "Branch protection on main requiring CI and code-owner review",
-      "area": "infra",
-      "priority": 1,
-      "status": "blocked",
-      "depends_on": [
-        "ci-pipeline"
-      ],
-      "acceptance": [
-        "main requires the CI jobs rust, wasm, web, audit and protected-references to pass",
-        "code-owner review required for paths in .github/CODEOWNERS",
-        "GitHub private vulnerability reporting enabled (SECURITY.md relies on it)"
-      ],
-      "notes": "GitHub repository settings; needs the maintainer. Checked 2026-12-09 via the API (read only): main is not protected and private vulnerability reporting is disabled."
-    },
-    {
-      "id": "scheduled-audit",
-      "title": "Scheduled weekly dependency audit",
-      "area": "infra",
-      "priority": 3,
-      "status": "done",
-      "depends_on": [
-        "ci-pipeline"
-      ],
-      "acceptance": [
-        "cargo audit and npm audit run weekly via a schedule trigger",
-        "failures open or update an issue"
-      ],
-      "notes": "Done 2026-12-22: .github/workflows/audit.yml, Mondays 05:17 UTC and on demand."
-    },
-    {
-      "id": "web-lint-clean",
-      "title": "Make npm run lint pass",
-      "area": "web",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "npm run lint reports 0 errors and 0 warnings",
-        "generated web/public/engine/openflux_wasm*.js excluded from linting (eslint globalIgnores)"
-      ],
-      "notes": "On 2026-12-09 (11:25): 0 errors, 2 warnings, both in the generated wasm-bindgen glue web/public/engine/openflux_wasm.js. Done 2026-12-09: public/engine/openflux_wasm*.js in globalIgnores; npm run lint 0 errors, 0 warnings."
-    },
-    {
-      "id": "vitest-platform",
-      "title": "Unit tests (vitest) for web/src/platform modules",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "quality.ts gap/duplicate/implausible-value detection covered",
-        "entsoe XML parser (A03 curve forward fill) covered",
-        "time.ts month handling (calendarMonths, archiveTtl) covered",
-        "cache.ts key handling covered without network access"
-      ],
-      "notes": "Done 2026-12-09: quality.test.ts, time.test.ts, sources/entsoe.test.ts, cache.test.ts (fetch stubbed, temporary SQLite store). monthChunks/chunkTtl were replaced by calendarMonths/archiveTtl in the per-month archive change, so the criterion now names those. 74 tests in 6 files."
-    },
-    {
-      "id": "accessibility-audit",
-      "title": "Accessibility audit against WCAG 2.1 AA",
-      "area": "web",
-      "priority": 1,
-      "status": "in-progress",
-      "depends_on": [],
-      "acceptance": [
-        "automated check (e.g. axe) on every page with no serious violations",
-        "manual keyboard-only walkthrough of Grid workbench and Simulation lab",
-        "every chart has a table alternative",
-        "colour contrast verified for status colours",
-        "findings and status recorded in COMPLIANCE.md"
-      ],
-      "notes": "2026-12-09: axe audit (npm run audit:a11y) at 0 violations on all pages and interactive states; status colours measured; scripted keyboard-only walkthrough of Grid workbench and Simulation lab passes (20 steps); findings in COMPLIANCE.md. Remaining: table alternatives for the price, duration, heatmap, Sankey, flow, carbon-intensity and forecast charts (generic data-table view in Chart); manual screen-reader check. 2026-12-09 (Learn): audit extended to /learn and the open course (A11Y_EXTRA for private courses); quiz radios named, wide equations keyboard-reachable; 0 violations on all pages. 2026-12-09 (charts): every chart has a folded data table (generic extraction in components/chartTable.ts, explicit tables for bands and duration curves), audited open: 0 violations. Remaining: manual screen-reader check (VoiceOver, NVDA), which needs a person."
-    },
-    {
-      "id": "q-limit-enforcement",
-      "title": "Reactive-limit enforcement with PV-to-PQ switching",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "ci-pipeline"
-      ],
-      "acceptance": [
-        "AcOptions/request/CLI option, default off",
-        "oracle produces references with PYPOWER ENFORCE_Q_LIMS=1 (new reference set, generated not hand-edited)",
-        "all scored cases agree within existing AC tolerances",
-        "CHANGELOG entry with before/after validation numbers",
-        "spec/power-flow.md updated"
-      ],
-      "notes": "ROADMAP M2. Done 2026-12-09: AcOptions::enforce_q_limits, request option enforce_q_limits, openflux solve --enforce-q-limits, workbench switch; MATPOWER ENFORCE_Q_LIMS=1 semantics incl. slack move. PYPOWER 5.1.21's own ENFORCE_Q_LIMS raises IndexError (runpf.py:212), so the oracle runs MATPOWER's loop around PYPOWER newtonpf/pfsoln (run_pypower_qlim); references in validation/references/qlim/. ac-qlim 16/16 scored pass (10 unscored, both fail); largest error Qg 2.8e-8 MVAr."
-    },
-    {
-      "id": "pandapower-disagreement",
-      "title": "Explain pandapower vs PYPOWER disagreement on six corpus cases",
-      "area": "validation",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "root cause documented in validation/README.md for case24_ieee_rts, case73_ieee_rts, case197_snem, case588_sdet, case793_goc, case2383wp_k",
-        "cross-check either agrees or the difference is attributed to a documented conversion/modelling difference"
-      ],
-      "notes": "Max |dVm| up to 0.21 pu (case2383wp_k). OpenFlux agrees with PYPOWER on all of them. Done 2026-12-09: five from_ppc conversion differences identified (tap side, generator order, transformer BR_B sign, slack without generator, per-generator Q limits) and documented in validation/README.md; oracle cross-check converts an equivalent case; pandapower agrees to <= 1.1e-9 pu on all 19 converged AC cases. References regenerated; ac/dc data unchanged."
-    },
-    {
-      "id": "regenerate-of-references",
-      "title": "Update licence header of OpenFlux-authored cases and regenerate their references",
-      "area": "validation",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "validation/cases/openflux/*.m header says Apache-2.0",
-        "references regenerated with the pinned oracle (--only of_2bus of_3bus_xfmr of_5bus_edge)",
-        "openflux-validate passes with no regressions"
-      ],
-      "notes": "Headers still say 'MIT OR Apache-2.0'. Editing a case changes its SHA-256 and makes the reference stale, so the edit and the regeneration must land together. Needs maintainer sign-off (protected paths). Done 2026-12-09 in commit f63a69a: headers say Apache-2.0, references regenerated with the pinned oracle (values identical), validation passes without regressions."
-    },
-    {
-      "id": "cli-reproducibility",
-      "title": "Add the reproducibility record to CLI JSON output",
-      "area": "engine",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "openflux solve --format json emits the same reproducibility object as the JSON API",
-        "test asserting identical network_hash for CLI and API on the same network"
-      ],
-      "notes": "Currently only openflux_io::api (server, WASM) adds it. Done 2026-12-09: openflux_io::api::reproducibility is public and used by the CLI (success and failure); tests/reproducibility.rs compares CLI and API records (equal incl. network_hash) for three option sets. The test exposed that MW/degree conversion was not round-trip exact, fixed in json.rs (exact_inverse)."
-    },
-    {
-      "id": "continuation-power-flow",
-      "title": "Continuation power flow (predictor-corrector, arc length)",
-      "area": "engine",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [
-        "ci-pipeline"
-      ],
-      "acceptance": [
-        "maximum loading parameter within 1e-4 of a MATPOWER/PYPOWER-compatible reference on IEEE 14, 30 and 118",
-        "PV curve exported in a documented format",
-        "Simulation lab can use it"
-      ],
-      "notes": "Done 2026-12-22. Engine, critical bus, openflux.continuation-result v0, CLI (openflux cpf), server, WebAssembly, Simulation lab (Maximum loading), references/cpf with cpf and cpf-load checks (19/19 each). Not covered, by design: reactive limits along the curve and the lower branch."
-    },
-    {
-      "id": "pyo3-bindings",
-      "title": "Python bindings (PyO3)",
-      "area": "engine",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [
-        "ci-pipeline"
-      ],
-      "acceptance": [
-        "load/solve/check/convert from Python",
-        "results as JSON documents and NumPy arrays",
-        "corpus runs from Python with identical results",
-        "wheels for Linux, macOS, Windows built in CI"
-      ],
-      "notes": "Done 2026-12-22: crates/openflux-python, .github/workflows/python.yml. Not on PyPI: the name openflux belongs to an unrelated project; publishing (as openflux-engine or another name) is the maintainer's decision."
-    },
-    {
-      "id": "pandapower-interop",
-      "title": "pandapower import/export",
-      "area": "engine",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [
-        "pyo3-bindings",
-        "pandapower-disagreement"
-      ],
-      "acceptance": [
-        "unsupported elements reported, never silently dropped",
-        "round-trip tests on the corpus",
-        "power-flow agreement within AC tolerances on converted cases"
-      ],
-      "notes": "Done 2026-12-22: openflux.pandapower (from_pandapower, to_pandapower, runpp), tested with pandapower 3.5.6."
-    },
-    {
-      "id": "pypsa-interop",
-      "title": "PyPSA: power flow of all snapshots, and one snapshot as a network",
-      "area": "engine",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "Every result table equals that of n.pf(), with one slack generator and with a distributed slack",
-        "CI runs the comparison"
-      ],
-      "notes": "Done 2026-12-22: openflux.pypsa (pf, from_pypsa), tested against n.pf() of PyPSA 1.4.0; 1.0.7 checked by hand. Not supported: DC sub-networks, processes, stochastic networks, custom slack weight tables."
-    },
-    {
-      "id": "mcp-tools",
-      "title": "openflux mcp: the studies as tools for AI assistants",
-      "area": "engine",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "Numbers equal those of the engine",
-        "Both generations of the protocol answered, checked with the official client",
-        "Tools only read; mistakes and missing solutions are explained"
-      ],
-      "notes": "Done 2026-12-22: crates/openflux-cli/src/mcp.rs. Tried with the MCP Python SDK 2.4.0 over the handshake and the 2026-07-28 revision. A cancelled request still runs to its end."
-    },
-    {
-      "id": "network-pages",
-      "title": "A page for every test network",
-      "area": "web",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "Data, solved power flow, source, licence and citation of every library case on a page of its own",
-        "The solution shown is the one the workbench finds",
-        "Downloads as MATPOWER, JSON and CSV; pages in the sitemap with their own description"
-      ],
-      "notes": "Done 2026-12-22: web/src/app/engineer/networks, written at build time by web/scripts/build-cases.mjs. Seven networks have no solution with the set points in their file; their pages show the balanced one and say so."
-    },
-    {
-      "id": "network-embed",
-      "title": "Interactive networks for other sites",
-      "area": "web",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [
-        "network-pages"
-      ],
-      "acceptance": [
-        "A network of the library in an iframe: take lines out, scale the load, solved in the browser",
-        "The code to paste holds the state shown; a link back opens the same state in the workbench",
-        "No other page can be framed"
-      ],
-      "notes": "Done 2026-12-22: /embed/<network> for up to 300 buses, web/src/components/NetworkPlay.tsx, also on the page of the network."
-    },
-    {
-      "id": "site-redesign",
-      "title": "A calmer website and README that show results first",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "Front page leads students, researchers, engineers and teachers to a tool in one click",
-        "Pictures come from the running site, numbers from committed reports",
-        "No accessibility violations; works on phones",
-        "README is a front door, reference text sits in the guides"
-      ],
-      "notes": "Done 2026-12-22 at the maintainer's request. ADR-010 updated; web/public/reports/comparison.json holds the measured times."
-    },
-    {
-      "id": "python-matrices",
-      "title": "PTDF, LODF, admittance matrices and Jacobian from Python",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "Factors equal differences of DC power flows, NaN where an outage cuts buses off",
-        "Agreement with PYPOWER on the corpus is a test",
-        "Documented with the equations and an example that the tests run"
-      ],
-      "notes": "Done 2026-12-22: openflux_solver::sensitivity, openflux.matrices. Not in the command or the browser yet."
-    },
-    {
-      "id": "figure-export",
-      "title": "Save charts and network diagrams for papers and reports",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "SVG and PNG of every chart and of the workbench diagram, as on the screen",
-        "The source of the data is in the figure; synthetic data is named as such"
-      ],
-      "notes": "Done 2026-12-22: components/chartImage.ts, components/networkDrawing.ts."
-    },
-    {
-      "id": "difficult-corpus",
-      "title": "Known-difficult case collection (tier 'difficult')",
-      "area": "validation",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "each case has a documented reason and redistributable licence",
-        "references generated by the oracle",
-        "reported separately; core score unchanged"
-      ],
-      "notes": "2026-12-22: tier 'difficult' with eight cases, see validation/README.md. 36/36 scored checks pass; core score unchanged."
-    },
-    {
-      "id": "psse-import",
-      "title": "PSS/E RAW import (versions 32 to 35)",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "same solution as an independent description of the same network",
-        "everything approximated or left out is reported to the user",
-        "available in the CLI, Python and the browser"
-      ],
-      "notes": "2026-12-22: crates/openflux-io/src/psse.rs, tested with PowerModels.jl's RAW/MATPOWER pairs. Not done: a writer, remote voltage regulation, tap control, VSC and multi-terminal DC."
-    },
-    {
-      "id": "matpower-export",
-      "title": "Export to MATPOWER and a converter page",
-      "area": "engine",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [
-        "psse-import"
-      ],
-      "acceptance": [
-        "every corpus case is identical after writing and reading",
-        "available in the command, Python and the browser",
-        "what the format cannot hold is reported"
-      ],
-      "notes": "2026-12-22: crates/openflux-io/src/matpower_writer.rs, openflux convert -o grid.m, Network.save, export menu in the Grid workbench, /engineer/convert."
-    },
-    {
-      "id": "load-profiles",
-      "title": "Load profiles: a power flow for every hour of a year",
-      "area": "engine",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "profile from CSV with loads and generation, for the network or per bus",
-        "every row equals a separate power flow of that step, for any number of threads",
-        "available in the command and the Simulation lab"
-      ],
-      "notes": "2026-12-22: crates/openflux-io/src/series.rs, openflux series, and the experiment \"Load profile\" in the Simulation lab."
-    },
-    {
-      "id": "balance-generation",
-      "title": "Balance generation (distributed slack)",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "every PGLib case has a solution once balanced",
-        "no generator leaves its limits",
-        "offered where a power flow fails, never applied silently"
-      ],
-      "notes": "2026-12-22: crates/openflux-solver/src/balance.rs, spec/power-flow.md section 6c. PYPOWER solves the seven rescued cases to the same voltages."
-    },
-    {
-      "id": "ordering-improvements",
-      "title": "Fill-reducing ordering improvements for the Jacobian LU",
-      "area": "performance",
-      "priority": 2,
-      "status": "todo",
-      "depends_on": [
-        "ci-pipeline"
-      ],
-      "acceptance": [
-        "synthetic_grid_200x150 ac_end_to_end <= 0.5 s and peak heap <= 150 MB on the baseline machine",
-        "no corpus phase slower than 1.1x baseline",
-        "validation unchanged",
-        "baseline updated in the same PR with explanation"
-      ],
-      "notes": "ROADMAP M7. Baseline 2026-12-09: 0.829 s, 281 MB peak heap. 2026-12-22 (ADR-011): own LU with AMD ordering makes the corpus cases 2 to 2.8 times faster end to end; synthetic_grid_200x150 still uses faer's supernodal LU (1.79 s, 291 MB on Linux x86_64, unchanged), so its target needs a better ordering (nested dissection) and the macOS baseline machine."
-    },
-    {
-      "id": "entsoe-allowlist",
-      "title": "Verify ENTSO-E free re-use list per document type",
-      "area": "data",
-      "priority": 2,
-      "status": "todo",
-      "depends_on": [],
-      "acceptance": [
-        "each document type used is checked against the current ENTSO-E list; list version recorded in ENTSOE_FREE_REUSE",
-        "registry.ts updated; 'verify' flag removed only for verified entries",
-        "day-ahead prices (A44) remain restricted unless the list says otherwise"
-      ],
-      "notes": "Requires a human to read the current list; do not guess."
-    },
-    {
-      "id": "elia-licence-check",
-      "title": "Verify licences of Elia Open Data datasets",
-      "area": "data",
-      "priority": 2,
-      "status": "todo",
-      "depends_on": [],
-      "acceptance": [
-        "licence per dataset recorded in registry.ts with source URL and date checked"
-      ],
-      "notes": "Human verification required."
-    },
-    {
-      "id": "elia-connector",
-      "title": "Elia connector",
-      "area": "data",
-      "priority": 3,
-      "status": "todo",
-      "depends_on": [
-        "elia-licence-check"
-      ],
-      "acceptance": [
-        "frames with provenance and quality",
-        "withheld in public mode unless verified open",
-        "unit tests for parsing"
-      ],
-      "notes": "ROADMAP M10"
-    },
-    {
-      "id": "e2e-tests",
-      "title": "End-to-end browser tests",
-      "area": "web",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [
-        "ci-pipeline"
-      ],
-      "acceptance": [
-        "Grid workbench: load case, solve in WASM worker, edit, re-solve",
-        "Simulation lab: N-1 on a small case and experiment export",
-        "public mode: restricted dataset shows a withheld notice",
-        "runs in CI"
-      ],
-      "notes": "Done 2026-12-22: web/e2e, CI job e2e."
-    },
-    {
-      "id": "operator-deployment-guide",
-      "title": "Operator deployment guide",
-      "area": "docs",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "docker compose deployment behind a reverse proxy with TLS",
-        "required operator env vars and legal notice",
-        "log retention and IP logging guidance",
-        "cache volume and backup",
-        "data mode and Open-Meteo commercial-use note"
-      ],
-      "notes": "Done 2026-12-22: deploy/README.md, Caddyfile, compose.public.yaml. Open: a switch to turn weather data off."
-    },
-    {
-      "id": "public-demo",
-      "title": "Public demo deployment and reproducible demos",
-      "area": "outreach",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [
-        "ci-pipeline",
-        "operator-deployment-guide"
-      ],
-      "acceptance": [
-        "public instance in public data mode",
-        "two demos with downloadable openflux.experiment/v0 files"
-      ],
-      "notes": "ROADMAP Phase 2. 2026-12-22: the landing page links to ready-made experiments that run in the browser and export openflux.experiment/v0 files, which covers the demos. Left: the maintainer has to update the public instance and confirm its data mode. 2026-12-23: the public instance runs the newest version in public data mode (OPENFLUX_DATA_MODE=public, checked in the container)."
-    },
-    {
-      "id": "websocket-live",
-      "title": "Live simulation over WebSocket with prepared solver per session",
-      "area": "engine",
-      "priority": 3,
-      "status": "todo",
-      "depends_on": [
-        "ci-pipeline"
-      ],
-      "acceptance": [
-        "set-point changes re-solved with warm start",
-        "server-side latency < 20 ms for PEGASE 1354"
-      ],
-      "notes": "ROADMAP M8"
-    },
-    {
-      "id": "persistent-storage",
-      "title": "Persistent storage: PostgreSQL/TimescaleDB and Parquet (ADR-004 phase 2)",
-      "area": "platform",
-      "priority": 3,
-      "status": "todo",
-      "depends_on": [],
-      "acceptance": [
-        "new ADR in ARCHITECTURE.md",
-        "ingested time series in TimescaleDB with provenance",
-        "Parquet export of openly licensed data only, with licence metadata"
-      ],
-      "notes": "ROADMAP M9"
-    },
-    {
-      "id": "i18n",
-      "title": "Dutch and French translations",
-      "area": "web",
-      "priority": 3,
-      "status": "todo",
-      "depends_on": [],
-      "acceptance": [
-        "UI strings externalised",
-        "NL and FR complete for navigation, legal and privacy pages",
-        "language selection without cookies"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "forecasting-extensions",
-      "title": "Forecasting lab extensions: issued weather forecasts as covariates, calibration per horizon",
-      "area": "web",
-      "priority": 3,
-      "status": "todo",
-      "depends_on": [
-        "forecasting-lab"
-      ],
-      "acceptance": [
-        "weather covariates from forecasts issued before the forecast origin (no perfect foresight), labelled accordingly",
-        "interval coverage and pinball loss reported per horizon",
-        "licence propagation for every input"
-      ],
-      "notes": "ROADMAP M11"
-    },
-    {
-      "id": "fusion-placeholder",
-      "title": "Fusion workbench: architecture placeholder only",
-      "area": "engine",
-      "priority": 3,
-      "status": "todo",
-      "depends_on": [],
-      "acceptance": [
-        "module boundary described in ARCHITECTURE.md",
-        "no UI until a real validated model exists"
-      ],
-      "notes": "ROADMAP M12"
-    },
-    {
-      "id": "doc-drift-fixes",
-      "title": "Fix stale references in code comments",
-      "area": "docs",
-      "priority": 3,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "openflux-wasm lib.rs build example uses web/public/engine and --no-typescript",
-        "next.config.ts comment names docker/web.Dockerfile",
-        "validation/oracle/__pycache__ removed from git and ignored"
-      ],
-      "notes": "Done 2026-12-22: the wasm example was the last one left; next.config.ts and __pycache__ were already fixed."
-    },
-    {
-      "id": "env-empty-values",
-      "title": "Treat empty environment variables as unset",
-      "area": "platform",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "OPENFLUX_INGEST_INTERVAL_MS, OPENFLUX_CACHE_DIR, OPENFLUX_ENGINE_URL, OPEN_METEO_BASE_URL fall back to their defaults when set to an empty string",
-        "openflux-server treats empty OPENFLUX_BIND/OPENFLUX_ROOT as unset",
-        "unit tests for the web side",
-        "ingestion interval has a sane minimum"
-      ],
-      "notes": "Done 2026-12-22: web/src/platform/env.ts (envString, envNumber) and setting() in openflux-server; ingestion never faster than once a minute."
-    },
-    {
-      "id": "ia-shell",
-      "title": "New information architecture and application shell (Learn, Explore, Engineer, Trust)",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "pillar routes with permanent redirects from the old paths",
-        "top bar with pillar navigation; mobile drawer",
-        "new colour and type tokens (ADR-010) applied to every page",
-        "no horizontal page scrolling at 375, 390, 768, 1024 and 1440 px"
-      ],
-      "notes": "2026-12-09: pillar routes with permanent redirects (next.config), Shell with pillar navigation and mobile menu, ADR-010 tokens on every page; no horizontal scrolling at 375, 390, 768, 1024 and 1440 px (scripted check)."
-    },
-    {
-      "id": "landing-page",
-      "title": "Landing page introducing the platform",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "ia-shell"
-      ],
-      "acceptance": [
-        "explains what OpenFlux is, for whom, and how Learn, Explore and Engineer connect",
-        "live engine demonstration in the hero (real WASM solve, no canned results)",
-        "GitHub, licence, validation and documentation visible",
-        "entry points per user intent"
-      ],
-      "notes": "2026-12-09: / built around a live IEEE 14-bus AC power flow (WASM, load slider), pillar rows with entry points, validation and licence facts, GitHub link."
-    },
-    {
-      "id": "learn-platform",
-      "title": "Learn: content model, reader and first open course",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "ia-shell"
-      ],
-      "acceptance": [
-        "openflux.course/v0 model with Markdown sources in content/learn (ADR-009)",
-        "reader with chapter navigation, KaTeX maths, worked examples, self-tests, mobile drawer",
-        "at least one complete open course with interactive components computed from real equations or the engine",
-        "unit tests for the content pipeline"
-      ],
-      "notes": "2026-12-09: model, Markdown converter (strict), store, reader with TOC/scrollspy, drawer, progress and bookmarks; course Power flow fundamentals (4 chapters) with per-unit, three-phase and power-flow (engine) components; markdown, physics and content tests; authoring guide in content/learn/README.md."
-    },
-    {
-      "id": "learn-private-import",
-      "title": "Import private LaTeX courses (cursus) without publishing them",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "learn-platform"
-      ],
-      "acceptance": [
-        "LaTeX to openflux.course/v0 via pandoc, TikZ figures to SVG, no content dropped silently (report of unconverted parts)",
-        "served only when OPENFLUX_LEARN_PRIVATE_DIR is set; noindex; original disclaimers kept",
-        "Power System Calculations imported as the first course"
-      ],
-      "notes": "2026-12-09: web/scripts/import-latex-course.mjs; Power System Calculations imported locally (10 chapters, 3705 maths, 73 figures, 91 self-test questions; 0 unconverted constructs, 0 maths errors; all 363 label numbers equal to LaTeX .aux). Output outside the repo; not deployed. Whether to serve it on the public deployment (for example behind authentication) is the author's decision."
-    },
-    {
-      "id": "learn-engineer-links",
-      "title": "Links between lessons and engineering tools",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "learn-platform"
-      ],
-      "acceptance": [
-        "lessons open preconfigured Grid workbench cases",
-        "workbench and lab link back to the lessons that explain them"
-      ],
-      "notes": "2026-12-09: the power-flow component opens its network in the workbench (sessionStorage handoff, ?from=lesson&lesson=) with a link back; workbench Selection and Solver tabs and the Simulation lab link to the explaining lessons; ?case= preselects a library case."
-    },
-    {
-      "id": "mobile-pass",
-      "title": "Responsive design pass on every page",
-      "area": "web",
-      "priority": 1,
-      "status": "in-progress",
-      "depends_on": [
-        "ia-shell"
-      ],
-      "acceptance": [
-        "mobile layouts for Engineer tools (bottom-sheet inspector)",
-        "touch targets at least 24 px",
-        "screenshots reviewed at 375, 390, 768, 1024 and 1440 px"
-      ],
-      "notes": "2026-12-09: touch targets at least 24 px on touch devices (sort and row-select buttons, checkboxes, footer and breadcrumb links; hover anchors hidden); no horizontal scrolling at 375-1440 px on the pillar pages, Learn and a private chapter; workbench reviewed at 390 px. Open: below 768 px the workbench inspector stacks under the diagram instead of a bottom sheet; decide whether a bottom sheet is still wanted."
-    },
-    {
-      "id": "public-api",
-      "title": "Public API for open data, cases and power flow",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "only openly licensed data, checked per upstream response; restricted data never served in any data mode",
-        "licence, attribution and changes in every data response (CC BY 4.0)",
-        "no pass-through to upstream services; bounded requests; per-client rate limits",
-        "OpenAPI description and a documentation page",
-        "privacy notice updated"
-      ],
-      "notes": "2026-12-09: /api/v1 (prices/day-ahead, generation, flows, cases, cases/{id}, powerflow, openapi.json), docs at /engineer/api. Terms checked: Energy-Charts API description (CC BY 4.0 unless stated, attribution Energy-Charts.info, 2 req/min per endpoint, cache), Open-Meteo terms (not re-served). 8 unit tests; checked against a running server and engine. Weather (Open-Meteo) added on the maintainer's decision: /api/v1/weather, seven fixed locations, one cached window per location refreshed hourly."
-    },
-    {
-      "id": "first-release",
-      "title": "First releases (0.1.0 to 0.3.0) with programs and wheels, and PyPI",
-      "area": "infra",
-      "priority": 1,
-      "status": "in-progress",
-      "depends_on": [
-        "pyo3-bindings"
-      ],
-      "acceptance": [
-        "GitHub release v0.1.0 with programs, wheels, source distribution, licence texts and checksums",
-        "pip installs a wheel without a Rust toolchain",
-        "openflux-engine on PyPI"
-      ],
-      "notes": "The maintainer gave the go-ahead on 2026-12-22. PyPI needs its trusted publisher set up once by the owner of the account (values in .github/workflows/publish.yml); then run that workflow for the newest tag. 0.2.0 followed the same day, because 0.1.0 read 23 MATPOWER cases without their unit conversions. 0.3.0 fixes enforced reactive limits of pandapower nets and changes when an outage is secure. Releases skip the upload until the repository variable PYPI_READY is \"true\": first add the pending publisher on PyPI, run `gh workflow run publish.yml -f tag=<newest tag>`, then `gh variable set PYPI_READY --body true`."
-    },
-    {
-      "id": "teach-page",
-      "title": "Page for teachers with an assignment maker",
-      "area": "web",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "another case for every student with an answer key",
-        "the links of the students reproduce the key",
-        "code for a live network in a course page"
-      ],
-      "notes": "Done 2026-12-22: /teach, web/src/engine/assignment.ts, e2e/teach.e2e.ts."
-    },
-    {
-      "id": "workbench-usability",
-      "title": "Findings of the user test in the Grid workbench",
-      "area": "web",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "values in the diagram",
-        "outage button in view",
-        "comparison with the baseline",
-        "selection visible on a phone",
-        "outage screening of the network in the workbench"
-      ],
-      "notes": "Done 2026-12-22, with screening from the workbench, the list of violated elements and a chosen overload limit in the Simulation lab."
-    },
-    {
-      "id": "guides",
-      "title": "Guides that answer practical questions",
-      "area": "content",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "nine guides with code that runs and its output",
-        "linked from the tools they describe"
-      ],
-      "notes": "Done 2026-12-22: `content/learn/guides`. Notebooks open in Google Colab."
-    },
-    {
-      "id": "generator-outages",
-      "title": "Outages of generators and named lists of outages",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "command, Python, MCP server and Simulation lab",
-        "lost generation shared by the others or left to the slack bus",
-        "outage opens in the workbench with the same result"
-      ],
-      "notes": "Done 2026-12-22, released in 0.2.0. Issue 4."
-    },
-    {
-      "id": "near-zero-impedance",
-      "title": "Warn about branches with an impedance near zero",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "warning that names the branch",
-        "threshold from an experiment"
-      ],
-      "notes": "Done 2026-12-22: 1e-7 pu. Issue 2."
-    },
-    {
-      "id": "user-tests",
-      "title": "Two user tests: Python with pandapower, and the website",
-      "area": "quality",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "every wrong or misleading result found is fixed and has a test",
-        "the rest is fixed or has a reason"
-      ],
-      "notes": "Done 2026-12-22. Not done: `res_bus` has no p_mw and q_mvar; ratings B and C are dropped with a note, not kept."
-    },
-    {
-      "id": "missing-generation",
-      "title": "An outage without enough generation is not secure",
-      "area": "engine",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "per separate part of the network, beyond the base case",
-        "command, CSV, Python and Simulation lab"
-      ],
-      "notes": "Done 2026-12-22, `missing_generation_mw`."
-    },
-    {
-      "id": "fractal-guide",
-      "title": "Guide with an interactive map of Newton-Raphson starting points",
-      "area": "content",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "map computed in the browser, tested against the engine"
-      ],
-      "notes": "Done 2026-12-22: `content/learn/guides/chapters/load-flow-fractal.md`."
-    },
-    {
-      "id": "pandapower-time-series",
-      "title": "Time series of pandapower nets",
-      "area": "python",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "profiles as SimBench gives them, and ConstControl",
-        "compared with pandapower on SimBench networks",
-        "guide and benchmark script"
-      ],
-      "notes": "Done 2026-12-22. Not done: state of charge of storage units, other controllers."
-    },
-    {
-      "id": "screen-time-series",
-      "title": "N-1 for every time step",
-      "area": "python",
-      "priority": 1,
-      "status": "done",
-      "depends_on": [
-        "pandapower-time-series"
-      ],
-      "acceptance": [
-        "every line and transformer out in every time step",
-        "loading by current, compared with pandapower",
-        "guide"
-      ],
-      "notes": "Done 2026-12-22: `screen_scenarios`, `openflux.pandapower.screen_timeseries`. 720 random outage cases agree with pandapower within 0.034 percentage points."
-    },
-    {
-      "id": "course-review",
-      "title": "Course and Teach page tested by a lecturer's and a student's reading",
-      "area": "content",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "errors and gaps found are corrected",
-        "new numbers checked with PYPOWER"
-      ],
-      "notes": "Done 2026-12-22. The reactive-limit numbers of the 14-bus network were repeated with a separate limit loop around PYPOWER."
-    },
-    {
-      "id": "lecturer-pack",
-      "title": "Exercises with worked solutions, learning outcomes and a marking scheme",
-      "area": "content",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [
-        "course-review"
-      ],
-      "acceptance": [
-        "numerical exercises for chapters 1 to 5 with worked solutions",
-        "every number checked by a test or script",
-        "learning outcomes and estimated hours per chapter"
-      ],
-      "notes": "Done 2026-12-22: chapter `exercises.md`, checked by `crates/openflux-python/tests/test_course.py`. The hours are an estimate, not measured with students."
-    },
-    {
-      "id": "hosting-capacity-guide",
-      "title": "Guide on PV hosting capacity",
-      "area": "content",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [
-        "pandapower-time-series"
-      ],
-      "acceptance": [
-        "same study as pandapower's tutorial, compared sample by sample",
-        "script for the comparison"
-      ],
-      "notes": "Done 2026-12-22: 50 of 50 build-outs end at the same total and limit as with pandapower.runpp (`crates/openflux-python/benchmarks/hosting_capacity.py`)."
-    },
-    {
-      "id": "guide-notebooks",
-      "title": "Every Python guide as a notebook",
-      "area": "content",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "made from the text of the guide, checked by a test",
-        "link to Google Colab on the page"
-      ],
-      "notes": "Done 2026-12-22: `content/learn/notebooks.py`. All nine were executed and give the outputs of the guides. They download case files with curl, because the web server's protection refuses Python's urllib."
-    },
-    {
-      "id": "connection-capacity",
-      "title": "Connection capacity of every bus, with N-1",
-      "area": "engine",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [],
-      "acceptance": [
-        "engine, command, Python, pandapower and Simulation lab",
-        "answers checked with another program",
-        "guide with a map"
-      ],
-      "notes": "Done 2026-12-22: `crates/openflux-io/src/capacity.rs`, spec/power-flow.md section 6d. 340 answers checked with 190,095 PYPOWER power flows, and a 110 kV network with 9,645 of pandapower (`crates/openflux-python/benchmarks/connection_capacity_map.py --check`). Known difference: iron losses of transformers are not in their loading."
-    },
-    {
-      "id": "flexible-connection-guide",
-      "title": "Guide on flexible (non-firm) connections",
-      "area": "content",
-      "priority": 2,
-      "status": "done",
-      "depends_on": [
-        "connection-capacity"
-      ],
-      "acceptance": [
-        "hourly N-1 room of a year from the guide's own code",
-        "script for the figure"
-      ],
-      "notes": "Done 2026-12-22. The hours run in parallel with `capacity_timeseries`: 2.2 minutes with N-1 for a year, the same in all 8,784 hours as one call per hour."
-    }
-  ]
+ "format": "openflux.backlog/v0",
+ "updated": "2026-12-22",
+ "items": [
+  {
+   "id": "core-model",
+   "title": "Typed network model, per-unit conventions, topology and validation",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "openflux-core has no numerics or I/O",
+    "validation issues have stable codes",
+    "MATPOWER bustypes rules applied per island and reported"
+   ],
+   "notes": "crates/openflux-core"
+  },
+  {
+   "id": "ac-newton-raphson",
+   "title": "AC power flow by Newton-Raphson in polar form with prepare/solve split",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "core-model"
+   ],
+   "acceptance": [
+    "converges on all corpus cases where PYPOWER converges",
+    "warm start and StaleStructure detection"
+   ],
+   "notes": "crates/openflux-solver/src/ac.rs; spec/power-flow.md, spec/incremental.md"
+  },
+  {
+   "id": "dc-power-flow",
+   "title": "DC power flow with phase shifts and shunt conductance",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "core-model"
+   ],
+   "acceptance": [
+    "26/26 DC checks pass against PYPOWER"
+   ],
+   "notes": "crates/openflux-solver/src/dc.rs"
+  },
+  {
+   "id": "io-formats",
+   "title": "MATPOWER import, openflux.network JSON, powerflow-request/result documents with reproducibility record",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "core-model"
+   ],
+   "acceptance": [
+    "round trip of every model field",
+    "results from the JSON API carry a reproducibility record"
+   ],
+   "notes": "crates/openflux-io; spec/formats.md"
+  },
+  {
+   "id": "cli-server-wasm",
+   "title": "CLI (openflux), HTTP server (openflux-server) and WebAssembly binding",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "io-formats",
+    "ac-newton-raphson",
+    "dc-power-flow"
+   ],
+   "acceptance": [
+    "solve/check/convert subcommands with documented exit codes",
+    "server endpoints /health, /v0/cases, /v0/powerflow, /v0/validation/run, /v0/benchmarks/baseline",
+    "WASM build via docker/wasm.Dockerfile"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "validation-harness",
+   "title": "Validation harness, 26-case corpus, PYPOWER oracle and baseline",
+   "area": "validation",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "ac-newton-raphson",
+    "dc-power-flow"
+   ],
+   "acceptance": [
+    "score 100% (45/45 scored) on 2026-12-09",
+    "exit codes 4 (failure) and 5 (regression)"
+   ],
+   "notes": "validation/README.md"
+  },
+  {
+   "id": "benchmarks",
+   "title": "Phase benchmarks with synthetic scaling grids and committed baseline",
+   "area": "performance",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "ac-newton-raphson"
+   ],
+   "acceptance": [
+    "benchmarks/baseline-macos-aarch64.json committed",
+    "exit code 6 on regression"
+   ],
+   "notes": "benchmarks/README.md"
+  },
+  {
+   "id": "web-data-platform",
+   "title": "Web data platform: connectors, frames with provenance and quality, licence enforcement, SQLite cache, API",
+   "area": "platform",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "restricted frames withheld in public mode",
+    "per-response licence classification for Energy-Charts"
+   ],
+   "notes": "web/src/platform"
+  },
+  {
+   "id": "web-views",
+   "title": "App shell, Energy overview, Market explorer, Grid workbench, Validation & benchmarks page",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "web-data-platform",
+    "cli-server-wasm"
+   ],
+   "acceptance": [
+    "engine runs in a Web Worker with server fallback",
+    "validation page shows the published report"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "simulation-lab",
+   "title": "Simulation lab: N-1 contingency screening and load-scaling sweep with experiment export",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "web-views"
+   ],
+   "acceptance": [
+    "exports openflux.experiment/v0 JSON with network hash and solver options"
+   ],
+   "notes": "web/src/views/SimulationLab.tsx"
+  },
+  {
+   "id": "sources-legal-ingest",
+   "title": "Data sources & licences page, source registry, privacy/legal/about pages, operator configuration, scheduled ingestion",
+   "area": "platform",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "web-data-platform"
+   ],
+   "acceptance": [
+    "registry lists every source with licence and redistribution status",
+    "operator identity from OPENFLUX_OPERATOR_* env vars",
+    "ingestion disabled with OPENFLUX_INGEST=off"
+   ],
+   "notes": "web/src/platform/registry.ts, operator.ts, ingest.ts"
+  },
+  {
+   "id": "docs-set",
+   "title": "Documentation set: README, ARCHITECTURE, ROADMAP, CONTRIBUTING, AGENTS, specs, compliance, governance",
+   "area": "docs",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "every documented command exists",
+    "numbers quoted only from generated files"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "forecasting-lab",
+   "title": "Forecasting lab: baseline forecasts and backtesting",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "web-data-platform"
+   ],
+   "acceptance": [
+    "baselines (e.g. persistence, seasonal naive) with backtest metrics",
+    "forecast frames have status 'model' and carry input licences",
+    "withheld in public mode when any input is restricted"
+   ],
+   "notes": "platform/forecast.ts (baselines, backtest, residual quantiles), app/api/forecast/backtest, app/forecasting, views/Forecasting.tsx. Verified 2026-12-09: forecast.test.ts covers baselines, leakage, quantiles, coverage and licence propagation; the route withholds when any input is restricted."
+  },
+  {
+   "id": "ci-pipeline",
+   "title": "CI pipeline hardening",
+   "area": "infra",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "CI runs fmt, clippy -D warnings, cargo test, openflux-validate --baseline, openflux-bench --quick (smoke, no regression gate), WASM build, web lint/typecheck/test/build",
+    "cargo audit and npm audit run on every PR and push to main",
+    "PRs touching protected validation files fail without the reference-update label"
+   ],
+   "notes": ".github/workflows/ci.yml. Follow-up: branch-protection, scheduled audit."
+  },
+  {
+   "id": "branch-protection",
+   "title": "Branch protection on main requiring CI and code-owner review",
+   "area": "infra",
+   "priority": 1,
+   "status": "blocked",
+   "depends_on": [
+    "ci-pipeline"
+   ],
+   "acceptance": [
+    "main requires the CI jobs rust, wasm, web, audit and protected-references to pass",
+    "code-owner review required for paths in .github/CODEOWNERS",
+    "GitHub private vulnerability reporting enabled (SECURITY.md relies on it)"
+   ],
+   "notes": "GitHub repository settings; needs the maintainer. Checked 2026-12-09 via the API (read only): main is not protected and private vulnerability reporting is disabled."
+  },
+  {
+   "id": "scheduled-audit",
+   "title": "Scheduled weekly dependency audit",
+   "area": "infra",
+   "priority": 3,
+   "status": "done",
+   "depends_on": [
+    "ci-pipeline"
+   ],
+   "acceptance": [
+    "cargo audit and npm audit run weekly via a schedule trigger",
+    "failures open or update an issue"
+   ],
+   "notes": "Done 2026-12-22: .github/workflows/audit.yml, Mondays 05:17 UTC and on demand."
+  },
+  {
+   "id": "web-lint-clean",
+   "title": "Make npm run lint pass",
+   "area": "web",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "npm run lint reports 0 errors and 0 warnings",
+    "generated web/public/engine/openflux_wasm*.js excluded from linting (eslint globalIgnores)"
+   ],
+   "notes": "On 2026-12-09 (11:25): 0 errors, 2 warnings, both in the generated wasm-bindgen glue web/public/engine/openflux_wasm.js. Done 2026-12-09: public/engine/openflux_wasm*.js in globalIgnores; npm run lint 0 errors, 0 warnings."
+  },
+  {
+   "id": "vitest-platform",
+   "title": "Unit tests (vitest) for web/src/platform modules",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "quality.ts gap/duplicate/implausible-value detection covered",
+    "entsoe XML parser (A03 curve forward fill) covered",
+    "time.ts month handling (calendarMonths, archiveTtl) covered",
+    "cache.ts key handling covered without network access"
+   ],
+   "notes": "Done 2026-12-09: quality.test.ts, time.test.ts, sources/entsoe.test.ts, cache.test.ts (fetch stubbed, temporary SQLite store). monthChunks/chunkTtl were replaced by calendarMonths/archiveTtl in the per-month archive change, so the criterion now names those. 74 tests in 6 files."
+  },
+  {
+   "id": "accessibility-audit",
+   "title": "Accessibility audit against WCAG 2.1 AA",
+   "area": "web",
+   "priority": 1,
+   "status": "in-progress",
+   "depends_on": [],
+   "acceptance": [
+    "automated check (e.g. axe) on every page with no serious violations",
+    "manual keyboard-only walkthrough of Grid workbench and Simulation lab",
+    "every chart has a table alternative",
+    "colour contrast verified for status colours",
+    "findings and status recorded in COMPLIANCE.md"
+   ],
+   "notes": "2026-12-09: axe audit (npm run audit:a11y) at 0 violations on all pages and interactive states; status colours measured; scripted keyboard-only walkthrough of Grid workbench and Simulation lab passes (20 steps); findings in COMPLIANCE.md. Remaining: table alternatives for the price, duration, heatmap, Sankey, flow, carbon-intensity and forecast charts (generic data-table view in Chart); manual screen-reader check. 2026-12-09 (Learn): audit extended to /learn and the open course (A11Y_EXTRA for private courses); quiz radios named, wide equations keyboard-reachable; 0 violations on all pages. 2026-12-09 (charts): every chart has a folded data table (generic extraction in components/chartTable.ts, explicit tables for bands and duration curves), audited open: 0 violations. Remaining: manual screen-reader check (VoiceOver, NVDA), which needs a person."
+  },
+  {
+   "id": "q-limit-enforcement",
+   "title": "Reactive-limit enforcement with PV-to-PQ switching",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "ci-pipeline"
+   ],
+   "acceptance": [
+    "AcOptions/request/CLI option, default off",
+    "oracle produces references with PYPOWER ENFORCE_Q_LIMS=1 (new reference set, generated not hand-edited)",
+    "all scored cases agree within existing AC tolerances",
+    "CHANGELOG entry with before/after validation numbers",
+    "spec/power-flow.md updated"
+   ],
+   "notes": "ROADMAP M2. Done 2026-12-09: AcOptions::enforce_q_limits, request option enforce_q_limits, openflux solve --enforce-q-limits, workbench switch; MATPOWER ENFORCE_Q_LIMS=1 semantics incl. slack move. PYPOWER 5.1.21's own ENFORCE_Q_LIMS raises IndexError (runpf.py:212), so the oracle runs MATPOWER's loop around PYPOWER newtonpf/pfsoln (run_pypower_qlim); references in validation/references/qlim/. ac-qlim 16/16 scored pass (10 unscored, both fail); largest error Qg 2.8e-8 MVAr."
+  },
+  {
+   "id": "pandapower-disagreement",
+   "title": "Explain pandapower vs PYPOWER disagreement on six corpus cases",
+   "area": "validation",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "root cause documented in validation/README.md for case24_ieee_rts, case73_ieee_rts, case197_snem, case588_sdet, case793_goc, case2383wp_k",
+    "cross-check either agrees or the difference is attributed to a documented conversion/modelling difference"
+   ],
+   "notes": "Max |dVm| up to 0.21 pu (case2383wp_k). OpenFlux agrees with PYPOWER on all of them. Done 2026-12-09: five from_ppc conversion differences identified (tap side, generator order, transformer BR_B sign, slack without generator, per-generator Q limits) and documented in validation/README.md; oracle cross-check converts an equivalent case; pandapower agrees to <= 1.1e-9 pu on all 19 converged AC cases. References regenerated; ac/dc data unchanged."
+  },
+  {
+   "id": "regenerate-of-references",
+   "title": "Update licence header of OpenFlux-authored cases and regenerate their references",
+   "area": "validation",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "validation/cases/openflux/*.m header says Apache-2.0",
+    "references regenerated with the pinned oracle (--only of_2bus of_3bus_xfmr of_5bus_edge)",
+    "openflux-validate passes with no regressions"
+   ],
+   "notes": "Headers still say 'MIT OR Apache-2.0'. Editing a case changes its SHA-256 and makes the reference stale, so the edit and the regeneration must land together. Needs maintainer sign-off (protected paths). Done 2026-12-09 in commit f63a69a: headers say Apache-2.0, references regenerated with the pinned oracle (values identical), validation passes without regressions."
+  },
+  {
+   "id": "cli-reproducibility",
+   "title": "Add the reproducibility record to CLI JSON output",
+   "area": "engine",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "openflux solve --format json emits the same reproducibility object as the JSON API",
+    "test asserting identical network_hash for CLI and API on the same network"
+   ],
+   "notes": "Currently only openflux_io::api (server, WASM) adds it. Done 2026-12-09: openflux_io::api::reproducibility is public and used by the CLI (success and failure); tests/reproducibility.rs compares CLI and API records (equal incl. network_hash) for three option sets. The test exposed that MW/degree conversion was not round-trip exact, fixed in json.rs (exact_inverse)."
+  },
+  {
+   "id": "continuation-power-flow",
+   "title": "Continuation power flow (predictor-corrector, arc length)",
+   "area": "engine",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [
+    "ci-pipeline"
+   ],
+   "acceptance": [
+    "maximum loading parameter within 1e-4 of a MATPOWER/PYPOWER-compatible reference on IEEE 14, 30 and 118",
+    "PV curve exported in a documented format",
+    "Simulation lab can use it"
+   ],
+   "notes": "Done 2026-12-22. Engine, critical bus, openflux.continuation-result v0, CLI (openflux cpf), server, WebAssembly, Simulation lab (Maximum loading), references/cpf with cpf and cpf-load checks (19/19 each). Not covered, by design: reactive limits along the curve and the lower branch."
+  },
+  {
+   "id": "pyo3-bindings",
+   "title": "Python bindings (PyO3)",
+   "area": "engine",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [
+    "ci-pipeline"
+   ],
+   "acceptance": [
+    "load/solve/check/convert from Python",
+    "results as JSON documents and NumPy arrays",
+    "corpus runs from Python with identical results",
+    "wheels for Linux, macOS, Windows built in CI"
+   ],
+   "notes": "Done 2026-12-22: crates/openflux-python, .github/workflows/python.yml. Not on PyPI: the name openflux belongs to an unrelated project; publishing (as openflux-engine or another name) is the maintainer's decision."
+  },
+  {
+   "id": "pandapower-interop",
+   "title": "pandapower import/export",
+   "area": "engine",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [
+    "pyo3-bindings",
+    "pandapower-disagreement"
+   ],
+   "acceptance": [
+    "unsupported elements reported, never silently dropped",
+    "round-trip tests on the corpus",
+    "power-flow agreement within AC tolerances on converted cases"
+   ],
+   "notes": "Done 2026-12-22: openflux.pandapower (from_pandapower, to_pandapower, runpp), tested with pandapower 3.5.6."
+  },
+  {
+   "id": "pypsa-interop",
+   "title": "PyPSA: power flow of all snapshots, and one snapshot as a network",
+   "area": "engine",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "Every result table equals that of n.pf(), with one slack generator and with a distributed slack",
+    "CI runs the comparison"
+   ],
+   "notes": "Done 2026-12-22: openflux.pypsa (pf, from_pypsa), tested against n.pf() of PyPSA 1.4.0; 1.0.7 checked by hand. Not supported: DC sub-networks, processes, stochastic networks, custom slack weight tables."
+  },
+  {
+   "id": "mcp-tools",
+   "title": "openflux mcp: the studies as tools for AI assistants",
+   "area": "engine",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "Numbers equal those of the engine",
+    "Both generations of the protocol answered, checked with the official client",
+    "Tools only read; mistakes and missing solutions are explained"
+   ],
+   "notes": "Done 2026-12-22: crates/openflux-cli/src/mcp.rs. Tried with the MCP Python SDK 2.4.0 over the handshake and the 2026-07-28 revision. A cancelled request still runs to its end."
+  },
+  {
+   "id": "network-pages",
+   "title": "A page for every test network",
+   "area": "web",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "Data, solved power flow, source, licence and citation of every library case on a page of its own",
+    "The solution shown is the one the workbench finds",
+    "Downloads as MATPOWER, JSON and CSV; pages in the sitemap with their own description"
+   ],
+   "notes": "Done 2026-12-22: web/src/app/engineer/networks, written at build time by web/scripts/build-cases.mjs. Seven networks have no solution with the set points in their file; their pages show the balanced one and say so."
+  },
+  {
+   "id": "network-embed",
+   "title": "Interactive networks for other sites",
+   "area": "web",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [
+    "network-pages"
+   ],
+   "acceptance": [
+    "A network of the library in an iframe: take lines out, scale the load, solved in the browser",
+    "The code to paste holds the state shown; a link back opens the same state in the workbench",
+    "No other page can be framed"
+   ],
+   "notes": "Done 2026-12-22: /embed/<network> for up to 300 buses, web/src/components/NetworkPlay.tsx, also on the page of the network."
+  },
+  {
+   "id": "site-redesign",
+   "title": "A calmer website and README that show results first",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "Front page leads students, researchers, engineers and teachers to a tool in one click",
+    "Pictures come from the running site, numbers from committed reports",
+    "No accessibility violations; works on phones",
+    "README is a front door, reference text sits in the guides"
+   ],
+   "notes": "Done 2026-12-22 at the maintainer's request. ADR-010 updated; web/public/reports/comparison.json holds the measured times."
+  },
+  {
+   "id": "python-matrices",
+   "title": "PTDF, LODF, admittance matrices and Jacobian from Python",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "Factors equal differences of DC power flows, NaN where an outage cuts buses off",
+    "Agreement with PYPOWER on the corpus is a test",
+    "Documented with the equations and an example that the tests run"
+   ],
+   "notes": "Done 2026-12-22: openflux_solver::sensitivity, openflux.matrices. Not in the command or the browser yet."
+  },
+  {
+   "id": "figure-export",
+   "title": "Save charts and network diagrams for papers and reports",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "SVG and PNG of every chart and of the workbench diagram, as on the screen",
+    "The source of the data is in the figure; synthetic data is named as such"
+   ],
+   "notes": "Done 2026-12-22: components/chartImage.ts, components/networkDrawing.ts."
+  },
+  {
+   "id": "difficult-corpus",
+   "title": "Known-difficult case collection (tier 'difficult')",
+   "area": "validation",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "each case has a documented reason and redistributable licence",
+    "references generated by the oracle",
+    "reported separately; core score unchanged"
+   ],
+   "notes": "2026-12-22: tier 'difficult' with eight cases, see validation/README.md. 36/36 scored checks pass; core score unchanged."
+  },
+  {
+   "id": "psse-import",
+   "title": "PSS/E RAW import (versions 32 to 35)",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "same solution as an independent description of the same network",
+    "everything approximated or left out is reported to the user",
+    "available in the CLI, Python and the browser"
+   ],
+   "notes": "2026-12-22: crates/openflux-io/src/psse.rs, tested with PowerModels.jl's RAW/MATPOWER pairs. Not done: a writer, remote voltage regulation, tap control, VSC and multi-terminal DC."
+  },
+  {
+   "id": "matpower-export",
+   "title": "Export to MATPOWER and a converter page",
+   "area": "engine",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [
+    "psse-import"
+   ],
+   "acceptance": [
+    "every corpus case is identical after writing and reading",
+    "available in the command, Python and the browser",
+    "what the format cannot hold is reported"
+   ],
+   "notes": "2026-12-22: crates/openflux-io/src/matpower_writer.rs, openflux convert -o grid.m, Network.save, export menu in the Grid workbench, /engineer/convert."
+  },
+  {
+   "id": "load-profiles",
+   "title": "Load profiles: a power flow for every hour of a year",
+   "area": "engine",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "profile from CSV with loads and generation, for the network or per bus",
+    "every row equals a separate power flow of that step, for any number of threads",
+    "available in the command and the Simulation lab"
+   ],
+   "notes": "2026-12-22: crates/openflux-io/src/series.rs, openflux series, and the experiment \"Load profile\" in the Simulation lab."
+  },
+  {
+   "id": "balance-generation",
+   "title": "Balance generation (distributed slack)",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "every PGLib case has a solution once balanced",
+    "no generator leaves its limits",
+    "offered where a power flow fails, never applied silently"
+   ],
+   "notes": "2026-12-22: crates/openflux-solver/src/balance.rs, spec/power-flow.md section 6c. PYPOWER solves the seven rescued cases to the same voltages."
+  },
+  {
+   "id": "ordering-improvements",
+   "title": "Fill-reducing ordering improvements for the Jacobian LU",
+   "area": "performance",
+   "priority": 2,
+   "status": "todo",
+   "depends_on": [
+    "ci-pipeline"
+   ],
+   "acceptance": [
+    "synthetic_grid_200x150 ac_end_to_end <= 0.5 s and peak heap <= 150 MB on the baseline machine",
+    "no corpus phase slower than 1.1x baseline",
+    "validation unchanged",
+    "baseline updated in the same PR with explanation"
+   ],
+   "notes": "ROADMAP M7. Baseline 2026-12-09: 0.829 s, 281 MB peak heap. 2026-12-22 (ADR-011): own LU with AMD ordering makes the corpus cases 2 to 2.8 times faster end to end; synthetic_grid_200x150 still uses faer's supernodal LU (1.79 s, 291 MB on Linux x86_64, unchanged), so its target needs a better ordering (nested dissection) and the macOS baseline machine."
+  },
+  {
+   "id": "entsoe-allowlist",
+   "title": "Verify ENTSO-E free re-use list per document type",
+   "area": "data",
+   "priority": 2,
+   "status": "todo",
+   "depends_on": [],
+   "acceptance": [
+    "each document type used is checked against the current ENTSO-E list; list version recorded in ENTSOE_FREE_REUSE",
+    "registry.ts updated; 'verify' flag removed only for verified entries",
+    "day-ahead prices (A44) remain restricted unless the list says otherwise"
+   ],
+   "notes": "Requires a human to read the current list; do not guess."
+  },
+  {
+   "id": "elia-licence-check",
+   "title": "Verify licences of Elia Open Data datasets",
+   "area": "data",
+   "priority": 2,
+   "status": "todo",
+   "depends_on": [],
+   "acceptance": [
+    "licence per dataset recorded in registry.ts with source URL and date checked"
+   ],
+   "notes": "Human verification required."
+  },
+  {
+   "id": "elia-connector",
+   "title": "Elia connector",
+   "area": "data",
+   "priority": 3,
+   "status": "todo",
+   "depends_on": [
+    "elia-licence-check"
+   ],
+   "acceptance": [
+    "frames with provenance and quality",
+    "withheld in public mode unless verified open",
+    "unit tests for parsing"
+   ],
+   "notes": "ROADMAP M10"
+  },
+  {
+   "id": "e2e-tests",
+   "title": "End-to-end browser tests",
+   "area": "web",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [
+    "ci-pipeline"
+   ],
+   "acceptance": [
+    "Grid workbench: load case, solve in WASM worker, edit, re-solve",
+    "Simulation lab: N-1 on a small case and experiment export",
+    "public mode: restricted dataset shows a withheld notice",
+    "runs in CI"
+   ],
+   "notes": "Done 2026-12-22: web/e2e, CI job e2e."
+  },
+  {
+   "id": "operator-deployment-guide",
+   "title": "Operator deployment guide",
+   "area": "docs",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "docker compose deployment behind a reverse proxy with TLS",
+    "required operator env vars and legal notice",
+    "log retention and IP logging guidance",
+    "cache volume and backup",
+    "data mode and Open-Meteo commercial-use note"
+   ],
+   "notes": "Done 2026-12-22: deploy/README.md, Caddyfile, compose.public.yaml. Open: a switch to turn weather data off."
+  },
+  {
+   "id": "public-demo",
+   "title": "Public demo deployment and reproducible demos",
+   "area": "outreach",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [
+    "ci-pipeline",
+    "operator-deployment-guide"
+   ],
+   "acceptance": [
+    "public instance in public data mode",
+    "two demos with downloadable openflux.experiment/v0 files"
+   ],
+   "notes": "ROADMAP Phase 2. 2026-12-22: the landing page links to ready-made experiments that run in the browser and export openflux.experiment/v0 files, which covers the demos. Left: the maintainer has to update the public instance and confirm its data mode. 2026-12-23: the public instance runs the newest version in public data mode (OPENFLUX_DATA_MODE=public, checked in the container)."
+  },
+  {
+   "id": "websocket-live",
+   "title": "Live simulation over WebSocket with prepared solver per session",
+   "area": "engine",
+   "priority": 3,
+   "status": "todo",
+   "depends_on": [
+    "ci-pipeline"
+   ],
+   "acceptance": [
+    "set-point changes re-solved with warm start",
+    "server-side latency < 20 ms for PEGASE 1354"
+   ],
+   "notes": "ROADMAP M8"
+  },
+  {
+   "id": "persistent-storage",
+   "title": "Persistent storage: PostgreSQL/TimescaleDB and Parquet (ADR-004 phase 2)",
+   "area": "platform",
+   "priority": 3,
+   "status": "todo",
+   "depends_on": [],
+   "acceptance": [
+    "new ADR in ARCHITECTURE.md",
+    "ingested time series in TimescaleDB with provenance",
+    "Parquet export of openly licensed data only, with licence metadata"
+   ],
+   "notes": "ROADMAP M9"
+  },
+  {
+   "id": "i18n",
+   "title": "Dutch and French translations",
+   "area": "web",
+   "priority": 3,
+   "status": "todo",
+   "depends_on": [],
+   "acceptance": [
+    "UI strings externalised",
+    "NL and FR complete for navigation, legal and privacy pages",
+    "language selection without cookies"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "forecasting-extensions",
+   "title": "Forecasting lab extensions: issued weather forecasts as covariates, calibration per horizon",
+   "area": "web",
+   "priority": 3,
+   "status": "todo",
+   "depends_on": [
+    "forecasting-lab"
+   ],
+   "acceptance": [
+    "weather covariates from forecasts issued before the forecast origin (no perfect foresight), labelled accordingly",
+    "interval coverage and pinball loss reported per horizon",
+    "licence propagation for every input"
+   ],
+   "notes": "ROADMAP M11"
+  },
+  {
+   "id": "fusion-placeholder",
+   "title": "Fusion workbench: architecture placeholder only",
+   "area": "engine",
+   "priority": 3,
+   "status": "todo",
+   "depends_on": [],
+   "acceptance": [
+    "module boundary described in ARCHITECTURE.md",
+    "no UI until a real validated model exists"
+   ],
+   "notes": "ROADMAP M12"
+  },
+  {
+   "id": "doc-drift-fixes",
+   "title": "Fix stale references in code comments",
+   "area": "docs",
+   "priority": 3,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "openflux-wasm lib.rs build example uses web/public/engine and --no-typescript",
+    "next.config.ts comment names docker/web.Dockerfile",
+    "validation/oracle/__pycache__ removed from git and ignored"
+   ],
+   "notes": "Done 2026-12-22: the wasm example was the last one left; next.config.ts and __pycache__ were already fixed."
+  },
+  {
+   "id": "env-empty-values",
+   "title": "Treat empty environment variables as unset",
+   "area": "platform",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "OPENFLUX_INGEST_INTERVAL_MS, OPENFLUX_CACHE_DIR, OPENFLUX_ENGINE_URL, OPEN_METEO_BASE_URL fall back to their defaults when set to an empty string",
+    "openflux-server treats empty OPENFLUX_BIND/OPENFLUX_ROOT as unset",
+    "unit tests for the web side",
+    "ingestion interval has a sane minimum"
+   ],
+   "notes": "Done 2026-12-22: web/src/platform/env.ts (envString, envNumber) and setting() in openflux-server; ingestion never faster than once a minute."
+  },
+  {
+   "id": "ia-shell",
+   "title": "New information architecture and application shell (Learn, Explore, Engineer, Trust)",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "pillar routes with permanent redirects from the old paths",
+    "top bar with pillar navigation; mobile drawer",
+    "new colour and type tokens (ADR-010) applied to every page",
+    "no horizontal page scrolling at 375, 390, 768, 1024 and 1440 px"
+   ],
+   "notes": "2026-12-09: pillar routes with permanent redirects (next.config), Shell with pillar navigation and mobile menu, ADR-010 tokens on every page; no horizontal scrolling at 375, 390, 768, 1024 and 1440 px (scripted check)."
+  },
+  {
+   "id": "landing-page",
+   "title": "Landing page introducing the platform",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "ia-shell"
+   ],
+   "acceptance": [
+    "explains what OpenFlux is, for whom, and how Learn, Explore and Engineer connect",
+    "live engine demonstration in the hero (real WASM solve, no canned results)",
+    "GitHub, licence, validation and documentation visible",
+    "entry points per user intent"
+   ],
+   "notes": "2026-12-09: / built around a live IEEE 14-bus AC power flow (WASM, load slider), pillar rows with entry points, validation and licence facts, GitHub link."
+  },
+  {
+   "id": "learn-platform",
+   "title": "Learn: content model, reader and first open course",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "ia-shell"
+   ],
+   "acceptance": [
+    "openflux.course/v0 model with Markdown sources in content/learn (ADR-009)",
+    "reader with chapter navigation, KaTeX maths, worked examples, self-tests, mobile drawer",
+    "at least one complete open course with interactive components computed from real equations or the engine",
+    "unit tests for the content pipeline"
+   ],
+   "notes": "2026-12-09: model, Markdown converter (strict), store, reader with TOC/scrollspy, drawer, progress and bookmarks; course Power flow fundamentals (4 chapters) with per-unit, three-phase and power-flow (engine) components; markdown, physics and content tests; authoring guide in content/learn/README.md."
+  },
+  {
+   "id": "learn-private-import",
+   "title": "Import private LaTeX courses (cursus) without publishing them",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "learn-platform"
+   ],
+   "acceptance": [
+    "LaTeX to openflux.course/v0 via pandoc, TikZ figures to SVG, no content dropped silently (report of unconverted parts)",
+    "served only when OPENFLUX_LEARN_PRIVATE_DIR is set; noindex; original disclaimers kept",
+    "Power System Calculations imported as the first course"
+   ],
+   "notes": "2026-12-09: web/scripts/import-latex-course.mjs; Power System Calculations imported locally (10 chapters, 3705 maths, 73 figures, 91 self-test questions; 0 unconverted constructs, 0 maths errors; all 363 label numbers equal to LaTeX .aux). Output outside the repo; not deployed. Whether to serve it on the public deployment (for example behind authentication) is the author's decision."
+  },
+  {
+   "id": "learn-engineer-links",
+   "title": "Links between lessons and engineering tools",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "learn-platform"
+   ],
+   "acceptance": [
+    "lessons open preconfigured Grid workbench cases",
+    "workbench and lab link back to the lessons that explain them"
+   ],
+   "notes": "2026-12-09: the power-flow component opens its network in the workbench (sessionStorage handoff, ?from=lesson&lesson=) with a link back; workbench Selection and Solver tabs and the Simulation lab link to the explaining lessons; ?case= preselects a library case."
+  },
+  {
+   "id": "mobile-pass",
+   "title": "Responsive design pass on every page",
+   "area": "web",
+   "priority": 1,
+   "status": "in-progress",
+   "depends_on": [
+    "ia-shell"
+   ],
+   "acceptance": [
+    "mobile layouts for Engineer tools (bottom-sheet inspector)",
+    "touch targets at least 24 px",
+    "screenshots reviewed at 375, 390, 768, 1024 and 1440 px"
+   ],
+   "notes": "2026-12-09: touch targets at least 24 px on touch devices (sort and row-select buttons, checkboxes, footer and breadcrumb links; hover anchors hidden); no horizontal scrolling at 375-1440 px on the pillar pages, Learn and a private chapter; workbench reviewed at 390 px. Open: below 768 px the workbench inspector stacks under the diagram instead of a bottom sheet; decide whether a bottom sheet is still wanted."
+  },
+  {
+   "id": "public-api",
+   "title": "Public API for open data, cases and power flow",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "only openly licensed data, checked per upstream response; restricted data never served in any data mode",
+    "licence, attribution and changes in every data response (CC BY 4.0)",
+    "no pass-through to upstream services; bounded requests; per-client rate limits",
+    "OpenAPI description and a documentation page",
+    "privacy notice updated"
+   ],
+   "notes": "2026-12-09: /api/v1 (prices/day-ahead, generation, flows, cases, cases/{id}, powerflow, openapi.json), docs at /engineer/api. Terms checked: Energy-Charts API description (CC BY 4.0 unless stated, attribution Energy-Charts.info, 2 req/min per endpoint, cache), Open-Meteo terms (not re-served). 8 unit tests; checked against a running server and engine. Weather (Open-Meteo) added on the maintainer's decision: /api/v1/weather, seven fixed locations, one cached window per location refreshed hourly."
+  },
+  {
+   "id": "first-release",
+   "title": "First releases (0.1.0 to 0.3.0) with programs and wheels, and PyPI",
+   "area": "infra",
+   "priority": 1,
+   "status": "in-progress",
+   "depends_on": [
+    "pyo3-bindings"
+   ],
+   "acceptance": [
+    "GitHub release v0.1.0 with programs, wheels, source distribution, licence texts and checksums",
+    "pip installs a wheel without a Rust toolchain",
+    "openflux-engine on PyPI"
+   ],
+   "notes": "The maintainer gave the go-ahead on 2026-12-22. PyPI needs its trusted publisher set up once by the owner of the account (values in .github/workflows/publish.yml); then run that workflow for the newest tag. 0.2.0 followed the same day, because 0.1.0 read 23 MATPOWER cases without their unit conversions. 0.3.0 fixes enforced reactive limits of pandapower nets and changes when an outage is secure. Releases skip the upload until the repository variable PYPI_READY is \"true\": first add the pending publisher on PyPI, run `gh workflow run publish.yml -f tag=<newest tag>`, then `gh variable set PYPI_READY --body true`."
+  },
+  {
+   "id": "teach-page",
+   "title": "Page for teachers with an assignment maker",
+   "area": "web",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "another case for every student with an answer key",
+    "the links of the students reproduce the key",
+    "code for a live network in a course page"
+   ],
+   "notes": "Done 2026-12-22: /teach, web/src/engine/assignment.ts, e2e/teach.e2e.ts."
+  },
+  {
+   "id": "workbench-usability",
+   "title": "Findings of the user test in the Grid workbench",
+   "area": "web",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "values in the diagram",
+    "outage button in view",
+    "comparison with the baseline",
+    "selection visible on a phone",
+    "outage screening of the network in the workbench"
+   ],
+   "notes": "Done 2026-12-22, with screening from the workbench, the list of violated elements and a chosen overload limit in the Simulation lab."
+  },
+  {
+   "id": "guides",
+   "title": "Guides that answer practical questions",
+   "area": "content",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "nine guides with code that runs and its output",
+    "linked from the tools they describe"
+   ],
+   "notes": "Done 2026-12-22: `content/learn/guides`. Notebooks open in Google Colab."
+  },
+  {
+   "id": "generator-outages",
+   "title": "Outages of generators and named lists of outages",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "command, Python, MCP server and Simulation lab",
+    "lost generation shared by the others or left to the slack bus",
+    "outage opens in the workbench with the same result"
+   ],
+   "notes": "Done 2026-12-22, released in 0.2.0. Issue 4."
+  },
+  {
+   "id": "near-zero-impedance",
+   "title": "Warn about branches with an impedance near zero",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "warning that names the branch",
+    "threshold from an experiment"
+   ],
+   "notes": "Done 2026-12-22: 1e-7 pu. Issue 2."
+  },
+  {
+   "id": "user-tests",
+   "title": "Two user tests: Python with pandapower, and the website",
+   "area": "quality",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "every wrong or misleading result found is fixed and has a test",
+    "the rest is fixed or has a reason"
+   ],
+   "notes": "Done 2026-12-22. Not done: `res_bus` has no p_mw and q_mvar; ratings B and C are dropped with a note, not kept."
+  },
+  {
+   "id": "missing-generation",
+   "title": "An outage without enough generation is not secure",
+   "area": "engine",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "per separate part of the network, beyond the base case",
+    "command, CSV, Python and Simulation lab"
+   ],
+   "notes": "Done 2026-12-22, `missing_generation_mw`."
+  },
+  {
+   "id": "fractal-guide",
+   "title": "Guide with an interactive map of Newton-Raphson starting points",
+   "area": "content",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "map computed in the browser, tested against the engine"
+   ],
+   "notes": "Done 2026-12-22: `content/learn/guides/chapters/load-flow-fractal.md`."
+  },
+  {
+   "id": "pandapower-time-series",
+   "title": "Time series of pandapower nets",
+   "area": "python",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "profiles as SimBench gives them, and ConstControl",
+    "compared with pandapower on SimBench networks",
+    "guide and benchmark script"
+   ],
+   "notes": "Done 2026-12-22. Not done: state of charge of storage units, other controllers."
+  },
+  {
+   "id": "screen-time-series",
+   "title": "N-1 for every time step",
+   "area": "python",
+   "priority": 1,
+   "status": "done",
+   "depends_on": [
+    "pandapower-time-series"
+   ],
+   "acceptance": [
+    "every line and transformer out in every time step",
+    "loading by current, compared with pandapower",
+    "guide"
+   ],
+   "notes": "Done 2026-12-22: `screen_scenarios`, `openflux.pandapower.screen_timeseries`. 720 random outage cases agree with pandapower within 0.034 percentage points."
+  },
+  {
+   "id": "course-review",
+   "title": "Course and Teach page tested by a lecturer's and a student's reading",
+   "area": "content",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "errors and gaps found are corrected",
+    "new numbers checked with PYPOWER"
+   ],
+   "notes": "Done 2026-12-22. The reactive-limit numbers of the 14-bus network were repeated with a separate limit loop around PYPOWER."
+  },
+  {
+   "id": "lecturer-pack",
+   "title": "Exercises with worked solutions, learning outcomes and a marking scheme",
+   "area": "content",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [
+    "course-review"
+   ],
+   "acceptance": [
+    "numerical exercises for chapters 1 to 5 with worked solutions",
+    "every number checked by a test or script",
+    "learning outcomes and estimated hours per chapter"
+   ],
+   "notes": "Done 2026-12-22: chapter `exercises.md`, checked by `crates/openflux-python/tests/test_course.py`. The hours are an estimate, not measured with students."
+  },
+  {
+   "id": "hosting-capacity-guide",
+   "title": "Guide on PV hosting capacity",
+   "area": "content",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [
+    "pandapower-time-series"
+   ],
+   "acceptance": [
+    "same study as pandapower's tutorial, compared sample by sample",
+    "script for the comparison"
+   ],
+   "notes": "Done 2026-12-22: 50 of 50 build-outs end at the same total and limit as with pandapower.runpp (`crates/openflux-python/benchmarks/hosting_capacity.py`)."
+  },
+  {
+   "id": "guide-notebooks",
+   "title": "Every Python guide as a notebook",
+   "area": "content",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "made from the text of the guide, checked by a test",
+    "link to Google Colab on the page"
+   ],
+   "notes": "Done 2026-12-22: `content/learn/notebooks.py`. All nine were executed and give the outputs of the guides. They download case files with curl, because the web server's protection refuses Python's urllib."
+  },
+  {
+   "id": "connection-capacity",
+   "title": "Connection capacity of every bus, with N-1",
+   "area": "engine",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "engine, command, Python, pandapower and Simulation lab",
+    "answers checked with another program",
+    "guide with a map"
+   ],
+   "notes": "Done 2026-12-22: `crates/openflux-io/src/capacity.rs`, spec/power-flow.md section 6d. 340 answers checked with 190,095 PYPOWER power flows, and a 110 kV network with 9,645 of pandapower (`crates/openflux-python/benchmarks/connection_capacity_map.py --check`). Known difference: iron losses of transformers are not in their loading."
+  },
+  {
+   "id": "flexible-connection-guide",
+   "title": "Guide on flexible (non-firm) connections",
+   "area": "content",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [
+    "connection-capacity"
+   ],
+   "acceptance": [
+    "hourly N-1 room of a year from the guide's own code",
+    "script for the figure"
+   ],
+   "notes": "Done 2026-12-22. The hours run in parallel with `capacity_timeseries`: 2.2 minutes with N-1 for a year, the same in all 8,784 hours as one call per hour."
+  },
+  {
+   "id": "emergency-ratings",
+   "title": "Ratings B and C, and screening on them",
+   "area": "engine",
+   "priority": 2,
+   "status": "done",
+   "depends_on": [],
+   "acceptance": [
+    "kept from and to MATPOWER and PSS/E files",
+    "outages judged by rating B agree with solve_outages"
+   ],
+   "notes": "Done 2026-12-23. `outage_rating` in the screening request, the command, Python, MCP and the Simulation lab. Connection capacity still uses rating A after an outage."
+  },
+  {
+   "id": "psse-identifiers",
+   "title": "Keep areas, zones, owners and circuit identifiers from a RAW file to a RAW file",
+   "area": "io",
+   "priority": 2,
+   "status": "todo",
+   "depends_on": [],
+   "acceptance": [
+    "a RAW file that is read, changed and written keeps its areas and the identifiers of loads, machines and circuits",
+    "an export says what it leaves out"
+   ],
+   "notes": "Found on 2026-12-23 by a review from the view of a transmission planner: contingency, monitor and dynamics files refer to these."
+  },
+  {
+   "id": "psse-cz1-voltage",
+   "title": "CZ = 1 when NOMV differs from the base voltage of the bus",
+   "area": "io",
+   "priority": 3,
+   "status": "blocked",
+   "depends_on": [],
+   "acceptance": [
+    "the same transformer solved in PSS/E"
+   ],
+   "notes": "Needs somebody with PSS/E. The manual's words can mean the winding voltage base; MATPOWER's converter and OpenFlux take the impedance as it is. The import gives a note."
+  }
+ ]
 }

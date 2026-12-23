@@ -15,10 +15,10 @@ import { connectable, effort, MAX_EFFORT } from "@/engine/capacity";
 import { COUNTRIES, countryName, fetchCountryLoad, monthName, pastMonths, type CountryMonth } from "@/engine/countryLoad";
 import { current, DEFAULT_CASE, isChanged, keep, kept, refQuery, remember, type NetworkRef } from "@/engine/current";
 import { applyChanges, scaleLoads } from "@/engine/gridLink";
-import { EXPERIMENTS, labQuery, OVERLOAD, parseLabQuery, type Connect, type Experiment } from "@/engine/lab";
+import { EXPERIMENTS, labQuery, OVERLOAD, parseLabQuery, ratingsOf, type Connect, type Experiment } from "@/engine/lab";
 import { ORIGINAL_CASES } from "@/engine/originalCases";
 import { bySeverity, ELEMENTS, outageList, pairCount, summarize, type Elements } from "@/engine/screening";
-import type { CapacityResult, CapacityRow, CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Reproducibility, SeriesRequest } from "@/engine/types";
+import type { CapacityResult, CapacityRow, CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Rating, Reproducibility, SeriesRequest } from "@/engine/types";
 import { bySeverity as byStepSeverity, exampleYear, finished, join, stepCount, summarize as summarizeSeries, type Profile, type SeriesRun } from "@/engine/series";
 import { LoadProfile } from "./LoadProfile";
 import { MaximumLoading } from "./MaximumLoading";
@@ -36,6 +36,7 @@ interface Screening {
   network: NetworkDoc;
   method: "ac" | "dc";
   overload: number;
+  rating: Rating;
   elements: Elements;
   qLimits: boolean;
 }
@@ -71,6 +72,9 @@ export function SimulationLabView() {
   const [method, setMethod] = useState<"ac" | "dc">(initial.method ?? "ac");
   const [step, setStep] = useState(initial.step ?? 0.05);
   const [overload, setOverload] = useState(initial.overload ?? 100);
+  const [chosenRating, setRating] = useState<Rating>(initial.rating ?? "a");
+  const ratings = useMemo(() => ratingsOf(net), [net]);
+  const rating = ratings.includes(chosenRating) ? chosenRating : "a";
   const [elements, setElements] = useState<Elements>(initial.elements ?? "branches");
   const [balance, setBalance] = useState(initial.balance ?? false);
   const [qLimits, setQLimits] = useState(initial.qLimits ?? false);
@@ -101,7 +105,7 @@ export function SimulationLabView() {
   const fileName = caseId === KEPT ? `${net?.name ?? "network"}${isChanged(changes) ? " (changed)" : ""}` : caseId.slice("upload:".length);
   /** The network in an address; null for a file that is too large to keep. */
   const ref = useMemo<NetworkRef | null>(() => (uploaded ? (from ? { ...changes, from } : null) : { ...changes, caseId }), [uploaded, from, changes, caseId]);
-  const query = () => labQuery({ ...(ref ?? { caseId }), experiment: kind, method, direction, step, connect, secure, overload, elements, qLimits, follow, load: country, balance });
+  const query = () => labQuery({ ...(ref ?? { caseId }), experiment: kind, method, direction, step, connect, secure, overload, rating, elements, qLimits, follow, load: country, balance });
 
   useEffect(() => {
     fetch("/cases/index.json").then((r) => r.json()).then((d) => setCases(d.cases));
@@ -281,10 +285,10 @@ export function SimulationLabView() {
         const rows: OutageRow[] = [];
         setProgress({ done: 0, total: outages.length });
         await screenOutages(
-          { network, method, outages, overload_percent: overload, options: { enforce_q_limits: method === "ac" && qLimits } },
+          { network, method, outages, overload_percent: overload, outage_rating: rating, options: { enforce_q_limits: method === "ac" && qLimits } },
           (part) => {
             rows.push(...(part.outages ?? []));
-            setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility, network, method, overload, elements, qLimits } }));
+            setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility, network, method, overload, rating, elements, qLimits } }));
             setProgress({ done: rows.length, total: outages.length });
           },
           control.signal,
@@ -589,7 +593,7 @@ export function SimulationLabView() {
           </div>
         )}
         {(kind === "n-1" || kind === "n-2") && (
-          <div className="tool-group" title="Loading in percent of rating A. Use a higher value if branches may carry more for a short time after an outage, for example 120.">
+          <div className="tool-group" title="Loading in percent of the rating. Use a higher value if branches may carry more for a short time after an outage, for example 120.">
             <label htmlFor="overload">Overload above</label>
             <input
               id="overload"
@@ -604,6 +608,24 @@ export function SimulationLabView() {
               onBlur={() => setOverload((v) => Math.min(OVERLOAD.max, Math.max(OVERLOAD.min, v || 100)))}
             />
             <span>%</span>
+          </div>
+        )}
+        {(kind === "n-1" || kind === "n-2") && ratings.length > 1 && (
+          <div className="tool-group" title="The rating that branches have after an outage: B is often what they can carry for a limited time. Before the outage it is A. A branch without the chosen rating keeps a lower one.">
+            <label htmlFor="rating">Rating</label>
+            <select
+              id="rating"
+              value={rating}
+              disabled={running}
+              onChange={(e) => {
+                clearResults();
+                setRating(e.target.value as Rating);
+              }}
+            >
+              {ratings.map((r) => (
+                <option key={r} value={r}>{r === "a" ? "A" : `${r.toUpperCase()} after an outage`}</option>
+              ))}
+            </select>
           </div>
         )}
         {(kind === "n-1" || kind === "n-2") && (
@@ -697,7 +719,7 @@ export function SimulationLabView() {
           </div>
         )}
         {(kind === "n-1" || kind === "n-2") && (
-          <OutageScreening key={`${caseId}|${kind}`} net={net} screened={screening[kind]?.network ?? null} method={screening[kind]?.method ?? method} overload={screening[kind]?.overload ?? overload} depth={kind === "n-1" ? 1 : 2} elements={kind === "n-1" ? elements : "branches"} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} network={ref} balance={balance} qLimits={screening[kind]?.qLimits ?? qLimits} />
+          <OutageScreening key={`${caseId}|${kind}`} net={net} screened={screening[kind]?.network ?? null} method={screening[kind]?.method ?? method} overload={screening[kind]?.overload ?? overload} rating={screening[kind]?.rating ?? rating} depth={kind === "n-1" ? 1 : 2} elements={kind === "n-1" ? elements : "branches"} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} network={ref} balance={balance} qLimits={screening[kind]?.qLimits ?? qLimits} />
         )}
         {kind === "load-profile" && <LoadProfile key={caseId} run={series?.run ?? null} request={series?.request ?? null} profile={series?.profile ?? null} />}
         {kind === "capacity" && (

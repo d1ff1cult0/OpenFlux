@@ -111,3 +111,15 @@ fn a_failed_base_case_sets_the_exit_code() {
     assert_eq!(out.status.code(), Some(2));
     assert!(out.stdout.is_empty() && !out.stderr.is_empty());
 }
+
+#[test]
+fn outages_judged_by_rating_b() {
+    let secure = |rating: &str| {
+        let args = ["--format", "json", "--outage-rating", rating];
+        let out = screen(&case("pglib_opf_case24_ieee_rts.m"), &args);
+        assert!(out.status.success());
+        let doc: Value = serde_json::from_slice(&out.stdout).unwrap();
+        doc["summary"]["secure"].as_u64().unwrap()
+    };
+    assert!(secure("b") > secure("a"));
+}

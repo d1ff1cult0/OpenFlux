@@ -311,13 +311,15 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
         let id = ids.next((b.from.min(b.to), b.from.max(b.to)))?;
         let (from, to, on) = (at(b.from), at(b.to), status(b.in_service));
         let (r, x) = (number(b.r_pu), number(b.x_pu));
-        let rate = number(b.rate_a_mva.unwrap_or(0.0));
+        let rate = [b.rate_a_mva, b.rate_b_mva, b.rate_c_mva]
+            .map(|r| number(r.unwrap_or(0.0)))
+            .join(", ");
         let _ = if is_transformer(b) {
             writeln!(
                 transformers,
                 "{from}, {to}, 0, {id}, 1, 1, 1, 0.0, 0.0, 2, '{:NAME$}', {on}, 1, 1.0\n\
                  {r}, {x}, {}\n\
-                 {}, 0.0, {}, {rate}, 0.0, 0.0, 0, 0, 1.1, 0.9, 1.1, 0.9, 33, 0, 0.0, 0.0, 0.0\n\
+                 {}, 0.0, {}, {rate}, 0, 0, 1.1, 0.9, 1.1, 0.9, 33, 0, 0.0, 0.0, 0.0\n\
                  1.0, 0.0",
                 "",
                 number(base),
@@ -327,7 +329,7 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
         } else {
             writeln!(
                 lines,
-                "{from}, {to}, {id}, {r}, {x}, {}, {rate}, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, {on}, 1, 0.0, 1, 1.0",
+                "{from}, {to}, {id}, {r}, {x}, {}, {rate}, 0.0, 0.0, 0.0, 0.0, {on}, 1, 0.0, 1, 1.0",
                 number(b.b_pu),
             )
         };

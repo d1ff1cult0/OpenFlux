@@ -263,7 +263,7 @@
    {
     "id": "openflux.screen",
     "name": "screen",
-    "signature": "screen(\n    network: Network,\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    *,\n    pairs: bool = False,\n    lost_generation: str = \"share\",\n    method: str = \"ac\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n) -> ScreeningResult",
+    "signature": "screen(\n    network: Network,\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    *,\n    pairs: bool = False,\n    lost_generation: str = \"share\",\n    method: str = \"ac\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n) -> ScreeningResult",
     "doc": [
      {
       "kind": "text",
@@ -390,6 +390,20 @@
        },
        " it is the power divided by the voltage in per unit at that end, so the rating is a current at nominal voltage. Without ratings there are no overloads to find, which gives a warning."
       ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The base case is judged by rating A of the branches. ",
+       {
+        "code": "outage_rating=\"b\""
+       },
+       " (or ",
+       {
+        "code": "\"c\""
+       },
+       ") judges the outages by another one, often what a branch can carry for a limited time; a branch without it keeps its rating A. The loadings of the outages are then percentages of that rating."
+      ]
      }
     ]
    },
@@ -506,7 +520,7 @@
    {
     "id": "openflux.screen_scenarios",
     "name": "screen_scenarios",
-    "signature": "screen_scenarios(\n    network: Network,\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    lost_generation: str = \"share\",\n    method: str = \"ac\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n) -> ScenarioScreening",
+    "signature": "screen_scenarios(\n    network: Network,\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    lost_generation: str = \"share\",\n    method: str = \"ac\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n) -> ScenarioScreening",
     "doc": [
      {
       "kind": "text",

@@ -19,6 +19,7 @@ import { creditText, finishSvg, svgToPng } from "@/components/chartImage";
 import { drawNetwork, LEGEND_HEIGHT, legendSvg, SvgPen, type ColorMode, type DrawFigure, type Scene, type Selection } from "@/components/networkDrawing";
 import { addBranch, addBus, addShunt, fits, makeSlack, newNetwork, placeNew, removeBus, removeGenerator } from "@/engine/build";
 import { addGenerator, addLoad, applyChanges, changesOf, gridQuery, parseGridQuery, scaleLoads, type GridLink } from "@/engine/gridLink";
+import { setRating } from "@/engine/lab";
 import { current, DEFAULT_CASE, isChanged, keep, kept, LOAD_SCALE, MAX_LINK, refQuery, remember, type NetworkRef } from "@/engine/current";
 import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, psseCase, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
@@ -362,6 +363,37 @@ const INSPECTOR_TABS: readonly (readonly [InspectorTab, string])[] = [
   ["run", "Solver"],
 ];
 
+/** A number, or empty for no limit. */
+function LimitField({ value, onCommit, label, unit }: { value: number | null; onCommit: (v: number | null) => void; label: string; unit: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const text = draft ?? (value === null ? "" : String(+value.toFixed(6)));
+  return (
+    <>
+      <dt>
+        {label}
+        <span style={{ color: "var(--text-3)" }}> {unit}</span>
+      </dt>
+      <dd>
+        <input
+          type="number"
+          value={text}
+          placeholder="no limit"
+          aria-label={label}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => {
+            const v = text.trim() === "" ? null : Number(text);
+            setDraft(null);
+            if (v !== value && (v === null || Number.isFinite(v))) onCommit(v);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          }}
+        />
+      </dd>
+    </>
+  );
+}
+
 function NumField({ value, onCommit, step = 1, label, unit }: { value: number; onCommit: (v: number) => void; step?: number; label: string; unit?: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? String(+value.toFixed(6));
@@ -503,6 +535,9 @@ function BusInspector({ net, id, result, baseline, edit, build }: { net: Network
             <dl className="props">
               <NumField label="P setpoint" unit="MW" value={g.p_mw ?? 0} onCommit={(v) => edit((n) => void (n.generators[i].p_mw = v))} />
               <NumField label="V setpoint" unit="pu" step={0.005} value={g.vm_setpoint_pu ?? 1} onCommit={(v) => edit((n) => void (n.generators[i].vm_setpoint_pu = v))} />
+              {([["Lowest Q", "MVAr", "q_min_mvar"], ["Highest Q", "MVAr", "q_max_mvar"], ["Highest P", "MW", "p_max_mw"]] as const).map(([label, unit, field]) => (
+                <LimitField key={field} label={label} unit={unit} value={g[field] ?? null} onCommit={(v) => edit((n) => void (n.generators[i][field] = v))} />
+              ))}
               <dt>In service</dt>
               <dd>
                 <input type="checkbox" aria-label={`Generator ${i + 1} in service`} checked={g.in_service !== false} onChange={(e) => edit((n) => void (n.generators[i].in_service = e.target.checked))} />
@@ -511,7 +546,6 @@ function BusInspector({ net, id, result, baseline, edit, build }: { net: Network
                 <>
                   <Prop k="P output" v={`${fmt(gr.p_mw, 2)} MW`} />
                   <Prop k="Q output" v={`${fmt(gr.q_mvar, 2)} MVAr`} cls={(g.q_max_mvar != null && gr.q_mvar > g.q_max_mvar + 1e-4) || (g.q_min_mvar != null && gr.q_mvar < g.q_min_mvar - 1e-4) ? "bad" : undefined} />
-                  <Prop k="Q range" v={`${fmt(g.q_min_mvar ?? NaN, 1)} … ${fmt(g.q_max_mvar ?? NaN, 1)}`} />
                 </>
               )}
             </dl>
@@ -605,7 +639,10 @@ function BranchInspector({ net, index, result, baseline, edit, build }: { net: N
         <NumField label="X" unit="pu" step={0.001} value={b.x_pu} onCommit={(v) => edit((n) => void (n.branches[index].x_pu = v))} />
         <NumField label="B" unit="pu" step={0.001} value={b.b_pu ?? 0} onCommit={(v) => edit((n) => void (n.branches[index].b_pu = v))} />
         {b.kind === "transformer" && <NumField label="Tap ratio" step={0.005} value={b.tap_ratio ?? 1} onCommit={(v) => v > 0 && edit((n) => void (n.branches[index].tap_ratio = v))} />}
-        <NumField label="Rating A" unit="MVA" value={b.rate_a_mva ?? 0} onCommit={(v) => edit((n) => void (n.branches[index].rate_a_mva = v > 0 ? v : null))} />
+        {(b.kind === "transformer" || !!b.phase_shift_deg) && <NumField label="Phase shift" unit="°" value={b.phase_shift_deg ?? 0} onCommit={(v) => edit((n) => void (n.branches[index].phase_shift_deg = v))} />}
+        <NumField label="Rating A" unit="MVA" value={b.rate_a_mva ?? 0} onCommit={(v) => edit((n) => setRating(n.branches[index], v > 0 ? v : null))} />
+        {b.rate_b_mva != null && b.rate_b_mva !== b.rate_a_mva && <NumField label="Rating B" unit="MVA" value={b.rate_b_mva} onCommit={(v) => edit((n) => void (n.branches[index].rate_b_mva = v > 0 ? v : null))} />}
+        {b.rate_c_mva != null && b.rate_c_mva !== b.rate_a_mva && <NumField label="Rating C" unit="MVA" value={b.rate_c_mva} onCommit={(v) => edit((n) => void (n.branches[index].rate_c_mva = v > 0 ? v : null))} />}
         {r && (
           <>
             <Prop k="P from → to" v={`${fmt(r.p_from_mw, 2)} MW`} />

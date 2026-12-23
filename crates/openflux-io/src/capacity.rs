@@ -43,8 +43,8 @@ use crate::api::{RequestOptions, ac_options, fnv1a64, reproducibility_record};
 use crate::json::{NetworkDoc, from_doc};
 use crate::results::{error_parts, issues_json};
 use crate::screening::{
-    Loading, LostGeneration, MISSING_MARGIN, NamedOutage, OVERLOAD_PERCENT, OutageSet, State,
-    VOLTAGE_MARGIN, check_overload_percent, ends, measure, missing_generation, quoted,
+    Loading, LostGeneration, MISSING_MARGIN, NamedOutage, OVERLOAD_PERCENT, OutageSet, Rating,
+    State, VOLTAGE_MARGIN, check_overload_percent, ends, measure, missing_generation, quoted,
 };
 
 /// Format identifier of the result document.
@@ -297,7 +297,13 @@ impl<'a> Trial<'a> {
             study,
             options,
             prepared,
-            before: measure(net, solution, study.overload_percent, study.loading).1,
+            before: measure(
+                net,
+                solution,
+                study.overload_percent,
+                (study.loading, Rating::A),
+            )
+            .1,
             before_solution: solution,
             missing: missing_generation(net, solution),
             surplus: surplus_generation(net, solution),
@@ -378,7 +384,7 @@ impl<'a> Trial<'a> {
             net,
             &solution,
             self.study.overload_percent,
-            self.study.loading,
+            (self.study.loading, Rating::A),
         );
         let (new, worse) = state.overloads(&self.before);
         let loading = |k: usize| state.loading[k].unwrap_or(0.0) / state.limit[k];

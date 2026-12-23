@@ -222,6 +222,32 @@ def test_screening_with_another_overload_limit(net):
         openflux.screen(net, overload_percent=0)
 
 
+def test_outages_judged_by_rating_b():
+    net = openflux.load(ROOT / "validation/cases/pglib/pglib_opf_case24_ieee_rts.m")
+    result = openflux.screen(net, outage_rating="b")
+    branches = net.to_dict()["branches"]
+    a, b = (np.array([branch[f"rate_{r}_mva"] for branch in branches]) for r in "ab")
+    assert (b > a).all()
+    solved = openflux.solve_outages(net)
+    loading = solved.loading_percent * a / b
+    before = openflux.solve(net).branches["loading_percent"] * a / b
+    row = result.outages
+    for k in range(len(branches)):
+        if solved.converged[k]:
+            assert row["max_loading_percent"][k] == pytest.approx(np.nanmax(loading[k]), rel=1e-9)
+            assert row["new_overloads"][k] == ((loading[k] > 100) & (before <= 100)).sum()
+    assert result.document["base"] == openflux.screen(net).document["base"]
+    assert result.summary["secure"] > openflux.screen(net).summary["secure"]
+
+    together = openflux.screen_scenarios(net, load_p_mw=[[load["p_mw"] for load in net.to_dict()["loads"]]], outage_rating="b")
+    np.testing.assert_allclose(together.max_loading_percent[0], row["max_loading_percent"], rtol=1e-9)
+    doc = net.to_dict()
+    for branch in doc["branches"]:
+        del branch["rate_b_mva"]
+    with pytest.raises(ValueError, match="has a rating B"):
+        openflux.screen(openflux.Network.from_dict(doc), outage_rating="b")
+
+
 def test_scenarios_screened_together_equal_single_screenings():
     net = openflux.load(CASES / "pglib_opf_case118_ieee.m")
     doc = net.to_dict()

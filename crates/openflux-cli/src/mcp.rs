@@ -246,6 +246,8 @@ struct ScreenArgs {
     lost_generation: Option<String>,
     #[serde(default)]
     overload_percent: Option<f64>,
+    #[serde(default)]
+    outage_rating: Option<String>,
     #[serde(default = "ten")]
     top: usize,
 }
@@ -423,6 +425,7 @@ fn tools() -> Value {
                 },
                 "lost_generation": {"enum": ["share", "slack"], "default": "share", "description": "What covers the output of a lost generator: the other generators up to their limits, or the slack bus"},
                 "overload_percent": {"type": "number", "exclusiveMinimum": 0, "default": 100, "description": "Loading in percent of rating A above which a branch counts as overloaded, for example a short-time rating of 120"},
+                "outage_rating": {"enum": ["a", "b", "c"], "default": "a", "description": "The rating that applies after an outage; B is often the one for a limited time. The base case has rating A"},
                 "top": top("outages"),
             }),
         ),
@@ -800,6 +803,10 @@ fn screen(args: ScreenArgs) -> Result<String, String> {
             None => LostGeneration::default(),
         },
         loading: screening::Loading::default(),
+        outage_rating: match &args.outage_rating {
+            Some(name) => screening::Rating::from_name(name, &net)?,
+            None => screening::Rating::default(),
+        },
     };
     let (doc, result) = screening::run_screening(
         &net,

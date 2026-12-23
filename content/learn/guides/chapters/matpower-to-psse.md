@@ -25,7 +25,7 @@ print("".join(open("case14.raw").readlines()[:5]), end="")
 ```
 
 ```text
-0, 100.0, 33, 1, 1, 60.0 / Written by OpenFlux 0.11.0
+0, 100.0, 33, 0, 0, 60.0 / Written by OpenFlux 0.11.0
 pglib_opf_case14_ieee
 Written by OpenFlux 0.11.0
 1, '            ', 1.0, 3, 1, 1, 1, 1.0, 0.0, 1.06, 0.94, 1.06, 0.94
@@ -100,7 +100,8 @@ print(openflux.solve(openflux.load("case118_solved.raw")).iterations, "iteration
 | Infinite limits | 9999 MW or Mvar; note |
 | Bus numbers above 999,997 | The lowest free numbers; note |
 | Bus names | At most 12 characters; note |
-| Costs and angle limits, ratings B and C | Not written |
+| Ratings A, B and C | The same, as MVA |
+| Costs and angle limits | Not written |
 
 A MATPOWER case has no frequency, no machine reactances, no areas with names and no control of taps. The file has 60 Hz and a source
 reactance of 1 pu, which a power flow does not use. Do not use it for short circuits or dynamics before you replace them.

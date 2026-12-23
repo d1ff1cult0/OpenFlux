@@ -9,6 +9,7 @@
 //!   "lost_generation": "share" | "slack",
 //!   "overload_percent": 100,
 //!   "loading": "power" | "current",
+//!   "outage_rating": "a" | "b" | "c",
 //!   "options": { "tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": false,
 //!                "enforce_q_limits": false } }
 //! ```
@@ -23,15 +24,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use openflux_core::topology::islands;
-use openflux_core::{BranchId, GenId, Network, missing_ratings, validate};
+use openflux_core::{Branch, BranchId, GenId, Network, missing_ratings, validate};
 use openflux_solver::batch::{Outage, OutageCase, Scenarios, map_scenarios, screen_outages};
 use openflux_solver::{AcOptions, Method, PowerFlowError, PowerFlowSolution, solve_ac, solve_dc};
 
 use crate::api::{RequestOptions, ac_options, fnv1a64, parse_method, reproducibility_record};
 use crate::json::{NetworkDoc, from_doc};
-use crate::results::{
-    branch_current_percent, branch_loading_percent, error_parts, error_status, issues_json,
-};
+use crate::results::{current_percent, error_parts, error_status, issues_json, power_percent};
 
 /// Format identifier of the result document.
 pub const FORMAT: &str = "openflux.screening-result";
@@ -74,6 +73,10 @@ pub struct ScreeningRequest {
     /// [`Loading`].
     #[serde(default)]
     pub loading: Option<String>,
+    /// The rating that applies after an outage: `"a"` (default), `"b"` or `"c"`,
+    /// see [`Rating`].
+    #[serde(default)]
+    pub outage_rating: Option<String>,
     /// Solver options, as for a power flow.
     #[serde(default)]
     pub options: RequestOptions,
@@ -147,10 +150,73 @@ impl Loading {
             .ok_or_else(|| format!("unknown loading {name:?} (expected \"power\" or \"current\")"))
     }
 
-    fn percent(self, net: &Network, sol: &PowerFlowSolution, branch: usize) -> Option<f64> {
+    fn percent(
+        self,
+        net: &Network,
+        sol: &PowerFlowSolution,
+        branch: usize,
+        rating: Rating,
+    ) -> Option<f64> {
+        let rate = rating.of(&net.branches()[branch]);
         match self {
-            Self::Power => branch_loading_percent(net, sol, branch),
-            Self::Current => branch_current_percent(net, sol, branch),
+            Self::Power => power_percent(net, sol, branch, rate),
+            Self::Current => current_percent(net, sol, branch, rate),
+        }
+    }
+}
+
+/// One of the three ratings of a branch.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum Rating {
+    /// The continuous rating.
+    #[default]
+    A,
+    /// What the branch can carry for a limited time after an outage. A branch without
+    /// it has its rating A.
+    B,
+    /// The third rating. A branch without it has its rating B, or else A.
+    C,
+}
+
+impl Rating {
+    /// Name in requests and records.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::A => "a",
+            Self::B => "b",
+            Self::C => "c",
+        }
+    }
+
+    /// Reads a name for the study of a network.
+    ///
+    /// # Errors
+    /// It is not `"a"`, `"b"` or `"c"`, or no branch of the network has that rating.
+    pub fn from_name(name: &str, net: &Network) -> Result<Self, String> {
+        let rating = [Self::A, Self::B, Self::C]
+            .into_iter()
+            .find(|r| r.as_str() == name)
+            .ok_or_else(|| format!("unknown rating {name:?} (expected \"a\", \"b\" or \"c\")"))?;
+        let has = |b: &Branch| match rating {
+            Self::A => true,
+            Self::B => b.rate_b_mva.is_some(),
+            Self::C => b.rate_c_mva.is_some(),
+        };
+        if rating != Self::A && !net.branches().iter().any(has) {
+            return Err(format!(
+                "no branch of this network has a rating {}",
+                name.to_uppercase()
+            ));
+        }
+        Ok(rating)
+    }
+
+    fn of(self, branch: &Branch) -> Option<f64> {
+        let (a, b, c) = (branch.rate_a_mva, branch.rate_b_mva, branch.rate_c_mva);
+        match self {
+            Self::A => a,
+            Self::B => b.or(a),
+            Self::C => c.or(b).or(a),
         }
     }
 }
@@ -449,10 +515,10 @@ pub(crate) fn measure(
     net: &Network,
     sol: &PowerFlowSolution,
     overload_percent: f64,
-    basis: Loading,
+    (basis, rating): (Loading, Rating),
 ) -> (Limits, State) {
     let mut limits = Limits::default();
-    let loading = |k| basis.percent(net, sol, k);
+    let loading = |k| basis.percent(net, sol, k, rating);
     let mut state = State {
         loading: (0..net.branches().len()).map(loading).collect(),
         limit: net
@@ -566,7 +632,12 @@ fn row(
     };
     let state = match &case.result {
         Ok(sol) => {
-            let (limits, state) = measure(net, sol, rules.overload_percent, rules.loading);
+            let (limits, state) = measure(
+                net,
+                sol,
+                rules.overload_percent,
+                (rules.loading, rules.outage_rating),
+            );
             let (new, worse) = state.overloads(base);
             row.iterations = Some(sol.convergence.iterations);
             row.limits = limits;
@@ -604,6 +675,8 @@ pub struct Rules {
     pub lost_generation: LostGeneration,
     /// How the loading of a branch is measured.
     pub loading: Loading,
+    /// The rating that applies after an outage; the base case has rating A.
+    pub outage_rating: Rating,
 }
 
 impl Default for Rules {
@@ -612,6 +685,7 @@ impl Default for Rules {
             overload_percent: OVERLOAD_PERCENT,
             lost_generation: LostGeneration::default(),
             loading: Loading::default(),
+            outage_rating: Rating::default(),
         }
     }
 }
@@ -661,7 +735,19 @@ fn screen_map<B, T: Send>(
         Method::AcNewtonRaphson => solve_ac(net, options),
         Method::Dc => solve_dc(net),
     }?;
-    let (limits, base) = measure(net, &solution, rules.overload_percent, rules.loading);
+    let judge = |rating| {
+        measure(
+            net,
+            &solution,
+            rules.overload_percent,
+            (rules.loading, rating),
+        )
+    };
+    // The base case has to keep rating A. What an outage adds is found on one rating.
+    let (limits, mut base) = judge(Rating::A);
+    if rules.outage_rating != Rating::A {
+        base = judge(rules.outage_rating).1;
+    }
     let seen = see_base(&base);
     let missing = missing_generation(net, &solution);
     let list = outages.outages(net);
@@ -786,6 +872,7 @@ pub fn run_screening(
             "outages": outages.record(),
             "overload_percent": rules.overload_percent,
             "loading": rules.loading.as_str(),
+            "outage_rating": rules.outage_rating.as_str(),
             "lost_generation": rules.lost_generation.as_str(),
             "tolerance_pu": options.tolerance_pu,
             "max_iterations": options.max_iterations,
@@ -929,6 +1016,10 @@ fn parse(req: &ScreeningRequest) -> Result<Study, String> {
             Some(name) => Loading::from_name(name)?,
             None => Loading::default(),
         },
+        outage_rating: match &req.outage_rating {
+            Some(name) => Rating::from_name(name, &net)?,
+            None => Rating::default(),
+        },
     };
     Ok((net, outages, rules, method, options))
 }
@@ -1064,6 +1155,40 @@ mod tests {
     }
 
     #[test]
+    fn outages_can_be_judged_by_another_rating_than_the_base_case() {
+        // Branch 1 gets a rating B with room for what the loss of branch 2 brings.
+        let run = |b: f64, option: &str| -> Value {
+            let net = NET.replacen(
+                r#""rate_a_mva":60"#,
+                &format!(r#""rate_a_mva":60,"rate_b_mva":{b}"#),
+                1,
+            );
+            let text = handle_screening_json(&format!(r#"{{"network":{net}{option}}}"#), 1);
+            serde_json::from_str(&text).unwrap()
+        };
+        let row = |doc: &Value, k: usize| doc["outages"][k].clone();
+        let on_a = run(120.0, "");
+        let overloads_1 = |k: &usize| row(&on_a, *k)["affected_branches"] == json!([1]);
+        let k = (0..on_a["outages"].as_array().unwrap().len()).find(overloads_1);
+        let k = k.expect("an outage that overloads branch 1 only");
+        let on_b = run(120.0, r#","outage_rating":"b""#);
+        assert_eq!(on_b["base"], on_a["base"]);
+        assert_eq!(on_b["reproducibility"]["options"]["outage_rating"], "b");
+        assert_eq!(row(&on_b, k)["new_overloads"], 0);
+        // Half the percentage, as the rating is twice as high, or that of another branch.
+        let percent = |doc: &Value| row(doc, k)["max_loading_percent"].as_f64().unwrap();
+        assert!(percent(&on_b) >= percent(&on_a) / 2.0 - 1e-9);
+        assert!(percent(&on_b) < percent(&on_a));
+        // The same number as rating A changes nothing, and a missing rating is an error.
+        let same = run(60.0, r#","outage_rating":"b""#);
+        assert_eq!(same["outages"], run(60.0, "")["outages"]);
+        for wrong in ["c", "d"] {
+            let doc = run(60.0, &format!(r#","outage_rating":"{wrong}""#));
+            assert_eq!(doc["status"], "bad_request");
+        }
+    }
+
+    #[test]
     fn loading_by_current_is_the_power_over_the_voltage() {
         let net = from_doc(&serde_json::from_str(NET).unwrap()).unwrap();
         let sol = solve_ac(&net, &AcOptions::default()).unwrap();
@@ -1075,7 +1200,7 @@ mod tests {
             let current =
                 end(f.p_from_pu, f.q_from_pu, br.from).max(end(f.p_to_pu, f.q_to_pu, br.to));
             let expected = br.rate_a_mva.map(|r| 100.0 * current / r);
-            let got = Loading::Current.percent(&net, &sol, k);
+            let got = Loading::Current.percent(&net, &sol, k, Rating::A);
             assert_eq!(got.is_some(), expected.is_some());
             assert!((got.unwrap_or(0.0) - expected.unwrap_or(0.0)).abs() < 1e-9);
         }

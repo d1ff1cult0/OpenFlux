@@ -24,6 +24,15 @@ fn check(net: &Network, name: &str) -> (Vec<String>, bool) {
     let back = back.network;
     assert_eq!(net.buses().len(), back.buses().len(), "{name}");
     assert_eq!(net.branches().len(), back.branches().len(), "{name}");
+    let ratings = |net: &Network| {
+        let ratings = net.branches().iter();
+        let ratings = ratings.map(|b| [b.rate_a_mva, b.rate_b_mva, b.rate_c_mva]);
+        let mut ratings: Vec<_> = ratings.map(|r| r.map(Option::unwrap_or_default)).collect();
+        // Lines come before transformers in the file.
+        ratings.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        ratings
+    };
+    assert_eq!(ratings(net), ratings(&back), "{name}");
     let solve = |net| solve_ac(net, &AcOptions::default());
     let solved = match (solve(net), solve(&back)) {
         (Ok(a), Ok(b)) => {
@@ -87,6 +96,8 @@ fn everything_the_model_holds_is_written_or_reported() {
         tap_ratio: 0.95,
         phase_shift_rad: 0.05,
         rate_a_mva: Some(80.0),
+        rate_b_mva: Some(90.0),
+        rate_c_mva: Some(95.0),
         ..Branch::line(b, a, 0.0, 0.08, 0.03)
     })
     .unwrap();

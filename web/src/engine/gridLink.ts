@@ -18,10 +18,12 @@ export interface GridLink extends NetworkRef {
 
 /** The edits the workbench offers, by the code of the element and of the field. */
 const FIELDS = {
-  b: { list: "branches", fields: { r: "r_pu", x: "x_pu", t: "tap_ratio", a: "rate_a_mva", s: "in_service" } },
-  g: { list: "generators", fields: { p: "p_mw", v: "vm_setpoint_pu", s: "in_service" } },
+  b: { list: "branches", fields: { r: "r_pu", x: "x_pu", t: "tap_ratio", h: "phase_shift_deg", a: "rate_a_mva", b: "rate_b_mva", c: "rate_c_mva", s: "in_service" } },
+  g: { list: "generators", fields: { p: "p_mw", v: "vm_setpoint_pu", l: "q_min_mvar", h: "q_max_mvar", m: "p_max_mw", s: "in_service" } },
   l: { list: "loads", fields: { p: "p_mw", q: "q_mvar", s: "in_service" } },
 } as const;
+/** Fields in which null means that there is no limit. */
+const LIMITS = ["rate_a_mva", "rate_b_mva", "rate_c_mva", "q_min_mvar", "q_max_mvar", "p_max_mw"];
 
 type Row = Record<string, unknown>;
 const rows = (n: NetworkDoc, code: keyof typeof FIELDS) => n[FIELDS[code].list] as unknown as Row[];
@@ -54,7 +56,7 @@ export function applyChanges(n: NetworkDoc, { add, set }: Pick<GridLink, "add" |
     const row = m && rows(n, code)[Number(m[2]) - 1];
     const field = m && (FIELDS[code].fields as Record<string, string>)[m[3]];
     const value = m && (m[4] === "none" ? null : Number(m[4]));
-    if (!row || !field || (value !== null && !Number.isFinite(value)) || (value === null) !== (m[4] === "none") || (value === null && field !== "rate_a_mva")) unfit++;
+    if (!row || !field || (value !== null && !Number.isFinite(value)) || (value === null) !== (m[4] === "none") || (value === null && !LIMITS.includes(field))) unfit++;
     else row[field] = field === "in_service" ? value !== 0 : value;
   }
   return unfit;

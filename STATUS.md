@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.11.0.
 
 ## Log
 
+- **2026-12-23**: Review from the view of a transmission planner, with hand-made RAW files and an independent solver. Voltages of 90 files agreed (2e-9 pu). Fixed: RAW files from 0.11.0 said that ratings are currents (`XFRRAT = NXFRAT = 1`, now 0); generators at buses of type 1 were counted; a blank `WINDV` with `CW = 3`; double quotes; distributed generation of loads. New: ratings B and C and screenings that judge outages by them, solved voltages in exports from the workbench, more limits to edit there. Left: identifiers and areas are lost from RAW to RAW (`psse-identifiers`), and `CZ = 1` with another nominal voltage needs PSS/E to decide (`psse-cz1-voltage`).
+
 - Website: PSS/E RAW downloads for all 34 test networks; the validation page and one guide were wider than a phone, and an e2e test now checks every page of the site map at 390 px.
 
 - PSS/E RAW writer (version 33) in the engine, the command, Python, the converter and the Grid workbench. The 27 solvable corpus cases give the same voltages when VeraGridEngine 7.0.5 and ANDES 2.0.0 read them; the deviations left are explained in `spec/formats.md`. PSS/E itself is untested, so issue 5 stays open for that. New guides: Y-bus in Python, MATPOWER to PSS/E.
