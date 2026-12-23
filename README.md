@@ -22,6 +22,12 @@ command, and a website that runs the same engine in your browser.
 | Get PTDF, LODF, Ybus and the Jacobian | | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | |
 | Convert PSS/E RAW to MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 
+**For teachers and students.** Build an exercise in the [Grid workbench](https://openflux.eu/engineer/grid)
+and press "Copy link": the whole network is in the link, and nothing is uploaded. The
+[Teach page](https://openflux.eu/teach) turns that link into an assignment with a different case for every
+student and an answer key, or into a live network for Moodle or Canvas. To see it done by hand first, there
+is [a 3-bus problem, solved step by step](https://openflux.eu/learn/guides/three-bus-load-flow).
+
 Also on the website: a [course on power flow](https://openflux.eu/learn/power-flow-fundamentals)
 with figures that compute, a [per-unit calculator](https://openflux.eu/engineer/per-unit) for lines
 and transformers, [34 test networks](https://openflux.eu/engineer/networks) with their
