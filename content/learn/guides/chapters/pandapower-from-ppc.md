@@ -123,7 +123,7 @@ Or let OpenFlux read the MATPOWER file, here from the
 net:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.12.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.13.0
 curl -O https://openflux.eu/cases/pglib_case24_ieee_rts.m
 ```
 

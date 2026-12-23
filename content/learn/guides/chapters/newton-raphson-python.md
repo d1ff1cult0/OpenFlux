@@ -9,7 +9,7 @@ existing program. The derivation of the equations is in the lesson
 ## The data
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.12.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.13.0
 curl -O https://openflux.eu/cases/pglib_case14_ieee.m
 curl -O https://openflux.eu/cases/pglib_case118_ieee.m
 ```
