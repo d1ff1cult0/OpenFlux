@@ -249,6 +249,16 @@ voltage     0.995 pu at bus 3 to 1.040 pu at bus 1
 [1.04   1.02   0.9955] [ 0.     -0.3567 -2.8159]
 ```
 
+Did you build your exercise in the workbench? Then you do not have to type it again. Paste what *Copy link*
+gave you:
+
+```text
+net = openflux.load("https://openflux.eu/engineer/grid#network=...")
+```
+
+The network is read from the link itself. The other way around, `print(net.link())` gives a link that opens a
+network from Python in the browser.
+
 ## If your answer is different
 
 - **The sign of a load.** $P_3$ and $Q_3$ are negative in the equations.

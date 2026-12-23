@@ -244,6 +244,9 @@ remaining injections follow from the power balance equations: the slack supplies
 $P_1 = 82.9$ MW, and the generator at bus 2 delivers
 $-29.3 + 10 = -19.3$ Mvar, given the 10 Mvar load there.
 
+For another exercise of this kind, with the code of every step and the iterations of
+Gauss-Seidel, see [A 3-bus load flow problem, solved step by step](/learn/guides/three-bus-load-flow).
+
 The figure below solves the same network with the OpenFlux engine, compiled to
 WebAssembly and running in your browser. Switch to a flat start and it repeats
 the table above. Then change the generator set point or a load, and the engine
