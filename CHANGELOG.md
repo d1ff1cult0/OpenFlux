@@ -14,6 +14,7 @@ Numerical-behaviour changes must state before/after validation numbers
 - Website: a [reference](https://openflux.eu/engineer/python) of every function and class of the Python package, made from its source.
 - Website: a [transmission line calculator](https://openflux.eu/engineer/transmission-line) with the short, medium and long line models side by side: voltage and current at the sending end, regulation, efficiency, ABCD constants and a phasor diagram.
 - Website: a [PTDF and LODF calculator](https://openflux.eu/engineer/ptdf-lodf) from line data, with a transfer between two buses and an outage, and tables to copy into Python, MATLAB, LaTeX or a spreadsheet. The Grid workbench opens its network in it.
+- Guide [Gauss-Seidel load flow in Python](https://openflux.eu/learn/guides/gauss-seidel-python): iterations by network size and acceleration factor, and a stopping rule that misleads.
 
 ## [0.9.0] - 2026-12-23
 

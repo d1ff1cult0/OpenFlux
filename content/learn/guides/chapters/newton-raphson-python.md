@@ -127,7 +127,7 @@ iteration 4: largest mismatch 2.4e-15 pu
 
 The exponent roughly doubles per iteration. That is quadratic convergence, and the best quick test of a
 Jacobian: with a mistake in it, the iteration may still converge, but each step gains the same few
-digits.
+digits. The older [Gauss-Seidel method](/learn/guides/gauss-seidel-python) needs 179 iterations for the same network.
 
 ## 4. Check it
 

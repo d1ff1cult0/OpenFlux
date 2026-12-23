@@ -218,7 +218,7 @@ for iteration in range(1, 101):
 ```
 
 It arrives at the same answer in many more, but simpler, steps. The number depends on the network and on
-the tolerance.
+the tolerance: [Gauss-Seidel load flow in Python](/learn/guides/gauss-seidel-python) measures it on 5 to 118 buses.
 
 ## Check it with a program
 
