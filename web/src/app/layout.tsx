@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "katex/dist/katex.min.css";
 import "./globals.css";
+import { DecimalComma } from "@/components/DecimalComma";
 import { Shell } from "@/components/Shell";
 import { SITE_URL } from "@/site";
 
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body>
+        <DecimalComma />
         <Shell>{children}</Shell>
       </body>
     </html>

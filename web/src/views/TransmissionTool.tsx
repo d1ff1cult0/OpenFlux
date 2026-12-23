@@ -9,7 +9,7 @@ import { add, scale, type C } from "@/learn/physics";
 import { Calculator, type Field } from "./PerUnitTools";
 
 const LINE = {
-  v: { label: "Voltage at the load", unit: "kV", start: 210 },
+  v: { label: "Voltage at the load, line to line", unit: "kV", start: 210 },
   mw: { label: "Active power of the load", unit: "MW", start: 127.5, must: "zero" },
   pf: { label: "Power factor of the load", unit: "", start: 0.85, must: "share" },
   km: { label: "Length", unit: "km", start: 140 },

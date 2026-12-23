@@ -9,7 +9,7 @@ export const metadata = pageMetadata("/engineer/transmission-line");
 export default function Page() {
   return (
     <>
-      <PageHead title="Transmission line calculator" lead="Voltage, current, regulation and efficiency at the sending end, from the load at the other end. With the short, medium and long line models side by side." />
+      <PageHead title="Transmission line calculator" lead="Voltage, current, regulation and efficiency at the sending end, from the load at the other end of a three-phase line. With the short, medium and long line models side by side." />
       <div className="content per-unit-page transmission-page">
         <section aria-label="Calculator">
           <TransmissionTool />

@@ -1,6 +1,8 @@
 /** A power flow with every intermediate number, for exercises of a few buses. Everything in per unit. */
 
 import { abs, add, argDeg, c, conj, div, mul, polar, scale, sub, type C } from "../learn/physics";
+import { reached } from "./factors";
+import { finite, readTable } from "./table";
 import type { NetworkDoc } from "./types";
 import { linesOf, ybus, type Line, type Shunt } from "./ybus";
 
@@ -17,24 +19,26 @@ export interface BusSpec {
   v: number;
 }
 
+/** Exercises stay well within this, and kV or a wrong column does not. */
+const VOLTAGES = [0.5, 1.5];
+
 /** Reads buses as "1 slack V", "2 PV P V" and "3 PQ P Q". */
 export function parseBuses(text: string): BusSpec[] {
-  const buses = text.split(/\r\n|\r|\n/).flatMap((row, i): BusSpec[] => {
-    const at = `Bus row ${i + 1}`;
-    const clean = row.replace(/[%#].*/, "").trim();
-    if (!clean) return [];
-    if (/\d,\d/.test(clean) && /\s/.test(clean.replace(/,\s+/g, ","))) throw new Error(`${at}: use a point for decimals, as in 0.02.`);
-    const [first, word = "", ...rest] = clean.split(/[\s,;]+/).filter(Boolean);
+  const buses = readTable(text, "Bus row").map(({ at, cells: [first, word = "", ...rest] }): BusSpec => {
     const id = Number(first);
-    if (!Number.isInteger(id) || id < 1) throw new Error(`${at}: start with the number of the bus, a whole number above 0.`);
+    if (!Number.isInteger(id) || id < 1) throw new Error(`${at}: "${first}" is not a bus number. Start with a whole number above 0.`);
     const kind = { slack: "slack", swing: "slack", ref: "slack", pv: "pv", pq: "pq" }[word.toLowerCase()] as BusSpec["kind"] | undefined;
-    if (!kind) throw new Error(`${at}: the second word must be slack, PV or PQ.`);
-    const values = rest.map(Number);
-    const wants = { slack: "the voltage", pv: "P and the voltage", pq: "P and Q" }[kind];
-    if (values.length !== (kind === "slack" ? 1 : 2) || !values.every(Number.isFinite)) throw new Error(`${at}: a ${kind === "slack" ? "slack" : kind.toUpperCase()} bus needs ${wants}.`);
+    if (!kind) throw new Error(`${at}: after the bus number comes slack, PV or PQ${word && `, not "${word}"`}.`);
+    const values = rest.map((c) => finite(c, at));
+    const wants = { slack: "a slack bus needs only the voltage", pv: "a PV bus needs P and the voltage", pq: "a PQ bus needs P and Q" }[kind];
+    if (kind === "slack" && values.length === 2) {
+      if (values[1] !== 0) throw new Error(`${at}: the angle of the slack bus is 0 on this page. Add ${values[1]}° to the angles of the answer instead.`);
+      values.pop();
+    }
+    if (values.length !== (kind === "slack" ? 1 : 2)) throw new Error(`${at}: ${wants}, and there ${values.length === 1 ? "is 1 number" : `are ${values.length} numbers`}.`);
     const v = kind === "pq" ? 1 : values[values.length - 1];
-    if (v <= 0) throw new Error(`${at}: the voltage must be above 0.`);
-    return [{ id, kind, p: kind === "slack" ? 0 : values[0], q: kind === "pq" ? values[1] : 0, v }];
+    if (v < VOLTAGES[0] || v > VOLTAGES[1]) throw new Error(`${at}: a voltage of ${v} pu is not likely. ${v > VOLTAGES[1] ? "Everything here is in per unit: divide kV by the base voltage, MW by the base power and ohm by the base impedance." : "The order is P and then the voltage."}`);
+    return { id, kind, p: kind === "slack" ? 0 : values[0], q: kind === "pq" ? values[1] : 0, v };
   });
   const twice = buses.find((b, i) => buses.findIndex((o) => o.id === b.id) !== i);
   if (twice) throw new Error(`Bus ${twice.id} is in the list twice.`);
@@ -56,8 +60,14 @@ export function problem(lines: Line[], shunts: Shunt[], buses: BusSpec[]): Probl
   if (unknown !== undefined) throw new Error(`A line or shunt is at bus ${unknown}, but that bus is not in the list of buses.`);
   const alone = buses.find((b) => !lines.some((l) => l.from === b.id || l.to === b.id));
   if (alone) throw new Error(`No line goes to bus ${alone.id}.`);
+  const connected = reached(lines);
+  const apart = buses.find((b) => !connected.has(b.id));
+  if (apart) throw new Error(`Bus ${apart.id} is not connected to bus ${lines[0].from}. The calculation needs one connected network.`);
   return { buses, y: matrix };
 }
+
+/** The equations have a second solution, at a low voltage that no network runs at. */
+export const suspicious = (buses: BusSpec[], v: C[]) => buses.find((b, i) => b.kind === "pq" && abs(v[i]) < VOLTAGES[0]);
 
 /** Power into the network at every bus. */
 export function injections(y: C[][], v: C[]): C[] {

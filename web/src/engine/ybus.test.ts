@@ -64,10 +64,21 @@ describe("the text", () => {
     expect(parseLines(`${row(0.978, 1)}\n${row(0, 1)}\n${row(1, 0)}`).map((l) => l.tap)).toEqual([0.978, 1]);
   });
 
+  it("can give the charging of one end, and admittances", () => {
+    const [plain] = parseLines("1 2 0.02 0.1 0.06 0.98");
+    expect(parseLines("1 2 0.02 0.1 0.03 0.98", { half: true })).toEqual([plain]);
+    const [{ r, x, b }] = parseLines("1 2 5 -15 0.03", { half: true, admittance: true });
+    expect([r, x, b]).toEqual([expect.closeTo(0.02, 12), expect.closeTo(0.06, 12), 0.06]);
+    expect(() => parseLines("1 2 0 0", { admittance: true })).toThrow("the admittance is 0");
+    // Rows of a MATPOWER case always have r, x and the whole charging.
+    const row = "1 2 0.02 0.1 0.06 0 0 0 0 0 1";
+    expect(parseLines(row, { half: true, admittance: true })).toEqual(parseLines(row));
+  });
+
   it("is refused with the row that is wrong", () => {
     for (const [text, message] of [
       ["1 2 0,02 0,1", "Row 1: use a point"],
-      ["1\t2\t0,02\t0,1", "Row 1: use a point"],
+      ["1\t2\t\t0.1\t0.03", "Row 1: column 3 is empty"],
       ["1 2 0.1", "Row 1: give the two buses"],
       ["1 2 0 0.1\n1 2 0 0", "Row 2: r and x are both 0"],
       ["1 1 0 0.1", "starts and ends at bus 1"],

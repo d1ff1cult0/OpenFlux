@@ -13,6 +13,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 - Website: [Load flow, step by step](https://openflux.eu/engineer/newton-raphson): Newton-Raphson and Gauss-Seidel for your own exercise of up to 14 buses, with every mismatch, Jacobian and correction, and iterations to copy as LaTeX. The Grid workbench opens its network in it.
 - Website: one [page for all calculators](https://openflux.eu/engineer/calculators).
+- Website: the calculators read tables from Excel with decimal commas, matrices from MATLAB on one line, line data as admittances, and charging given per end (½B).
 - Website: a [reference](https://openflux.eu/engineer/python) of every function and class of the Python package, made from its source.
 - Website: a [transmission line calculator](https://openflux.eu/engineer/transmission-line) with the short, medium and long line models side by side: voltage and current at the sending end, regulation, efficiency, ABCD constants and a phasor diagram.
 - Website: a [PTDF and LODF calculator](https://openflux.eu/engineer/ptdf-lodf) from line data, with a transfer between two buses and an outage, and tables to copy into Python, MATLAB, LaTeX or a spreadsheet. The Grid workbench opens its network in it.
@@ -22,6 +23,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Website: the calculators refuse what can be read in two ways, such as an empty cell in the middle of a row, instead of giving a wrong answer. A decimal comma in a number field is a decimal point in every browser language; in English, Chrome made 12 of 0,12.
 - Website: `http://` and `www.` redirect to the one address of every page.
 
 ## [0.9.0] - 2026-12-23

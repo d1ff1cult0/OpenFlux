@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { abs, argDeg } from "../learn/physics";
-import { flows, gaussSeidel, injections, latex, networkOf, newton, parseBuses, problem, textOf } from "./steps";
+import { flows, gaussSeidel, injections, latex, networkOf, newton, parseBuses, problem, suspicious, textOf } from "./steps";
 import type { NetworkDoc } from "./types";
 import { parseLines, parseShunts } from "./ybus";
 
@@ -130,10 +130,23 @@ describe("the answer", () => {
 });
 
 describe("what is wrong in the input", () => {
+  it("is not the angle 0 of a slack bus, or one line of MATLAB", () => {
+    expect(parseBuses("[1 slack 1.04 0; 2 PQ \u22120.5 \u22120.2]")).toEqual(parseBuses("1 slack 1.04\n2 PQ -0.5 -0.2"));
+  });
+  it("shows in a voltage that no network runs at", () => {
+    const p = make("1 slack 1.04\n2 PQ -0.5 -0.2", "1 2 0 0.1");
+    expect(suspicious(p.buses, newton(p).steps.at(-1)!.v)).toBeUndefined();
+    expect(suspicious(p.buses, [{ re: 1.04, im: 0 }, { re: 0.05, im: -0.05 }])?.id).toBe(2);
+  });
   it.each([
     ["1 slack 1\n2 PQ -0,5 -0.2", "1 2 0 0.1", "Bus row 2: use a point"],
+    ["1 slack 1\n2 PQ -0.5 x", "1 2 0 0.1", 'Bus row 2: "x" is not a number'],
+    ["1 slack 110\n2 PQ -50 -20", "1 2 12 45", "divide kV by the base voltage"],
+    ["1 slack 1\n2 PV 1 0.2", "1 2 0 0.1", "The order is P and then the voltage"],
+    ["1 slack 1 5\n2 PQ -0.5 -0.2", "1 2 0 0.1", "the angle of the slack bus is 0"],
+    ["1 slack 1\n2 PQ -0.5 -0.2\n3 PV 0.5 1\n4 PQ -0.5 -0.1", "1 2 0 0.1\n3 4 0 0.1", "Bus 3 is not connected to bus 1"],
     ["1 slack 1\n2 load -0.5 -0.2", "1 2 0 0.1", "slack, PV or PQ"],
-    ["1 slack 1\n2 PV 0.5", "1 2 0 0.1", "a PV bus needs P and the voltage"],
+    ["1 slack 1\n2 PV 0.5", "1 2 0 0.1", "a PV bus needs P and the voltage, and there is 1 number"],
     ["1 PQ 1 0\n2 PQ -0.5 -0.2", "1 2 0 0.1", "One bus must be the slack"],
     ["1 slack 1\n1 PQ -0.5 -0.2", "1 2 0 0.1", "Bus 1 is in the list twice"],
     ["1 slack 1\n2 PQ -0.5 -0.2", "1 3 0 0.1", "at bus 3, but that bus is not in the list"],

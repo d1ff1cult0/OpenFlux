@@ -2472,6 +2472,9 @@ table.data td.ok {
 .transmission-scroll th:first-child {
   text-align: left;
   font-weight: 400;
+  position: sticky;
+  left: 0;
+  background: var(--paper);
 }
 .transmission-scroll.formulas th,
 .transmission-scroll.formulas td {
@@ -2610,4 +2613,19 @@ table.data td.ok {
 }
 .calculators-more {
   margin-top: 40px;
+}
+.line-options {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--fs-sm);
+}
+.ybus-in .line-options label {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 8px;
+  align-items: start;
+  font-weight: 400;
 }

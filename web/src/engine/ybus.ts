@@ -1,5 +1,6 @@
 /** The bus admittance matrix from a list of lines, with what every element is made of. */
 
+import { readNumbers } from "./table";
 import type { NetworkDoc } from "./types";
 
 export interface Complex {
@@ -39,39 +40,34 @@ export interface Ybus {
 /** Larger matrices do not fit on a page. */
 export const MAX_BUSES = 30;
 
-function cells(line: string, at: string): string[] {
-  const text = line
-    .replace(/[%#].*/, "")
-    .replace(/[;[\]]/g, " ")
-    .trim();
-  // "1 2 0,02 0,1": read as separators, these commas would silently give other numbers.
-  if (/\d,\d/.test(text) && /\s/.test(text.replace(/,\s+/g, ","))) throw new Error(`${at}: use a point for decimals, as in 0.02.`);
-  return text.split(/[\s,]+/).filter(Boolean);
-}
-
-function rows(text: string, what: string): { at: string; values: number[] }[] {
-  return text.split(/\r\n|\r|\n/).flatMap((line, i) => {
-    const parts = cells(line, `${what} ${i + 1}`);
-    if (!parts.length) return [];
-    const values = parts.map(Number);
-    const bad = values.findIndex((v) => !Number.isFinite(v));
-    if (bad >= 0) throw new Error(`${what} ${i + 1}: "${parts[bad]}" is not a number.`);
-    return [{ at: `${what} ${i + 1}`, values }];
-  });
-}
-
 const isBus = (n: number) => Number.isInteger(n) && n > 0;
 
-/** Reads lines as "from to r x [b [tap [shift]]]", or as branch rows of a MATPOWER case. */
-export function parseLines(text: string): Line[] {
-  const lines = rows(text, "Row").flatMap(({ at, values }) => {
-    const [from, to, r, x, b = 0] = values;
+/** What the columns of the lines are, if not r, x and the charging of the whole line. */
+export interface LineForm {
+  /** b is that of one end. */
+  half?: boolean;
+  /** The real and imaginary part of the series admittance instead of r and x. */
+  admittance?: boolean;
+}
+
+/** Reads lines as "from to r x [b [tap [shift]]]", or as branch rows of a MATPOWER case, which have one form only. */
+export function parseLines(text: string, form: LineForm = {}): Line[] {
+  const lines = readNumbers(text, "Row").flatMap(({ at, values }) => {
+    const [from, to] = values;
+    let [, , r, x, b = 0] = values;
     let [, , , , , tap = 1, shift = 0] = values;
     if (values.length >= 11) {
       // from to r x b rateA rateB rateC ratio angle status ...
       if (values[10] === 0) return [];
       [tap, shift] = [values[8], values[9]];
     } else if (values.length < 4 || values.length > 7) throw new Error(`${at}: give the two buses, r and x, and if there are any b, the tap ratio and the phase shift.`);
+    else {
+      if (form.half) b *= 2;
+      if (form.admittance) {
+        if (r === 0 && x === 0) throw new Error(`${at}: the admittance is 0, so there is no line.`);
+        [r, x] = [r / (r * r + x * x), -x / (r * r + x * x)];
+      }
+    }
     if (!isBus(from) || !isBus(to)) throw new Error(`${at}: a bus number must be a whole number above 0.`);
     if (from === to) throw new Error(`${at}: the line starts and ends at bus ${from}.`);
     if (r === 0 && x === 0) throw new Error(`${at}: r and x are both 0, so the admittance would be infinite.`);
@@ -86,7 +82,7 @@ export function parseLines(text: string): Line[] {
 
 /** Reads shunts as "bus g b". */
 export function parseShunts(text: string): Shunt[] {
-  return rows(text, "Shunt").map(({ at, values }) => {
+  return readNumbers(text, "Shunt").map(({ at, values }) => {
     const [bus, g, b] = values;
     if (values.length !== 3) throw new Error(`${at}: give the bus, g and b.`);
     if (!isBus(bus)) throw new Error(`${at}: a bus number must be a whole number above 0.`);

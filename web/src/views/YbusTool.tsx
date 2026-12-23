@@ -3,12 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { CopyCode } from "@/components/CopyCode";
+import { LineOptions } from "@/components/LineOptions";
 import { readNetworkFile } from "@/engine/client";
 import { packNetwork, SHARED, unpackNetwork } from "@/engine/sharedNetwork";
 import type { NetworkDoc } from "@/engine/types";
-import { code, linesOf, parseLines, parseShunts, polar, rectangular, ybus, type Language, type Line, type Shunt, type Ybus } from "@/engine/ybus";
+import { code, linesOf, parseLines, parseShunts, polar, rectangular, ybus, type Language, type Line, type LineForm, type Shunt, type Ybus } from "@/engine/ybus";
 
-const START = { lines: "1  2  0.02  0.08\n1  3  0.02  0.10\n2  3  0.01  0.05", shunts: "" };
+const START: { lines: string; shunts: string; form?: LineForm } = { lines: "1  2  0.02  0.08\n1  3  0.02  0.10\n2  3  0.01  0.05", shunts: "" };
 
 /** A network with these lines for the workbench: bus 1 is the slack, and there are no loads yet. */
 function networkOf(lines: Line[], shunts: Shunt[], buses: number[]): NetworkDoc {
@@ -25,9 +26,9 @@ function networkOf(lines: Line[], shunts: Shunt[], buses: number[]): NetworkDoc 
   };
 }
 
-function read(lines: string, shunts: string): { y: Ybus; network: NetworkDoc } | { error: string } {
+function read({ lines, shunts, form }: typeof START): { y: Ybus; network: NetworkDoc } | { error: string } {
   try {
-    const [l, s] = [parseLines(lines), parseShunts(shunts)];
+    const [l, s] = [parseLines(lines, form), parseShunts(shunts)];
     const y = ybus(l, s);
     return { y, network: networkOf(l, s, y.buses) };
   } catch (e) {
@@ -64,7 +65,7 @@ export function YbusTool() {
     }
   };
 
-  const result = read(text.lines, text.shunts);
+  const result = read(text);
   const y = "y" in result ? result.y : null;
   const show = form === "polar" ? polar : rectangular;
   // Other lines can have fewer buses than what was chosen before.
@@ -85,6 +86,7 @@ export function YbusTool() {
           <label htmlFor={`${id}lines`}>Lines and transformers</label>
           <p id={`${id}lineshelp`}>One per row: from bus, to bus, r, x, and if there are any b, tap ratio and phase shift. Rows of a spreadsheet or of mpc.branch can be pasted.</p>
           <textarea id={`${id}lines`} className="mono" rows={9} spellCheck={false} value={text.lines} onChange={(e) => setText({ ...text, lines: e.target.value })} aria-describedby={`${id}lineshelp`} aria-invalid={"error" in result} />
+          <LineOptions form={text.form ?? {}} change={(form) => setText({ ...text, form })} />
         </div>
         <div>
           <label htmlFor={`${id}shunts`}>Shunts</label>

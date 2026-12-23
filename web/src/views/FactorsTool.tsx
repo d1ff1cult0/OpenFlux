@@ -5,6 +5,7 @@ import { CopyCode } from "@/components/CopyCode";
 import { readNetworkFile } from "@/engine/client";
 import { factor, factors, tableCode, transferFlows, type Factors, type Language } from "@/engine/factors";
 import { SHARED, unpackNetwork } from "@/engine/sharedNetwork";
+import { toNumber } from "@/engine/table";
 import type { NetworkDoc } from "@/engine/types";
 import { linesOf, parseLines, type Line } from "@/engine/ybus";
 
@@ -35,8 +36,9 @@ function Transfer({ table, value, change }: { table: Factors; value: typeof PJM.
   const { buses, names } = table;
   const from = buses.includes(value.from) ? value.from : buses[0];
   const to = buses.includes(value.to) ? value.to : buses[buses.length - 1];
-  const out = value.out !== "" && Number(value.out) < names.length ? Number(value.out) : null;
-  const mw = value.mw.trim() === "" ? NaN : Number(value.mw);
+  // By name: after a change of the lines another one can be at its place.
+  const out = names.includes(value.out) ? names.indexOf(value.out) : null;
+  const mw = toNumber(value.mw);
   const before = transferFlows(table, { from, to, mw, out: null });
   const after = transferFlows(table, { from, to, mw, out });
   const split = out !== null && after.includes(null);
@@ -66,18 +68,16 @@ function Transfer({ table, value, change }: { table: Factors; value: typeof PJM.
         </div>
         <div>
           <label htmlFor={`${id}out`}>and then lose line</label>
-          <select id={`${id}out`} value={out ?? ""} onChange={(e) => change({ ...value, out: e.target.value })}>
+          <select id={`${id}out`} value={out === null ? "" : value.out} onChange={(e) => change({ ...value, out: e.target.value })}>
             <option value="">none</option>
-            {names.map((n, k) => (
-              <option key={n} value={k}>
-                {n}
-              </option>
+            {names.map((n) => (
+              <option key={n}>{n}</option>
             ))}
           </select>
         </div>
       </div>
       {!Number.isFinite(mw) ? (
-        <p role="alert">The power must be a number, with a point for decimals.</p>
+        <p role="alert">The power must be a number.</p>
       ) : (
         <>
           {split && <p role="status">The outage of {names[out]} cuts the network in two, so there are no factors for it.</p>}

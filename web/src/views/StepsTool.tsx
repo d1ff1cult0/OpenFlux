@@ -3,23 +3,31 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { CopyCode } from "@/components/CopyCode";
+import { LineOptions } from "@/components/LineOptions";
 import { readNetworkFile } from "@/engine/client";
 import { packNetwork, SHARED, unpackNetwork } from "@/engine/sharedNetwork";
-import { flows, gaussSeidel, injections, latex, networkOf, newton, parseBuses, problem, textOf, type BusSpec, type GaussStep, type Newton, type Problem, type Quantity, type Status } from "@/engine/steps";
+import { toNumber } from "@/engine/table";
+import { flows, gaussSeidel, injections, latex, networkOf, newton, parseBuses, problem, suspicious, textOf, type BusSpec, type GaussStep, type Newton, type Problem, type Quantity, type Status } from "@/engine/steps";
 import type { NetworkDoc } from "@/engine/types";
-import { parseLines, parseShunts, rectangular, type Line, type Shunt } from "@/engine/ybus";
+import { parseLines, parseShunts, rectangular, type Line, type LineForm, type Shunt } from "@/engine/ybus";
 import { abs, argDeg, type C } from "@/learn/physics";
 
+interface Input {
+  buses: string;
+  lines: string;
+  shunts: string;
+  form?: LineForm;
+}
 /** The exercise of the 3-bus guide. */
-const START = { buses: "1  slack  1.04\n2  PV  0.8  1.02\n3  PQ  -1.5  -0.6", lines: "1  2  0.02  0.08\n1  3  0.02  0.10\n2  3  0.01  0.05", shunts: "" };
-const EMPTY = { buses: "1  slack  1\n2  PQ  -0.5  -0.2", lines: "1  2  0.02  0.1", shunts: "" };
+const START: Input = { buses: "1  slack  1.04\n2  PV  0.8  1.02\n3  PQ  -1.5  -0.6", lines: "1  2  0.02  0.08\n1  3  0.02  0.10\n2  3  0.01  0.05", shunts: "" };
+const EMPTY: Input = { buses: "1  slack  1\n2  PQ  -0.5  -0.2", lines: "1  2  0.02  0.1", shunts: "" };
 
 const number = (x: number, digits = 4) => (Number(x.toFixed(digits)) === 0 ? 0 : x).toFixed(digits).replace("-", "−");
 const small = (x: number) => (x === 0 ? "0" : Math.abs(x) >= 0.001 ? number(x, 5) : x.toExponential(1).replace(/-/g, "−"));
 
-function read(text: typeof START): { p: Problem; lines: Line[]; shunts: Shunt[]; buses: BusSpec[] } | { error: string } {
+function read(text: Input): { p: Problem; lines: Line[]; shunts: Shunt[]; buses: BusSpec[] } | { error: string } {
   try {
-    const [buses, lines, shunts] = [parseBuses(text.buses), parseLines(text.lines), parseShunts(text.shunts)];
+    const [buses, lines, shunts] = [parseBuses(text.buses), parseLines(text.lines, text.form), parseShunts(text.shunts)];
     return { p: problem(lines, shunts, buses), lines, shunts, buses };
   } catch (e) {
     return { error: (e as Error).message };
@@ -323,7 +331,7 @@ export function StepsTool() {
   const [chosen, setChosen] = useState(0);
   const [note, setNote] = useState("");
 
-  const open = (value: typeof START) => {
+  const open = (value: Input) => {
     setText(value);
     setChosen(0);
     setNote("");
@@ -347,13 +355,15 @@ export function StepsTool() {
   };
 
   const input = read(text);
-  const acceleration = Number(alpha);
-  const accelerated = alpha.trim() !== "" && acceleration > 0 && acceleration < 2;
+  const acceleration = toNumber(alpha);
+  const accelerated = acceleration > 0 && acceleration < 2;
   const nr = "p" in input && method === "newton" ? newton(input.p, relative) : null;
   const gs = "p" in input && method === "gauss" ? gaussSeidel(input.p, accelerated ? acceleration : 1) : null;
   const steps = nr ? nr.steps.map((s) => ({ v: s.v, worst: Math.max(...s.mismatch.map(Math.abs)) })) : gs ? gs.steps.map((s) => ({ v: s.v, worst: s.mismatch })) : [];
   const status = nr?.status ?? gs?.status;
   const k = Math.min(chosen, steps.length - 1);
+
+  const low = "p" in input && steps.length ? suspicious(input.buses, steps[steps.length - 1].v) : undefined;
 
   const solve = async () => {
     if (!("p" in input)) return;
@@ -362,7 +372,7 @@ export function StepsTool() {
     else setNote("This browser cannot make the link to the workbench.");
   };
 
-  const area = (key: keyof typeof START, label: string, rows: number, help: React.ReactNode) => (
+  const area = (key: "buses" | "lines" | "shunts", label: string, rows: number, help: React.ReactNode, more?: React.ReactNode) => (
     <div>
       <label htmlFor={`${id}${key}`}>{label}</label>
       <p id={`${id}${key}help`}>{help}</p>
@@ -379,6 +389,7 @@ export function StepsTool() {
         aria-describedby={`${id}${key}help`}
         aria-invalid={"error" in input}
       />
+      {more}
     </div>
   );
 
@@ -390,10 +401,18 @@ export function StepsTool() {
           "Buses, in per unit",
           6,
           <>
-            One per row: <code>1 slack V</code>, <code>2 PV P V</code> or <code>3 PQ P Q</code>. P and Q go into the network, so a load is negative.
+            One per row: <code>1 slack V</code>, <code>2 PV P V</code> or <code>3 PQ P Q</code>. P and Q are generation minus load, so a load alone is negative.
           </>,
         )}
-        {area("lines", "Lines and transformers, in per unit", 6, "One per row: from bus, to bus, r, x, and if there are any b of the whole line, tap ratio and phase shift.")}
+        {area("lines", "Lines and transformers, in per unit", 6, "One per row: from bus, to bus, r, x, and if there are any b, tap ratio and phase shift.",
+          <LineOptions
+            form={text.form ?? {}}
+            change={(form) => {
+              setText({ ...text, form });
+              setChosen(0);
+            }}
+          />,
+        )}
         {area("shunts", "Shunts, in per unit", 2, "One per row, or nothing: bus, g, b. A capacitor has a positive b.")}
         <div>
           <b>Start with</b>
@@ -460,7 +479,12 @@ export function StepsTool() {
             <h2 id={`${id}all`}>{status === "converged" ? `Solved in ${steps.length - 1} ${method === "newton" ? "iterations" : "sweeps"}` : "No solution found"}</h2>
             {status !== "converged" && (
               <p className="notice bad" role="alert">
-                {ENDS[status!]}
+                {gs && accelerated && acceleration > 1 ? `With α = ${acceleration} this does not converge. Try a smaller α: 1 first, and then up to about 1.6.` : ENDS[status!]}
+              </p>
+            )}
+            {status === "converged" && low && (
+              <p className="notice bad" role="alert">
+                Bus {low.id} is below 0.5 pu. The equations have a second solution at a low voltage, and this is probably that one: no network runs like this. Check that every value is in per unit.
               </p>
             )}
             <Iterations buses={input.buses} steps={steps} chosen={k} choose={setChosen} word={method === "newton" ? "Iteration" : "Sweep"} />

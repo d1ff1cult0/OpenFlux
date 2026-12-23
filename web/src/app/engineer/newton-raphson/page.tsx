@@ -46,6 +46,12 @@ export default function Page() {
             <li>
               Values in MW, kV or ohm: the <Link href="/engineer/per-unit">per-unit calculator</Link> converts them.
             </li>
+            <li>
+              A bus with a generator and a load: enter the difference. The <TeX math="Q" /> of the generator is then the Q in of the answer plus the Q of the load.
+            </li>
+            <li>
+              Your sweeps of Gauss-Seidel differ a little at a PV bus: some books keep the imaginary part of its new voltage and adjust the real part. Here the angle is kept. The answer is the same.
+            </li>
             <li>Your book stops after one or two iterations: compare that row of the table, not the answer.</li>
           </ul>
         </section>

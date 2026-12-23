@@ -19,7 +19,7 @@ export interface Factors {
 }
 
 /** Buses that are reached from the first one, without one of the lines. */
-function reached(lines: Line[], without = -1): Set<number> {
+export function reached(lines: Line[], without = -1): Set<number> {
   const seen = new Set([lines[0].from]);
   for (let before = -1; before !== seen.size; ) {
     before = seen.size;
