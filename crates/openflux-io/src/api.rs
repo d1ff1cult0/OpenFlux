@@ -22,7 +22,7 @@ use openflux_solver::{
 };
 
 use crate::json::{NetworkDoc, from_doc};
-use crate::results::{FORMAT, VERSION, error_to_json, solution_to_json};
+use crate::results::{FORMAT, VERSION, error_to_json, fill_rows, solution_head};
 
 /// Request options; every field is optional.
 #[derive(Deserialize, Debug, Default)]
@@ -73,6 +73,20 @@ pub fn run_powerflow(
     method: Method,
     options: &AcOptions,
 ) -> (Value, Result<PowerFlowSolution, PowerFlowError>) {
+    let (mut doc, result) = run_powerflow_head(net, method, options);
+    if let Ok(sol) = &result {
+        fill_rows(&mut doc, net, sol);
+    }
+    (doc, result)
+}
+
+/// [`run_powerflow`] with empty lists of buses, generators and branches in the
+/// document; [`crate::results`] has functions for the rows.
+pub fn run_powerflow_head(
+    net: &openflux_core::Network,
+    method: Method,
+    options: &AcOptions,
+) -> (Value, Result<PowerFlowSolution, PowerFlowError>) {
     let result = match method {
         Method::AcNewtonRaphson => solve_ac(net, options),
         Method::Dc => solve_dc(net),
@@ -80,7 +94,7 @@ pub fn run_powerflow(
     let mut doc = match &result {
         Ok(sol) => {
             let warnings: Vec<_> = validate(net).warnings().cloned().collect();
-            solution_to_json(net, sol, &warnings)
+            solution_head(net, sol, &warnings)
         }
         Err(e) => error_to_json(&net.name, method.as_str(), e),
     };

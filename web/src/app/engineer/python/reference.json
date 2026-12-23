@@ -1013,6 +1013,19 @@
     ],
     "members": [
      {
+      "id": "openflux.PowerFlowResult.document",
+      "name": "document",
+      "signature": "document: dict[str, Any]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The document of the command line and the API."
+        ]
+       }
+      ]
+     },
+     {
       "id": "openflux.PowerFlowResult.status",
       "name": "status",
       "signature": "status: str",
@@ -1114,6 +1127,19 @@
      }
     ],
     "members": [
+     {
+      "id": "openflux.ScreeningResult.document",
+      "name": "document",
+      "signature": "document: dict[str, Any]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The document of the command line and the API."
+        ]
+       }
+      ]
+     },
      {
       "id": "openflux.ScreeningResult.status",
       "name": "status",
@@ -1239,6 +1265,19 @@
      }
     ],
     "members": [
+     {
+      "id": "openflux.CapacityResult.document",
+      "name": "document",
+      "signature": "document: dict[str, Any]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The document of the command line and the API."
+        ]
+       }
+      ]
+     },
      {
       "id": "openflux.CapacityResult.status",
       "name": "status",
@@ -1413,6 +1452,19 @@
     ],
     "members": [
      {
+      "id": "openflux.ProfileResult.document",
+      "name": "document",
+      "signature": "document: dict[str, Any]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The document of the command line and the API."
+        ]
+       }
+      ]
+     },
+     {
       "id": "openflux.ProfileResult.status",
       "name": "status",
       "signature": "status: str",
@@ -1517,6 +1569,19 @@
      }
     ],
     "members": [
+     {
+      "id": "openflux.ContinuationResult.document",
+      "name": "document",
+      "signature": "document: dict[str, Any]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The document of the command line and the API."
+        ]
+       }
+      ]
+     },
      {
       "id": "openflux.ContinuationResult.status",
       "name": "status",

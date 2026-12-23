@@ -383,14 +383,10 @@ class PandapowerCase:
         ``limited`` says that the solution keeps the reactive limits of the generators.
         """
         m = self._model
-        position = {bus["id"]: i for i, bus in enumerate(self._document["buses"])}
         va = np.where(np.isnan(vm), np.nan, (va + 180.0) % 360.0 - 180.0)
-        at = self.buses.map(position).to_numpy(int)
+        at, f, t = m["at"], m["from"], m["to"]
         out = {"res_bus": {"vm_pu": vm[..., at], "va_degree": va[..., at]}}
 
-        # Flows including the part of the branch model that was moved to bus shunts.
-        f = np.array([position[b["from"]] for b in self._document["branches"]], dtype=int)
-        t = np.array([position[b["to"]] for b in self._document["branches"]], dtype=int)
         s_f, s_t = self._whole(vm, s_f, s_t, f, t)
         with np.errstate(invalid="ignore", divide="ignore"):
             i_f = np.abs(s_f) / (math.sqrt(3) * vm[..., f] * m["kv"][f])
@@ -473,8 +469,7 @@ class PandapowerCase:
         m, b, g = self._model, result.branches, result.generators
         net = copy.copy(self._net)
         net["gen"] = m["gen"]  # with those of DC lines
-        dependent = any(k.startswith("const_") for load in self._document["loads"] for k in load)
-        net["_options"] = net["_options"] | {"voltage_depend_loads": dependent}
+        net["_options"] = net["_options"] | {"voltage_depend_loads": m["voltage_dependent"]}
         init_results(net)
         ppc = m["ppc"] | {name: m["ppc"][name].real.copy() for name in ("bus", "branch", "gen")}
         live = result.buses["kind"] != "isolated"
@@ -1393,7 +1388,7 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
     from pandapower.auxiliary import _init_runpp_options
     from pandapower.pd2ppc import _pd2ppc
 
-    net = copy.deepcopy(net)
+    net = _copied(net)
     model_options, solver, notes = _read_options(net, options)
     _check_buses(net)
     unsupported = {}
@@ -1488,7 +1483,7 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
 
     kinds = [_KINDS[int(k)] for k in bus[:, _BUS_TYPE]]
     buses = []
-    for i, row in enumerate(bus):
+    for i, row in enumerate(bus.tolist()):
         doc = {
             "id": numbers[i],
             "kind": kinds[i],
@@ -1510,10 +1505,10 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
             values = net.bus[column].astype(float) if column in net.bus else pd.Series(np.nan, index=net.bus.index)
             values = values[there & np.isfinite(values)]
             limits = values.groupby(position[values.index]).agg(tightest)
-            for i, doc in enumerate(buses):
+            for doc in buses:
                 doc.pop(key, None)
-                if i in limits.index:
-                    doc[key] = float(limits[i])
+            for i, value in zip(limits.index.tolist(), limits.tolist(), strict=True):
+                buses[i][key] = value
     free = sum(1 for doc in buses if doc["kind"] != "isolated" and not {"vm_min_pu", "vm_max_pu"} <= doc.keys())
     if free:
         notes.append(f"buses without a voltage limit, for which studies use 0.9 to 1.1 pu: {free}")
@@ -1535,22 +1530,23 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
     limit = _loading_limits(net, lookup["branch"], len(branch))
     if any("max_loading_percent_nminus1" in net[e] for e in ("line", "trafo", "trafo3w")):
         notes.append("max_loading_percent_nminus1 is used by run_contingency only")
-    branches = [
-        {
-            "from": numbers[f[k]],
-            "to": numbers[t[k]],
-            "kind": "transformer" if transformer[k] else "line",
-            "r_pu": row[_R],
-            "x_pu": row[_X],
-            "b_pu": row[_B],
-            "tap_ratio": tap[k],
-            "phase_shift_deg": row[_SHIFT],
-            "rate_a_mva": rating[k],
-            "max_loading_percent": limit[k],
-            "in_service": bool(on[k]),
-        }
-        for k, row in enumerate(branch)
-    ]
+    ids = np.array([numbers[i] for i in range(len(bus))], dtype=int)
+    columns = {
+        "from": ids[f],
+        "to": ids[t],
+        "kind": np.where(transformer, "transformer", "line"),
+        "r_pu": branch[:, _R],
+        "x_pu": branch[:, _X],
+        "b_pu": branch[:, _B],
+        "tap_ratio": tap,
+        "phase_shift_deg": branch[:, _SHIFT],
+        "max_loading_percent": np.asarray(limit, dtype=float),
+        "in_service": on,
+    }
+    branches = [dict(zip(columns, row, strict=True)) for row in zip(*(c.tolist() for c in columns.values()), strict=True)]
+    for doc, rated in zip(branches, rating, strict=True):
+        if rated is not None:
+            doc["rate_a_mva"] = rated
 
     y_bus = bus[:, _GS] + 1j * bus[:, _BS]
     np.add.at(y_bus, f, y_from)
@@ -1600,15 +1596,16 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
     loads = []
     parts = [f"const_{kind}_{power}_percent" for kind in "zi" for power in "pq"]
     parts = [c for c in parts if c in net.load and model_options["voltage_depend_loads"]]
+    where = dict(zip(position.index.tolist(), position.tolist(), strict=True))
     for row in net.load.itertuples():
-        i = position.at[row.bus]
+        i = where[row.bus]
         s = complex(row.p_mw, row.q_mvar) * row.scaling
         load = {"bus": numbers[i], "p_mw": s.real, "q_mvar": s.imag, "in_service": bool(row.in_service)}
         loads.append(load | {c: float(v) for c in parts if (v := getattr(row, c))})
         if row.in_service and kinds[i] != "isolated":
             rest[i] -= s
     for row in net.sgen.itertuples():
-        i = position.at[row.bus]
+        i = where[row.bus]
         if kinds[i] not in ("pq", "isolated"):
             continue  # a generator there would take part in voltage control
         s = complex(row.p_mw, row.q_mvar) * row.scaling
@@ -1623,7 +1620,7 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
     if others:
         notes.append(f"other injections (wards, motors, storage, ...) are one load at {len(others)} buses")
 
-    if mixed := _mixed_loads(net, position, loads, parts, rest):
+    if mixed := _mixed_loads(net, where, loads, parts, rest):
         notes.append(
             f"buses with voltage-dependent loads next to other loads or generation: {mixed}. Each load follows its "
             "own voltage dependence, where pandapower applies the mean of the loads to the whole bus"
@@ -1640,15 +1637,14 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
         "loads": loads,
         "shunts": shunts,
     }
-    network = Network.from_dict(doc)
     # Newton-Raphson starts from the DC angles, as in runpp: it does not
     # converge from a start that ignores phase shifts of up to 180 degrees.
-    start = solve(network, "dc")
-    if start.converged:
-        for b, angle in zip(buses, start.buses["va_deg"], strict=True):
-            b["va_deg"] = float(angle)
-        network = Network.from_dict(doc)
+    network = Network(Network.from_dict(doc)._native.with_dc_angles())
     model = {
+        "at": position.to_numpy(int),
+        "from": f,
+        "to": t,
+        "voltage_dependent": any(load.get(c) for load in loads for c in parts),
         "ppc": ppc,
         "gen": net["gen"],
         "y_from": y_from,
@@ -1675,23 +1671,37 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
     return PandapowerCase(network, position.map(numbers), notes, elements, units, net, model)
 
 
-def _mixed_loads(net: Any, position: pd.Series, loads: list[dict[str, Any]], parts: list[str], rest: np.ndarray) -> int:
+def _copied(net: Any) -> Any:
+    """The net with element tables of its own; old results are shared, which nothing here changes."""
+    import pandas as pd
+
+    out = copy.copy(net)
+    for name, table in net.items():
+        if isinstance(table, pd.DataFrame) and not name.startswith(("res_", "_empty_")):
+            out[name] = table.copy()
+    return out
+
+
+def _mixed_loads(net: Any, where: dict[int, int], loads: list[dict[str, Any]], parts: list[str], rest: np.ndarray) -> int:
     """At how many buses pandapower gives loads or generators another voltage dependence than their own."""
+    if not parts:
+        return 0
     kinds: dict[int, set[tuple[float, ...]]] = {}
     for bus, load in zip(net.load["bus"], loads[: len(net.load)], strict=True):
         if load["in_service"] and (load["p_mw"] or load["q_mvar"]):
-            kinds.setdefault(int(position.at[bus]), set()).add(tuple(load.get(c, 0.0) for c in parts))
+            kinds.setdefault(where[bus], set()).add(tuple(load.get(c, 0.0) for c in parts))
     others = {i for i in np.flatnonzero(np.abs(rest) > 1e-9).tolist()}
-    others |= {int(position.at[bus]) for bus, on in zip(net.sgen["bus"], net.sgen["in_service"], strict=True) if on}
+    others |= {where[bus] for bus, on in zip(net.sgen["bus"], net.sgen["in_service"], strict=True) if on}
     return sum(1 for i, own in kinds.items() if len(own) > 1 or (i in others and any(map(any, own))))
 
 
 def _references(gen: np.ndarray, units: list[tuple[str, int]], net: Any) -> list[tuple[list[int], np.ndarray]]:
     """The external grids and slack generators that share a bus, with the part of each in the active
     power that they supply together."""
+    references = _reference_units(units, net)
     at: dict[int, list[int]] = {}
     for k, (element, i) in enumerate(units[: len(gen)]):
-        if _is_reference((element, i), net) and gen[k, _GEN_STATUS] > 0:
+        if (element, i) in references and gen[k, _GEN_STATUS] > 0:
             at.setdefault(int(gen[k, _GEN_BUS]), []).append(k)
     out = []
     for ks in at.values():
@@ -1707,20 +1717,23 @@ def _shared_buses(
     gen: np.ndarray, bus: np.ndarray, units: list[tuple[str, int]], net: Any
 ) -> list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]]:
     """The generators that share a bus, with their reactive limits, and which of them enforcement holds."""
+    references = _reference_units(units, net)
     on = np.flatnonzero(gen[:, _GEN_STATUS] > 0)
     at = gen[on, _GEN_BUS].astype(int)
     out = []
     for i, count in zip(*np.unique(at, return_counts=True), strict=True):
         if count > 1 and bus[i, _BUS_TYPE] != 4:
             k = on[at == i]
-            held = np.array([bus[i, _BUS_TYPE] == 3 and not _is_reference(units[n], net) for n in k])
+            held = np.array([bus[i, _BUS_TYPE] == 3 and units[n] not in references for n in k])
             out.append((k, gen[k, _QMIN], gen[k, _QMAX], held))
     return out
 
 
-def _is_reference(unit: tuple[str, int], net: Any) -> bool:
-    element, i = unit
-    return element == "ext_grid" or (element == "gen" and "slack" in net.gen and bool(net.gen["slack"].get(i, False)))
+def _reference_units(units: list[tuple[str, int]], net: Any) -> set[tuple[str, int]]:
+    """The external grids and slack generators among ``units``."""
+    slack = net.gen["slack"].to_numpy(bool) if "slack" in net.gen else np.zeros(len(net.gen), dtype=bool)
+    gens = {("gen", int(i)) for i in net.gen.index[slack]}
+    return {unit for unit in units if unit[0] == "ext_grid" or unit in gens}
 
 
 def _shared_q(total: np.ndarray, low: np.ndarray, high: np.ndarray, held: np.ndarray) -> np.ndarray:

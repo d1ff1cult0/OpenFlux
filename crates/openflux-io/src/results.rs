@@ -20,40 +20,43 @@ pub const FORMAT: &str = "openflux.powerflow-result";
 /// Current format version.
 pub const VERSION: u32 = 0;
 
+/// A row of `buses`.
 #[derive(Serialize)]
-struct BusOut {
-    id: u64,
-    kind: &'static str,
-    vm_pu: f64,
-    va_deg: f64,
-    p_injection_mw: f64,
-    q_injection_mvar: f64,
+pub struct BusRow {
+    pub id: u64,
+    pub kind: &'static str,
+    pub vm_pu: f64,
+    pub va_deg: f64,
+    pub p_injection_mw: f64,
+    pub q_injection_mvar: f64,
 }
 
+/// A row of `generators`.
 #[derive(Serialize)]
-struct GenOut {
-    index: usize,
-    bus: u64,
-    in_service: bool,
-    p_mw: f64,
-    q_mvar: f64,
+pub struct GeneratorRow {
+    pub index: usize,
+    pub bus: u64,
+    pub in_service: bool,
+    pub p_mw: f64,
+    pub q_mvar: f64,
 }
 
+/// A row of `branches`.
 #[derive(Serialize)]
-struct BranchOut {
-    index: usize,
-    from: u64,
-    to: u64,
-    in_service: bool,
-    p_from_mw: f64,
-    q_from_mvar: f64,
-    p_to_mw: f64,
-    q_to_mvar: f64,
-    p_loss_mw: f64,
-    q_loss_mvar: f64,
+pub struct BranchRow {
+    pub index: usize,
+    pub from: u64,
+    pub to: u64,
+    pub in_service: bool,
+    pub p_from_mw: f64,
+    pub q_from_mvar: f64,
+    pub p_to_mw: f64,
+    pub q_to_mvar: f64,
+    pub p_loss_mw: f64,
+    pub q_loss_mvar: f64,
     /// `max(|S_from|, |S_to|) / rate_a`, in percent; absent without rating.
     #[serde(skip_serializing_if = "Option::is_none")]
-    loading_percent: Option<f64>,
+    pub loading_percent: Option<f64>,
 }
 
 /// Stable name of a bus kind.
@@ -95,15 +98,13 @@ pub fn check_to_json(net: &Network) -> Value {
     })
 }
 
-/// Builds the result document of a converged solve. `warnings` are the
-/// validation warnings of the network (reclassified buses, etc.).
-pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issue]) -> Value {
+/// The buses of a result document.
+pub fn bus_rows(net: &Network, sol: &PowerFlowSolution) -> Vec<BusRow> {
     let base = net.base_mva();
-    let buses: Vec<BusOut> = net
-        .buses()
+    net.buses()
         .iter()
         .enumerate()
-        .map(|(i, b)| BusOut {
+        .map(|(i, b)| BusRow {
             id: b.external_id,
             kind: kind_str(sol.bus_kinds[i]),
             vm_pu: sol.vm_pu[i],
@@ -111,25 +112,33 @@ pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issu
             p_injection_mw: sol.p_injection_pu[i] * base,
             q_injection_mvar: sol.q_injection_pu[i] * base,
         })
-        .collect();
-    let gens: Vec<GenOut> = net
-        .generators()
+        .collect()
+}
+
+/// The generators of a result document.
+pub fn generator_rows(net: &Network, sol: &PowerFlowSolution) -> Vec<GeneratorRow> {
+    let base = net.base_mva();
+    net.generators()
         .iter()
         .enumerate()
-        .map(|(k, g)| GenOut {
+        .map(|(k, g)| GeneratorRow {
             index: k + 1,
             bus: net.bus(g.bus).external_id,
             in_service: g.in_service,
             p_mw: sol.gen_p_pu[k] * base,
             q_mvar: sol.gen_q_pu[k] * base,
         })
-        .collect();
-    let branches: Vec<BranchOut> = net
-        .branches()
+        .collect()
+}
+
+/// The branches of a result document.
+pub fn branch_rows(net: &Network, sol: &PowerFlowSolution) -> Vec<BranchRow> {
+    let base = net.base_mva();
+    net.branches()
         .iter()
         .zip(&sol.branch_flows)
         .enumerate()
-        .map(|(k, (br, f))| BranchOut {
+        .map(|(k, (br, f))| BranchRow {
             index: k + 1,
             from: net.bus(br.from).external_id,
             to: net.bus(br.to).external_id,
@@ -142,9 +151,28 @@ pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issu
             q_loss_mvar: (f.q_from_pu + f.q_to_pu) * base,
             loading_percent: branch_loading_percent(net, sol, k),
         })
-        .collect();
+        .collect()
+}
 
-    let energized: Vec<usize> = (0..buses.len())
+/// Builds the result document of a converged solve. `warnings` are the
+/// validation warnings of the network (reclassified buses, etc.).
+pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issue]) -> Value {
+    let mut doc = solution_head(net, sol, warnings);
+    fill_rows(&mut doc, net, sol);
+    doc
+}
+
+/// Puts the rows in a document of [`solution_head`].
+pub(crate) fn fill_rows(doc: &mut Value, net: &Network, sol: &PowerFlowSolution) {
+    doc["buses"] = json!(bus_rows(net, sol));
+    doc["generators"] = json!(generator_rows(net, sol));
+    doc["branches"] = json!(branch_rows(net, sol));
+}
+
+/// The result document with empty lists of buses, generators and branches.
+pub(crate) fn solution_head(net: &Network, sol: &PowerFlowSolution, warnings: &[Issue]) -> Value {
+    let base = net.base_mva();
+    let energized: Vec<usize> = (0..net.buses().len())
         .filter(|&i| sol.bus_kinds[i] != BusKind::Isolated)
         .collect();
     let vmin = energized
@@ -157,12 +185,12 @@ pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issu
         .fold(f64::NEG_INFINITY, f64::max);
     let losses = sol.total_branch_losses_pu();
     let load = sol.total_load_pu(net);
-    let overloaded = branches
+    let overloaded = net
+        .branches()
         .iter()
-        .zip(net.branches())
-        .filter(|(b, br)| {
-            b.loading_percent
-                .is_some_and(|l| l > br.max_loading_percent)
+        .enumerate()
+        .filter(|(k, br)| {
+            branch_loading_percent(net, sol, *k).is_some_and(|l| l > br.max_loading_percent)
         })
         .count();
 
@@ -180,8 +208,8 @@ pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issu
             "mismatch_history_pu": sol.convergence.mismatch_history,
         },
         "summary": {
-            "buses": buses.len(),
-            "branches": branches.len(),
+            "buses": net.buses().len(),
+            "branches": net.branches().len(),
             "generation_mw": sol.gen_p_pu.iter().sum::<f64>() * base,
             "generation_mvar": sol.gen_q_pu.iter().sum::<f64>() * base,
             "load_mw": load.re * base,
@@ -192,9 +220,9 @@ pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issu
             "vm_max_pu": vmax,
             "overloaded_branches": overloaded,
         },
-        "buses": buses,
-        "generators": gens,
-        "branches": branches,
+        "buses": [],
+        "generators": [],
+        "branches": [],
         "notices": sol.notices.iter().map(|n| json!({"code": n.code, "message": n.message})).collect::<Vec<_>>(),
         "validation": issues_json(warnings),
     })

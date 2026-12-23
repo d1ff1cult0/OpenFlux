@@ -31,6 +31,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- `openflux.solve` in Python takes 1.0 ms instead of 2.6 ms on 118 buses and 11 ms instead of 29 ms on 1,354. The tables arrive as arrays, `result.document` is made when it is read, and the network hash, which is the same as before, is computed faster everywhere.
+- `openflux.pandapower.runpp` takes 24 ms on 118 buses, 62 ms on 1,354 and 113 ms on 2,869, where it took 41, 169 and 350 ms. With `write_to` it is as fast as `pandapower.runpp` without numba (41, 76 and 121 ms).
 - Python: `index` in `result.branches` and `result.generators` counts from 0, like the outages of `screen` and `solve_outages`. It counted from 1. `result.document` still does, as on the command line.
 - Python, `openflux.pandapower`: `distributed_slack=True`, `tdpf=True`, `run_control=True` and `trafo_loading="power"` raise a `ValueError`, also if they are stored in the net. They were ignored with a note, and `run_contingency` did not show it.
 - Constant-current loads of PSS/E files stay constant current. They were constant power at the voltage in the file.

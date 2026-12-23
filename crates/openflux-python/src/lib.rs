@@ -14,10 +14,11 @@ use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyDict};
 
 use num_complex::Complex64;
-use openflux_core::{BranchId, BusKind, GenId, Network};
+use openflux_core::{BranchId, BusId, BusKind, GenId, Network};
 use openflux_io::balance::run_balance;
 use openflux_io::capacity;
 use openflux_io::matpower_writer::to_matpower;
+use openflux_io::results::{BranchRow, BusRow, GeneratorRow};
 use openflux_io::screening::{
     Loading, LostGeneration, NamedOutage, OutageRow, OutageSet, Rules, ScenarioScreening,
     check_overload_percent, run_screening, screen_scenarios,
@@ -29,6 +30,7 @@ use openflux_solver::problem::checked_partition;
 use openflux_solver::ybus::Ybus;
 use openflux_solver::{
     AcOptions, AcPowerFlow, CpfOptions, Initialization, Method, PowerFlowError, PowerFlowSolution,
+    solve_dc,
 };
 
 fn to_py(e: IoError) -> PyErr {
@@ -66,12 +68,34 @@ fn float_bytes<'py>(
     py: Python<'py>,
     values: impl ExactSizeIterator<Item = f64>,
 ) -> PyResult<Bound<'py, PyByteArray>> {
-    PyByteArray::new_with(py, values.len() * size_of::<f64>(), |out| {
-        for (to, v) in out.chunks_exact_mut(size_of::<f64>()).zip(values) {
-            to.copy_from_slice(&v.to_ne_bytes());
+    word_bytes(py, values.map(f64::to_ne_bytes))
+}
+
+fn int_bytes<'py>(
+    py: Python<'py>,
+    values: impl ExactSizeIterator<Item = u64>,
+) -> PyResult<Bound<'py, PyByteArray>> {
+    word_bytes(py, values.map(u64::to_ne_bytes))
+}
+
+fn word_bytes<'py>(
+    py: Python<'py>,
+    words: impl ExactSizeIterator<Item = [u8; 8]>,
+) -> PyResult<Bound<'py, PyByteArray>> {
+    PyByteArray::new_with(py, words.len() * 8, |out| {
+        for (to, word) in out.chunks_exact_mut(8).zip(words) {
+            to.copy_from_slice(&word);
         }
         Ok(())
     })
+}
+
+fn bool_bytes<'py>(
+    py: Python<'py>,
+    values: impl ExactSizeIterator<Item = bool>,
+) -> PyResult<Bound<'py, PyByteArray>> {
+    let bytes: Vec<u8> = values.map(u8::from).collect();
+    Ok(PyByteArray::new(py, &bytes))
 }
 
 fn complex_bytes<'py>(py: Python<'py>, values: &[Complex64]) -> PyResult<Bound<'py, PyByteArray>> {
@@ -422,6 +446,39 @@ fn capacity_cells(row: &capacity::BusCapacity) -> [f64; 4] {
     [row.max_mw, kind, at, outage]
 }
 
+/// The element tables of a result as columns, for `numpy.frombuffer`.
+fn result_tables<'py>(
+    py: Python<'py>,
+    buses: &[BusRow],
+    generators: &[GeneratorRow],
+    branches: &[BranchRow],
+) -> PyResult<Bound<'py, PyDict>> {
+    macro_rules! table {
+        ($rows:ident, [$($name:ident: $bytes:ident),*]) => {{
+            let columns = PyDict::new(py);
+            $(columns.set_item(stringify!($name), $bytes(py, $rows.iter().map(|r| r.$name))?)?;)*
+            columns
+        }};
+    }
+    let tables = PyDict::new(py);
+    let out = table!(buses, [id: int_bytes, vm_pu: float_bytes, va_deg: float_bytes,
+        p_injection_mw: float_bytes, q_injection_mvar: float_bytes]);
+    out.set_item("kind", buses.iter().map(|b| b.kind).collect::<Vec<_>>())?;
+    tables.set_item("buses", out)?;
+    let out = table!(generators, [bus: int_bytes, in_service: bool_bytes, p_mw: float_bytes,
+        q_mvar: float_bytes]);
+    tables.set_item("generators", out)?;
+    let out = table!(branches, [from: int_bytes, to: int_bytes, in_service: bool_bytes,
+        p_from_mw: float_bytes, q_from_mvar: float_bytes, p_to_mw: float_bytes,
+        q_to_mvar: float_bytes, p_loss_mw: float_bytes, q_loss_mvar: float_bytes]);
+    let loading = branches
+        .iter()
+        .map(|b| b.loading_percent.unwrap_or(f64::NAN));
+    out.set_item("loading_percent", float_bytes(py, loading)?)?;
+    tables.set_item("branches", out)?;
+    Ok(tables)
+}
+
 type BatchTables<'py> = (Vec<&'static str>, Vec<usize>, Bound<'py, PyDict>);
 
 /// A parsed, immutable network.
@@ -520,15 +577,15 @@ impl NativeNetwork {
     }
 
     /// `openflux.powerflow-result` document as JSON text.
-    fn solve(
+    fn solve<'py>(
         &self,
-        py: Python<'_>,
+        py: Python<'py>,
         method: &str,
         tolerance_pu: f64,
         max_iterations: usize,
         flat_start: bool,
         enforce_q_limits: bool,
-    ) -> PyResult<String> {
+    ) -> PyResult<(String, Option<Bound<'py, PyDict>>)> {
         check_tolerance(tolerance_pu)?;
         let method = parse_method(method)?;
         let options = AcOptions {
@@ -537,11 +594,33 @@ impl NativeNetwork {
             initialization: initialization(flat_start),
             enforce_q_limits,
         };
-        Ok(py.detach(|| {
-            api::run_powerflow(&self.net, method, &options)
-                .0
-                .to_string()
-        }))
+        let (head, rows) = py.detach(|| {
+            let (head, result) = api::run_powerflow_head(&self.net, method, &options);
+            let rows = result.ok().map(|sol| {
+                (
+                    results::bus_rows(&self.net, &sol),
+                    results::generator_rows(&self.net, &sol),
+                    results::branch_rows(&self.net, &sol),
+                )
+            });
+            (head.to_string(), rows)
+        });
+        let tables = rows.map(|(b, g, l)| result_tables(py, &b, &g, &l));
+        Ok((head, tables.transpose()?))
+    }
+
+    /// This network with the angles of the DC power flow to start from, or as it is if that has
+    /// no solution.
+    fn with_dc_angles(&self, py: Python<'_>) -> Self {
+        py.detach(|| {
+            let mut net = self.net.clone();
+            if let Ok(sol) = solve_dc(&net) {
+                for (i, va) in sol.va_rad.into_iter().enumerate() {
+                    net.update_bus(BusId::new(i), |b| b.va_init_rad = va);
+                }
+            }
+            net.into()
+        })
     }
 
     /// The network with balanced generation, and the `openflux.balance-result`

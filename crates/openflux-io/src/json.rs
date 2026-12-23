@@ -260,7 +260,7 @@ pub(crate) fn exact_inverse(internal: f64, approx: f64, read: impl Fn(f64) -> f6
     if !approx.is_finite() {
         return approx;
     }
-    for digits in 1..=17 {
+    for digits in (1..=17).filter(|&d| may_round_to(approx, d)) {
         let candidate = format!("{:.*e}", digits - 1, approx)
             .parse::<f64>()
             .unwrap_or(approx);
@@ -269,6 +269,34 @@ pub(crate) fn exact_inverse(internal: f64, approx: f64, read: impl Fn(f64) -> f6
         }
     }
     approx
+}
+
+/// False if rounding `value` to so many significant digits changes it by more
+/// than 16 units of its relative precision, which no value that reads back
+/// exactly is away from it. Spares [`exact_inverse`] most of its candidates.
+fn may_round_to(value: f64, digits: usize) -> bool {
+    // The powers of ten that are exact.
+    const POWERS: [f64; 23] = [
+        1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16,
+        1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
+    ];
+    let power = |k: i32| POWERS.get(k.unsigned_abs() as usize).copied();
+    let size = value.abs();
+    if size == 0.0 {
+        return true;
+    }
+    let mut exponent = size.log10().floor() as i32;
+    // The logarithm can be on the wrong side of a power of ten.
+    let at_least = |k: i32| power(k).map(|p| if k < 0 { size >= 1.0 / p } else { size >= p });
+    if at_least(exponent + 1) == Some(true) {
+        exponent += 1;
+    } else if at_least(exponent) == Some(false) {
+        exponent -= 1;
+    }
+    let shift = digits as i32 - 1 - exponent;
+    let Some(p) = power(shift) else { return true };
+    let scaled = if shift < 0 { size / p } else { size * p };
+    (scaled - scaled.round()).abs() <= 16.0 * f64::EPSILON * scaled
 }
 
 /// Converts a network into its document form.
@@ -474,6 +502,51 @@ pub fn to_json_string(net: &Network) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// [`exact_inverse`] without its filter.
+    fn exact_inverse_by_trial(internal: f64, approx: f64, read: impl Fn(f64) -> f64) -> f64 {
+        (0..17)
+            .map(|d| format!("{approx:.d$e}").parse::<f64>().unwrap())
+            .find(|c| read(*c).to_bits() == internal.to_bits())
+            .unwrap_or(approx)
+    }
+
+    #[test]
+    fn exact_inverse_finds_the_shortest_decimal() {
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut random = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        let mut values = vec![
+            0.0, -0.0, 1.0, 10.0, 0.001, 999.999, 1e22, 1e23, 1e-22, 1e-23, 5e-324, 1e300,
+        ];
+        for _ in 0..5_000 {
+            // Decimals of a few digits, their neighbours, and any number at all.
+            let digits = random() % 17;
+            let decimal = (random() % 10_u64.pow(digits as u32 + 1)) as f64;
+            let short = decimal * 10_f64.powi((random() % 40) as i32 - 30);
+            let near = f64::from_bits(short.to_bits() + random() % 3);
+            values.extend([short, -near, f64::from_bits(random())]);
+        }
+        for v in values.into_iter().filter(|v| v.is_finite()) {
+            for base in [100.0, 1.0, 0.4, 33.0] {
+                let (approx, read) = (v * base, |x: f64| x / base);
+                if approx.is_finite() {
+                    let found = exact_inverse(v, approx, read);
+                    let expected = exact_inverse_by_trial(v, approx, read);
+                    assert_eq!(found.to_bits(), expected.to_bits(), "{v:e} * {base}");
+                }
+            }
+            if rad_to_deg(v).is_finite() {
+                let found = exact_inverse(v, rad_to_deg(v), deg_to_rad);
+                let expected = exact_inverse_by_trial(v, rad_to_deg(v), deg_to_rad);
+                assert_eq!(found.to_bits(), expected.to_bits(), "{v:e} rad");
+            }
+        }
+    }
 
     #[test]
     fn minimal_document_uses_defaults() {

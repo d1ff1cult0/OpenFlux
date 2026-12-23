@@ -1,4 +1,5 @@
 from os import PathLike
+from typing import Any
 
 __version__: str
 
@@ -28,7 +29,8 @@ class NativeNetwork:
         max_iterations: int,
         flat_start: bool,
         enforce_q_limits: bool,
-    ) -> str: ...
+    ) -> tuple[str, dict[str, dict[str, Any]] | None]: ...
+    def with_dc_angles(self) -> NativeNetwork: ...
     def balance(
         self,
         tolerance_pu: float,

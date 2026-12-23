@@ -19,6 +19,7 @@ import binascii
 import csv
 import io
 import json
+import math
 import os
 import warnings
 import zlib
@@ -229,17 +230,22 @@ class Network:
 class _Result:
     """Common part of the result classes."""
 
-    __slots__ = ("_hint", "_tables", "document")
+    __slots__ = ("_head", "_hint", "_tables")
 
     def __init__(self, document: dict[str, Any]) -> None:
-        self.document = document
+        self._head = document
         self._hint = ""
         self._tables: dict[str, dict[str, np.ndarray]] = {}
 
     @property
+    def document(self) -> dict[str, Any]:
+        """The document of the command line and the API."""
+        return self._head
+
+    @property
     def status(self) -> str:
         """``"converged"`` or the reason why there is no solution."""
-        return self.document["status"]
+        return self._head["status"]
 
     @property
     def converged(self) -> bool:
@@ -252,17 +258,17 @@ class _Result:
     @property
     def reproducibility(self) -> dict[str, Any] | None:
         """Engine version, effective options and network hash."""
-        return self.document.get("reproducibility")
+        return self._head.get("reproducibility")
 
     def _get(self, key: str) -> Any:
         if not self.converged:
             raise NotConvergedError(self.status, self._message)
-        return self.document[key]
+        return self._head[key]
 
     @property
     def _message(self) -> str:
         """Why there is no solution, and what may help."""
-        return self.document["error"]["message"] + self._hint
+        return self._head["error"]["message"] + self._hint
 
     def _table(self, key: str) -> dict[str, np.ndarray]:
         if key not in self._tables:
@@ -293,7 +299,31 @@ class PowerFlowResult(_Result):
     the JSON of the command line, counts them from 1.
     """
 
-    __slots__ = ()
+    __slots__ = ("_columns",)
+
+    def __init__(self, document: dict[str, Any], columns: dict[str, dict[str, Any]] | None = None) -> None:
+        super().__init__(document)
+        self._columns = columns  # the lists that the document lacks, until somebody wants them there
+
+    @property
+    def document(self) -> dict[str, Any]:
+        """The document of the command line and the API."""
+        if self._columns is not None:
+            for key, columns in self._columns.items():
+                table = _from_bytes(columns, key)
+                names = [name for name in _ORDER[key] if name in table]
+                rows = [dict(zip(names, row, strict=True)) for row in zip(*(table[n].tolist() for n in names), strict=True)]
+                for row in rows:
+                    if math.isnan(row.get("loading_percent", 0.0)):
+                        del row["loading_percent"]
+                self._head[key] = rows
+            self._columns = None
+        return self._head
+
+    def _table(self, key: str) -> dict[str, np.ndarray]:
+        if key not in self._tables and self.converged and self._columns is not None:
+            self._tables[key] = _from_bytes(self._columns[key], key)
+        return super()._table(key)
 
     @property
     def buses(self) -> dict[str, np.ndarray]:
@@ -308,7 +338,7 @@ class PowerFlowResult(_Result):
         """``loading_percent`` is NaN where a branch has no rating or is out of service."""
         table = self._numbered("branches")
         # The engine omits the field where it does not apply, so it may be in no row.
-        table.setdefault("loading_percent", np.full(len(self.document["branches"]), np.nan))
+        table.setdefault("loading_percent", np.full(self.summary["branches"], np.nan))
         return table
 
     @property
@@ -321,15 +351,15 @@ class PowerFlowResult(_Result):
         return self._get("notices")
 
     def __repr__(self) -> str:
-        return f"<openflux.PowerFlowResult {self.document.get('case')!r}: {self.status}>"
+        return f"<openflux.PowerFlowResult {self._head.get('case')!r}: {self.status}>"
 
     def __str__(self) -> str:
         """The main results in a few lines, for ``print(result)``."""
-        case = self.document.get("case") or "network"
+        case = self._head.get("case") or "network"
         if not self.converged:
             return f"{case}: {self.status}, {self._message}"
         s = self.summary
-        dc = self.document["method"] == "dc"
+        dc = self._head["method"] == "dc"
         solved = "DC power flow" if dc else f"AC power flow, {self.iterations} iterations"
         lines = [
             f"{case}: {s['buses']} buses, {s['branches']} branches, {solved}",
@@ -810,8 +840,8 @@ def solve(
     raise. ``enforce_q_limits`` switches buses from PV to PQ where generators
     exceed their reactive limits (AC only).
     """
-    text = _native(network).solve(method, tolerance_pu, max_iterations, flat_start, enforce_q_limits)
-    result = PowerFlowResult(json.loads(text))
+    text, columns = _native(network).solve(method, tolerance_pu, max_iterations, flat_start, enforce_q_limits)
+    result = PowerFlowResult(json.loads(text), columns)
     if result.status in ("diverged", "not_converged", "singular_matrix"):
         result._hint = _imbalance(network)
     return result
@@ -1329,6 +1359,31 @@ def _number(value: Any) -> Any:
     if isinstance(value, np.generic):
         return value.item()
     raise TypeError(f"{type(value).__name__} is not allowed in a network document")
+
+
+# The columns of the tables of a power flow, in the order of the document.
+_ORDER = {
+    "buses": ("id", "kind", "vm_pu", "va_deg", "p_injection_mw", "q_injection_mvar"),
+    "generators": ("index", "bus", "in_service", "p_mw", "q_mvar"),
+    "branches": (
+        "index", "from", "to", "in_service", "p_from_mw", "q_from_mvar", "p_to_mw", "q_to_mvar",
+        "p_loss_mw", "q_loss_mvar", "loading_percent",
+    ),
+}  # fmt: skip
+
+
+def _from_bytes(columns: Mapping[str, Any], key: str) -> dict[str, np.ndarray]:
+    """A table of the engine as new arrays."""
+    out: dict[str, np.ndarray] = {}
+    for name in _ORDER[key]:
+        if name == "index":
+            out[name] = np.arange(1, len(columns["in_service"]) + 1)
+        elif name == "kind":
+            out[name] = np.array(columns[name])
+        else:
+            kind = {"id": np.int64, "bus": np.int64, "from": np.int64, "to": np.int64, "in_service": bool}.get(name, float)
+            out[name] = np.frombuffer(columns[name], dtype=kind).copy()
+    return out
 
 
 def _columns(rows: list[dict[str, Any]]) -> dict[str, np.ndarray]:
