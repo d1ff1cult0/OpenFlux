@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Python, `openflux.pandapower`: `runpp(net, run_control=True)` runs the `DiscreteTapControl` of the net. The positions are in `tap_pos` of the result, and `write_to(net)` puts them in the net.
+
 ## [0.14.0] - 2026-12-23
 
 ### Added

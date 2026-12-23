@@ -265,7 +265,7 @@ def test_options_without_a_counterpart_are_refused_everywhere(name, value):
     table = pd.DataFrame({0: [50.0]})
     profiles = {("load", "p_mw"): table}
     for run in (
-        lambda **k: runpp(net, **k),
+        *([lambda **k: runpp(net, **k)] if name != "run_control" else []),
         lambda **k: from_pandapower(net, **k),
         lambda **k: run_contingency(net, cases, **k),
         lambda **k: run_timeseries(net, profiles, **k),
@@ -278,7 +278,7 @@ def test_options_without_a_counterpart_are_refused_everywhere(name, value):
         assert net.user_pf_options == {name: value}
     net.user_pf_options = {}
     with pytest.raises(ValueError, match=f"{name}={value!r} is not supported"):
-        runpp(net, **{name: value})
+        from_pandapower(net, **{name: value})
 
 
 def test_options_without_an_effect_are_accepted_and_others_are_not():

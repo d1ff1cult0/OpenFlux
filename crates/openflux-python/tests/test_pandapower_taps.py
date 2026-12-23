@@ -14,7 +14,8 @@ from pandapower.timeseries import DFData, OutputWriter  # noqa: E402
 from pandapower.timeseries import run_timeseries as pandapower_timeseries  # noqa: E402
 
 from openflux import _taps  # noqa: E402
-from openflux.pandapower import capacity_timeseries, run_timeseries, screen_timeseries  # noqa: E402
+from openflux import NotConvergedError  # noqa: E402
+from openflux.pandapower import capacity_timeseries, run_timeseries, runpp, screen_timeseries  # noqa: E402
 
 STEPS = 24
 LOG = [
@@ -90,6 +91,42 @@ def test_tap_changers_as_in_pandapower(make):
     # With the ConstControl controllers next to the tap changers, and without profiles.
     again = run_timeseries(net, log_variables=log, tolerance_mva=1e-7)
     pd.testing.assert_frame_equal(again["trafo.tap_pos"], result["trafo.tap_pos"], check_names=False)
+
+
+@pytest.mark.parametrize("make", [each_its_own, lambda: each_its_own("lv"), one_for_both, two_levels])
+def test_a_single_power_flow_with_tap_changers(make):
+    net = make()
+    ConstControl(net, "load", "p_mw", net.load.index, profile_name="a", data_source=DFData(pd.DataFrame({"a": [9.0]})))
+    net.load["scaling"] = 1.2
+    theirs = copy.deepcopy(net)
+    pp.runpp(theirs, run_control=True, tolerance_mva=1e-8)
+    before = net.trafo.tap_pos.copy()
+    result = runpp(net, run_control=True)
+    pd.testing.assert_series_equal(net.trafo.tap_pos, before)
+    assert (theirs.trafo.tap_pos != before).any()
+    result.write_to(net)
+    for element in ("trafo", "trafo3w"):
+        np.testing.assert_array_equal(net[element].tap_pos, theirs[element].tap_pos)
+    for (element, i), position in result.tap_pos.items():
+        assert theirs[element].tap_pos[i] == position
+    np.testing.assert_allclose(net.res_bus.vm_pu, theirs.res_bus.vm_pu, atol=1e-7)
+    np.testing.assert_allclose(net.res_trafo.loading_percent, theirs.res_trafo.loading_percent, atol=1e-4)
+
+    # Stored in the net it counts too, and False wins over that.
+    pp.set_user_pf_options(net, run_control=True)
+    net.trafo["tap_pos"] = before
+    assert runpp(net).tap_pos is not None
+    assert runpp(net, run_control=False).tap_pos is None
+
+
+def test_a_single_tap_changer_that_does_not_come_to_rest():
+    net = nw.mv_oberrhein()
+    net.trafo["tap_step_percent"] = 4.0
+    DiscreteTapControl(net, net.trafo.index.to_numpy(), 0.999, 1.001)
+    with pytest.raises(ControllerNotConverged):
+        run_control(copy.deepcopy(net))
+    with pytest.raises(NotConvergedError, match="the tap changer does not come to rest: trafo 114, trafo 142"):
+        runpp(net, run_control=True)
 
 
 def test_a_band_that_is_too_narrow():
@@ -179,9 +216,9 @@ def test_what_is_refused():
     net.ext_grid["slack_weight"] = 1.0
     with pytest.raises(ValueError, match="distributed_slack=True together with tap positions"):
         run_timeseries(net, profiles, distributed_slack=True)
-    with pytest.raises(ValueError, match="DiscreteTapControl in run_timeseries"):
+    with pytest.raises(ValueError, match="DiscreteTapControl in runpp and run_timeseries"):
         screen_timeseries(net, profiles)
-    with pytest.raises(ValueError, match="DiscreteTapControl in run_timeseries"):
+    with pytest.raises(ValueError, match="DiscreteTapControl in runpp and run_timeseries"):
         capacity_timeseries(net, profiles, buses=[net.bus.index[0]])
     plain = nw.mv_oberrhein()
     taps = pd.DataFrame(0, index=range(2), columns=plain.trafo.index)

@@ -25,7 +25,8 @@ Options of ``pandapower.runpp`` can be given to every function here, and those t
 that change nothing in a solution, such as ``algorithm``, ``init`` and ``numba``, are ignored.
 ``distributed_slack=True`` works in :func:`runpp`, :meth:`PandapowerCase.solve` and
 :func:`run_timeseries`, with the ``slack_weight`` of external grids and generators; other studies refuse it.
-``tdpf=True``, ``run_control=True`` and ``trafo_loading="power"`` raise a ``ValueError``.
+``run_control=True`` works in :func:`runpp`, for ``DiscreteTapControl``; :func:`run_timeseries` always runs it.
+``tdpf=True`` and ``trafo_loading="power"`` raise a ``ValueError``, and so does ``run_control=True`` elsewhere.
 
 One thing is not as in pandapower. Loads that depend on the voltage (``const_z_p_percent`` and
 the like) each follow their own numbers here; pandapower applies the plain mean of the loads at a bus to
@@ -632,6 +633,8 @@ class PandapowerResult:
     res_gen: pd.DataFrame
     result: PowerFlowResult
     case: PandapowerCase
+    #: Position of every controlled tap changer, such as ``tap_pos["trafo", 0]``; None without ``run_control=True``.
+    tap_pos: pd.Series | None = None
 
     def write_to(self, net: Any) -> None:
         """Fill all ``res_`` tables of ``net``, as ``pandapower.runpp(net)`` does.
@@ -646,6 +649,9 @@ class PandapowerResult:
                 raise ValueError(f"net.{element} has other elements than the net of this result")
         for element, table in tables.items():
             net["res_" + element] = table
+        for (element, i), position in (() if self.tap_pos is None else self.tap_pos.items()):
+            net[element]["tap_pos"] = net[element]["tap_pos"].astype(float)
+            net[element].loc[i, "tap_pos"] = position
         net["converged"] = True
 
     def __repr__(self) -> str:
@@ -680,9 +686,52 @@ def runpp(net: Any, *, ignore_unsupported: bool = False, **options: Any) -> Pand
 
     ``options`` are those of ``pandapower.runpp``, as the documentation of this module says, and those
     of :func:`openflux.solve`. Options stored with ``pandapower.set_user_pf_options`` are used as well.
+
+    With ``run_control=True`` every transformer with a ``DiscreteTapControl`` changes its tap until the voltage
+    is in the band. The positions are in ``tap_pos`` of the result, and ``write_to(net)`` puts them
+    in the net, where ``pandapower.runpp`` leaves them. ``ConstControl`` does nothing in a single power flow.
     """
     model = {k: options.pop(k) for k in list(options) if k in _RUNPP_OPTIONS}
-    return from_pandapower(net, ignore_unsupported=ignore_unsupported, **model).solve(**options)
+    control = model.get("run_control")
+    if control is None:
+        control = (net.get("user_pf_options") or {}).get("run_control", False)
+    if not control:
+        return from_pandapower(net, ignore_unsupported=ignore_unsupported, **model).solve(**options)
+    model |= {"run_control": False, "ignore_unsupported": ignore_unsupported}
+    return _with_tap_control(net, model, options)
+
+
+def _with_tap_control(net: Any, model: dict[str, Any], options: dict[str, Any]) -> PandapowerResult:
+    import pandas as pd
+
+    controls: list[Any] = []
+    _controlled(net, True, model["ignore_unsupported"], controls)
+    net = _copied(net)
+    units = _taps.changers(net, controls, lambda bus: bus)
+    now = {}
+    for unit in units:
+        element, i = unit.element
+        row = net[element].loc[i]
+        now[unit.element] = float(row.tap_neutral if math.isnan(row.tap_pos) else row.tap_pos)
+        net[element]["tap_pos"] = net[element]["tap_pos"].astype(float)
+    result = from_pandapower(net, **model).solve(**options)
+    for level in sorted({u.level for u in units}):
+        moves = 0
+        while True:
+            vm = result.res_bus.vm_pu
+            way = {u.element: w for u in units if u.level == level and (w := u.move(vm[u.bus], now[u.element]))}
+            if not way:
+                break
+            if moves == _taps.MOVES:
+                names = ", ".join(f"{e} {i}" for e, i in way)
+                raise NotConvergedError("not_converged", f"the tap changer does not come to rest: {names}")
+            moves += 1
+            for (element, i), w in way.items():
+                now[element, i] += w
+                net[element].loc[i, "tap_pos"] = now[element, i]
+            result = from_pandapower(net, **model).solve(**options)
+    index = pd.MultiIndex.from_tuples(list(now), names=["element", "index"]) if now else None
+    return dataclasses.replace(result, tap_pos=pd.Series(list(now.values()), index=index, name="tap_pos", dtype=float))
 
 
 @dataclass(frozen=True)
@@ -1825,7 +1874,7 @@ def _controlled(
                 warnings.warn(f"{message}; the net is used as it is", stacklevel=4)
                 continue
             raise ValueError(
-                f"{message}; only ConstControl with a table (DFData) can, and DiscreteTapControl in run_timeseries. Take it out of service, or "
+                f"{message}; only ConstControl with a table (DFData) can, and DiscreteTapControl in runpp and run_timeseries. Take it out of service, or "
                 "pass ignore_unsupported=True to go on with the present tap positions and set points"
             )
         if not isinstance(table, pd.DataFrame):

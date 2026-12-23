@@ -2276,11 +2276,25 @@
      },
      " of external grids and generators; other studies refuse it. ",
      {
-      "code": "tdpf=True"
-     },
-     ", ",
-     {
       "code": "run_control=True"
+     },
+     " works in ",
+     {
+      "code": "runpp",
+      "to": "openflux.pandapower.runpp"
+     },
+     ", for ",
+     {
+      "code": "DiscreteTapControl"
+     },
+     "; ",
+     {
+      "code": "run_timeseries",
+      "to": "openflux.pandapower.run_timeseries"
+     },
+     " always runs it. ",
+     {
+      "code": "tdpf=True"
      },
      " and ",
      {
@@ -2290,7 +2304,11 @@
      {
       "code": "ValueError"
      },
-     "."
+     ", and so does ",
+     {
+      "code": "run_control=True"
+     },
+     " elsewhere."
     ]
    },
    {
@@ -2354,6 +2372,37 @@
         "code": "pandapower.set_user_pf_options"
        },
        " are used as well."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "With ",
+       {
+        "code": "run_control=True"
+       },
+       " every transformer with a ",
+       {
+        "code": "DiscreteTapControl"
+       },
+       " changes its tap until the voltage is in the band. The positions are in ",
+       {
+        "code": "tap_pos"
+       },
+       " of the result, and ",
+       {
+        "code": "write_to(net)"
+       },
+       " puts them in the net, where ",
+       {
+        "code": "pandapower.runpp",
+        "to": "openflux.pandapower.runpp"
+       },
+       " leaves them. ",
+       {
+        "code": "ConstControl"
+       },
+       " does nothing in a single power flow."
       ]
      }
     ]
@@ -3420,6 +3469,12 @@
       "id": "openflux.pandapower.PandapowerResult.case",
       "name": "case",
       "signature": "case: PandapowerCase",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerResult.tap_pos",
+      "name": "tap_pos",
+      "signature": "tap_pos: pd.Series | None",
       "doc": []
      },
      {
