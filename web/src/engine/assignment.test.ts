@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { tableCsv } from "../components/chartTable";
-import { answersOf, keyTable, makeVariants, questionText, randomFrom, removableLines, studentTable, variantNetwork, workbenchPath, type Assignment } from "./assignment";
+import { answersOf, isRated, keyTable, makeVariants, questionText, randomFrom, removableLines, studentTable, variantNetwork, workbenchPath, type Assignment } from "./assignment";
 import { embedCode } from "./embed";
 import { parseGridQuery } from "./gridLink";
 import type { NetworkDoc, PowerFlowResult } from "./types";
@@ -85,6 +85,12 @@ describe("the variants", () => {
     await expect(make(2, "a", async () => result(1, [1, 0.9], [1, 2]))).rejects.toThrow("only 1 different cases");
   });
 
+  it("need a line that can go out", async () => {
+    const radial = { ...net(), branches: [{ from: 10, to: 20, r_pu: 0.01, x_pu: 0.1 }] };
+    radial.buses = radial.buses.slice(0, 2);
+    await expect(makeVariants({ caseId: "x", net: radial, students: 1, seed: "" }, solve)).rejects.toThrow("closes a ring");
+  });
+
   it("are for 1 to 200 students, and stop when asked", async () => {
     for (const n of [0, 201, 1.5, NaN]) await expect(make(n)).rejects.toThrow(RangeError);
     const stop = new AbortController();
@@ -103,7 +109,7 @@ describe("the files and the question", () => {
   it("link to exactly the network of the answers", async () => {
     const a = await assignment(true);
     for (const v of a.variants) {
-      const query = new URL(workbenchPath(a.caseId, a.balance, v), a.site).searchParams;
+      const query = new URL(workbenchPath(a, v), a.site).searchParams;
       const link = parseGridQuery((name) => query.get(name) ?? undefined);
       expect(link).toEqual({ caseId: "x", outages: [v.line], loadScale: v.load_percent / 100, balance: true });
       const n = variantNetwork(a.net, v.load_percent, v.line);
@@ -123,6 +129,27 @@ describe("the files and the question", () => {
     const key = tableCsv(keyTable(a)).split("\r\n");
     expect(key[0]).toBe(`${students[0]},losses_mw,lowest_voltage_pu,lowest_voltage_bus,highest_loading_percent,highest_loading_branch,highest_loading_from_bus,highest_loading_to_bus,overloaded_branches`);
     expect(key[1]).toBe(`${students[1]},12.346,0.9123,30,101.23,9,10,90,1`);
+  });
+
+  it("carry a network of one's own in every link", async () => {
+    const a = { ...(await assignment()), caseId: "own", fragment: "network=ab-_&at=1_2" };
+    expect(questionText(a)).toContain("https://example.org/engineer/grid#network=ab-_&at=1_2\n");
+    expect(workbenchPath(a, a.variants[0])).toBe(`/engineer/grid?out=${a.variants[0].line}&load=${a.variants[0].load_percent / 100}#network=ab-_&at=1_2`);
+  });
+
+  it("do not ask about loadings without ratings", async () => {
+    expect(isRated(net())).toBe(false);
+    const rated = net();
+    for (const b of rated.branches.slice(0, 2)) b.rate_a_mva = 100;
+    expect(isRated(rated)).toBe(true);
+    const variants = await makeVariants({ caseId: "x", net: net(), students: 3, seed: "a", rated: false }, async (n) => ({ ...(await solve(n)), branches: [] }));
+    const a = { ...(await assignment()), variants };
+    expect(questionText(a)).not.toMatch(/rating|overloaded|highest loading/);
+    expect(questionText(a)).toContain("raises the lowest voltage");
+    const key = keyTable(a);
+    expect(key.columns.at(-1)).toBe("lowest_voltage_bus");
+    for (const row of key.rows) expect(row).toHaveLength(key.columns.length);
+    expect(questionText(await assignment())).toContain("lowers the highest loading");
   });
 
   it("start from the unchanged network", async () => {

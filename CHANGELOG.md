@@ -11,6 +11,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Website: the Teach page makes assignments with a different case for every student on a network of your own too. Without line ratings the
+  questions about loadings are left out.
 - Website: a network of your own can be embedded in a course page. Paste its link on the Teach page to get the code; the network is in
   the address after "#", which the server does not get.
 

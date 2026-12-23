@@ -87,7 +87,7 @@ export default async function TeachPage() {
           <div className="prose">
             <h2 id="assignment">An assignment with a different case for every student</h2>
             <p>
-              Every student gets a load level and a line out of service. Each case has a solution, and no two have the same answers. The answers are computed in your browser
+              Take a network of the library, or your own. Every student gets a load level and a line out of service. Each case has a solution, and no two have the same answers. The answers are computed in your browser
               and not stored anywhere.
             </p>
             <p>

@@ -182,3 +182,32 @@ test("a network of your own goes into a course page by its link, and not to the 
   await page.goto("/embed/own#network=AAAA");
   await expect(page.getByRole("alert").filter({ hasText: "no network in this address" })).toBeVisible();
 });
+
+test("an assignment on a network of your own, which has no ratings", async ({ page, context }) => {
+  const seen: string[] = [];
+  context.on("request", (r) => seen.push(r.url().replace(/#.*/, "") + (r.postData() ?? "")));
+  const guide = readFileSync(path.join(ROOT, "content/learn/guides/chapters/three-bus-load-flow.md"), "utf8");
+  await page.goto("/teach");
+  const form = page.locator("form");
+  await form.getByLabel("or the link of your own").fill(`https://openflux.eu/engineer/grid#${/#(network=[\w-]+)/.exec(guide)![1]}`);
+  await form.getByLabel("Students").fill("20");
+  await form.getByLabel("Seed text").fill("own");
+  await form.getByRole("button", { name: "Make the assignment" }).click();
+  await expect(form.getByRole("status")).toHaveText("20 variants ready");
+  await expect(page.locator(".teach-question")).toContainText("A line out of service: 3-bus problem");
+  await expect(page.locator(".teach-question")).not.toContainText("rating");
+  await expect(page.getByRole("columnheader", { name: "Overloads" })).toHaveCount(0);
+  const key = await download(page, "Answer key");
+  expect(key.name).toBe("own-network-answer-key.csv");
+  expect(Object.keys(key.rows[0]).at(-1)).toBe("lowest_voltage_bus");
+  for (const row of [key.rows[0], key.rows[19]]) {
+    const student = await context.newPage();
+    await student.goto(row.link);
+    const inspector = student.locator(".inspector");
+    await expect(inspector).toContainText(`loads × ${(Number(row.load_percent) / 100).toFixed(2)}`);
+    await expect(inspector.locator(".reading").filter({ hasText: "Losses" }).locator(".v")).toHaveText(`${Number(row.losses_mw).toFixed(1)}MW`);
+    await expect(inspector.locator(".reading").filter({ hasText: "V min" }).locator(".v")).toContainText(Number(row.lowest_voltage_pu).toFixed(3));
+    await student.close();
+  }
+  expect(seen.filter((u) => u.includes("/api/") || u.includes("network="))).toEqual([]);
+});

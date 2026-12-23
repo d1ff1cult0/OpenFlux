@@ -4,9 +4,11 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { tableCsv } from "@/components/chartTable";
 import { CopyCode } from "@/components/CopyCode";
 import { DataTable, fmt, type Column } from "@/components/DataTable";
-import { keyTable, makeVariants, MAX_STUDENTS, newSeed, questionText, studentTable, variantNetwork, workbenchPath, type Assignment, type Variant } from "@/engine/assignment";
-import { balanceGeneration, download, solve } from "@/engine/client";
+import { hasLoadings, isRated, keyTable, makeVariants, MAX_STUDENTS, newSeed, questionText, studentTable, variantNetwork, workbenchPath, type Assignment, type Variant } from "@/engine/assignment";
+import { balanceGeneration, download, readNetworkFile, solve } from "@/engine/client";
 import { embedCode, embedPath, fragmentOf } from "@/engine/embed";
+import { PLAY_BUSES } from "@/engine/placing";
+import { unpackNetwork } from "@/engine/sharedNetwork";
 import type { NetworkDoc } from "@/engine/types";
 
 export interface TeachCase {
@@ -27,6 +29,25 @@ function CaseSelect({ id, cases, value, onChange }: { id: string; cases: TeachCa
         </option>
       ))}
     </select>
+  );
+}
+
+/** The field for the link of a network of one's own, instead of one of the library. */
+function LinkField({ id, value, onChange }: { id: string; value: string; onChange: (link: string) => void }) {
+  return (
+    <div className="tool-group">
+      <label htmlFor={id}>or the link of your own</label>
+      <input id={id} type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Paste it here" autoComplete="off" spellCheck={false} />
+    </div>
+  );
+}
+
+function LinkWarning({ link }: { link: string }) {
+  if (!link.trim() || fragmentOf(link)) return null;
+  return (
+    <p className="notice warn" role="status">
+      There is no network of your own in this link. Build or import one in the workbench, press Copy link, and paste the whole link here.
+    </p>
   );
 }
 
@@ -55,10 +76,7 @@ export function EmbedMaker({ cases, site }: { cases: TeachCase[]; site: string }
             }}
           />
         </div>
-        <div className="tool-group">
-          <label htmlFor={`${id}link`}>or the link of your own</label>
-          <input id={`${id}link`} type="text" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste it here" autoComplete="off" spellCheck={false} />
-        </div>
+        <LinkField id={`${id}link`} value={link} onChange={setLink} />
         <div className="tool-group">
           <label htmlFor={`${id}load`}>Load at the start</label>
           <select id={`${id}load`} value={load} onChange={(e) => setLoad(Number(e.target.value))}>
@@ -70,11 +88,7 @@ export function EmbedMaker({ cases, site }: { cases: TeachCase[]; site: string }
           </select>
         </div>
       </div>
-      {link.trim() !== "" && !fragment && (
-        <p className="notice warn" role="status">
-          There is no network of your own in this link. Build or import one in the workbench, press Copy link, and paste the whole link here.
-        </p>
-      )}
+      <LinkWarning link={link} />
       <CopyCode label="the code for your course page">{embedCode({ site, caseId, fragment, title, query })}</CopyCode>
       {/* A new element for every address, as a frame that changes its address adds a step to the history. */}
       <iframe key={src} src={src} title={`${title}, interactive power flow`} loading="lazy" />
@@ -89,8 +103,8 @@ interface Made extends Assignment {
 
 const ends = (net: NetworkDoc, k: number) => `${net.branches[k - 1].from}–${net.branches[k - 1].to}`;
 
-function columns({ caseId, balance, net }: Made): Column<Variant>[] {
-  const branch = (k: number) => `${k}: ${ends(net, k)}`;
+function columns(made: Made): Column<Variant>[] {
+  const branch = (k: number | null) => (k ? `${k}: ${ends(made.net, k)}` : "");
   return [
     { key: "student", label: "Student", value: (v) => v.student, align: "r" },
     { key: "load", label: "Load %", value: (v) => v.load_percent, align: "r" },
@@ -100,7 +114,7 @@ function columns({ caseId, balance, net }: Made): Column<Variant>[] {
       label: "Case",
       value: (v) => v.student,
       format: (_, v) => (
-        <a href={workbenchPath(caseId, balance, v)} target="_blank" rel="noopener" aria-label={`Open the case of student ${v.student}`}>
+        <a href={workbenchPath(made, v)} target="_blank" rel="noopener" aria-label={`Open the case of student ${v.student}`}>
           Open
         </a>
       ),
@@ -108,16 +122,46 @@ function columns({ caseId, balance, net }: Made): Column<Variant>[] {
     { key: "losses", label: "Losses MW", value: (v) => v.answers.losses_mw, align: "r", format: (x) => fmt(x, 1) },
     { key: "vmin", label: "Lowest V pu", value: (v) => v.answers.lowest_voltage_pu, align: "r", format: (x) => fmt(x, 3) },
     { key: "vbus", label: "at bus", value: (v) => v.answers.lowest_voltage_bus, align: "r" },
+    ...(hasLoadings(made) ? loadingColumns(branch) : []),
+  ];
+}
+
+function loadingColumns(branch: (k: number | null) => string): Column<Variant>[] {
+  return [
     { key: "loading", label: "Highest loading %", value: (v) => v.answers.highest_loading_percent, align: "r", format: (x) => fmt(x, 1) },
     { key: "branch", label: "on branch", value: (v) => v.answers.highest_loading_branch, format: (_, v) => branch(v.answers.highest_loading_branch) },
     { key: "overloads", label: "Overloads", value: (v) => v.answers.overloads, align: "r" },
   ];
 }
 
+interface Chosen {
+  net: NetworkDoc;
+  title: string;
+  balance: boolean;
+  /** For the files and the seed. */
+  name: string;
+}
+
+async function libraryNetwork({ id, title, balance }: TeachCase, signal: AbortSignal): Promise<Chosen> {
+  const response = await fetch(`/cases/${id}.json`, { signal });
+  if (!response.ok) throw new Error(`the network could not be loaded (HTTP ${response.status})`);
+  const file = (await response.json()) as NetworkDoc;
+  return { net: balance ? await balanceGeneration(file) : file, title, balance, name: id };
+}
+
+async function ownNetwork(fragment: string): Promise<Chosen> {
+  const text = await unpackNetwork(fragment).catch(() => null);
+  if (!text) throw new Error("the network in the link cannot be read; part of the link may be missing");
+  const { network } = await readNetworkFile(new File([text], "network.json"));
+  if (network.buses.length > PLAY_BUSES) throw new Error(`a network of your own can have up to ${PLAY_BUSES} buses here`);
+  return { net: network, title: network.name || "network in the link", balance: false, name: "own-network" };
+}
+
 /** Makes a different case for every student and the answers, all in the browser. */
 export function AssignmentMaker({ cases }: { cases: TeachCase[] }) {
   const id = useId();
   const [caseId, setCaseId] = useState(cases[0].id);
+  const [link, setLink] = useState("");
   const [students, setStudents] = useState("30");
   const [seed, setSeed] = useState("");
   const [progress, setProgress] = useState<string | null>(null);
@@ -139,7 +183,8 @@ export function AssignmentMaker({ cases }: { cases: TeachCase[] }) {
     e.preventDefault();
     running.current?.abort();
     const { signal } = (running.current = new AbortController());
-    const { title, balance } = cases.find((c) => c.id === caseId)!;
+    const fragment = fragmentOf(link) ?? undefined;
+    if (link.trim() && !fragment) return;
     const count = Number(students);
     const text = seed.trim() || newSeed();
     setSeed(text);
@@ -147,15 +192,14 @@ export function AssignmentMaker({ cases }: { cases: TeachCase[] }) {
     setMade(null);
     setProgress("Loading the network…");
     try {
-      const response = await fetch(`/cases/${caseId}.json`, { signal });
-      if (!response.ok) throw new Error(`the network could not be loaded (HTTP ${response.status})`);
-      const file = (await response.json()) as NetworkDoc;
-      const net = balance ? await balanceGeneration(file) : file;
+      const { net, title, balance, name } = fragment ? await ownNetwork(fragment) : await libraryNetwork(cases.find((c) => c.id === caseId)!, signal);
       // The options of the workbench, so that the links lead to the same solution.
       const run = async (network: NetworkDoc) => (await solve({ network, method: "ac", options: { enforce_q_limits: false } })).result;
       const base = await run(variantNetwork(net, 100));
-      const variants = await makeVariants({ caseId, net, students: count, seed: text }, run, { signal, onProgress: (done) => setProgress(`Solved ${done} of ${count}`) });
-      setMade({ caseId, title, balance, net, variants, site: window.location.origin, baseLosses: base.summary?.branch_losses_mw });
+      if (base.status !== "converged") throw new Error("the power flow of this network has no solution yet. Open it in the workbench, for example to balance its generation, and copy the link again");
+      const rated = isRated(net);
+      const variants = await makeVariants({ caseId: name, net, rated, students: count, seed: text }, run, { signal, onProgress: (done) => setProgress(`Solved ${done} of ${count}`) });
+      setMade({ caseId: name, fragment, title, balance, net, variants, site: window.location.origin, baseLosses: base.summary?.branch_losses_mw });
       setProgress(`${count} ${count === 1 ? "variant" : "variants"} ready`);
     } catch (err) {
       if (signal.aborted) return;
@@ -169,8 +213,9 @@ export function AssignmentMaker({ cases }: { cases: TeachCase[] }) {
       <form className="play-controls" onSubmit={make}>
         <div className="tool-group">
           <label htmlFor={`${id}case`}>Network</label>
-          <CaseSelect id={`${id}case`} cases={cases} value={caseId} onChange={(v) => change(() => setCaseId(v))} />
+          <CaseSelect id={`${id}case`} cases={cases} value={caseId} onChange={(v) => change(() => (setCaseId(v), setLink("")))} />
         </div>
+        <LinkField id={`${id}link`} value={link} onChange={(v) => change(() => setLink(v))} />
         <div className="tool-group">
           <label htmlFor={`${id}students`}>Students</label>
           <input id={`${id}students`} type="number" min={1} max={MAX_STUDENTS} step={1} required value={students} onChange={(e) => change(() => setStudents(e.target.value))} />
@@ -188,6 +233,7 @@ export function AssignmentMaker({ cases }: { cases: TeachCase[] }) {
         The same network and seed text always give the same variants, and a larger group keeps those of a smaller one. Leave it empty for a new text. Note it down and keep it to
         yourself: whoever knows it can make the answer key here. Keep the files you download: a later version of the engine or of a network can change the variants.
       </p>
+      <LinkWarning link={link} />
       {error && (
         <div className="notice bad" role="alert">
           {error}
