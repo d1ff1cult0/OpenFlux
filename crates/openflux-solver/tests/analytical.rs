@@ -381,6 +381,59 @@ fn enforcing_reactive_limits_switches_pv_to_pq() {
     }
 }
 
+/// Three generators hold bus 2 of a two-bus network, with these reactive limits.
+fn shared_bus(limits: [(f64, f64); 3]) -> Network {
+    let inf = f64::INFINITY;
+    let mut net = Network::new("shared", 100.0);
+    let b1 = net.add_bus(Bus::new(1, BusKind::Slack, 110.0)).unwrap();
+    let b2 = net.add_bus(Bus::new(2, BusKind::Pv, 110.0)).unwrap();
+    net.add_branch(Branch::line(b1, b2, 0.01, 0.1, 0.0))
+        .unwrap();
+    let mut slack = Generator::new(b1, 0.0, 1.0);
+    (slack.q_min_pu, slack.q_max_pu) = (-inf, inf);
+    net.add_generator(slack).unwrap();
+    for (low, high) in limits {
+        let mut g = Generator::new(b2, 0.1, 1.0);
+        (g.q_min_pu, g.q_max_pu) = (low, high);
+        net.add_generator(g).unwrap();
+    }
+    net.add_load(Load::new(b2, 1.0, 0.8)).unwrap();
+    net
+}
+
+#[test]
+fn a_bus_keeps_its_voltage_while_a_generator_there_has_room() {
+    let inf = f64::INFINITY;
+    let one_small = [(-0.05, 0.05), (-inf, inf), (0.0, inf)];
+    for limits in [one_small, [(0.03, 0.03), (-0.05, 0.05), (-inf, inf)]] {
+        let net = shared_bus(limits);
+        let sol = solve_ac(&net, &enforcing(tight())).unwrap();
+        assert_eq!(sol.bus_kinds[1], BusKind::Pv);
+        assert!((sol.vm_pu[1] - 1.0).abs() < 1e-12);
+        assert!(sol.notices.is_empty(), "{:?}", sol.notices);
+        for (q, (low, high)) in sol.gen_q_pu[1..].iter().zip(limits) {
+            assert!((low - 1e-12..=high + 1e-12).contains(q), "{q}");
+        }
+        let total: f64 = sol.gen_q_pu[1..].iter().sum();
+        assert!((total - (sol.q_injection_pu[1] + 0.8)).abs() < 1e-12);
+    }
+    // MATPOWER's rule: with M = |Q| + 0.1 the ranges are 0.1, 2 M and M.
+    let sol = solve_ac(&shared_bus(one_small), &tight()).unwrap();
+    let q = &sol.gen_q_pu[1..];
+    let total: f64 = q.iter().sum();
+    let m = total + 0.1;
+    let part = (total + 0.05 + m) / (0.1 + 3.0 * m);
+    assert!((q[0] - (-0.05 + 0.1 * part)).abs() < 1e-12);
+    assert!((q[1] - (-m + 2.0 * m * part)).abs() < 1e-12);
+    assert!((q[2] - m * part).abs() < 1e-12);
+    // Without limits they share equally; without ranges they are equally far off.
+    let sol = solve_ac(&shared_bus([(-inf, inf); 3]), &tight()).unwrap();
+    assert!((sol.gen_q_pu[1] - total / 3.0).abs() < 1e-12);
+    let sol = solve_ac(&shared_bus([(0.1, 0.1), (0.2, 0.2), (0.3, 0.3)]), &tight()).unwrap();
+    assert!((sol.gen_q_pu[2] - total / 3.0).abs() < 1e-12);
+    assert!((sol.gen_q_pu[3] - sol.gen_q_pu[1] - 0.2).abs() < 1e-12);
+}
+
 #[test]
 fn slack_at_its_limit_hands_over_and_keeps_the_angle_reference() {
     let free = solve_ac(&meshed(), &tight()).unwrap();

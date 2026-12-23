@@ -157,8 +157,11 @@ Following MATPOWER `pfsoln`:
   difference to the others' scheduled output.
 - At PV and slack buses the total generator reactive power is the computed
   reactive injection plus local reactive load. Several generators at one bus
-  share it in proportion to their reactive ranges when all limits are finite
-  and the total range is positive, otherwise equally.
+  share it in proportion to their reactive ranges. An infinite limit counts as
+  $\pm M$, with $M$ the magnitude of the total plus those of all finite limits at
+  the bus: generators without limits share equally, and one with limits stays
+  within them as long as another has none. If no generator has a range, each is
+  equally far from its limit.
 - Generators outside their reactive limits by more than $10^{-6}$ pu produce a
   `reactive_limit_violation` notice. By default **limits are not enforced**;
   see section 6a.

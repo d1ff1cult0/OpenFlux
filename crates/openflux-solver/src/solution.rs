@@ -217,21 +217,39 @@ pub(crate) fn dispatch_generators(
     (gen_p, gen_q, notices)
 }
 
+/// Divides the reactive output `total` of a bus over its generators `gens`, as
+/// MATPOWER's `pfsoln` does: in proportion to the ranges of their limits. An
+/// infinite limit counts as `|total|` plus all finite limits at the bus, so a
+/// generator with limits stays within them as long as another has none.
+/// Without any range, all are equally far from their limit.
 pub(crate) fn share_reactive(net: &Network, gens: &[usize], total: f64, gen_q: &mut [f64]) {
-    let g = net.generators();
-    let finite = gens
-        .iter()
-        .all(|&k| g[k].q_min_pu.is_finite() && g[k].q_max_pu.is_finite());
-    let qmin: f64 = gens.iter().map(|&k| g[k].q_min_pu).sum();
-    let qmax: f64 = gens.iter().map(|&k| g[k].q_max_pu).sum();
-    if gens.len() > 1 && finite && qmax > qmin {
-        let frac = (total - qmin) / (qmax - qmin);
-        for &k in gens {
-            gen_q[k] = g[k].q_min_pu + frac * (g[k].q_max_pu - g[k].q_min_pu);
-        }
-    } else {
-        for &k in gens {
-            gen_q[k] = total / gens.len() as f64;
-        }
+    if let [k] = *gens {
+        gen_q[k] = total;
+        return;
+    }
+    let limits = |k: usize| {
+        let g = &net.generators()[k];
+        (g.q_min_pu, g.q_max_pu)
+    };
+    let finite = |x: f64| if x.is_finite() { x.abs() } else { 0.0 };
+    let proxy = gens.iter().fold(total.abs(), |sum, &k| {
+        let (low, high) = limits(k);
+        sum + finite(low) + finite(high)
+    });
+    let range = |k: usize| {
+        let (low, high) = limits(k);
+        (low.max(-proxy), high.min(proxy))
+    };
+    let (low, high) = gens.iter().fold((0.0, 0.0), |(a, b), &k| {
+        let (low, high) = range(k);
+        (a + low, b + high)
+    });
+    for &k in gens {
+        let (qmin, qmax) = range(k);
+        gen_q[k] = if high - low > 10.0 * f64::EPSILON {
+            qmin + (total - low) / (high - low) * (qmax - qmin)
+        } else {
+            qmin + (total - low) / gens.len() as f64
+        };
     }
 }
