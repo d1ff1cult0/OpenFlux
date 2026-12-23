@@ -106,6 +106,9 @@ first overload at 205 MW in AC steps of 5 MW.
 
 ## When to use which
 
+How far the DC power flow itself is from AC, and why, is in
+[DC power flow in Python](/learn/guides/dc-power-flow-python).
+
 - **Factors** for optimization, for very many combinations, or to see why a branch is
   overloaded.
 - **Full power flows** for the final word, and whenever voltages count. The factors know

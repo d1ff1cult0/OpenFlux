@@ -12,6 +12,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Website: [Load flow, step by step](https://openflux.eu/engineer/newton-raphson): Newton-Raphson, fast decoupled, Gauss-Seidel and DC load flow for your own exercise of up to 14 buses, with every matrix, mismatch and correction, and iterations to copy as LaTeX. The Grid workbench opens its network in it.
+- Guide: [DC power flow in Python](https://openflux.eu/learn/guides/dc-power-flow-python), with its error against AC on five networks and what causes it.
 - Guide: [load flow in MATLAB or Octave](https://openflux.eu/learn/guides/newton-raphson-matlab), with the files in `examples/matlab`.
 - Website: *Copy link* in the load flow, Y-bus and PTDF calculators puts your exercise in a link.
 - Website: one [page for all calculators](https://openflux.eu/engineer/calculators).
