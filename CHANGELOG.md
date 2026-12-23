@@ -9,6 +9,14 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Guide: [voltage sensitivity in Python](https://openflux.eu/learn/guides/voltage-sensitivity-python), dV/dP and dV/dQ from the Jacobian, next to the estimate from R and X, and the reactive power that cancels a voltage rise.
+
+### Changed
+
+- Grid workbench: adding or removing a generator keeps the comparison with the network before it (ΔV and the list of changes).
+
 ## [0.13.0] - 2026-12-23
 
 ### Added

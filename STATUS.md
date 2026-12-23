@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.13.0.
 
 ## Log
 
+Released 0.13.0 (Jacobian with voltage-dependent loads corrected). New guide on voltage sensitivities; the workbench keeps the baseline when a generator is added. Validation page rendered on the server, citation on the install page, and an honest comparison with power-grid-model in the time-series guide.
+
 Jacobian with voltage-dependent loads, and a race when a network is chosen early. A review by a subagent in the role of a PhD researcher found that `matrices.jacobian` left out the slopes of ZIP loads (the solver has them); now checked against finite differences of the power flow. New: `voltage_sensitivities`, `loading="current"` in batches, element keys in outage tables, complete records. A CI failure of the browser tests was a real defect: choosing a network while the last one of the tab was loading left the workbench empty and made the lab screen the wrong network; tests with a delayed router now cover both.
 
 - **2026-12-23**: Guide 22, fast decoupled load flow in Python. Measured: 8 to 16 iterations with XB or BX on 14 to 2,383 buses; with both matrices straight from the Y-bus, as in many books, 31 to 68, and no convergence on 57 and 118 buses. RAW files with extended bus names and switching devices of version 34 can be read.

@@ -177,7 +177,8 @@ largest difference 1e-15 pu
 If you wrote this for a course, compare the elements of your Jacobian too. For up to 14 buses,
 [Load flow, step by step](/engineer/newton-raphson) shows the matrix of every iteration, and in Python
 `openflux.matrices.jacobian(network)` gives the matrix at the solution (it needs SciPy), with the
-buses in the order of the network instead of PV buses first. One iteration worked out by
+buses in the order of the network instead of PV buses first. Its inverse gives [the change of every voltage per MW
+and Mvar](/learn/guides/voltage-sensitivity-python). One iteration worked out by
 hand is in [the lesson](/learn/power-flow-fundamentals/power-flow).
 
 ::tool[Change the 14-bus network and watch it solve]{href="/engineer/grid?case=pglib_case14_ieee"}

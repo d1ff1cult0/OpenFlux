@@ -184,6 +184,8 @@ much less, because then a line is the limit. That is hard to see in one worst-ca
 - Nothing here says that the network survives an outage. The 50 % limit stands in for that;
   [N-1 for every hour](/learn/guides/n-1-every-hour) shows how to calculate it, and
   [connection capacity](/learn/guides/connection-capacity) what one plant may be with it.
+- Why some places fill up first, and what reactive power can do about it, is in
+  [voltage sensitivity](/learn/guides/voltage-sensitivity-python).
 
 The network is `mv_oberrhein` from pandapower, a generic network based on open data. The method follows the tutorial by
 the pandapower developers, which also names refinements.
