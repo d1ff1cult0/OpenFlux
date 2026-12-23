@@ -6,7 +6,7 @@ equations for every outage, and for a pandapower net it answers with the names o
 own lines and transformers.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.8.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.9.0
 pip install "pandapower==3.5.6"
 ```
 
@@ -189,7 +189,7 @@ from openflux.pandapower import run_contingency
 
 It takes the same `nminus1_cases`, returns the same dictionary, and fills the same columns, such as
 `net.res_line.max_loading_percent` and `cause_index`. On a network of 1,354 buses the loss of 1,076 lines takes
-1.2 s instead of 48 s (Intel i5-8400, pandapower 3.5.6). This needs version 0.9.0 or later.
+1.2 s instead of 48 s (Intel i5-8400, pandapower 3.5.6).
 
 ## Limits of the method
 

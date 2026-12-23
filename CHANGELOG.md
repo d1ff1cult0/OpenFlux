@@ -9,6 +9,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-23
+
 ### Added
 
 - Python: `openflux.pandapower.run_contingency` takes the place of `pandapower.contingency.run_contingency`: the same outages, the same

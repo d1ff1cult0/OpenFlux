@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-23. Version: 0.8.0.
+Last updated: 2026-12-23. Version: 0.9.0.
 
 ## What works
 
@@ -73,6 +73,8 @@ Last updated: 2026-12-23. Version: 0.8.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+- 2026-12-23: Version 0.9.0: the drop-in for pandapower's `run_contingency`. Rust 149 passed, validation 99/99 without regressions, Python 313 and PyPSA 22 passed, web 267 unit and 72 end-to-end tests passed.
 
 - 2026-12-23: `openflux.pandapower.run_contingency`, a drop-in for pandapower's function, compared with it on 5 networks in the tests and 11 by hand: the same numbers, and the same causes except where outages tie. `benchmarks/run_contingency.py`.
 
