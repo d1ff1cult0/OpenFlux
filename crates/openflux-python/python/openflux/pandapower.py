@@ -26,10 +26,9 @@ that change nothing in a solution, such as ``algorithm``, ``init`` and ``numba``
 ``distributed_slack=True``, ``tdpf=True``, ``run_control=True`` and ``trafo_loading="power"`` raise a
 ``ValueError``.
 
-Two things are not as in pandapower. Loads that depend on the voltage (``const_z_p_percent`` and
+One thing is not as in pandapower. Loads that depend on the voltage (``const_z_p_percent`` and
 the like) each follow their own numbers here; pandapower applies the plain mean of the loads at a bus to
 all power at that bus, static generators included, which differs if there is more than one of them.
-And units that share a bus may divide its reactive power differently.
 """
 
 from __future__ import annotations
@@ -83,7 +82,7 @@ __all__ = [
 
 # Columns of pandapower's internal matrices (pandapower/pypower/idx_*.py).
 _BUS_TYPE, _PD, _QD, _GS, _BS, _VM, _VA, _BASE_KV, _VMAX, _VMIN = 1, 2, 3, 4, 5, 7, 8, 9, 11, 12
-_F_BUS, _T_BUS, _R, _X, _B, _TAP, _SHIFT, _STATUS = 0, 1, 2, 3, 4, 8, 9, 10
+_F_BUS, _T_BUS, _R, _X, _B, _TAP, _SHIFT, _STATUS, _PF = 0, 1, 2, 3, 4, 8, 9, 10, 13
 _R_ASYM, _X_ASYM, _G, _G_ASYM, _B_ASYM = 21, 22, 23, 24, 25
 _GEN_BUS, _PG, _QG, _QMAX, _QMIN, _VG, _GEN_STATUS, _PMAX, _PMIN = 0, 1, 2, 3, 4, 5, 7, 8, 9
 _KINDS = {1: "pq", 2: "pv", 3: "slack", 4: "isolated"}
@@ -366,6 +365,7 @@ class PandapowerCase:
             b["p_from_mw"] + 1j * b["q_from_mvar"],
             b["p_to_mw"] + 1j * b["q_to_mvar"],
             g["p_mw"] + 1j * g["q_mvar"],
+            _limited(result),
         )
         frames = {name: pd.DataFrame(columns, index=self._index(name)) for name, columns in tables.items()}
         return PandapowerResult(**frames, result=result, case=self)
@@ -374,12 +374,13 @@ class PandapowerCase:
         return self.buses.index if table == "res_bus" else self._net[table.removeprefix("res_")].index
 
     def _express(
-        self, vm: np.ndarray, va: np.ndarray, s_f: np.ndarray, s_t: np.ndarray, s_gen: np.ndarray
+        self, vm: np.ndarray, va: np.ndarray, s_f: np.ndarray, s_t: np.ndarray, s_gen: np.ndarray, limited: bool
     ) -> dict[str, dict[str, np.ndarray]]:
         """Result tables of pandapower from values per bus, branch and generator of the network.
 
         The last axis has the buses, branches and generators, so this takes one power flow or
         many. Angles are in degrees and powers in MVA; ``vm`` is NaN at buses without supply.
+        ``limited`` says that the solution keeps the reactive limits of the generators.
         """
         m = self._model
         position = {bus["id"]: i for i, bus in enumerate(self._document["buses"])}
@@ -390,8 +391,7 @@ class PandapowerCase:
         # Flows including the part of the branch model that was moved to bus shunts.
         f = np.array([position[b["from"]] for b in self._document["branches"]], dtype=int)
         t = np.array([position[b["to"]] for b in self._document["branches"]], dtype=int)
-        s_f = s_f + np.nan_to_num(vm[..., f]) ** 2 * np.conj(m["y_from"])
-        s_t = s_t + np.nan_to_num(vm[..., t]) ** 2 * np.conj(m["y_to"])
+        s_f, s_t = self._whole(vm, s_f, s_t, f, t)
         with np.errstate(invalid="ignore", divide="ignore"):
             i_f = np.abs(s_f) / (math.sqrt(3) * vm[..., f] * m["kv"][f])
             i_t = np.abs(s_t) / (math.sqrt(3) * vm[..., t] * m["kv"][t])
@@ -442,9 +442,7 @@ class PandapowerCase:
                 loading.append(100 * current * kv * math.sqrt(3) / mva)
             columns["loading_percent"] = np.max(loading, axis=0)
 
-        for k, weight in m["references"]:  # pandapower divides what they supply
-            s_gen = s_gen.copy()
-            s_gen[..., k] = s_gen[..., k].real.sum(axis=-1, keepdims=True) * weight + 1j * s_gen[..., k].imag
+        s_gen = self._divided(s_gen, limited)
         for element in ("ext_grid", "gen"):
             rows = m["generators"].get(element, {})
             k = np.array([rows.get(i, -1) for i in self._net[element].index], dtype=int)
@@ -452,13 +450,55 @@ class PandapowerCase:
             out[f"res_{element}"] = {"p_mw": power.real, "q_mvar": power.imag}
         return out
 
+    def _whole(
+        self, vm: np.ndarray, s_f: np.ndarray, s_t: np.ndarray, f: np.ndarray, t: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Flows of the branches with the part of their model that was moved to bus shunts."""
+        s_f = s_f + np.nan_to_num(vm[..., f]) ** 2 * np.conj(self._model["y_from"])
+        return s_f, s_t + np.nan_to_num(vm[..., t]) ** 2 * np.conj(self._model["y_to"])
+
+    def _divided(self, s_gen: np.ndarray, limited: bool) -> np.ndarray:
+        """Output of the generators, where pandapower divides what several at a bus supply together."""
+        p, q = s_gen.real.copy(), s_gen.imag.copy()
+        for k, weight in self._model["references"]:
+            p[..., k] = p[..., k].sum(axis=-1, keepdims=True) * weight
+        for k, low, high, held in self._model["shared"]:
+            q[..., k] = _shared_q(q[..., k].sum(axis=-1), low, high, held & limited)
+        return p + 1j * q
+
+    def _tables(self, result: PowerFlowResult) -> dict[str, pd.DataFrame]:
+        """Every ``res_`` table of pandapower, made by pandapower itself from this solution."""
+        from pandapower.results import _extract_results, get_relevant_elements, init_results
+
+        m, b, g = self._model, result.branches, result.generators
+        net = copy.copy(self._net)
+        net["gen"] = m["gen"]  # with those of DC lines
+        dependent = any(k.startswith("const_") for load in self._document["loads"] for k in load)
+        net["_options"] = net["_options"] | {"voltage_depend_loads": dependent}
+        init_results(net)
+        ppc = m["ppc"] | {name: m["ppc"][name].real.copy() for name in ("bus", "branch", "gen")}
+        live = result.buses["kind"] != "isolated"
+        vm = np.where(live, result.buses["vm_pu"], np.nan)
+        ppc["bus"][:, _VM] = vm
+        ppc["bus"][:, _VA] = np.where(live, (result.buses["va_deg"] + 180.0) % 360.0 - 180.0, np.nan)
+        f, t = (ppc["branch"][:, column].astype(int) for column in (_F_BUS, _T_BUS))
+        s_f, s_t = b["p_from_mw"] + 1j * b["q_from_mvar"], b["p_to_mw"] + 1j * b["q_to_mvar"]
+        s_f, s_t = self._whole(vm, s_f, s_t, f, t)
+        ppc["branch"][:, _PF : _PF + 4] = np.column_stack([s_f.real, s_f.imag, s_t.real, s_t.imag])
+        s_gen = self._divided(g["p_mw"] + 1j * g["q_mvar"], _limited(result))[: len(ppc["gen"])]
+        ppc["gen"][:, _PG], ppc["gen"][:, _QG] = s_gen.real, s_gen.imag
+        net["_ppc"] = ppc
+        _extract_results(net, ppc)
+        net["res_gen"] = net["res_gen"].loc[self._net.gen.index]
+        return {name: net["res_" + name] for name in get_relevant_elements("pf") if name in net}
+
 
 @dataclass(frozen=True)
 class PandapowerResult:
     """A solution in pandapower's terms: tables indexed like the net's own.
 
-    Columns have pandapower's names; ``res_bus`` has the voltages only. Units that
-    share a bus may divide its reactive power differently than in pandapower.
+    Columns have pandapower's names; ``res_bus`` has the voltages only.
+    :meth:`write_to` puts these and all other results in the net.
     """
 
     res_bus: pd.DataFrame
@@ -469,6 +509,21 @@ class PandapowerResult:
     res_gen: pd.DataFrame
     result: PowerFlowResult
     case: PandapowerCase
+
+    def write_to(self, net: Any) -> None:
+        """Fill all ``res_`` tables of ``net``, as ``pandapower.runpp(net)`` does.
+
+        ``net`` is the net of this result, or a copy. What reads results from a net, such as plots, exports
+        and your own scripts, then works as after ``pandapower.runpp``. That includes the tables that are
+        not attributes here, such as ``net.res_load``, and power and voltage at every element.
+        """
+        tables = self.case._tables(self.result)
+        for element in tables:
+            if element not in net or not net[element].index.equals(self.case._net[element].index):
+                raise ValueError(f"net.{element} has other elements than the net of this result")
+        for element, table in tables.items():
+            net["res_" + element] = table
+        net["converged"] = True
 
     def __repr__(self) -> str:
         names = ("res_bus", "res_line", "res_trafo", "res_trafo3w", "res_ext_grid", "res_gen")
@@ -497,6 +552,8 @@ class PandapowerResult:
 
 def runpp(net: Any, *, ignore_unsupported: bool = False, **options: Any) -> PandapowerResult:
     """Solve a pandapower net with OpenFlux; the net itself is not modified.
+
+    ``runpp(net).write_to(net)`` fills its ``res_`` tables, as ``pandapower.runpp(net)`` does.
 
     ``options`` are those of ``pandapower.runpp``, as the documentation of this module says, and those
     of :func:`openflux.solve`. Options stored with ``pandapower.set_user_pf_options`` are used as well.
@@ -612,6 +669,7 @@ def run_contingency(
             batch.p_from_mw + 1j * batch.q_from_mvar,
             batch.p_to_mw + 1j * batch.q_to_mvar,
             np.zeros((len(part), len(case.generators)), dtype=complex),
+            False,
         )
         for table in tables:
             name = "vm_pu" if table == "bus" else "loading_percent"
@@ -829,6 +887,7 @@ def run_timeseries(
             batch.p_from_mw + 1j * batch.q_from_mvar,
             batch.p_to_mw + 1j * batch.q_to_mvar,
             batch.generator_p_mw + 1j * batch.generator_q_mvar,
+            options["enforce_q_limits"],
         )
         for table, column in wanted:
             # Without such elements a table can lack its columns.
@@ -1589,18 +1648,21 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
         for b, angle in zip(buses, start.buses["va_deg"], strict=True):
             b["va_deg"] = float(angle)
         network = Network.from_dict(doc)
-    net["gen"] = own_gens
     model = {
+        "ppc": ppc,
+        "gen": net["gen"],
         "y_from": y_from,
         "y_to": y_to,
         "kv": bus[:, _BASE_KV],
         "lookup": lookup["branch"],
         "generators": order,
         "references": _references(gen, units, net),
+        "shared": _shared_buses(gen, bus, units, net),
         "options": model_options,
         "solver": solver,
         "beyond_q_limits": beyond,
     }
+    net["gen"] = own_gens
     elements = [("branch", k) for k in range(len(branch))]
     for element, (start, stop) in lookup["branch"].items():
         index = net[element].index
@@ -1629,8 +1691,7 @@ def _references(gen: np.ndarray, units: list[tuple[str, int]], net: Any) -> list
     power that they supply together."""
     at: dict[int, list[int]] = {}
     for k, (element, i) in enumerate(units[: len(gen)]):
-        slack = element == "ext_grid" or (element == "gen" and "slack" in net.gen and bool(net.gen["slack"].get(i, False)))
-        if slack and gen[k, _GEN_STATUS] > 0:
+        if _is_reference((element, i), net) and gen[k, _GEN_STATUS] > 0:
             at.setdefault(int(gen[k, _GEN_BUS]), []).append(k)
     out = []
     for ks in at.values():
@@ -1640,6 +1701,53 @@ def _references(gen: np.ndarray, units: list[tuple[str, int]], net: Any) -> list
             weight = np.nan_to_num(weight.astype(float))
             out.append((ks, weight / weight.sum() if weight.sum() > 0 else np.full(len(ks), 1 / len(ks))))
     return out
+
+
+def _shared_buses(
+    gen: np.ndarray, bus: np.ndarray, units: list[tuple[str, int]], net: Any
+) -> list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]]:
+    """The generators that share a bus, with their reactive limits, and which of them enforcement holds."""
+    on = np.flatnonzero(gen[:, _GEN_STATUS] > 0)
+    at = gen[on, _GEN_BUS].astype(int)
+    out = []
+    for i, count in zip(*np.unique(at, return_counts=True), strict=True):
+        if count > 1 and bus[i, _BUS_TYPE] != 4:
+            k = on[at == i]
+            held = np.array([bus[i, _BUS_TYPE] == 3 and not _is_reference(units[n], net) for n in k])
+            out.append((k, gen[k, _QMIN], gen[k, _QMAX], held))
+    return out
+
+
+def _is_reference(unit: tuple[str, int], net: Any) -> bool:
+    element, i = unit
+    return element == "ext_grid" or (element == "gen" and "slack" in net.gen and bool(net.gen["slack"].get(i, False)))
+
+
+def _shared_q(total: np.ndarray, low: np.ndarray, high: np.ndarray, held: np.ndarray) -> np.ndarray:
+    """What each generator at a bus supplies of ``total`` Mvar, as in pandapower: in proportion to the
+    ranges of their limits, and equally if none has a range.
+
+    External grids have no range. They take what is beyond the limits of the generators that are ``held``
+    at theirs.
+    """
+    total = np.asarray(total)[..., None]
+    free = np.ones((*total.shape[:-1], len(low)), dtype=bool)
+    out = np.zeros(free.shape)
+    while True:
+        rest = total - np.where(free, 0.0, out).sum(axis=-1, keepdims=True)
+        start, span = ((free * x).sum(axis=-1, keepdims=True) for x in (low, high - low))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            part = np.where(span == 0, rest / free.sum(axis=-1, keepdims=True), low + (rest - start) / span * (high - low))
+        out = np.where(free, part, out)
+        beyond = free & held & ((out > high + 1e-6) | (out < low - 1e-6))
+        if not beyond.any():
+            return out
+        out = np.where(beyond, np.clip(out, low, high), out)
+        free &= ~beyond
+
+
+def _limited(result: PowerFlowResult) -> bool:
+    return bool(result.reproducibility["options"].get("enforce_q_limits", False))
 
 
 def _check_buses(net: Any) -> None:

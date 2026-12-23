@@ -1,5 +1,6 @@
 """Options, limits and loads of a pandapower net that change its results: compared with pandapower."""
 
+import copy
 import warnings
 
 import numpy as np
@@ -379,3 +380,84 @@ def test_outages_and_profiles_in_a_wrong_form_say_what_is_right():
     network = from_pandapower(net).network
     with pytest.raises(ValueError, match=r'one column for each entry of network.to_dict\(\)\["loads"\]'):
         openflux.solve_scenarios(network, load_p_mw=np.ones((2, 7)))
+
+
+def with_everything():
+    net = nw.example_multivoltage()
+    bus = net.load.bus.iloc[0]
+    pp.create_storage(net, bus, 0.3, 1.0, q_mvar=0.1)
+    pp.create_motor(net, bus, pn_mech_mw=0.2, cos_phi=0.9, efficiency_percent=95)
+    pp.create_ward(net, bus, 0.1, 0.05, 0.02, 0.01)
+    pp.create_asymmetric_load(net, bus, p_a_mw=0.1, p_b_mw=0.2, p_c_mw=0.05, q_a_mvar=0.01)
+    pp.create_load(net, bus, 5.0, in_service=False)
+    net.line.loc[net.line.index[-1], "in_service"] = False
+    return net
+
+
+def with_a_dc_line():
+    net = nw.case9()
+    pp.create_dcline(net, 3, 5, p_mw=20, loss_percent=1.0, loss_mw=0.5, vm_from_pu=1.0, vm_to_pu=1.0)
+    return net
+
+
+def with_island():
+    net = nw.create_cigre_network_mv(with_der="pv_wind")
+    net.line.loc[net.line.index[4:7], "in_service"] = False
+    return net
+
+
+@pytest.mark.parametrize("make", [with_everything, with_a_dc_line, with_island, nw.create_cigre_network_lv, nw.case118])
+@pytest.mark.parametrize("limits", [False, True])
+def test_write_to_fills_every_table_as_pandapower_does(make, limits):
+    net = make()
+    expected, untouched = copy.deepcopy(net), copy.deepcopy(net)
+    options = {"tolerance_mva": 1e-9, "max_iteration": 30, "enforce_q_lims": limits}
+    pp.runpp(expected, numba=False, **options)
+    result = runpp(net, **options)
+    assert pp.toolbox.nets_equal(net, untouched)
+    result.write_to(net)
+    tables = [name for name in expected if name.startswith("res_") and "_empty_" + name in expected]
+    assert len(tables) > 20 and net.converged
+    for name in tables:
+        pd.testing.assert_frame_equal(net[name], expected[name], check_exact=False, rtol=1e-6, atol=1e-5, obj=name)
+    # The same result for a copy, and never for another net.
+    result.write_to(untouched)
+    pd.testing.assert_frame_equal(untouched.res_bus, net.res_bus)
+    with pytest.raises(ValueError, match="other elements than the net of this result"):
+        result.write_to(nw.case4gs())
+
+
+def test_write_to_has_the_power_of_loads_at_their_voltage():
+    net = two_buses(const_z_p_percent=100, const_z_q_percent=100)
+    ours = runpp(net)
+    ours.write_to(net)
+    vm = ours.res_bus.vm_pu.iloc[1]
+    np.testing.assert_allclose(net.res_load.p_mw, 8 * vm**2, rtol=1e-12)
+    np.testing.assert_allclose(net.res_bus.p_mw.iloc[1], 8 * vm**2, rtol=1e-12)
+    np.testing.assert_allclose(net.res_bus.p_mw.sum(), -net.res_line.pl_mw.sum(), rtol=1e-9)
+
+
+@pytest.mark.parametrize("enforce", [False, True])
+@pytest.mark.parametrize("load", [0.5, 1, 2.5])
+@pytest.mark.parametrize("reference", ["ext_grid", "slack generator"])
+@pytest.mark.parametrize("limits", [[(-10, 10)], [(-1, 2), (-40, 60)], [None], [None, (-5, 5)], [(3, 3), (-5, 5)]])
+def test_generators_at_one_bus_divide_the_reactive_power_as_in_pandapower(limits, reference, load, enforce):
+    net = nw.case9()
+    net.load.q_mvar *= load
+    slack = net.ext_grid.bus.iloc[0]
+    if reference == "slack generator":
+        net.ext_grid = net.ext_grid.iloc[:0]
+        pp.create_gen(net, slack, p_mw=30, vm_pu=1.0, slack=True, min_q_mvar=-20, max_q_mvar=30)
+    for bus in (slack, 2):
+        for pair in limits:
+            own = {} if pair is None else {"min_q_mvar": pair[0], "max_q_mvar": pair[1]}
+            pp.create_gen(net, bus, p_mw=10, vm_pu=1.0, **own)
+    ours = solve_both(net, enforce_q_lims=enforce)
+    steps = run_timeseries(
+        net,
+        {("load", "p_mw"): pd.DataFrame([net.load.p_mw] * 2, index=[0, 1])},
+        log_variables=[("res_gen", "q_mvar"), ("res_gen", "p_mw")],
+        enforce_q_lims=enforce,
+    )
+    np.testing.assert_allclose(steps["res_gen.q_mvar"].iloc[1], ours.res_gen.q_mvar, atol=1e-4)
+    np.testing.assert_allclose(steps["res_gen.p_mw"].iloc[1], ours.res_gen.p_mw, atol=1e-4)

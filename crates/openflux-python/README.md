@@ -196,6 +196,7 @@ from openflux.pandapower import (
 
 result = runpp(net)                    # solve a pandapower net with OpenFlux
 result.res_bus.vm_pu                   # same index as net.res_bus; also res_line, res_trafo, res_gen, ...
+result.write_to(net)                   # or fill all res_ tables of the net, as pandapower.runpp(net) does
 
 case = from_pandapower(net)            # or keep the converted network
 case.screen()                          # N-1 as a DataFrame that names lines and transformers
@@ -254,6 +255,10 @@ buses, or 0.9 to 1.1 pu where the net has none.
 Voltage-dependent loads (`const_z_p_percent` and the like) are part of the model, also after an outage. Where several
 loads, or loads and static generators, share a bus, the results differ from pandapower: OpenFlux gives each load its
 own voltage dependence, and pandapower applies the plain mean to all power at the bus.
+
+After `write_to`, every column of every `res_` table agrees with that of `pandapower.runpp` within 1e-6 (relative, or
+1e-5 absolute) on the nets of the [test](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/tests/test_pandapower_options.py),
+with DC lines, wards, motors, storage units and parts without supply among them.
 
 ## With PyPSA
 

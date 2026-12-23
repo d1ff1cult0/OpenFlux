@@ -2083,11 +2083,11 @@
    {
     "kind": "text",
     "text": [
-     "Two things are not as in pandapower. Loads that depend on the voltage (",
+     "One thing is not as in pandapower. Loads that depend on the voltage (",
      {
       "code": "const_z_p_percent"
      },
-     " and the like) each follow their own numbers here; pandapower applies the plain mean of the loads at a bus to all power at that bus, static generators included, which differs if there is more than one of them. And units that share a bus may divide its reactive power differently."
+     " and the like) each follow their own numbers here; pandapower applies the plain mean of the loads at a bus to all power at that bus, static generators included, which differs if there is more than one of them."
     ]
    }
   ],
@@ -2101,6 +2101,23 @@
       "kind": "text",
       "text": [
        "Solve a pandapower net with OpenFlux; the net itself is not modified."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "runpp(net).write_to(net)"
+       },
+       " fills its ",
+       {
+        "code": "res_"
+       },
+       " tables, as ",
+       {
+        "code": "pandapower.runpp(net)"
+       },
+       " does."
       ]
      },
      {
@@ -2913,7 +2930,12 @@
        {
         "code": "res_bus"
        },
-       " has the voltages only. Units that share a bus may divide its reactive power differently than in pandapower."
+       " has the voltages only. ",
+       {
+        "code": "write_to",
+        "to": "openflux.pandapower.PandapowerResult.write_to"
+       },
+       " puts these and all other results in the net."
       ]
      }
     ],
@@ -2965,6 +2987,49 @@
       "name": "case",
       "signature": "case: PandapowerCase",
       "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerResult.write_to",
+      "name": "write_to",
+      "signature": "write_to(net: Any) -> None",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Fill all ",
+         {
+          "code": "res_"
+         },
+         " tables of ",
+         {
+          "code": "net"
+         },
+         ", as ",
+         {
+          "code": "pandapower.runpp(net)"
+         },
+         " does."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "net"
+         },
+         " is the net of this result, or a copy. What reads results from a net, such as plots, exports and your own scripts, then works as after ",
+         {
+          "code": "pandapower.runpp",
+          "to": "openflux.pandapower.runpp"
+         },
+         ". That includes the tables that are not attributes here, such as ",
+         {
+          "code": "net.res_load"
+         },
+         ", and power and voltage at every element."
+        ]
+       }
+      ]
      }
     ]
    },

@@ -13,6 +13,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 - Loads that depend on the voltage: each can be constant power, constant current and constant impedance in any proportion (`const_z_p_percent`, `const_i_p_percent`, `const_z_q_percent`, `const_i_q_percent` in the network format). All AC methods use them, including outages, scenarios, connection capacity and maximum loading. Results for constant-power loads are the same to the last bit (validation 99 / 99, as before).
 - Python, `openflux.pandapower`: every function takes the options of `pandapower.runpp`. New are `voltage_depend_loads`, `consider_line_temperature`, `neglect_open_switch_branches`, `switch_rx_ratio`, `trafo3w_losses` and `enforce_p_lims`, and reactive limits from capability curves.
+- Python, `openflux.pandapower`: `runpp(net).write_to(net)` fills all `res_` tables of the net as `pandapower.runpp` does, so that plots, exports and scripts for pandapower work with the results.
 - Branches can have a loading limit other than 100 % of their rating, `max_loading_percent` in the network format. Screening, connection capacity and profiles use it, and the import from pandapower keeps it.
 - Website: a load in the Grid workbench can be constant power, constant current, constant impedance or a mix. *Load flow, step by step* reads constant impedances as shunts, and says when it has to take a constant current as constant power.
 - Website: [Load flow, step by step](https://openflux.eu/engineer/newton-raphson): Newton-Raphson, fast decoupled, Gauss-Seidel and DC load flow for your own exercise of up to 14 buses, with every matrix, mismatch and correction, and iterations to copy as LaTeX. The Grid workbench opens its network in it.
@@ -36,10 +37,12 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Enforcing reactive limits at a bus with several generators, of which one has limits and another has none: OpenFlux gave up the voltage of the bus although the generator without limits had room. An infinite limit now counts as a finite one beyond every other at the bus, as in MATPOWER, for the division of the reactive power. No network of the validation corpus has such a bus: its results are bit-identical to 0.9.0 and the score stays 99/99.
 - Python, `openflux.pandapower`: loads that depend on the voltage were solved as constant power, with only a note. In one example that gives a line 126 % loading instead of 99 %.
 - Python, `openflux.pandapower`: with `enforce_q_lims=True`, reactive capability curves of generators and the reactive limits of static generators had no effect.
 - Python, `openflux.pandapower`: `screen` and `capacity` ignored `max_loading_percent`, and used only one of the voltage limits of buses that a closed switch joins. They now use the tightest.
 - Python, `openflux.pandapower`: external grids at one bus divide their active power as in pandapower. The first got all of it.
+- Python, `openflux.pandapower`: generators and external grids at one bus divide their reactive power as in pandapower.
 - Python, `openflux.pypsa`: `pf` and `screen` warn when a snapshot has no solution.
 - Python: a power flow without a solution mentions `openflux.balance` if the generation is far from the load, and other messages say what is expected.
 - Website: the calculators refuse what can be read in two ways, such as an empty cell in the middle of a row, instead of giving a wrong answer. A decimal comma in a number field is a decimal point in every browser language; in English, Chrome made 12 of 0,12.
