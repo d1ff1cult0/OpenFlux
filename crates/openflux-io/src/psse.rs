@@ -8,7 +8,7 @@
 //! What maps exactly: buses, constant-power and constant-admittance loads,
 //! fixed shunts, generators, branches with their line shunts, two- and
 //! three-winding transformers (the latter as a star with an added bus) and
-//! switching devices of version 35. What is held at its value in the file, or
+//! switching devices. What is held at its value in the file, or
 //! left out, is listed in [`Import::notes`]. The formulas are in
 //! `spec/formats.md`, "PSS/E RAW import".
 
@@ -404,6 +404,7 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
             fields: split_fields(trimmed),
         });
     }
+    number_named_buses(&mut sections);
     if !sections.contains_key(&Section::Bus) {
         return Err(IoError::Parse {
             line: 1,
@@ -418,6 +419,53 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
         stops_in: current.filter(|s| *s <= Section::SwitchedShunt || sections.contains_key(s)),
         sections,
     })
+}
+
+/// Characters of the name in an extended bus name; the base voltage follows.
+const EXTENDED_NAME: usize = 12;
+
+/// Puts the number of the bus where a record has its extended name, `'NORTH       150.0'`: PSS/E can
+/// write either. A minus sign before it marks the metered end, as with a number.
+fn number_named_buses(sections: &mut BTreeMap<Section, Vec<Record>>) {
+    let is_extended = |field: &str| field.len() > EXTENDED_NAME;
+    let used = sections.iter().filter(|(s, _)| **s != Section::Bus);
+    let mut fields = used
+        .flat_map(|(_, records)| records)
+        .flat_map(|r| &r.fields);
+    if !fields.any(|f| is_extended(f)) {
+        return;
+    }
+    let mut numbers = std::collections::HashMap::new();
+    for r in sections.get(&Section::Bus).into_iter().flatten() {
+        let name: String = r.text(1).chars().take(EXTENDED_NAME).collect();
+        if let (Ok(kv), false) = (r.number(2, "BASKV", 0.0), name.is_empty()) {
+            // Of two buses with the same name and voltage, neither can be meant.
+            let entry = numbers.entry((name.trim().to_owned(), kv.to_bits()));
+            entry
+                .and_modify(|n| *n = None)
+                .or_insert(Some(r.text(0).to_owned()));
+        }
+    }
+    let number_of = |field: &str| -> Option<&String> {
+        let split = field.char_indices().nth(EXTENDED_NAME)?.0;
+        let kv: f64 = field[split..].trim().parse().ok()?;
+        let key = (field[..split].trim().to_owned(), kv.to_bits());
+        numbers.get(&key)?.as_ref()
+    };
+    for (_, records) in sections.iter_mut().filter(|(s, _)| **s != Section::Bus) {
+        for field in records.iter_mut().flat_map(|r| &mut r.fields) {
+            if !is_extended(field) {
+                continue;
+            }
+            let metered = field.strip_prefix('-').and_then(number_of);
+            let number = match (number_of(field), metered) {
+                (Some(n), _) => n.clone(),
+                (None, Some(n)) => format!("-{n}"),
+                (None, None) => continue,
+            };
+            *field = number;
+        }
+    }
 }
 
 /// Whether the next line belongs to a transformer that has begun: its second
@@ -775,14 +823,16 @@ impl RawCase {
 
     fn add_switching_devices(&self, net: &mut Network) -> Result<(), IoError> {
         let records = self.records(Section::SwitchingDevice);
-        if self.version == 34 && !records.is_empty() {
-            return Err(IoError::Unsupported(
-                "system switching devices in a version 34 PSS/E RAW file (save the case as \
-                 version 33 or 35)"
-                    .into(),
-            ));
-        }
         for r in records {
+            // The first releases of version 34 had a name in place of the reactance, and
+            // fewer fields.
+            if r.fields.len() <= 11 && r.number(3, "X", 0.0).is_err() {
+                return Err(IoError::Unsupported(format!(
+                    "the switching device in line {} of the PSS/E RAW file, which is written as in \
+                     the first releases of version 34 (save the case as version 33 or 35)",
+                    r.line
+                )));
+            }
             let from = self.bus(net, r, 0, "I")?;
             let to = self.bus(net, r, 1, "J")?;
             let x = r.number(3, "X", 0.0)?;
@@ -1392,6 +1442,45 @@ mod tests {
             .collect();
         assert_eq!(shunts, [(0.02, -0.3, true), (0.0, 0.4, true)]);
         assert_eq!(net.branches()[0].rate_c_mva, Some(95.0));
+    }
+
+    #[test]
+    fn switching_devices_of_version_34_are_read_unless_written_the_first_way() {
+        let with = |record: &str| case(34).replace("0 /\n0 /\n", &format!("0 /\n{record}\n0 /\n"));
+        let ratings = ["90.0"; 12].join(",");
+        let late = import(&with(&format!("20,30,'1',0.0001,{ratings},0,1,1,2,'open'"))).network;
+        let device = &late.branches()[1];
+        assert_eq!((device.x_pu, device.in_service), (0.0001, false));
+        let first = with("20,30,'1','NAME',2,0,1,0.0001,90,90,90");
+        let error = parse(&first).and_then(|c| c.to_import("x")).unwrap_err();
+        assert!(error.to_string().contains("first releases"), "{error}");
+    }
+
+    #[test]
+    fn extended_names_stand_for_the_numbers_of_buses() {
+        let file = |a: &str, b: &str, b_metered: &str, c: &str| {
+            format!(
+                "0,100,33\n\n\n1,'A',220,3\n22,'NORTH, B',150.0,2\n3,'NORTH, B',20,1\n0\n\
+                 {b},'1',1,1,1,50,10\n0\n0\n{a},'1',0\n{b},'1',20,0,9,-9,1.0,{a}\n0\n\
+                 {a},{b_metered},'1',0,0.1\n0\n{b},{c},0,'1',1,1,1,0,0,2,'A TRANSFORMER 12'\n0,0.1\n1,0\n1,0\n0\nQ\n"
+            )
+        };
+        let numbers = import(&file("1", "22", "-22", "3"));
+        let names = import(&file(
+            "'A           220.0'",
+            "'NORTH, B    150.0'",
+            "'-NORTH, B    150.0'",
+            "'NORTH, B     20.00'",
+        ));
+        assert_eq!(names.network, numbers.network);
+        assert_eq!(names.notes, numbers.notes);
+        assert_eq!(names.network.loads()[0].bus.index(), 1);
+
+        // Two buses with the same name and voltage cannot be told apart.
+        let twice = file("1", "'NORTH, B    150.0'", "22", "3")
+            .replace("3,'NORTH, B',20,1", "3,'NORTH, B',150,1");
+        let error = parse(&twice).and_then(|c| c.to_import("x")).unwrap_err();
+        assert!(error.to_string().starts_with("line 8: I"), "{error}");
     }
 
     #[test]

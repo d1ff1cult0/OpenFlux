@@ -128,7 +128,7 @@ and `n = NOMV/Vb` (1 if `NOMV` is 0):
 | Ratings | The first three (A, B, C); note if there are others that differ. Note if `XFRRAT` or `NXFRAT` says that they are currents |
 | `COD`, `TAB` | Ratio and angle stay as in the file, impedance corrections are not applied; note |
 | Two-terminal DC line | Fixed loads at both ends (below); note |
-| Switching device (version 35) | Branch with its reactance, or `1e-5` pu if that is 0 |
+| Switching device (versions 34 and 35) | Branch with its reactance, or `1e-5` pu if that is 0 |
 | VSC and multi-terminal DC, FACTS, GNE, induction machines | Left out; note |
 
 A two-terminal DC line runs at its scheduled power or current. The inverter's DC
@@ -146,8 +146,11 @@ comment (`/ PSS/E-29.3`). Up to version 30 the switched shunts come before the i
 versions 29 to 31 follow the readers of MATPOWER and PowerFlowData.jl; for the switched shunts of version 31 no
 file was at hand.
 
-Older versions, change files (`IC = 1`) and version 34 files with switching
-devices are refused. PSS/E is a product of Siemens, which has no part in OpenFlux.
+A bus may be given by its extended name instead of its number, `'NORTH       150.0'`: twelve characters and the
+base voltage. Two buses with the same name and voltage cannot be told apart, and the file is refused.
+
+Older versions, change files (`IC = 1`) and switching devices as the first releases of version 34 wrote them
+(with a name in place of the reactance) are refused. PSS/E is a product of Siemens, which has no part in OpenFlux.
 
 The reader is tested against PowerModels.jl: RAW and MATPOWER files of the same
 networks give the same voltages (within 1e-6 pu), and three-winding
