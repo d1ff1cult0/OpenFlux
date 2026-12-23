@@ -59,6 +59,9 @@ print(len(notes), "note:", notes[0].message)
 ```
 
 ```text
+pglib_case14_ieee: largest difference 6e-16 pu
+pglib_case118_ieee: largest difference 8e-16 pu
+1 note: pglib_opf_case118_ieee: wrote the charging of 2 transformers as shunts at both buses, which stay when the transformer is taken out
 ```
 
 A program that reads its own files proves little, so other programs read them too. VeraGrid and ANDES solved the files of 27 networks
@@ -85,9 +88,7 @@ print(openflux.solve(openflux.load("case118_solved.raw")).iterations, "iteration
 ```
 
 ```text
-pglib_case14_ieee: largest difference 6e-16 pu
-pglib_case118_ieee: largest difference 8e-16 pu
-1 note: pglib_opf_case118_ieee: wrote the charging of 2 transformers as shunts at both buses, which stay when the transformer is taken out
+0 iterations from the solved voltages
 ```
 
 ## What is written in another way

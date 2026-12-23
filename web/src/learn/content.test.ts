@@ -158,6 +158,16 @@ describe("shipped learning content", () => {
     });
   }
 
+  it("has no code block that is empty or waits for its output", () => {
+    const chapters = path.resolve("../content/learn/guides/chapters");
+    for (const file of fs.readdirSync(chapters)) {
+      const text = fs.readFileSync(path.join(chapters, file), "utf8");
+      // Openers and closers alternate, so every second fence closes a block.
+      const blocks = text.split(/^```.*$/m).filter((_, i) => i % 2 === 1);
+      for (const block of blocks) expect(block.trim(), file).not.toMatch(/^(@\d+)?$/);
+    }
+  });
+
   it("contains no em-dash in any content file", () => {
     const bad: string[] = [];
     const scan = (d: string) => {
