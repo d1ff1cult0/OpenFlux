@@ -37,7 +37,7 @@ mygrid.raw` solves a RAW file directly.
 ## In Python
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.1
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.7.0
 ```
 
 ```python

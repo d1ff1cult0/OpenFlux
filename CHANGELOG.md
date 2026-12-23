@@ -9,6 +9,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
 ### Added
 
 - Guide: a 3-bus load flow problem solved step by step, with every Newton-Raphson and Gauss-Seidel iteration.

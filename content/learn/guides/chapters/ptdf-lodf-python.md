@@ -7,7 +7,7 @@ of a branch that moves to another branch when it trips. Both come from the linea
 (DC) power flow.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.1
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.7.0
 ```
 
 ```python

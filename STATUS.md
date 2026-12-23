@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-22. Version: 0.6.1.
+Last updated: 2026-12-23. Version: 0.7.0.
 
 ## What works
 
@@ -73,6 +73,10 @@ Last updated: 2026-12-22. Version: 0.6.1.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+- 2026-12-23: Version 0.7.0: networks in links (workbench and Python), building networks, LaTeX tables, the per-unit calculator and
+  the 3-bus guide. Rust 149 passed, validation 99/99 without regressions, Python 307 passed and PyPSA 15, web 252 unit and 69
+  end-to-end tests passed.
 
 - 2026-12-23: Python `net.link()` and `load(link)`: the same links as the workbench, checked in a browser in both directions, up to
   the 1354-bus case (73,000 characters).

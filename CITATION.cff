@@ -8,8 +8,8 @@ abstract: >-
   and a web application, validated against PYPOWER.
 authors:
   - name: The OpenFlux contributors
-version: 0.6.1
-date-released: 2026-12-22
+version: 0.7.0
+date-released: 2026-12-23
 license: Apache-2.0
 repository-code: https://github.com/d1ff1cult0/OpenFlux
 url: https://openflux.eu

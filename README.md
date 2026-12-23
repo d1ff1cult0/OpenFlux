@@ -33,7 +33,7 @@ flows](https://openflux.eu/explore/overview), and an [HTTP API](https://openflux
 **Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.6.1
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.7.0
 ```
 
 `pip install openflux` is an unrelated project. To try it without installing anything, open
@@ -64,6 +64,7 @@ print(result)
 # voltage     0.954 pu at bus 38 to 1.016 pu at bus 9
 # loading     at most 196.7 %, branch 69-77; 10 overloaded
 result.buses["vm_pu"]                     # NumPy arrays
+net.link()                                # a link that opens the network in the browser
 
 limit = openflux.maximum_loading(net)
 limit.lambda_max, limit.critical_bus      # 1.043, 38
