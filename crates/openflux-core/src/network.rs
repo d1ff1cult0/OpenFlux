@@ -96,6 +96,9 @@ pub struct Branch {
     pub phase_shift_rad: f64,
     /// Long-term apparent power rating in MVA, if known.
     pub rate_a_mva: Option<f64>,
+    /// Loading above which the branch counts as overloaded, in percent of the
+    /// rating (100 unless something else is given).
+    pub max_loading_percent: f64,
     /// Whether the branch is connected.
     pub in_service: bool,
 }
@@ -461,6 +464,7 @@ impl Branch {
             tap_ratio: 1.0,
             phase_shift_rad: 0.0,
             rate_a_mva: None,
+            max_loading_percent: 100.0,
             in_service: true,
         }
     }

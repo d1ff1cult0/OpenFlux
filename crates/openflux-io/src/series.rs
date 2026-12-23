@@ -453,7 +453,7 @@ pub struct BranchRow {
     pub max_loading_percent: Option<f64>,
     /// The first step with it.
     pub max_loading_step: Option<usize>,
-    /// Steps with a loading above 100 %.
+    /// Steps with a loading above its limit.
     pub steps_overloaded: usize,
 }
 
@@ -561,11 +561,15 @@ impl Series {
         row.slack_mw = Some(slack * base);
         row.branch_losses_mw = Some(sol.total_branch_losses_pu().re * base);
         row.limits = limits;
-        for (b, loading) in self.branches.iter_mut().zip(&state.loading) {
+        for (b, (loading, &limit)) in self
+            .branches
+            .iter_mut()
+            .zip(state.loading.iter().zip(&state.limit))
+        {
             if let Some(l) = *loading {
                 let at = &mut b.max_loading_step;
                 extreme(&mut b.max_loading_percent, at, l, row.step, 1.0);
-                b.steps_overloaded += usize::from(l > 100.0);
+                b.steps_overloaded += usize::from(l > limit);
             }
         }
         for (i, b) in self.buses.iter_mut().enumerate() {

@@ -626,6 +626,7 @@ impl RawCase {
             );
             net.add_branch(Branch {
                 rate_a_mva: r.rating(rating, "RATEA")?,
+                max_loading_percent: 100.0,
                 in_service,
                 ..Branch::line(from, to, r_pu, x_pu, r.number(5, "B", 0.0)?)
             })
@@ -661,6 +662,7 @@ impl RawCase {
             let x = r.number(3, "X", 0.0)?;
             net.add_branch(Branch {
                 rate_a_mva: r.rating(4, "RATE1")?,
+                max_loading_percent: 100.0,
                 in_service: r.integer(16, "STAT", 1)? != 0,
                 ..Branch::line(
                     from,
@@ -816,6 +818,7 @@ impl RawCase {
                 tap_ratio: ratio,
                 phase_shift_rad: shift,
                 rate_a_mva: w.rate_a_mva,
+                max_loading_percent: 100.0,
                 in_service,
             };
             if count == 4 {

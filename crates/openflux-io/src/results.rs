@@ -159,7 +159,11 @@ pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issu
     let load = sol.total_load_pu(net);
     let overloaded = branches
         .iter()
-        .filter(|b| b.loading_percent.is_some_and(|l| l > 100.0))
+        .zip(net.branches())
+        .filter(|(b, br)| {
+            b.loading_percent
+                .is_some_and(|l| l > br.max_loading_percent)
+        })
         .count();
 
     json!({

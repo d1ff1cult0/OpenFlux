@@ -143,6 +143,9 @@ pub struct BranchDoc {
     /// Rating (MVA); `null` or absent means unlimited.
     #[serde(default)]
     pub rate_a_mva: Option<f64>,
+    /// Loading above which the branch is overloaded (% of the rating). Default 100.
+    #[serde(default = "hundred", skip_serializing_if = "is_hundred")]
+    pub max_loading_percent: f64,
     /// Status. Default true.
     #[serde(default = "yes")]
     pub in_service: bool,
@@ -177,6 +180,14 @@ pub struct GenDoc {
     /// Status. Default true.
     #[serde(default = "yes")]
     pub in_service: bool,
+}
+
+fn hundred() -> f64 {
+    100.0
+}
+
+fn is_hundred(value: &f64) -> bool {
+    *value == 100.0
 }
 
 fn is_zero(value: &f64) -> bool {
@@ -306,6 +317,7 @@ pub fn to_doc(net: &Network) -> NetworkDoc {
                 tap_ratio: br.tap_ratio,
                 phase_shift_deg: deg(br.phase_shift_rad),
                 rate_a_mva: br.rate_a_mva,
+                max_loading_percent: br.max_loading_percent,
                 in_service: br.in_service,
             })
             .collect(),
@@ -406,6 +418,7 @@ pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
             tap_ratio: br.tap_ratio,
             phase_shift_rad: deg_to_rad(br.phase_shift_deg),
             rate_a_mva: br.rate_a_mva,
+            max_loading_percent: br.max_loading_percent,
             in_service: br.in_service,
         })?;
     }

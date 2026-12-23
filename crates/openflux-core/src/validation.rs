@@ -256,6 +256,7 @@ pub fn validate(net: &Network) -> ValidationReport {
             ("b_pu", br.b_pu),
             ("tap_ratio", br.tap_ratio),
             ("phase_shift_rad", br.phase_shift_rad),
+            ("max_loading_percent", br.max_loading_percent),
         ] {
             if !v.is_finite() {
                 c.error(IssueCode::NonFiniteValue, format!("{name}: {field} is {v}"));

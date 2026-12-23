@@ -128,6 +128,17 @@ pub fn to_matpower(net: &Network, comment: &str) -> (String, Vec<String>) {
             if off == 1 { "is" } else { "are" }
         ));
     }
+    let limited = net
+        .branches()
+        .iter()
+        .filter(|b| b.max_loading_percent != 100.0)
+        .count();
+    if limited > 0 {
+        notes.push(format!(
+            "left out the loading limit of {}, which is not 100 % of the rating",
+            count(limited, "branch", "branches")
+        ));
+    }
     let dependent = net.loads().iter();
     let dependent = dependent
         .filter(|l| l.in_service && !l.voltage.is_constant_power())

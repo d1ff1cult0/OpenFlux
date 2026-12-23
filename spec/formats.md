@@ -53,7 +53,9 @@ default transformer if `tap_ratio ≠ 1` or `phase_shift_deg ≠ 0`), `r_pu`,
 `x_pu` (series impedance, required), `b_pu` (total charging susceptance,
 default 0), `tap_ratio` (off-nominal ratio on the from side, default 1),
 `phase_shift_deg` (default 0), `rate_a_mva` (rating; `null`/absent =
-unlimited), `in_service` (default true).
+unlimited), `max_loading_percent` (loading above which it counts as overloaded, in
+percent of the rating, default 100; a study's `overload_percent` is a percentage of
+this limit), `in_service` (default true).
 
 **Generator**: `bus`, `p_mw` (required in Rust; optional in the TS type),
 `q_mvar` (used only at PQ buses, default 0), `vm_setpoint_pu` (default 1),

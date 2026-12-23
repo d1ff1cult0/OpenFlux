@@ -19,6 +19,8 @@ export interface BranchDoc {
   tap_ratio?: number;
   phase_shift_deg?: number;
   rate_a_mva?: number | null;
+  /** Loading above which it is overloaded, in percent of the rating; 100 if absent. */
+  max_loading_percent?: number;
   in_service?: boolean;
 }
 export interface GenDoc {

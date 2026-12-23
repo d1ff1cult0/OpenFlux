@@ -374,10 +374,14 @@ impl<'a> Trial<'a> {
         {
             return Some(Reason::Generation);
         }
-        let limit = self.study.overload_percent;
-        let (_, state) = measure(net, &solution, limit, self.study.loading);
-        let (new, worse) = state.overloads(&self.before, limit);
-        let loading = |k: usize| state.loading[k].unwrap_or(0.0);
+        let (_, state) = measure(
+            net,
+            &solution,
+            self.study.overload_percent,
+            self.study.loading,
+        );
+        let (new, worse) = state.overloads(&self.before);
+        let loading = |k: usize| state.loading[k].unwrap_or(0.0) / state.limit[k];
         let heaviest = new
             .into_iter()
             .chain(worse)

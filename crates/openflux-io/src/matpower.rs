@@ -677,6 +677,7 @@ impl MatpowerCase {
                 tap_ratio: if ratio == 0.0 { 1.0 } else { ratio },
                 phase_shift_rad: deg_to_rad(shift_deg),
                 rate_a_mva: (row[5] > 0.0).then_some(row[5]),
+                max_loading_percent: 100.0,
                 in_service: row[10] > 0.0,
             })?;
         }

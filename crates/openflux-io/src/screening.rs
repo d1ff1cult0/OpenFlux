@@ -351,6 +351,8 @@ pub struct Limits {
 pub(crate) struct State {
     /// Percent of the rating; `None` without one or out of service.
     pub(crate) loading: Vec<Option<f64>>,
+    /// Loading above which each branch is overloaded.
+    pub(crate) limit: Vec<f64>,
     /// Outside the voltage limits.
     pub(crate) voltage_violated: Vec<bool>,
 }
@@ -453,6 +455,11 @@ pub(crate) fn measure(
     let loading = |k| basis.percent(net, sol, k);
     let mut state = State {
         loading: (0..net.branches().len()).map(loading).collect(),
+        limit: net
+            .branches()
+            .iter()
+            .map(|b| overload_percent * b.max_loading_percent / 100.0)
+            .collect(),
         voltage_violated: vec![false; net.buses().len()],
     };
     for (k, loading) in state.loading.iter().enumerate() {
@@ -461,7 +468,7 @@ pub(crate) fn measure(
             limits.max_loading_percent = Some(loading);
             limits.max_loading_branch = Some(k + 1);
         }
-        limits.overloads += usize::from(loading > overload_percent);
+        limits.overloads += usize::from(loading > state.limit[k]);
     }
     if sol.method == Method::AcNewtonRaphson {
         for (i, bus) in net.buses().iter().enumerate() {
@@ -503,14 +510,14 @@ pub(crate) fn missing_generation(net: &Network, sol: &PowerFlowSolution) -> f64 
 impl State {
     /// Branches overloaded here and not in `base`, and those overloaded in both
     /// and clearly more so here.
-    pub(crate) fn overloads(&self, base: &Self, overload_percent: f64) -> (Vec<usize>, Vec<usize>) {
+    pub(crate) fn overloads(&self, base: &Self) -> (Vec<usize>, Vec<usize>) {
         let loading = |s: &Self, k: usize| s.loading[k].unwrap_or(0.0);
         (0..self.loading.len())
             .filter(|&k| {
-                let (now, was) = (loading(self, k), loading(base, k));
-                now > overload_percent && (was <= overload_percent || now > was + WORSE_LOADING)
+                let (now, was, limit) = (loading(self, k), loading(base, k), self.limit[k]);
+                now > limit && (was <= limit || now > was + WORSE_LOADING)
             })
-            .partition(|&k| loading(base, k) <= overload_percent)
+            .partition(|&k| loading(base, k) <= self.limit[k])
     }
 
     /// Buses outside their voltage limits here and not in `base`.
@@ -560,7 +567,7 @@ fn row(
     let state = match &case.result {
         Ok(sol) => {
             let (limits, state) = measure(net, sol, rules.overload_percent, rules.loading);
-            let (new, worse) = state.overloads(base, rules.overload_percent);
+            let (new, worse) = state.overloads(base);
             row.iterations = Some(sol.convergence.iterations);
             row.limits = limits;
             row.new_overloads = new.len();
@@ -1104,6 +1111,36 @@ mod tests {
             );
             assert!(both == 0 || row["secure"] == false);
         }
+    }
+
+    #[test]
+    fn a_branch_can_have_its_own_loading_limit() {
+        // The same limits as loadings of the rating and as smaller ratings.
+        let own = NET.replace(
+            r#""rate_a_mva":90"#,
+            r#""rate_a_mva":90,"max_loading_percent":50"#,
+        );
+        let smaller = NET.replace(r#""rate_a_mva":90"#, r#""rate_a_mva":45"#);
+        let run = |net: &str, percent: f64| -> Value {
+            let text = format!(r#"{{"network":{net},"overload_percent":{percent}}}"#);
+            serde_json::from_str(&handle_screening_json(&text, 1)).unwrap()
+        };
+        let mut found = 0;
+        for percent in [60.0, 100.0, 120.0] {
+            let (a, b) = (run(&own, percent), run(&smaller, percent));
+            assert_eq!(a["base"]["overloads"], b["base"]["overloads"]);
+            for (a, b) in std::iter::zip(
+                a["outages"].as_array().unwrap(),
+                b["outages"].as_array().unwrap(),
+            ) {
+                assert_eq!(a["new_overloads"], b["new_overloads"], "{percent}");
+                found += a["new_overloads"].as_u64().unwrap();
+            }
+        }
+        assert!(found > 0);
+        // The loading itself stays that of the rating.
+        let loading = |net: &str| run(net, 100.0)["base"]["max_loading_percent"].clone();
+        assert_eq!(loading(&own), loading(NET));
     }
 
     #[test]
