@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.14.0.
 
 ## Log
 
+Two guides that need no new release: line impedance in Python (Carson, Kron reduction, checked on the IEEE 13-node feeder), and a power-flow dataset for machine learning (100,000 samples of 118 buses in about 3 s, 177 topologies, a check of every sample with the Y-bus matrix, two baselines). While writing the second: all ten samples without a solution belong to one topology, and a linear fit is seven times worse on a topology that it has not seen.
+
 Website: a calculator for line parameters from the tower geometry (GMD/GMR, Carson's earth return, Kron reduction, positive and zero sequence), checked against the published matrices of the IEEE 13-node test feeder: all 24 resistances and reactances to 1e-4 ohm per mile, susceptances within 0.01 µS per mile.
 
 Python: `flow_sensitivities` in `openflux.matrices` and for pandapower nets: the change of flows, loadings and losses per MW and MVAr at an AC solution (AC PTDF, marginal losses), checked with central differences of OpenFlux and pandapower. The guide "Redispatch in Python" is written and goes in with 0.15.0, which it needs. Two outdated limits in the specification corrected.
