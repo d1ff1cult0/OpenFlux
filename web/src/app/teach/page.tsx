@@ -76,8 +76,8 @@ export default async function TeachPage() {
             </li>
           </ul>
           <p>
-            For a programming assignment, students can compare their own code with the guides on <Link href="/learn/guides/gauss-seidel-python">Gauss-Seidel</Link> and{" "}
-            <Link href="/learn/guides/newton-raphson-python">Newton-Raphson</Link> in Python.
+            For a programming assignment, students can compare their own code with the guides on <Link href="/learn/guides/gauss-seidel-python">Gauss-Seidel</Link>,{" "}
+            <Link href="/learn/guides/newton-raphson-python">Newton-Raphson</Link> and the <Link href="/learn/guides/backward-forward-sweep">backward/forward sweep</Link> in Python.
           </p>
         </section>
 
