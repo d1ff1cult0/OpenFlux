@@ -18,6 +18,10 @@ Numerical-behaviour changes must state before/after validation numbers
 - PSS/E files of versions 29, 30 and 31 can be read, also if the version is only in the comment of the first line, and so can files that give buses by name and voltage ("extended bus names") and files of version 34 with switching devices. A section that ends with "end of area transaction cards" is no longer refused.
 - Connection capacity with outages can judge them by rating B or C, as the screening does: `outage_rating` in Python and the JSON request, `--outage-rating` on the command line, and the choice "Rating" on the website.
 
+### Fixed
+
+- Grid workbench: on a slow connection it stayed empty if a network was chosen while the last one of the tab was still on its way.
+
 ## [0.12.0] - 2026-12-23
 
 ### Added

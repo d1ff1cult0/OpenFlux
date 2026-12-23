@@ -1067,6 +1067,12 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
 
   /** Before another network: this one keeps its place in the tab, and the address no longer names it. */
   const leave = () => {
+    if (resume.current) {
+      // The last network of this tab is still on its way. The new address stops that, and the default
+      // case, which the list already shows, has to load as well.
+      resume.current = false;
+      setVisit((k) => k + 1);
+    }
     keptAs.current = null;
     pending.current = null;
     setMissing(false);

@@ -117,6 +117,28 @@ test("a slow answer for the previous case does not replace the chosen one", asyn
   await expect(page.getByRole("tabpanel")).toContainText("2 of 2 rows");
 });
 
+test("a network chosen while the last one is still on its way is the one that opens", async ({ page }) => {
+  await page.goto("/engineer/grid?case=pglib_case14_ieee");
+  const name = inspector(page).locator("strong").first();
+  await expect(name).toHaveText("pglib_opf_case14_ieee");
+  // The address keeps it for the next visit after a moment.
+  await expect.poll(() => page.evaluate(() => JSON.stringify(sessionStorage))).toContain("pglib_case14_ieee");
+  await page.route(/engineer\/grid\?.*_rsc/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue().catch(() => {});
+  });
+
+  await open(page, "pglib_case118_ieee");
+  await expect(page).toHaveURL(/case=pglib_case118_ieee/);
+  await page.goto("/engineer/grid");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.getByRole("tabpanel")).toContainText("Bus 2");
+  // Also after the time in which the last network would have come.
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("tabpanel")).toContainText("Bus 2");
+  await expect(name).not.toContainText("118");
+});
+
 test("imports a PSS/E file and says what it approximates", async ({ page }) => {
   await page.goto("/engineer/grid");
   await page.getByLabel("Import a network file").setInputFiles(path.join(ROOT, "crates/openflux-io/tests/data/powermodels/three_winding_mag_test.raw"));
