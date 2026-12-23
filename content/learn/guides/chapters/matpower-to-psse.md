@@ -109,6 +109,10 @@ Loads with constant current or impedance keep their shares, as `IP`, `IQ`, `YP` 
 from pandapower does: `openflux.pandapower.from_pandapower(net).network.save("grid.raw")`. Bus numbers of pandapower start at 0, which PSS/E does not
 allow, so read the note on what bus 0 is called.
 
+One snapshot of a PyPSA network goes the same way: `openflux.pypsa.from_pypsa(n, n.snapshots[0]).network.save("grid.raw")`. The buses get
+numbers from 1, and their names go with them. For PyPSA's model of the German grid, with 585 buses, VeraGrid finds the same voltages and
+losses in the file as OpenFlux.
+
 The other direction is in [Open a PSS/E RAW file without PSS/E](/learn/guides/psse-raw), and every field in the
 [format description](https://github.com/d1ff1cult0/OpenFlux/blob/main/spec/formats.md#psse-raw-export). PSS/E is a product of Siemens,
 which has no part in OpenFlux.
