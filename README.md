@@ -20,18 +20,19 @@ command, and a website that runs the same engine in your browser.
 | Find how much every bus can take, with N-1 | [Connection capacity](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=capacity&connect=generation&run=1) | `openflux.connection_capacity` | `openflux capacity` |
 | Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` | `openflux series` |
 | Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `openflux.maximum_loading` | `openflux cpf` |
-| Get PTDF, LODF, Ybus and the Jacobian | | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | |
+| Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators), for small networks | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | |
 | Convert PSS/E RAW to MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 
 **For teachers and students.** Build an exercise in the [Grid workbench](https://openflux.eu/engineer/grid)
 and press "Copy link": the whole network is in the link, and nothing is uploaded. The
 [Teach page](https://openflux.eu/teach) turns that link into an assignment with a different case for every
-student and an answer key, or into a live network for Moodle or Canvas. To see it done by hand first, there
-is [a 3-bus problem, solved step by step](https://openflux.eu/learn/guides/three-bus-load-flow).
+student and an answer key, or into a live network for Moodle or Canvas.
+[Load flow, step by step](https://openflux.eu/engineer/newton-raphson) shows every matrix and iteration of an
+exercise by Newton-Raphson, fast decoupled, Gauss-Seidel and DC, and
+[a 3-bus problem](https://openflux.eu/learn/guides/three-bus-load-flow) explains them.
 
 Also on the website: a [course on power flow](https://openflux.eu/learn/power-flow-fundamentals)
-with figures that compute; calculators for
-[a load flow with every step](https://openflux.eu/engineer/newton-raphson), [per-unit values](https://openflux.eu/engineer/per-unit),
+with figures that compute; calculators for [per-unit values](https://openflux.eu/engineer/per-unit),
 [transmission lines](https://openflux.eu/engineer/transmission-line), the
 [Y-bus matrix](https://openflux.eu/engineer/y-bus) and
 [PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf);
