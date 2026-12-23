@@ -178,6 +178,19 @@ workbench with a click.
 
 ::tool[Screen the IEEE 118-bus network in the browser]{href="/engineer/lab?case=pglib_case118_ieee&experiment=n-1&method=ac&balance=1&run=1"}
 
+## If you already use `run_contingency`
+
+pandapower has a function for N-1 too, `pandapower.contingency.run_contingency`. To keep your code and its
+result, import it from here instead:
+
+```python
+from openflux.pandapower import run_contingency
+```
+
+It takes the same `nminus1_cases`, returns the same dictionary, and fills the same columns, such as
+`net.res_line.max_loading_percent` and `cause_index`. On a network of 1,354 buses the loss of 1,076 lines takes
+1.2 s instead of 48 s (Intel i5-8400, pandapower 3.5.6). This needs version 0.9.0 or later.
+
 ## Limits of the method
 
 - The result is the steady state after the outage: no transients, no protection, no

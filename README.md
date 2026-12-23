@@ -133,6 +133,9 @@ own (1.6 with lightsim2grid installed), with voltages within 1e-8 pu ([guide](ht
 N-1 for every hour of a year on a 110 kV SimBench network, 887,000 power flows: 27 s with
 `openflux.pandapower.screen_timeseries(net, profiles)` ([guide](https://openflux.eu/learn/guides/n-1-every-hour)).
 
+pandapower's `run_contingency` on the 1,354 buses, 1,076 outages with all its result columns: 1.2 s instead of 48 s
+when it is imported from `openflux.pandapower`.
+
 The largest plant at each of the 82 buses of another 110 kV network that keeps all limits after every one of 116
 outages: 0.4 s with `from_pandapower(net).capacity(outages="branches")` ([guide](https://openflux.eu/learn/guides/connection-capacity)).
 The same at one bus for every hour of a year: 2.2 minutes with `capacity_timeseries`, to see what a wind farm

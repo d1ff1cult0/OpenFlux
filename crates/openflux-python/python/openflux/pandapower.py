@@ -7,6 +7,7 @@
 >>> year = run_timeseries(net, profiles)     # a power flow for every row of the profiles
 >>> n_1 = screen_timeseries(net, profiles)   # and every outage in every row
 >>> room = capacity_timeseries(net, profiles, buses=[53])   # what can be connected at a bus in every row
+>>> run_contingency(net, {"line": {"index": net.line.index}})   # as pandapower.contingency
 >>> net2 = to_pandapower(openflux.load("case118.m"))
 
 The import reads the bus and branch model that pandapower builds for its own
@@ -43,6 +44,7 @@ from . import (
     screen,
     screen_scenarios,
     solve,
+    solve_outages,
     solve_scenarios,
 )
 
@@ -58,6 +60,7 @@ __all__ = [
     "TimeseriesCapacity",
     "TimeseriesScreening",
     "capacity_timeseries",
+    "run_contingency",
     "run_timeseries",
     "runpp",
     "screen_timeseries",
@@ -460,6 +463,184 @@ class TimeseriesResult:
     def __repr__(self) -> str:
         count = f"{int(self.converged.sum())} of {len(self.converged)}"
         return f"<TimeseriesResult: {count} steps converged; {', '.join(self.tables)}>"
+
+
+def run_contingency(
+    net: Any,
+    nminus1_cases: Mapping[str, Mapping[str, Iterable[int]]],
+    *,
+    write_to_net: bool = True,
+    raise_errors: bool = False,
+    trafo_model: str | None = None,
+    calculate_voltage_angles: bool | str | None = None,
+    enforce_q_lims: bool | None = None,
+    ignore_unsupported: bool = False,
+    threads: int = 0,
+) -> dict[str, dict[str, np.ndarray]]:
+    """Take elements out one at a time; takes the place of ``pandapower.contingency.run_contingency``.
+
+    ``nminus1_cases`` has the outages as there: ``{"line": {"index": [1, 2]}, "trafo": {"index": [0]}}``,
+    also with ``"trafo3w"``. So does the result, with arrays in the order of the tables of the net:
+    ``vm_pu`` or ``loading_percent`` with everything in service, ``max_vm_pu``, ``min_vm_pu``,
+    ``max_loading_percent`` and ``min_loading_percent`` over the outages, ``cause_element`` and
+    ``cause_index`` of the highest loading, and ``causes_overloading``: whether the outage of this
+    element loads another above its ``max_loading_percent_nminus1``, or else its
+    ``max_loading_percent``. Elements without a cause have ``None`` and -1.
+
+    With ``write_to_net`` the net gets the results of ``pandapower.runpp`` and the same new columns in
+    its ``res_`` tables. An outage without a solution is left out with a warning, or raises
+    :class:`openflux.NotConvergedError` with ``raise_errors=True``. As in pandapower, a part without an
+    external grid or slack generator has no supply.
+    """
+    model = {
+        k: v
+        for k, v in (("trafo_model", trafo_model), ("calculate_voltage_angles", calculate_voltage_angles))
+        if v is not None
+    }
+    limits = {} if enforce_q_lims is None else {"enforce_q_lims": enforce_q_lims}
+    case = from_pandapower(net, ignore_unsupported=ignore_unsupported, **model)
+    base = case.solve(**limits)
+    tables = [t for t in ("bus", "line", "trafo", "trafo3w") if len(net[t])]
+    out: dict[str, dict[str, np.ndarray]] = {}
+    current: dict[str, np.ndarray] = {}
+    for table in tables:
+        size = len(net[table])
+        name = "vm_pu" if table == "bus" else "loading_percent"
+        out[table] = {"index": net[table].index.to_numpy()}
+        if table != "bus":
+            out[table]["causes_overloading"] = np.zeros(size, dtype=bool)
+            out[table]["cause_element"] = np.full(size, None, dtype=object)
+            out[table]["cause_index"] = np.full(size, -1, dtype=np.int64)
+            current[table] = np.full(size, -1.0)
+        for key in ("max_", "min_"):
+            out[table][key + name] = np.full(size, np.nan)
+        out[table][name] = getattr(base, "res_" + table)[name].to_numpy(float)
+
+    rows: dict[tuple[str, int], list[int]] = {}
+    for k, element in enumerate(case.branches):
+        rows.setdefault(element, []).append(k)
+    outages = []
+    for table, cases in nminus1_cases.items():
+        if table not in ("line", "trafo", "trafo3w"):
+            raise ValueError(f"no outages of {table!r}; use 'line', 'trafo' and 'trafo3w'")
+        for index in cases["index"]:
+            if index not in net[table].index:
+                raise ValueError(f"no {table} {index} in the network")
+            if net[table].at[index, "in_service"]:
+                outages.append((table, int(index)))
+    dead = _Unsupplied(case, net)
+    failed = []
+    # In pieces, because six numbers per branch and outage take much memory in a large net.
+    step = max(32, 4_000_000 // max(1, len(case.branches)))
+    for start in range(0, len(outages), step):
+        part = outages[start : start + step]
+        batch = solve_outages(
+            case.network,
+            [rows[o] for o in part],
+            outputs=_BATCH_OUTPUTS[:6],
+            threads=threads,
+            enforce_q_limits=_options(net, limits)["enforce_q_limits"],
+        )
+        vm = batch.vm_pu.copy()
+        for k, outage in enumerate(part):
+            vm[k, dead(rows[outage])] = np.nan
+            if not batch.converged[k]:
+                failed.append((outage, batch.status[k]))
+        values = case._express(
+            vm,
+            batch.va_deg,
+            batch.p_from_mw + 1j * batch.q_from_mvar,
+            batch.p_to_mw + 1j * batch.q_to_mvar,
+            np.zeros((len(part), len(case.generators)), dtype=complex),
+        )
+        for table in tables:
+            name = "vm_pu" if table == "bus" else "loading_percent"
+            found = values["res_" + table][name].copy()
+            found[:, ~net[table]["in_service"].to_numpy(bool)] = np.nan
+            result = out[table]
+            for k, (element, index) in enumerate(part):
+                if element == table:
+                    found[k, net[table].index.get_loc(index)] = np.nan
+            result["max_" + name] = np.fmax(result["max_" + name], np.fmax.reduce(found))
+            result["min_" + name] = np.fmin(result["min_" + name], np.fmin.reduce(found))
+            if table == "bus":
+                continue
+            limit = _nminus1_limit(net[table])
+            loaded = np.where(np.isnan(found), -1.0, found)
+            for k in np.flatnonzero((loaded > limit).any(axis=1)):
+                element, index = part[k]
+                out[element]["causes_overloading"][net[element].index.get_loc(index)] = True
+            worst = loaded.argmax(axis=0)
+            highest = loaded[worst, np.arange(loaded.shape[1])]
+            for i in np.flatnonzero(highest > current[table]):
+                result["cause_element"][i], result["cause_index"][i] = part[worst[i]]
+            current[table] = np.maximum(current[table], highest)
+    if failed:
+        text = ", ".join(f"{table} {index}" for (table, index), _ in failed[:5])
+        text += f" and {len(failed) - 5} more" if len(failed) > 5 else ""
+        if raise_errors:
+            raise NotConvergedError(failed[0][1], f"no solution without {text}")
+        warnings.warn(f"left out, because there is no solution without them: {text}", stacklevel=2)
+    if write_to_net:
+        from pandapower import runpp as solve_in_net
+
+        solve_in_net(net, **model, **limits)
+        for table, result in out.items():
+            for name, values_ in result.items():
+                if name != "index" and name not in net["res_" + table]:
+                    net["res_" + table].loc[result["index"], name] = values_
+    return out
+
+
+def _nminus1_limit(table: pd.DataFrame) -> np.ndarray:
+    for name in ("max_loading_percent_nminus1", "max_loading_percent"):
+        if name in table:
+            return table[name].to_numpy(float)
+    return np.full(len(table), 100.0)
+
+
+class _Unsupplied:
+    """The buses that an outage cuts off from every external grid and slack generator.
+
+    OpenFlux keeps a part with another generator in operation, and pandapower does not.
+    """
+
+    def __init__(self, case: PandapowerCase, net: Any) -> None:
+        import networkx as nx
+
+        doc = case._document
+        position = {bus["id"]: i for i, bus in enumerate(doc["buses"])}
+        self._ends = np.array([(position[b["from"]], position[b["to"]]) for b in doc["branches"]]).reshape(-1, 2)
+        self._used = np.array([b["in_service"] for b in doc["branches"]], dtype=bool)
+        self._count = len(position)
+        self._sources = sorted(
+            position[g["bus"]]
+            for g, (table, index) in zip(doc["generators"], case.generators, strict=True)
+            if g["in_service"]
+            and (table == "ext_grid" or (table == "gen" and bool(net.gen["slack"].get(index, False))))
+        )
+        # Only these single branches can cut something off: nothing else joins their two sides.
+        graph = nx.Graph()
+        graph.add_edges_from(self._ends[self._used].tolist())
+        self._bridges = {frozenset(edge) for edge in nx.bridges(graph)}
+        self._always = self._dead(self._used)
+
+    def __call__(self, branches: list[int]) -> np.ndarray:
+        """A mask of the buses without supply when these branches are out."""
+        if len(branches) == 1 and frozenset(self._ends[branches[0]].tolist()) not in self._bridges:
+            return self._always
+        used = self._used.copy()
+        used[branches] = False
+        return self._dead(used)
+
+    def _dead(self, used: np.ndarray) -> np.ndarray:
+        from scipy.sparse import coo_array
+        from scipy.sparse.csgraph import connected_components
+
+        f, t = self._ends[used].T
+        shape = (self._count, self._count)
+        _, part = connected_components(coo_array((np.ones(len(f)), (f, t)), shape=shape), directed=False)
+        return ~np.isin(part, part[self._sources])
 
 
 def _options(net: Any, options: Mapping[str, Any]) -> dict[str, Any]:

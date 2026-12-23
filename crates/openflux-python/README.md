@@ -189,7 +189,8 @@ of the validation corpus ([test](https://github.com/d1ff1cult0/OpenFlux/blob/mai
 
 ```python
 from openflux.pandapower import (
-    capacity_timeseries, from_pandapower, run_timeseries, runpp, screen_timeseries, to_pandapower,
+    capacity_timeseries, from_pandapower, run_contingency, run_timeseries, runpp, screen_timeseries,
+    to_pandapower,
 )
 
 result = runpp(net)                    # solve a pandapower net with OpenFlux
@@ -202,6 +203,10 @@ case.capacity()                        # the largest plant at every bus; "load" 
 case.capacity(outages="branches")      # and with the limits kept after every outage
 openflux.maximum_loading(case.network)
 case.notes                             # what is represented differently, if anything
+
+cases = {"line": {"index": net.line.index}, "trafo": {"index": net.trafo.index}}
+run_contingency(net, cases)            # in place of the function of pandapower.contingency
+net.res_line.max_loading_percent       # the highest over all outages; cause_index says in which
 
 factors = np.linspace(0.6, 1.1, 96)    # one per time step
 profiles = {("load", "p_mw"): pd.DataFrame(np.outer(factors, net.load.p_mw), columns=net.load.index)}
@@ -216,6 +221,13 @@ room.max_mw                            # the largest plant at bus 0 in every tim
 
 net = to_pandapower(openflux.load("example:ieee118"))
 ```
+
+`run_contingency` fills the same dictionary and the same columns of the net as pandapower's function. The loss of each of
+1,076 lines of the 1,354-bus PEGASE network, in turn, takes 1.2 s instead of 48 s, or 2.0 s with pandapower's
+`run_contingency_ls2g` (lightsim2grid, one thread). On 118 buses, with 166 lines, it is 0.09 s, 5.7 s and 0.06 s
+([script](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/run_contingency.py)).
+Three-winding transformers and parts that lose their supply are included. The iron losses of a transformer that is out
+stay at its bus; in the tests that changes a loading by less than 0.01 percentage points.
 
 `run_timeseries` solves a year of quarter-hours on a 97-bus SimBench network in 1.4 s, where
 pandapower's own takes 3.2 minutes, or 1.6 with lightsim2grid ([guide](https://openflux.eu/learn/guides/pandapower-time-series),

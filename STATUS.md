@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.8.0.
 
 ## Log
 
+- 2026-12-23: `openflux.pandapower.run_contingency`, a drop-in for pandapower's function, compared with it on 5 networks in the tests and 11 by hand: the same numbers, and the same causes except where outages tie. `benchmarks/run_contingency.py`.
+
 - 2026-12-23: Version 0.8.0: AC N-1 for PyPSA, and the guide "Is 70 % line loading N-1 secure?" on the German grid. Rust 149 passed, validation 99/99 without regressions, Python 307 and PyPSA 22 passed, web 267 unit and 72 end-to-end tests passed.
 
 - 2026-12-23: `openflux.pypsa.screen`: AC N-1 of every PyPSA snapshot as a DataFrame, checked against `n.pf()` with the branch out (22 PyPSA tests). `from_pypsa(distribute_slack=True)`.

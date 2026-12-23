@@ -594,3 +594,77 @@ def test_capacity_names_the_elements_of_the_net():
     assert table.limit[147] == "voltage at bus 147"
     assert table.outage[147].startswith("line 193")
     assert case.capacity(buses=[143]).limit[143].startswith("line 177")
+
+
+def contingency_nets():
+    split = nw.example_multivoltage()  # with a three-winding transformer, open switches and parts that lose supply
+    lossless = nw.example_multivoltage()
+    for table in (lossless.trafo, lossless.trafo3w):
+        table[["pfe_kw", "i0_percent"]] = 0.0
+    generator_part = nw.case9()
+    pp.create_bus(generator_part, 345.0, index=50)
+    pp.create_line_from_parameters(generator_part, 4, 50, 10, 0.1, 0.5, 5, 1, index=77)
+    pp.create_gen(generator_part, 50, 20, vm_pu=1.0)  # on its own after the outage of line 77
+    return {"case14": nw.case14(), "multivoltage": split, "no iron losses": lossless, "generator part": generator_part, "oberrhein": nw.mv_oberrhein()}
+
+
+@pytest.mark.parametrize("name", ["case14", "multivoltage", "no iron losses", "generator part", "oberrhein"])
+def test_run_contingency_is_that_of_pandapower(name):
+    from pandapower.contingency import run_contingency as reference
+    from openflux.pandapower import run_contingency
+
+    ours = contingency_nets()[name]
+    for table in ("line", "trafo", "trafo3w"):
+        ours[table]["max_loading_percent"] = 60.0
+    ours.line["max_loading_percent_nminus1"] = 70.0
+    theirs = copy.deepcopy(ours)
+    cases = {t: {"index": ours[t].index} for t in ("line", "trafo", "trafo3w") if len(ours[t])}
+    found, expected = run_contingency(ours, cases), reference(theirs, cases)
+    assert set(found) == set(expected)
+    first = ("line", ours.line.index[0])
+    for table, columns in expected.items():
+        assert set(found[table]) == set(columns)
+        for column, values in columns.items():
+            if column in ("cause_element", "cause_index"):
+                continue
+            # The iron losses of a transformer that is out stay at its bus.
+            percent, pu = (1e-2, 1e-5) if name == "multivoltage" else (1e-4, 1e-8)
+            np.testing.assert_allclose(found[table][column], values, rtol=0, atol=percent if "loading" in column else pu)
+        if table == "bus":
+            continue
+        pairs = zip(columns["index"], zip(found[table]["cause_element"], found[table]["cause_index"], strict=True),
+                    zip(columns["cause_element"], columns["cause_index"], strict=True), strict=True)  # fmt: skip
+        for index, cause, other in pairs:
+            # pandapower can name the first outage as the cause of its own loading.
+            if cause != other and other != first:
+                loadings = []
+                for element, k in (cause, other):  # two outages with the same loading
+                    theirs[element].at[k, "in_service"] = False
+                    pp.runpp(theirs)
+                    loadings.append(theirs["res_" + table].loading_percent.at[index])
+                    theirs[element].at[k, "in_service"] = True
+                assert loadings[0] == pytest.approx(loadings[1], abs=1e-6)
+    for table in expected:
+        assert list(ours["res_" + table].columns) == list(theirs["res_" + table].columns)
+        assert ours[table].in_service.equals(contingency_nets()[name][table].in_service)
+    assert ours.res_line.max_loading_percent.to_numpy() == pytest.approx(found["line"]["max_loading_percent"], nan_ok=True)
+
+
+def test_run_contingency_without_a_solution_or_an_element():
+    from openflux.pandapower import run_contingency
+
+    net = nw.case9()
+    net.load["p_mw"] *= 2.0
+    pp.runpp(net)
+    cases = {"line": {"index": net.line.index}}
+    with pytest.warns(UserWarning, match="no solution without them: line"):
+        found = run_contingency(net, cases, write_to_net=False)
+    assert "max_loading_percent" not in net.res_line and np.isfinite(found["line"]["max_loading_percent"]).any()
+    with pytest.raises(openflux.NotConvergedError, match="no solution without line"):
+        run_contingency(net, cases, raise_errors=True)
+    with pytest.raises(ValueError, match="no line 99"):
+        run_contingency(net, {"line": {"index": [99]}})
+    with pytest.raises(ValueError, match="no outages of 'gen'"):
+        run_contingency(net, {"gen": {"index": [0]}})
+    none = run_contingency(net, {}, write_to_net=False)
+    assert np.isnan(none["bus"]["max_vm_pu"]).all() and (none["line"]["cause_index"] == -1).all()
