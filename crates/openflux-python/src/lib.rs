@@ -251,6 +251,7 @@ fn table(
 }
 
 /// Set points of `count` scenarios from tables in MW, MVAr and per unit.
+#[allow(clippy::too_many_arguments)]
 fn scenarios(
     net: &Network,
     count: usize,
@@ -258,6 +259,7 @@ fn scenarios(
     load_q_mvar: Option<&[u8]>,
     generator_p_mw: Option<&[u8]>,
     generator_vm_pu: Option<&[u8]>,
+    branches: Option<BranchRows>,
 ) -> PyResult<Scenarios> {
     let base = net.base_mva();
     Ok(Scenarios {
@@ -266,7 +268,7 @@ fn scenarios(
         load_q_pu: table(load_q_mvar, count, net.loads().len(), base)?,
         gen_p_pu: table(generator_p_mw, count, net.generators().len(), base)?,
         gen_vm_pu: table(generator_vm_pu, count, net.generators().len(), 1.0)?,
-        branches: None,
+        branches: branches.map(|b| branch_choice(net, count, b)).transpose()?,
     })
 }
 
@@ -744,6 +746,7 @@ impl NativeNetwork {
         load_q_mvar: Option<&[u8]>,
         generator_p_mw: Option<&[u8]>,
         generator_vm_pu: Option<&[u8]>,
+        branches: Option<BranchRows>,
         outputs: Vec<String>,
         threads: usize,
         tolerance_pu: f64,
@@ -751,19 +754,18 @@ impl NativeNetwork {
         flat_start: bool,
         enforce_q_limits: bool,
         loading: &str,
-        branches: Option<BranchRows>,
     ) -> PyResult<BatchTables<'py>> {
         check_tolerance(tolerance_pu)?;
         let net = &self.net;
-        let mut scenarios = scenarios(
+        let scenarios = scenarios(
             net,
             count,
             load_p_mw,
             load_q_mvar,
             generator_p_mw,
             generator_vm_pu,
+            branches,
         )?;
-        scenarios.branches = branches.map(|b| branch_choice(net, count, b)).transpose()?;
         let options = AcOptions {
             tolerance_pu,
             max_iterations,
@@ -910,6 +912,7 @@ impl NativeNetwork {
         load_q_mvar: Option<&[u8]>,
         generator_p_mw: Option<&[u8]>,
         generator_vm_pu: Option<&[u8]>,
+        branches: Option<BranchRows>,
         direction: &str,
         buses: Option<Vec<u64>>,
         q_per_p: f64,
@@ -941,6 +944,7 @@ impl NativeNetwork {
             load_q_mvar,
             generator_p_mw,
             generator_vm_pu,
+            branches,
         )?;
         let options = AcOptions {
             tolerance_pu,
@@ -993,6 +997,7 @@ impl NativeNetwork {
         load_q_mvar: Option<&[u8]>,
         generator_p_mw: Option<&[u8]>,
         generator_vm_pu: Option<&[u8]>,
+        branches: Option<BranchRows>,
         outages: &str,
         list: Option<Vec<OutageEntry>>,
         lost_generation: &str,
@@ -1019,6 +1024,7 @@ impl NativeNetwork {
             load_q_mvar,
             generator_p_mw,
             generator_vm_pu,
+            branches,
         )?;
         let options = AcOptions {
             tolerance_pu,

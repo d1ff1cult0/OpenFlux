@@ -54,9 +54,9 @@ from . import (
     Network,
     NotConvergedError,
     PowerFlowResult,
+    _BRANCH_PARAMETERS,
     _columns,
     _shunts,
-    _solve_scenarios,
     capacity_scenarios,
     connection_capacity,
     screen,
@@ -122,6 +122,8 @@ _IDLE_OPTIONS = {
     "tdpf_delay_s", "tdpf_update_r_theta", "use_umfpack", "permc_spec", "v_debug",
 }  # fmt: skip
 _SOLVER_OPTIONS = {"tolerance_mva", "max_iteration"}
+# What a power flow and the other studies have in common, by the names of openflux.solve.
+_ITERATION = {"threads", "tolerance_pu", "max_iterations", "flat_start", "enforce_q_limits"}
 _RUNPP_OPTIONS = {*_MODEL_OPTIONS, *_REFUSED_OPTIONS, *_IDLE_OPTIONS, *_SOLVER_OPTIONS, "distributed_slack"}
 _BRANCH_TABLES = ("res_line", "res_trafo", "res_trafo3w")
 # Results that run_timeseries can keep, and what it needs for them.
@@ -1167,7 +1169,7 @@ def run_timeseries(
             raise ValueError(f"{table}.{column} is not a result of run_timeseries; there is {there}")
     model: dict[str, Any] = {k: options.pop(k) for k in list(options) if k in _RUNPP_OPTIONS}
     model["ignore_unsupported"] = ignore_unsupported
-    series = _prepare(net, profiles, time_steps, model, taps=True)
+    series = _prepare(net, profiles, time_steps, model)
     case, index = series.case, series.index
     options = case._options(options, spread=True)
     shared = options["distributed_slack"]
@@ -1185,10 +1187,8 @@ def run_timeseries(
             set_points["generator_p_mw"], found = case._spread(series.network, set_points, solver)
         now = slice(done, done + len(set_points["load_p_mw"]))
         done = now.stop
-        branches, extra_f, extra_t = series.taps.choose(positions[now]) if series.taps else (None, 0.0, 0.0)
-        batch = _solve_scenarios(
-            series.network, tuple(set_points.values()), _BATCH_OUTPUTS, branches=branches, **solver
-        )
+        branches, extra_f, extra_t = series.taps.choose(positions[now]) if series.taps else ({}, 0.0, 0.0)
+        batch = solve_scenarios(series.network, **set_points, **branches, outputs=_BATCH_OUTPUTS, **solver)
         if rest is not None:
             found = rest[now]
         converged.append(batch.converged & found)
@@ -1267,12 +1267,27 @@ class _Series:
             "profile_hash": self.profile_hash,
         } | ({"tap_changers": self.taps.record()} if self.taps and self.taps.changers else {})
 
-    def pieces(self, numbers: int) -> Iterator[dict[str, Any]]:
-        """Set points of all time steps in pieces, because a year of quarter-hours of a large net
-        does not fit in memory at once. ``numbers`` counts the results of one step."""
+    def positions(self, options: Mapping[str, Any]) -> np.ndarray | None:
+        """The tap positions with which a study starts in every time step, None if they do not change."""
+        if self.taps is None:
+            return None
+        positions, rest = self.taps.positions(self, {k: v for k, v in options.items() if k in _ITERATION})
+        if rest is not None and not rest.all():
+            warnings.warn(
+                f"the tap changers do not come to rest in {int((~rest).sum())} of {len(rest)} time steps; "
+                "the study has them where they were last",
+                stacklevel=3,
+            )
+        return positions
+
+    def pieces(self, numbers: int, positions: np.ndarray | None = None) -> Iterator[dict[str, Any]]:
+        """What the scenario functions take for all time steps, in pieces, because a year of quarter-hours
+        of a large net does not fit in memory at once. ``numbers`` counts the results of one step."""
         size = max(64, 20_000_000 // max(numbers + 2 * self.network._native.counts()[3], 1))
         for at in range(0, len(self.index), size):
-            yield self.set_points(slice(at, at + size))
+            rows = slice(at, at + size)
+            branches = self.taps.choose(positions[rows])[0] if self.taps and positions is not None else {}
+            yield self.set_points(rows) | branches
 
 
 class _Taps:
@@ -1323,21 +1338,21 @@ class _Taps:
                     found.append([float(v) for v in own] + [float(v) for e in extra for v in (e[r].real, e[r].imag)])
                 seen[position] = found
 
-    def choose(self, positions: np.ndarray) -> tuple[Any, np.ndarray, np.ndarray]:
+    def choose(self, positions: np.ndarray) -> tuple[dict[str, Any], np.ndarray, np.ndarray]:
         """What the batch solver takes for the positions in every row, and the power (MVA at 1 pu) that the
         added shunts take at the ends of every branch."""
         self._learn(positions)
-        options, columns = [], []
+        options, columns = {}, []
         extra = np.zeros((2, len(positions), len(self.case.branches)), dtype=complex)
         for k, (seen, rows) in enumerate(zip(self.known, self.rows, strict=True)):
             kinds, column = np.unique(positions[:, k], return_inverse=True)
             for j, r in enumerate(rows):
                 table = [seen[p][j] for p in kinds.tolist()]
-                options.append((r, table))
+                options[r] = [dict(zip(_BRANCH_PARAMETERS, row, strict=True)) for row in table]
                 columns.append(column.reshape(-1))
                 y = np.array(table)[column.reshape(-1)] * self.case.network.base_mva
                 extra[0, :, r], extra[1, :, r] = y[:, 5] - 1j * y[:, 6], y[:, 7] - 1j * y[:, 8]
-        return (options, np.stack(columns, axis=1).ravel().tolist()), extra[0], extra[1]
+        return {"branch_options": options, "branch_choice": np.stack(columns, axis=1)}, extra[0], extra[1]
 
     def positions(self, series: _Series, solver: dict[str, Any]) -> tuple[np.ndarray, np.ndarray | None]:
         """The position of every transformer in every time step, and in which steps they are at rest."""
@@ -1355,12 +1370,8 @@ class _Taps:
                 states = positions[at : at + size]
                 if self.fixed is not None:
                     states = np.concatenate([states, self.fixed[some]], axis=1)
-                batch = _solve_scenarios(
-                    series.network,
-                    tuple(series.set_points(some).values()),
-                    ["vm_pu"],
-                    branches=self.choose(states)[0],
-                    **solver,
+                batch = solve_scenarios(
+                    series.network, **series.set_points(some), **self.choose(states)[0], outputs=["vm_pu"], **solver
                 )
                 vm.append(np.where(batch.vm_pu[:, buses] == 0, np.nan, batch.vm_pu[:, buses]))
                 solved.append(batch.converged)
@@ -1399,11 +1410,11 @@ def _tap_table(table: pd.DataFrame, element: str, taps: _Taps | None, positions:
     return out
 
 
-def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any], *, taps: bool = False) -> _Series:
+def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) -> _Series:
     import pandas as pd
 
     controls: list[Any] = []
-    given = _controlled(net, profiles is not None, model["ignore_unsupported"], controls if taps else None)
+    given = _controlled(net, profiles is not None, model["ignore_unsupported"], controls)
     if profiles is not None:
         if given:
             warnings.warn(
@@ -1423,9 +1434,7 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any], *,
     if not given or not len(next(iter(given.values()))):
         raise ValueError("there are no profiles, and the net has no ConstControl with a data source")
     allowed = {(e, c) for e in _VARIES for c in ("p_mw", "q_mvar")} | {("gen", "p_mw")}
-    allowed |= {("gen", "vm_pu"), ("ext_grid", "vm_pu")}
-    if taps:
-        allowed |= {("trafo", "tap_pos"), ("trafo3w", "tap_pos")}
+    allowed |= {("gen", "vm_pu"), ("ext_grid", "vm_pu"), ("trafo", "tap_pos"), ("trafo3w", "tap_pos")}
     for element, column in given:
         if (element, column) not in allowed:
             raise ValueError(f"a profile for {element}.{column} is not supported")
@@ -1633,7 +1642,7 @@ def capacity_timeseries(
     options are those of :func:`openflux.capacity_scenarios`.
 
     The smallest value over the year is a firm connection. A plant that may be larger and curtails
-    in the other hours has a flexible, or non-firm, one.
+    in the other hours has a flexible, or non-firm, one. Tap changers stay where they are without the plant.
     """
     import pandas as pd
 
@@ -1652,7 +1661,7 @@ def capacity_timeseries(
     of = [numbers.index(n) for n in wanted]
     parts: dict[str, list[np.ndarray]] = {}
     names: list[str] = []
-    for set_points in series.pieces(numbers=4 * len(numbers)):
+    for set_points in series.pieces(4 * len(numbers), series.positions(options)):
         batch = capacity_scenarios(
             series.network, direction, **set_points, buses=numbers, outages=outages, max_mw=max_mw, **options
         )
@@ -1760,6 +1769,9 @@ def screen_timeseries(
     loads stay supplied and there is no new violation of a limit compared with the same time step
     without the outage. Static generators with a profile cannot be an outage. Loadings are those
     of the current, as in pandapower's result tables, unless ``loading="power"``.
+
+    A ``DiscreteTapControl`` works as in :func:`run_timeseries` with everything in service. After an outage the taps stay
+    where they are: this is the state before the tap changers react.
     """
     import pandas as pd
 
@@ -1779,7 +1791,7 @@ def screen_timeseries(
     parts: dict[str, list[np.ndarray]] = {}
     names: list[str] = []
     lost: list[tuple[tuple[str, int], ...]] = []
-    for set_points in series.pieces(numbers=10 * len(outages) + 2 * len(case.branches)):
+    for set_points in series.pieces(10 * len(outages) + 2 * len(case.branches), series.positions(options)):
         batch = screen_scenarios(series.network, outages, **set_points, **options)
         names = [case._name(o["branches"], o["generators"]) for o in batch.outages]
         lost = [case._elements(o["branches"], o["generators"]) for o in batch.outages]
@@ -1843,13 +1855,13 @@ def screen_timeseries(
 
 
 def _controlled(
-    net: Any, replaced: bool, skip: bool, taps: list[Any] | None = None
+    net: Any, replaced: bool, skip: bool, taps: list[Any]
 ) -> dict[tuple[str, str], pd.DataFrame]:
     """The profiles of the ``ConstControl`` controllers of a net.
 
     ``replaced`` says that there are other profiles, so that only the other controllers matter,
     and ``skip`` leaves out those that cannot be run. ``DiscreteTapControl`` controllers are added to
-    ``taps``, if it is given.
+    ``taps``.
     """
     import pandas as pd
     from pandapower.control import ConstControl, DiscreteTapControl
@@ -1865,7 +1877,7 @@ def _controlled(
         source = getattr(control, "data_source", None)
         table = getattr(source, "df", None)
         constant = type(control) is ConstControl
-        if taps is not None and type(control) is DiscreteTapControl:
+        if type(control) is DiscreteTapControl:
             taps.append(control)
             continue
         if not constant or not (replaced or isinstance(table, pd.DataFrame)):
@@ -1874,7 +1886,7 @@ def _controlled(
                 warnings.warn(f"{message}; the net is used as it is", stacklevel=4)
                 continue
             raise ValueError(
-                f"{message}; only ConstControl with a table (DFData) can, and DiscreteTapControl in runpp and run_timeseries. Take it out of service, or "
+                f"{message}; only DiscreteTapControl, and ConstControl with a table (DFData), can. Take it out of service, or "
                 "pass ignore_unsupported=True to go on with the present tap positions and set points"
             )
         if not isinstance(table, pd.DataFrame):

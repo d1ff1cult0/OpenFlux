@@ -15,7 +15,13 @@ from pandapower.timeseries import run_timeseries as pandapower_timeseries  # noq
 
 from openflux import _taps  # noqa: E402
 from openflux import NotConvergedError  # noqa: E402
-from openflux.pandapower import capacity_timeseries, run_timeseries, runpp, screen_timeseries  # noqa: E402
+from openflux.pandapower import (  # noqa: E402
+    capacity_timeseries,
+    from_pandapower,
+    run_timeseries,
+    runpp,
+    screen_timeseries,
+)
 
 STEPS = 24
 LOG = [
@@ -210,20 +216,38 @@ def test_the_prediction_only_saves_time():
             assert len(solved) < 8 and sum(solved) < 500
 
 
+def test_outages_and_capacity_with_the_taps_of_every_step():
+    net = each_its_own()
+    profiles = loads(net, steps=6)
+    lines = [("line", int(i)) for i in net.line.index[[3, 40, 90]]]
+    bus = int(net.load.bus.iloc[20])
+    screened = screen_timeseries(net, profiles, outages=lines)
+    room = capacity_timeseries(net, profiles, buses=[bus], max_mw=20.0)
+    positions = run_timeseries(net, profiles, log_variables=[("trafo", "tap_pos")])["trafo.tap_pos"]
+    assert positions.nunique().max() > 2
+    for step in range(6):
+        one = nw.mv_oberrhein()
+        one.trafo["tap_pos"] = positions.loc[step]
+        for (element, column), table in profiles.items():
+            one[element][column] = table.loc[step]
+        case = from_pandapower(one)
+        alone = case.screen(lines).set_index("outage")
+        np.testing.assert_allclose(screened.loading_percent.loc[step, alone.index], alone.max_loading_percent, atol=1e-5)
+        assert (screened.secure.loc[step, alone.index] == alone.secure).all()
+        np.testing.assert_allclose(room.max_mw.loc[step, bus], case.capacity(buses=[bus], max_mw=20.0).max_mw.iloc[0], atol=1e-2)
+    fixed = nw.mv_oberrhein()
+    taps = {("trafo", "tap_pos"): positions.set_axis(net.trafo.index, axis=1)}
+    same = screen_timeseries(fixed, profiles | taps, outages=lines)
+    pd.testing.assert_frame_equal(same.loading_percent, screened.loading_percent)
+
+
 def test_what_is_refused():
     net = each_its_own()
     profiles = loads(net, steps=2)
     net.ext_grid["slack_weight"] = 1.0
     with pytest.raises(ValueError, match="distributed_slack=True together with tap positions"):
         run_timeseries(net, profiles, distributed_slack=True)
-    with pytest.raises(ValueError, match="DiscreteTapControl in runpp and run_timeseries"):
-        screen_timeseries(net, profiles)
-    with pytest.raises(ValueError, match="DiscreteTapControl in runpp and run_timeseries"):
-        capacity_timeseries(net, profiles, buses=[net.bus.index[0]])
     plain = nw.mv_oberrhein()
-    taps = pd.DataFrame(0, index=range(2), columns=plain.trafo.index)
-    with pytest.raises(ValueError, match="a profile for trafo.tap_pos is not supported"):
-        screen_timeseries(plain, {("trafo", "tap_pos"): taps})
     DiscreteTapControl(net, net.trafo.index[0], 0.98, 1.02)
     with pytest.raises(ValueError, match="has two DiscreteTapControl controllers"):
         run_timeseries(net, profiles)

@@ -45,6 +45,7 @@ class NativeNetwork:
         load_q_mvar: bytes | None,
         generator_p_mw: bytes | None,
         generator_vm_pu: bytes | None,
+        branches: tuple[list[tuple[int, list[list[float]]]], list[int]] | None,
         outputs: list[str],
         threads: int,
         tolerance_pu: float,
@@ -52,7 +53,6 @@ class NativeNetwork:
         flat_start: bool,
         enforce_q_limits: bool,
         loading: str,
-        branches: tuple[list[tuple[int, list[list[float]]]], list[int]] | None = None,
     ) -> tuple[list[str], list[int], dict[str, tuple[int, bytearray]]]: ...
     def solve_outages(
         self,
@@ -105,6 +105,7 @@ class NativeNetwork:
         load_q_mvar: bytes | None,
         generator_p_mw: bytes | None,
         generator_vm_pu: bytes | None,
+        branches: tuple[list[tuple[int, list[list[float]]]], list[int]] | None,
         direction: str,
         buses: list[int] | None,
         q_per_p: float,
@@ -130,6 +131,7 @@ class NativeNetwork:
         load_q_mvar: bytes | None,
         generator_p_mw: bytes | None,
         generator_vm_pu: bytes | None,
+        branches: tuple[list[tuple[int, list[list[float]]]], list[int]] | None,
         outages: str,
         list: list[tuple[str | None, list[int], list[int]]] | None,
         lost_generation: str,

@@ -12,6 +12,8 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Python, `openflux.pandapower`: `runpp(net, run_control=True)` runs the `DiscreteTapControl` of the net. The positions are in `tap_pos` of the result, and `write_to(net)` puts them in the net.
+- Python, `openflux.pandapower`: `screen_timeseries` and `capacity_timeseries` run the `DiscreteTapControl` of a net as well, and take profiles of `("trafo", "tap_pos")`. After an outage the taps stay where they are, as they do before a tap changer reacts.
+- Python: `branch_options` and `branch_choice` in `solve_scenarios`, `screen_scenarios` and `capacity_scenarios`, for branches with another tap ratio, phase shift or impedance in some of the scenarios.
 
 ## [0.14.0] - 2026-12-23
 

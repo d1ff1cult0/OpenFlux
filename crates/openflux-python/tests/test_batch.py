@@ -1,5 +1,7 @@
 """Batches must give what one solve at a time gives."""
 
+import copy
+
 import numpy as np
 import openflux
 import pytest
@@ -387,3 +389,45 @@ def test_the_loading_of_a_batch_can_be_that_of_the_current():
         openflux.solve_outages(net, [0], loading="amps")
     with pytest.raises(ValueError, match='unknown output "loading"; choose from vm_pu, va_deg, loading_percent'):
         openflux.solve_outages(net, [0], outputs=["loading"])
+
+
+def test_branches_with_other_parameters(net):
+    doc = net.to_dict()
+    k = next(i for i, b in enumerate(doc["branches"]) if b.get("tap_ratio", 1.0) != 1.0)
+    options = {k: [{}, {"tap_ratio": 0.9}, {"phase_shift_deg": 5.0, "r_pu": 0.01}, {"g_from_pu": 0.1, "b_to_pu": 0.2}], 3: [{}, {"x_pu": 0.2}]}
+    choice = np.array([[0, 0], [1, 0], [2, 1], [3, 0], [0, 1]])
+    outputs = ["vm_pu", "va_deg", "p_from_mw"]
+    batch = openflux.solve_scenarios(net, branch_options=options, branch_choice=choice, outputs=outputs)
+    screened = openflux.screen_scenarios(net, [7, 8], branch_options=options, branch_choice=choice)
+    room = openflux.capacity_scenarios(net, branch_options=options, branch_choice=choice, buses=[5], max_mw=100.0)
+    for row, chosen in enumerate(choice):
+        one = copy.deepcopy(doc)
+        for (branch, sets), j in zip(options.items(), chosen, strict=True):
+            new = dict(sets[j])
+            g, b = new.pop("g_from_pu", 0.0), new.pop("b_to_pu", 0.0)
+            one["branches"][branch] |= new
+            base = doc["base_mva"]
+            one["shunts"] += [
+                {"bus": one["branches"][branch]["from"], "g_mw": g * base, "b_mvar": 0.0},
+                {"bus": one["branches"][branch]["to"], "g_mw": 0.0, "b_mvar": b * base},
+            ]
+        alone = openflux.Network.from_dict(one)
+        result = openflux.solve(alone)
+        np.testing.assert_allclose(batch.vm_pu[row], result.buses["vm_pu"], atol=1e-8)
+        np.testing.assert_allclose(batch.p_from_mw[row], result.branches["p_from_mw"], atol=1e-5)
+        table = openflux.screen(alone, [7, 8]).outages
+        outages = {b[0]: loading for b, loading in zip(table["branches"], table["max_loading_percent"], strict=True)}
+        np.testing.assert_allclose(screened.max_loading_percent[row], [outages[7], outages[8]], atol=1e-5)
+        np.testing.assert_allclose(room.max_mw[row], openflux.connection_capacity(alone, buses=[5], max_mw=100.0).buses["max_mw"], atol=1e-2)
+
+    for arguments, message in (
+        ({"branch_options": options}, "belong together"),
+        ({"branch_options": options, "branch_choice": [[0]]}, r"shape \(scenarios, 2\)"),
+        ({"branch_options": options, "branch_choice": [[4, 0]]}, f"branch {k} must be from 0 to 3"),
+        ({"branch_options": options, "branch_choice": [[0.5, 0.0]]}, "whole numbers"),
+        ({"branch_options": {999: [{}]}, "branch_choice": [[0]]}, "no branch 999"),
+        ({"branch_options": {3: [{"tap": 1.0}]}, "branch_choice": [[0]]}, "unknown parameter 'tap'"),
+        ({"branch_options": {3: [{"tap_ratio": 0.0}]}, "branch_choice": [[0]]}, "branch 3 has parameters that are not valid"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            openflux.solve_scenarios(net, **arguments)

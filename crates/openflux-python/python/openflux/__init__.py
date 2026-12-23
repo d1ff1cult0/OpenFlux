@@ -886,6 +886,8 @@ def solve_scenarios(
     load_q_mvar: Any = None,
     generator_p_mw: Any = None,
     generator_vm_pu: Any = None,
+    branch_options: Mapping[int, Sequence[Mapping[str, float]]] | None = None,
+    branch_choice: Any = None,
     outputs: Sequence[str] = _OUTPUTS[:3],
     threads: int = 0,
     tolerance_pu: float = 1e-8,
@@ -905,45 +907,21 @@ def solve_scenarios(
     ``generator_vm_pu`` are voltage set points. Only those of generators that hold the voltage of
     their bus matter, and where several do, that of the last one.
 
+    ``branch_options`` and ``branch_choice`` give a few branches other parameters, such as another tap:
+    ``{17: [{"tap_ratio": 0.95}, {"tap_ratio": 1.0}]}`` has two sets of parameters for branch 17 (counted from 0),
+    and a table with a column per branch says which one, 0 or 1, applies in every scenario. Possible are
+    ``r_pu``, ``x_pu``, ``b_pu``, ``tap_ratio`` and ``phase_shift_deg``, and ``g_from_pu``, ``b_from_pu``, ``g_to_pu`` and
+    ``b_to_pu`` for admittances that come on top at its ends. What a set leaves out stays as in the network.
+
     ``outputs`` are the tables of the result: ``vm_pu`` and ``va_deg`` per bus;
     ``loading_percent``, ``p_from_mw``, ``q_from_mvar``, ``p_to_mw`` and ``q_to_mvar`` per
     branch; ``generator_p_mw`` and ``generator_q_mvar`` per generator. The first three are
     the default. ``loading_percent`` is the apparent power in percent of the rating, or with
     ``loading="current"`` the current, as in the result tables of pandapower.
     """
-    return _solve_scenarios(
-        network,
-        (load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu),
-        outputs,
-        threads,
-        tolerance_pu,
-        max_iterations,
-        flat_start,
-        enforce_q_limits,
-        loading,
-    )
-
-
-def _solve_scenarios(
-    network: Network,
-    set_points: tuple[Any, Any, Any, Any],
-    outputs: Sequence[str] = _OUTPUTS[:3],
-    threads: int = 0,
-    tolerance_pu: float = 1e-8,
-    max_iterations: int = 10,
-    flat_start: bool = False,
-    enforce_q_limits: bool = False,
-    loading: str = "power",
-    branches: tuple[list[tuple[int, list[list[float]]]], list[int]] | None = None,
-) -> BatchResult:
-    """:func:`solve_scenarios`, also for branches with other parameters in some of them.
-
-    ``branches`` are lists of parameters for a few branches (r, x, b, tap ratio, phase shift in degrees, and
-    g and b to add at the from and the to bus, all in per unit), and the position in its list that each
-    of them has in every scenario.
-    """
     native = _native(network)
-    count, tables = _scenario_tables(native, *set_points)
+    set_points = (load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu)
+    count, tables = _scenario_tables(network, set_points, branch_options, branch_choice)
     return BatchResult(
         *native.solve_scenarios(
             count,
@@ -955,17 +933,52 @@ def _solve_scenarios(
             flat_start,
             enforce_q_limits,
             loading,
-            branches,
         )
     )
 
 
+# Parameters of a branch that can differ per scenario, in the order of the engine. The last four are
+# admittances (per unit) that come on top at its ends, such as iron losses.
+_BRANCH_PARAMETERS = (
+    "r_pu", "x_pu", "b_pu", "tap_ratio", "phase_shift_deg", "g_from_pu", "b_from_pu", "g_to_pu", "b_to_pu",
+)  # fmt: skip
+
+
+def _branch_rows(
+    network: Network, options: Mapping[int, Sequence[Mapping[str, float]]], choice: np.ndarray
+) -> tuple[list[tuple[int, list[list[float]]]], list[int]]:
+    """Branches with their parameters to choose from, as the engine takes them."""
+    present: list[dict[str, Any]] = []
+    rows = []
+    for column, (branch, sets) in enumerate(options.items()):
+        values = []
+        for given in sets:
+            if wrong := sorted(set(given) - set(_BRANCH_PARAMETERS)):
+                raise ValueError(f"unknown parameter {wrong[0]!r} for branch {branch}; there is {', '.join(_BRANCH_PARAMETERS)}")
+            if len(given) < len(_BRANCH_PARAMETERS):
+                present = present or network.to_dict()["branches"]
+                if not 0 <= branch < len(present):
+                    raise ValueError(f"no branch {branch}; the network has {len(present)}, counted from 0")
+                own = present[branch]
+                default = {"tap_ratio": own.get("tap_ratio", 1.0)} | {k: own.get(k, 0.0) for k in _BRANCH_PARAMETERS if k != "tap_ratio"}
+                given = default | dict(given)
+            values.append([float(given[k]) for k in _BRANCH_PARAMETERS])
+        if len(choice) and not (0 <= choice[:, column].min() and choice[:, column].max() < len(values)):
+            raise ValueError(f"branch_choice for branch {branch} must be from 0 to {len(values) - 1}")
+        rows.append((int(branch), values))
+    return rows, choice.ravel().tolist()
+
+
 def _scenario_tables(
-    native: NativeNetwork, load_p_mw: Any, load_q_mvar: Any, generator_p_mw: Any, generator_vm_pu: Any
-) -> tuple[int, list[bytes | None]]:
-    """The number of scenarios and their set points as bytes."""
-    _, _, generators, loads, _ = native.counts()
-    tables: list[bytes | None] = []
+    network: Network,
+    set_points: tuple[Any, Any, Any, Any],
+    branch_options: Mapping[int, Sequence[Mapping[str, float]]] | None,
+    branch_choice: Any,
+) -> tuple[int, list[Any]]:
+    """The number of scenarios and what differs between them, as the engine takes it."""
+    _, _, generators, loads, _ = _native(network).counts()
+    load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu = set_points
+    tables: list[Any] = []
     count = None
     for name, values, width in (
         ("load_p_mw", load_p_mw, loads),
@@ -992,8 +1005,26 @@ def _scenario_tables(
             raise ValueError(f"{name} is {array[row, column]} in row {row}, column {column}; it must be above 0")
         count = len(array)
         tables.append(array.tobytes())
+    if (branch_options is None) != (branch_choice is None):
+        raise ValueError("branch_options and branch_choice belong together")
+    if branch_options is None:
+        tables.append(None)
+    else:
+        choice = np.asarray(branch_choice)
+        if choice.ndim != 2 or choice.shape[1] != len(branch_options) or count not in (None, len(choice)):
+            rows = "scenarios" if count is None else count
+            raise ValueError(
+                f"branch_choice must have shape ({rows}, {len(branch_options)}), got {choice.shape}: "
+                "one column for each entry of branch_options, in that order"
+            )
+        if choice.dtype.kind not in "iu":
+            raise ValueError("branch_choice must be whole numbers: positions in the lists of branch_options")
+        count = len(choice)
+        tables.append(_branch_rows(network, branch_options, choice))
     if count is None:
-        raise ValueError("give at least one of load_p_mw, load_q_mvar, generator_p_mw and generator_vm_pu")
+        raise ValueError(
+            "give at least one of load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu and branch_options"
+        )
     return count, tables
 
 
@@ -1178,6 +1209,8 @@ def capacity_scenarios(
     load_q_mvar: Any = None,
     generator_p_mw: Any = None,
     generator_vm_pu: Any = None,
+    branch_options: Mapping[int, Sequence[Mapping[str, float]]] | None = None,
+    branch_choice: Any = None,
     buses: Iterable[int] | None = None,
     q_per_p: float = 0.0,
     max_mw: float | None = None,
@@ -1200,7 +1233,8 @@ def capacity_scenarios(
     load of ``network`` are tried in all of them.
     """
     native = _native(network)
-    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu)
+    set_points = (load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu)
+    count, tables = _scenario_tables(network, set_points, branch_options, branch_choice)
     return ScenarioCapacity(
         *native.capacity_scenarios(
             count,
@@ -1231,6 +1265,8 @@ def screen_scenarios(
     load_q_mvar: Any = None,
     generator_p_mw: Any = None,
     generator_vm_pu: Any = None,
+    branch_options: Mapping[int, Sequence[Mapping[str, float]]] | None = None,
+    branch_choice: Any = None,
     lost_generation: str = "share",
     method: str = "ac",
     threads: int = 0,
@@ -1252,7 +1288,8 @@ def screen_scenarios(
     8,760 hours and 186 outages. Split longer series into pieces.
     """
     native = _native(network)
-    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu)
+    set_points = (load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu)
+    count, tables = _scenario_tables(network, set_points, branch_options, branch_choice)
     return ScenarioScreening(
         *native.screen_scenarios(
             count,

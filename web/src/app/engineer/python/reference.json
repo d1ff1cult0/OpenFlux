@@ -200,7 +200,7 @@
    {
     "id": "openflux.solve_scenarios",
     "name": "solve_scenarios",
-    "signature": "solve_scenarios(\n    network: Network,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    generator_vm_pu: Any = None,\n    outputs: Sequence[str] = _OUTPUTS[:3],\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    loading: str = \"power\",\n) -> BatchResult",
+    "signature": "solve_scenarios(\n    network: Network,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    generator_vm_pu: Any = None,\n    branch_options: Mapping[int, Sequence[Mapping[str, float]]] | None = None,\n    branch_choice: Any = None,\n    outputs: Sequence[str] = _OUTPUTS[:3],\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    loading: str = \"power\",\n) -> BatchResult",
     "doc": [
      {
       "kind": "text",
@@ -229,6 +229,59 @@
         "code": "generator_vm_pu"
        },
        " are voltage set points. Only those of generators that hold the voltage of their bus matter, and where several do, that of the last one."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "branch_options"
+       },
+       " and ",
+       {
+        "code": "branch_choice"
+       },
+       " give a few branches other parameters, such as another tap: ",
+       {
+        "code": "{17: [{\"tap_ratio\": 0.95}, {\"tap_ratio\": 1.0}]}"
+       },
+       " has two sets of parameters for branch 17 (counted from 0), and a table with a column per branch says which one, 0 or 1, applies in every scenario. Possible are ",
+       {
+        "code": "r_pu"
+       },
+       ", ",
+       {
+        "code": "x_pu"
+       },
+       ", ",
+       {
+        "code": "b_pu"
+       },
+       ", ",
+       {
+        "code": "tap_ratio"
+       },
+       " and ",
+       {
+        "code": "phase_shift_deg"
+       },
+       ", and ",
+       {
+        "code": "g_from_pu"
+       },
+       ", ",
+       {
+        "code": "b_from_pu"
+       },
+       ", ",
+       {
+        "code": "g_to_pu"
+       },
+       " and ",
+       {
+        "code": "b_to_pu"
+       },
+       " for admittances that come on top at its ends. What a set leaves out stays as in the network."
       ]
      },
      {
@@ -571,7 +624,7 @@
    {
     "id": "openflux.capacity_scenarios",
     "name": "capacity_scenarios",
-    "signature": "capacity_scenarios(\n    network: Network,\n    direction: str = \"generation\",\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    generator_vm_pu: Any = None,\n    buses: Iterable[int] | None = None,\n    q_per_p: float = 0.0,\n    max_mw: float | None = None,\n    balance: str = \"slack\",\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> ScenarioCapacity",
+    "signature": "capacity_scenarios(\n    network: Network,\n    direction: str = \"generation\",\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    generator_vm_pu: Any = None,\n    branch_options: Mapping[int, Sequence[Mapping[str, float]]] | None = None,\n    branch_choice: Any = None,\n    buses: Iterable[int] | None = None,\n    q_per_p: float = 0.0,\n    max_mw: float | None = None,\n    balance: str = \"slack\",\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> ScenarioCapacity",
     "doc": [
      {
       "kind": "text",
@@ -604,7 +657,7 @@
    {
     "id": "openflux.screen_scenarios",
     "name": "screen_scenarios",
-    "signature": "screen_scenarios(\n    network: Network,\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    generator_vm_pu: Any = None,\n    lost_generation: str = \"share\",\n    method: str = \"ac\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n) -> ScenarioScreening",
+    "signature": "screen_scenarios(\n    network: Network,\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    generator_vm_pu: Any = None,\n    branch_options: Mapping[int, Sequence[Mapping[str, float]]] | None = None,\n    branch_choice: Any = None,\n    lost_generation: str = \"share\",\n    method: str = \"ac\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n) -> ScenarioScreening",
     "doc": [
      {
       "kind": "text",
@@ -2802,7 +2855,7 @@
      {
       "kind": "text",
       "text": [
-       "The smallest value over the year is a firm connection. A plant that may be larger and curtails in the other hours has a flexible, or non-firm, one."
+       "The smallest value over the year is a firm connection. A plant that may be larger and curtails in the other hours has a flexible, or non-firm, one. Tap changers stay where they are without the plant."
       ]
      }
     ]
@@ -2865,6 +2918,21 @@
         "code": "loading=\"power\""
        },
        "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "A ",
+       {
+        "code": "DiscreteTapControl"
+       },
+       " works as in ",
+       {
+        "code": "run_timeseries",
+        "to": "openflux.pandapower.run_timeseries"
+       },
+       " with everything in service. After an outage the taps stay where they are: this is the state before the tap changers react."
       ]
      }
     ]

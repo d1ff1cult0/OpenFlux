@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.14.0.
 
 ## Log
 
+Tap changers in the other studies: `runpp(net, run_control=True)`, `screen_timeseries` and `capacity_timeseries` (taps as they are before the outage). The engine side is public: `branch_options` and `branch_choice` of the scenario functions. The time limit of browser test expectations is 15 s, because the engine can need more than 5 s to start on a busy machine with a cold server; 48 starts in a row, also under load, all ended.
+
 Tap changers in `run_timeseries` (`python/openflux/_taps.py`): the path of positions is predicted from the effect of one tap, all states on it are solved in one batch, and the path is made again until every decision used a solved voltage. For 35,136 steps with 4,028 moves that takes 7 rounds and 2.1 states per step. Positions equal those of pandapower's run_timeseries in every case tried, also in steps where its controller gives up. Parameters per position come from pandapower's own conversion, so tap tables and taps on either side are included. Still missing: tap changers in screen_timeseries and capacity_timeseries, ContinuousTapControl, and `run_control=True` for a single power flow.
 
 Voltage set points per scenario: `Scenarios::gen_vm_pu`, `generator_vm_pu` in the three scenario functions of the Python package, and profiles for `gen.vm_pu` and `ext_grid.vm_pu` of pandapower nets. Compared with pandapower on cases 39, 118 and the multi-voltage example, with and without reactive limits. Tap positions over time still need other admittances per step and are not done.

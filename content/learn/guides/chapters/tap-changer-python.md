@@ -145,8 +145,8 @@ Intel i5-8400, pandapower 3.5.6 with numba; the time of pandapower is that of it
   is that of the controller, and nothing happens between two time steps: delays of a tap changer
   that are shorter than a quarter of an hour do not show.
 - To set the positions yourself, give them a profile: `("trafo", "tap_pos")`.
-- Other controllers, such as `ContinuousTapControl`, raise an error. So does N-1 in every hour
-  (`screen_timeseries`) for a net with a tap changer.
+- Other controllers, such as `ContinuousTapControl`, raise an error. In version 0.14.0 so does N-1 in every hour
+  (`screen_timeseries`) for a net with a tap changer; from the next one it takes the taps as they are before the outage.
 
 ::tool[Change the tap of a transformer in the browser and see the voltages]{href="/engineer/grid?case=pglib_case14_ieee"}
 
