@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Cite } from "@/components/Cite";
 import { CopyCode } from "@/components/CopyCode";
 import { PageHead } from "@/components/Shell";
 import { pageMetadata, REPO_URL } from "@/site";
@@ -187,6 +188,14 @@ export default function Page() {
           The two connections above exist for this reason: keep your model in pandapower or PyPSA, and let OpenFlux solve the many power flows. The full list is in the{" "}
           <a href={`${REPO_URL}#what-it-does-not-do`}>README</a>, and the comparison with PYPOWER on <Link href="/trust/validation">Validation &amp; benchmarks</Link>.
         </p>
+
+        <h2 id="cite">In a paper or thesis</h2>
+        <p>
+          Name the version that you used, so that others can install the same one; <code>openflux.__version__</code> has it. The result of a power flow or a study
+          also carries a record with the version, the options and hashes of the input, to keep next to your figures: <code>result.reproducibility</code>. What the results are checked against is on{" "}
+          <Link href="/trust/validation">Validation &amp; benchmarks</Link>.
+        </p>
+        <Cite />
 
         <h2 id="platform">The whole platform</h2>
         <p>This website with its own engine, on your computer or server, with Docker. It opens at http://localhost:3000.</p>

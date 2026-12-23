@@ -6,7 +6,6 @@ import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, Placeholder } from "@/components/Figure";
 import { PageHead } from "@/components/Shell";
-import { useApi } from "@/components/useApi";
 
 interface CheckError { quantity: string; max_abs_error: number; tolerance: number; location: string }
 interface Check {
@@ -20,7 +19,7 @@ interface Check {
   peak_heap_bytes?: number;
 }
 interface CaseRow { id: string; buses: number; branches: number; license: string; tier?: string; reason?: string; cross_check?: { oracle: string; version: string; converged: boolean; max_abs_vm_diff_pu?: number; max_abs_va_diff_deg?: number } }
-interface Report {
+export interface Report {
   score: number;
   passed: number;
   scored: number;
@@ -34,7 +33,7 @@ interface Report {
 }
 interface Phase { phase: string; reps: number; median_s: number; min_s: number; peak_heap_bytes: number }
 interface BenchCase { case: string; kind: string; buses: number; branches: number; ac_iterations: number; jacobian_dim: number; jacobian_nnz: number; phases: Phase[] }
-interface Bench { reports: { machine: { os: string; arch: string; threads: number }; profile: string; file: string; published_at: string; cases: BenchCase[] }[] }
+export interface Bench { reports: { machine: { os: string; arch: string; threads: number }; profile: string; file: string; published_at: string; cases: BenchCase[] }[] }
 
 const STATUS: Record<string, { label: string; color: string; note: string }> = {
   pass: { label: "pass", color: "var(--ok)", note: "all quantities within tolerance" },
@@ -65,11 +64,8 @@ function worst(c: Check): CheckError | null {
   return c.errors.reduce<CheckError | null>((w, e) => (!w || e.max_abs_error / e.tolerance > w.max_abs_error / w.tolerance ? e : w), null);
 }
 
-export function ValidationView() {
-  const rep = useApi<Report>("/reports/validation.json");
-  const bench = useApi<Bench>("/reports/benchmarks.json");
+export function ValidationView({ report: r, bench }: { report: Report | null; bench: Bench | null }) {
   const [form, setForm] = useState<string>("ac");
-  const r = rep.data;
   const forms = useMemo(() => FORMULATIONS.filter((f) => r?.formulations[f]), [r]);
   const caseInfo = useMemo(() => new Map((r?.cases ?? []).map((c) => [c.id, c])), [r]);
   const rows = useMemo(() => (r?.checks ?? []).filter((c) => c.formulation === form && (caseInfo.get(c.case)?.tier ?? "core") === "core"), [r, form, caseInfo]);
@@ -102,7 +98,7 @@ export function ValidationView() {
     };
   }, [r, rows, caseInfo]);
 
-  const b = bench.data?.reports[0];
+  const b = bench?.reports[0];
   const scaling = useMemo(() => {
     if (!b) return null;
     const phases = ["ac_end_to_end", "ac_solve_prepared", "ac_resolve_after_load_change_warm", "dc_solve_prepared"];
@@ -139,7 +135,7 @@ export function ValidationView() {
         lead="How far you can trust the OpenFlux power-flow engine. Every case in the corpus is compared quantity by quantity against an independent reference implementation; failures and unscored cases are listed, not hidden."
       />
       <div className="content">
-        {rep.error && <div className="notice bad">Validation report unavailable: {rep.error}</div>}
+        {!r && <div className="notice bad">There is no validation report on this server.</div>}
         {r && (
           <div className="grid cols-2">
             <Figure

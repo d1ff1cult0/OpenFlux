@@ -149,6 +149,23 @@ which on one thread computed the voltages of the first network in 0.23 s, where 
 [simbench_series.py](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/simbench_series.py);
 run it on your own machine.
 
+If the power flows of a distribution grid are all you need, look at
+[power-grid-model](https://github.com/PowerGridModel/power-grid-model) as well, a C++ engine for
+batches. For 10,000 power flows of pandapower's `mv_oberrhein` (179 buses), with voltages and
+flows:
+
+| | 1 thread | 4 threads |
+|:--|--:|--:|
+| OpenFlux, `run_timeseries` | 1.7 s | 0.7 s |
+| power-grid-model 1.13, `calculate_power_flow` | 1.9 s | 0.5 s |
+
+It is the faster of the two on several threads, and it has state estimation and short circuits.
+Its input is its own, with [a converter for
+pandapower](https://github.com/PowerGridModel/power-grid-model-io); the voltages after it differ by
+2e-6 pu here. OpenFlux takes the profiles and gives the tables of the net as they are, and has the
+outages, limits and PV curves of the other guides. The script is
+[power_grid_model.py](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/power_grid_model.py).
+
 The next guide takes out every line in every hour: [N-1 for every hour of a
 year](/learn/guides/n-1-every-hour). For PyPSA there is [a guide of its own](/learn/guides/pypsa-ac-power-flow). What a year of
 operation says about a network is in the lesson

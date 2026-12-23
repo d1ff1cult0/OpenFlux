@@ -21,6 +21,11 @@ Numerical-behaviour changes must state before/after validation numbers
 - PSS/E files of versions 29, 30 and 31 can be read, also if the version is only in the comment of the first line, and so can files that give buses by name and voltage ("extended bus names") and files of version 34 with switching devices. A section that ends with "end of area transaction cards" is no longer refused.
 - Connection capacity with outages can judge them by rating B or C, as the screening does: `outage_rating` in Python and the JSON request, `--outage-rating` on the command line, and the choice "Rating" on the website.
 
+### Changed
+
+- Website: the validation page has its tables without JavaScript, and the install page says how to cite OpenFlux.
+- Guide [A year of quarter-hours on a pandapower net](https://openflux.eu/learn/guides/pandapower-time-series): a comparison with power-grid-model, which is faster on several threads.
+
 ### Fixed
 
 - Python: `openflux.matrices.jacobian` left out loads that depend on the voltage (`const_z_p_percent` and the like), so sensitivities from its inverse were wrong for such networks: 15 % too high in a two-bus example with a load of constant impedance. Power flow results were not affected.

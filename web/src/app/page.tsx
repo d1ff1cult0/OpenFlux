@@ -1,13 +1,13 @@
-import fs from "node:fs";
-import path from "node:path";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Cite } from "@/components/Cite";
 import { CopyCode } from "@/components/CopyCode";
 import { LiveNetwork } from "@/components/LiveNetwork";
 import { StructuredData } from "@/components/StructuredData";
 import { TeX } from "@/learn/math";
 import { caseIndex } from "@/platform/caseLibrary";
+import { report } from "@/platform/reports";
 import { REPO_URL, SITE_URL } from "@/site";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -21,14 +21,6 @@ interface Comparison {
   machine: string;
   versions: string;
   groups: { title: string; note: string; timings: Timing[] }[];
-}
-
-function report<T>(name: string): T | null {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(process.cwd(), "public", "reports", name), "utf8")) as T;
-  } catch {
-    return null;
-  }
 }
 
 const STUDIES = [
@@ -143,14 +135,6 @@ limit.lambda_max, limit.critical_bus      # 1.043, 38
 
 openflux.solve_outages(net)               # every N-1 outage, all cores
 # <openflux.BatchResult: 185 of 186 outages converged>`;
-
-const BIBTEX = `@software{openflux,
-  title  = {OpenFlux: open-source power-system analysis},
-  author = {{The OpenFlux contributors}},
-  year   = {2026},
-  url    = {${REPO_URL}},
-  note   = {Apache-2.0. Version 0.12.0}
-}`;
 
 const YEAR = `import simbench
 from openflux.pandapower import run_timeseries
@@ -389,7 +373,7 @@ export default async function Home() {
           </dl>
           <div>
             <h3>Cite OpenFlux</h3>
-            <CopyCode label="the BibTeX entry">{BIBTEX}</CopyCode>
+            <Cite />
           </div>
         </div>
       </section>
