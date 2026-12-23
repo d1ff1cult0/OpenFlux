@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.12.0.
 
 ## Log
 
+- **2026-12-23**: Guide 22, fast decoupled load flow in Python. Measured: 8 to 16 iterations with XB or BX on 14 to 2,383 buses; with both matrices straight from the Y-bus, as in many books, 31 to 68, and no convergence on 57 and 118 buses. RAW files with extended bus names and switching devices of version 34 can be read.
+
 - **2026-12-23**: PSS/E RAW files of versions 29 to 31 can be read. Field layouts from the readers of MATPOWER and PowerFlowData.jl; on four networks in version 30, VeraGridEngine 7.0.5 has the same voltages (1e-15 pu), and the version 29 file of the MATPOWER tests balances at its own voltages (1e-9 pu). In a version 30 file saved by PSS/E with DC links and FACTS devices, 27 of 46 buses balance within 0.5 MVA at the voltages in the file; the large differences are at the DC links, the FACTS devices and a bus joined to one of them by a jumper.
 
 - **2026-12-23**: PSS/E files keep areas, zones, the frequency and the identifiers of loads, machines and circuits when they are read, changed and written again; owners, machine data and names of areas are still lost. Connection capacity with outages can judge them by rating B or C (`outage_rating`); a test compares the answers with the screening. A formula sheet as chapter 8 of the course, and lessons that print without menus.

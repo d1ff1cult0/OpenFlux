@@ -209,7 +209,8 @@ case57_ieee  4 iterations
 case118_ieee 4 iterations
 ```
 
-For a distribution feeder without loops there is a method that is simpler than both, the
+Between the two is the [fast decoupled load flow](/learn/guides/fast-decoupled-python): more iterations than Newton-Raphson, but
+cheap ones. For a distribution feeder without loops there is a method that is simpler than both, the
 [backward/forward sweep](/learn/guides/backward-forward-sweep).
 
 Did you write your own for a course? Compare [every sweep](/engineer/newton-raphson), or your voltages with those of

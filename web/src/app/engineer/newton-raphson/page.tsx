@@ -73,7 +73,7 @@ export default function Page() {
               <Link href="/learn/power-flow-fundamentals/power-flow">the lesson on the power-flow problem</Link>.
             </li>
             <li>
-              Program it yourself: <Link href="/learn/guides/newton-raphson-python">Newton-Raphson</Link> and <Link href="/learn/guides/gauss-seidel-python">Gauss-Seidel</Link> in Python, or <Link href="/learn/guides/newton-raphson-matlab">both in MATLAB</Link>. How far DC is from AC is in <Link href="/learn/guides/dc-power-flow-python">its own guide</Link>.
+              Program it yourself: <Link href="/learn/guides/newton-raphson-python">Newton-Raphson</Link>, <Link href="/learn/guides/fast-decoupled-python">fast decoupled</Link> and <Link href="/learn/guides/gauss-seidel-python">Gauss-Seidel</Link> in Python, or <Link href="/learn/guides/newton-raphson-matlab">the first and the last in MATLAB</Link>. How far DC is from AC is in <Link href="/learn/guides/dc-power-flow-python">its own guide</Link>.
             </li>
             <li>
               Larger networks, outages and drawings: <Link href="/engineer/grid">the Grid workbench</Link>.
