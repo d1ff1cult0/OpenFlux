@@ -71,6 +71,7 @@ export function labQuery(s: LabSettings): string {
   else if (s.experiment === "capacity") {
     q.set("connect", s.connect);
     if (s.secure) q.set("secure", "1");
+    if (s.secure && s.rating !== "a") q.set("rating", s.rating);
   } else if (s.experiment === "load-profile") {
     if (s.load) {
       q.set("load", s.load.country);

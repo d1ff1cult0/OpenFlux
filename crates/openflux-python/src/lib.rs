@@ -198,7 +198,7 @@ fn capacity_study(
     net: &Network,
     (direction, buses, q_per_p, max_mw, balance): (&str, Option<Vec<u64>>, f64, Option<f64>, &str),
     (outages, list): (&str, Option<Vec<OutageEntry>>),
-    (overload_percent, loading): (f64, &str),
+    (overload_percent, loading, outage_rating): (f64, &str, &str),
 ) -> PyResult<capacity::Study> {
     let none = list.is_none() && outages == "none";
     let study = capacity::Study {
@@ -214,6 +214,7 @@ fn capacity_study(
         },
         overload_percent,
         loading: Loading::from_name(loading).map_err(PyValueError::new_err)?,
+        outage_rating: Rating::from_name(outage_rating, net).map_err(PyValueError::new_err)?,
     };
     capacity::check(&study, net).map_err(PyValueError::new_err)?;
     Ok(study)
@@ -804,6 +805,7 @@ impl NativeNetwork {
         list: Option<Vec<OutageEntry>>,
         overload_percent: f64,
         loading: &str,
+        outage_rating: &str,
         threads: usize,
         tolerance_pu: f64,
         max_iterations: usize,
@@ -815,7 +817,7 @@ impl NativeNetwork {
             &self.net,
             (direction, buses, q_per_p, max_mw, balance),
             (outages, list),
-            (overload_percent, loading),
+            (overload_percent, loading, outage_rating),
         )?;
         let options = AcOptions {
             tolerance_pu,
@@ -847,6 +849,7 @@ impl NativeNetwork {
         list: Option<Vec<OutageEntry>>,
         overload_percent: f64,
         loading: &str,
+        outage_rating: &str,
         threads: usize,
         tolerance_pu: f64,
         max_iterations: usize,
@@ -859,7 +862,7 @@ impl NativeNetwork {
             net,
             (direction, buses, q_per_p, max_mw, balance),
             (outages, list),
-            (overload_percent, loading),
+            (overload_percent, loading, outage_rating),
         )?;
         let scenarios = scenarios(net, count, load_p_mw, load_q_mvar, generator_p_mw)?;
         let options = AcOptions {

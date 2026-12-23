@@ -11,6 +11,7 @@
 //!   "outages": "none" | "branches" | ... (as for a screening),
 //!   "overload_percent": 100,
 //!   "loading": "power" | "current",
+//!   "outage_rating": "a" | "b" | "c",
 //!   "options": { ...as for a power flow... } }
 //! ```
 //!
@@ -99,6 +100,10 @@ pub struct CapacityRequest {
     /// How a loading is measured, see [`Loading`].
     #[serde(default)]
     pub loading: Option<String>,
+    /// The rating that applies after an outage, `"a"` (default), `"b"` or `"c"`, see
+    /// [`Rating`].
+    #[serde(default)]
+    pub outage_rating: Option<String>,
     /// Solver options, as for a power flow.
     #[serde(default)]
     pub options: RequestOptions,
@@ -189,6 +194,8 @@ pub struct Study {
     pub overload_percent: f64,
     /// How the loading of a branch is measured.
     pub loading: Loading,
+    /// The rating that applies after an outage. With everything in service it is A.
+    pub outage_rating: Rating,
 }
 
 impl Default for Study {
@@ -202,6 +209,7 @@ impl Default for Study {
             outages: None,
             overload_percent: OVERLOAD_PERCENT,
             loading: Loading::default(),
+            outage_rating: Rating::default(),
         }
     }
 }
@@ -272,6 +280,8 @@ fn surplus_generation(net: &Network, sol: &PowerFlowSolution) -> f64 {
 /// One state of the network, in which additions are tried.
 struct Trial<'a> {
     study: &'a Study,
+    /// The rating that applies in this state.
+    rating: Rating,
     options: &'a AcOptions,
     prepared: Prepared,
     /// Without an addition.
@@ -289,19 +299,20 @@ impl<'a> Trial<'a> {
         net: &Network,
         solution: &'a PowerFlowSolution,
         prepared: Prepared,
-        study: &'a Study,
+        (study, rating): (&'a Study, Rating),
         options: &'a AcOptions,
         first_load: usize,
     ) -> Self {
         Self {
             study,
+            rating,
             options,
             prepared,
             before: measure(
                 net,
                 solution,
                 study.overload_percent,
-                (study.loading, Rating::A),
+                (study.loading, rating),
             )
             .1,
             before_solution: solution,
@@ -384,7 +395,7 @@ impl<'a> Trial<'a> {
             net,
             &solution,
             self.study.overload_percent,
-            (self.study.loading, Rating::A),
+            (self.study.loading, self.rating),
         );
         let (new, worse) = state.overloads(&self.before);
         let loading = |k: usize| state.loading[k].unwrap_or(0.0) / state.limit[k];
@@ -528,7 +539,8 @@ pub fn capacities(
         })
         .collect();
     let prepared = Prepared::new(&net, &solution, options)?;
-    let trial = Trial::new(&net, &solution, prepared, study, options, first_load);
+    let normal = (study, Rating::A);
+    let trial = Trial::new(&net, &solution, prepared, normal, options, first_load);
     let mut found: Vec<(f64, Option<Reason>, Option<usize>)> =
         parallel_map(buses.len(), threads, |i| {
             let (net, bus) = (&mut net.clone(), buses[i]);
@@ -605,7 +617,7 @@ pub fn capacities(
                             case.network,
                             solution,
                             prepared,
-                            study,
+                            (study, study.outage_rating),
                             options,
                             first_load,
                         );
@@ -753,6 +765,7 @@ pub fn run_capacity(
             "lost_generation": LostGeneration::Share.as_str(),
             "overload_percent": study.overload_percent,
             "loading": study.loading.as_str(),
+            "outage_rating": study.outage_rating.as_str(),
             "relative_tolerance": RELATIVE_TOLERANCE,
             "worse_voltage_pu": WORSE_VOLTAGE,
             "tolerance_pu": options.tolerance_pu,
@@ -855,6 +868,10 @@ fn parse(req: &CapacityRequest) -> Result<(Network, Study, AcOptions), String> {
         loading: match &req.loading {
             Some(name) => Loading::from_name(name)?,
             None => Loading::default(),
+        },
+        outage_rating: match &req.outage_rating {
+            Some(name) => Rating::from_name(name, &net)?,
+            None => Rating::default(),
         },
     };
     check(&study, &net)?;

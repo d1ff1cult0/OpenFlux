@@ -410,7 +410,7 @@
    {
     "id": "openflux.connection_capacity",
     "name": "connection_capacity",
-    "signature": "connection_capacity(\n    network: Network,\n    direction: str = \"generation\",\n    *,\n    buses: Iterable[int] | None = None,\n    q_per_p: float = 0.0,\n    max_mw: float | None = None,\n    balance: str = \"slack\",\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> CapacityResult",
+    "signature": "connection_capacity(\n    network: Network,\n    direction: str = \"generation\",\n    *,\n    buses: Iterable[int] | None = None,\n    q_per_p: float = 0.0,\n    max_mw: float | None = None,\n    balance: str = \"slack\",\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> CapacityResult",
     "doc": [
      {
       "kind": "text",
@@ -470,11 +470,15 @@
        {
         "code": "overload_percent"
        },
-       " and ",
+       ", ",
        {
         "code": "loading"
        },
-       " are those of ",
+       " and ",
+       {
+        "code": "outage_rating"
+       },
+       ", the rating that applies after an outage, are those of ",
        {
         "code": "screen",
         "to": "openflux.screen"
@@ -487,7 +491,7 @@
    {
     "id": "openflux.capacity_scenarios",
     "name": "capacity_scenarios",
-    "signature": "capacity_scenarios(\n    network: Network,\n    direction: str = \"generation\",\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    buses: Iterable[int] | None = None,\n    q_per_p: float = 0.0,\n    max_mw: float | None = None,\n    balance: str = \"slack\",\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> ScenarioCapacity",
+    "signature": "capacity_scenarios(\n    network: Network,\n    direction: str = \"generation\",\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    buses: Iterable[int] | None = None,\n    q_per_p: float = 0.0,\n    max_mw: float | None = None,\n    balance: str = \"slack\",\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> ScenarioCapacity",
     "doc": [
      {
       "kind": "text",

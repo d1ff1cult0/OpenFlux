@@ -270,6 +270,8 @@ struct CapacityArgs {
     max_mw: Option<f64>,
     #[serde(default)]
     balance: Option<String>,
+    #[serde(default)]
+    outage_rating: Option<String>,
     #[serde(default = "ten")]
     top: usize,
 }
@@ -441,6 +443,7 @@ fn tools() -> Value {
                 "q_per_p": {"type": "number", "default": 0, "description": "Mvar per MW, produced by generation or consumed by a load"},
                 "max_mw": {"type": "number", "exclusiveMinimum": 0, "description": "Largest power considered; default the load of the whole network"},
                 "balance": {"enum": ["slack", "share"], "default": "slack", "description": "What compensates the addition: the slack bus, or all generators in proportion to their room"},
+                "outage_rating": {"enum": ["a", "b", "c"], "default": "a", "description": "With n_1: the rating that applies after an outage; B is often the one for a limited time"},
                 "top": top("buses"),
             }),
         ),
@@ -838,6 +841,10 @@ fn connection_capacity(args: CapacityArgs) -> Result<String, String> {
         },
         outages: args.n_1.then_some(OutageSet::Single),
         buses: args.buses,
+        outage_rating: match &args.outage_rating {
+            Some(name) => screening::Rating::from_name(name, &net)?,
+            None => screening::Rating::default(),
+        },
         ..capacity::Study::default()
     };
     capacity::check(&study, &net)?;

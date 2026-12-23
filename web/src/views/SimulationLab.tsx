@@ -253,7 +253,7 @@ export function SimulationLabView() {
         const rows: CapacityRow[] = [];
         setProgress({ done: 0, total: buses.length });
         await connectionCapacity(
-          { network, direction: connect, outages: secure ? "branches" : "none", buses },
+          { network, direction: connect, outages: secure ? "branches" : "none", outage_rating: secure ? rating : "a", buses },
           (part) => {
             rows.push(...(part.buses ?? []));
             setRoom({ result: { ...part, buses: [...rows] }, network });
@@ -377,7 +377,7 @@ export function SimulationLabView() {
       network_hash: reproducibility?.network_hash,
       parameters:
         kind === "capacity"
-          ? { method: "ac", direction: connect, buses: "each in turn", outages: secure ? "each in-service branch, one at a time" : "none", solver_options: options }
+          ? { method: "ac", direction: connect, buses: "each in turn", outages: secure ? "each in-service branch, one at a time" : "none", ...(secure && { outage_rating: rating }), solver_options: options }
           : kind === "maximum-loading"
           ? { method: curve?.method, direction: curve?.direction, solver_options: options }
           : kind === "load-profile"
@@ -610,7 +610,7 @@ export function SimulationLabView() {
             <span>%</span>
           </div>
         )}
-        {(kind === "n-1" || kind === "n-2") && ratings.length > 1 && (
+        {(kind === "n-1" || kind === "n-2" || (kind === "capacity" && secure)) && ratings.length > 1 && (
           <div className="tool-group" title="The rating that branches have after an outage: B is often what they can carry for a limited time. Before the outage it is A. A branch without the chosen rating keeps a lower one.">
             <label htmlFor="rating">Rating</label>
             <select
@@ -725,7 +725,7 @@ export function SimulationLabView() {
         {kind === "capacity" && (
           <>
             {tooMuch && <div className="notice">This network is too large for this in a browser tab. The command does it: <code>openflux capacity case.m --n-1</code></div>}
-            <ConnectionCapacity key={`${caseId}|${connect}|${secure}`} net={room?.network ?? null} result={room?.result ?? null} network={ref} balance={balance} running={running} />
+            <ConnectionCapacity key={`${caseId}|${connect}|${secure}|${rating}`} rating={rating} net={room?.network ?? null} result={room?.result ?? null} network={ref} balance={balance} running={running} />
           </>
         )}
         {kind === "maximum-loading" && <MaximumLoading net={net} result={curve} />}

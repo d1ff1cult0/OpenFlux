@@ -1069,6 +1069,7 @@ def connection_capacity(
     outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,
     overload_percent: float = 100.0,
     loading: str = "power",
+    outage_rating: str = "a",
     threads: int = 0,
     tolerance_pu: float = 1e-8,
     max_iterations: int = 10,
@@ -1092,7 +1093,8 @@ def connection_capacity(
     ``-0.33`` for a plant that takes in reactive power at a power factor of 0.95. The slack bus
     compensates the addition, or with ``balance="share"`` all generators, in proportion to the room each
     has up to its limit. Powers up to ``max_mw`` are tried, by default the load of the
-    whole network. ``overload_percent`` and ``loading`` are those of :func:`screen`.
+    whole network. ``overload_percent``, ``loading`` and ``outage_rating``, the rating that applies after an
+    outage, are those of :func:`screen`.
     """
     text = _native(network).capacity(
         direction,
@@ -1103,6 +1105,7 @@ def connection_capacity(
         *(("none", None) if outages is None else _outage_choice(outages)),
         overload_percent,
         loading,
+        outage_rating,
         threads,
         tolerance_pu,
         max_iterations,
@@ -1128,6 +1131,7 @@ def capacity_scenarios(
     outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,
     overload_percent: float = 100.0,
     loading: str = "power",
+    outage_rating: str = "a",
     threads: int = 0,
     tolerance_pu: float = 1e-8,
     max_iterations: int = 10,
@@ -1155,6 +1159,7 @@ def capacity_scenarios(
             *(("none", None) if outages is None else _outage_choice(outages)),
             overload_percent,
             loading,
+            outage_rating,
             threads,
             tolerance_pu,
             max_iterations,

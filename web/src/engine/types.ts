@@ -213,6 +213,8 @@ export interface CapacityRequest {
   buses?: number[];
   /** Default "none"; the limits must hold after each of these too. */
   outages?: "none" | "branches";
+  /** The rating that applies after an outage; default "a". */
+  outage_rating?: Rating;
   options?: PowerFlowRequest["options"];
 }
 

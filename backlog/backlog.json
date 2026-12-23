@@ -1137,7 +1137,7 @@
         "kept from and to MATPOWER and PSS/E files",
         "outages judged by rating B agree with solve_outages"
       ],
-      "notes": "Done 2026-12-23. `outage_rating` in the screening request, the command, Python, MCP and the Simulation lab. Connection capacity still uses rating A after an outage."
+      "notes": "Done 2026-12-23. `outage_rating` in the screening request, the command, Python, MCP and the Simulation lab. Connection capacity takes it too since the same day."
     },
     {
       "id": "psse-identifiers",

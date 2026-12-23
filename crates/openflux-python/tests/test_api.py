@@ -260,6 +260,39 @@ def test_connection_capacity_after_outages():
             openflux.connection_capacity(network, **wrong)
 
 
+def test_connection_capacity_with_the_rating_after_an_outage():
+    network = openflux.load(PGLIB / "pglib_opf_case24_ieee_rts.m")
+    options = {"outages": "branches", "buses": [1, 3, 10, 11, 24]}
+    base = openflux.connection_capacity(network, "generation", buses=options["buses"]).buses["max_mw"]
+    on_a = openflux.connection_capacity(network, "generation", **options)
+    on_b = openflux.connection_capacity(network, "generation", outage_rating="b", **options)
+    assert np.all(on_a.buses["max_mw"] <= on_b.buses["max_mw"])
+    assert np.any(on_a.buses["max_mw"] < 0.99 * on_b.buses["max_mw"])
+    assert np.all(on_b.buses["max_mw"] <= base)
+    assert on_b.document["reproducibility"]["options"]["outage_rating"] == "b"
+
+    # The screening agrees: with the capacity nothing new is violated after the outage that sets
+    # the limit, and with 1 % more something is.
+    def violations(mw, bus, outage):
+        document = network.to_dict()
+        document["loads"].append({"bus": bus, "p_mw": -mw})
+        screened = openflux.screen(openflux.Network.from_dict(document), [outage], outage_rating="b")
+        table = screened.outages
+        return int(table["new_overloads"][0] + table["worse_overloads"][0] + table["new_voltage_violations"][0])
+
+    checked = 0
+    for k, bus in enumerate(on_b.buses["bus"].tolist()):
+        if on_b.buses["limit"][k] != "loading" or on_b.buses["outage"][k] < 0:
+            continue
+        mw = float(on_b.buses["max_mw"][k])
+        outage = on_b.outages[on_b.buses["outage"][k]]["branches"][0]
+        assert violations(mw * 1.01, bus, outage) > violations(mw, bus, outage)
+        checked += 1
+    assert checked >= 2
+    with pytest.raises(ValueError):
+        openflux.connection_capacity(network, outage_rating="d")
+
+
 def test_a_network_travels_in_a_link(net):
     link = net.link()
     assert link.startswith("https://openflux.eu/engineer/grid#network=")

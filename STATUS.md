@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.12.0.
 
 ## Log
 
+- **2026-12-23**: PSS/E files keep areas, zones, the frequency and the identifiers of loads, machines and circuits when they are read, changed and written again; owners, machine data and names of areas are still lost. Connection capacity with outages can judge them by rating B or C (`outage_rating`); a test compares the answers with the screening. A formula sheet as chapter 8 of the course, and lessons that print without menus.
+
 - **2026-12-23**: Review from the view of a transmission planner, with hand-made RAW files and an independent solver. Voltages of 90 files agreed (2e-9 pu). Fixed: RAW files from 0.11.0 said that ratings are currents (`XFRRAT = NXFRAT = 1`, now 0); generators at buses of type 1 were counted; a blank `WINDV` with `CW = 3`; double quotes; distributed generation of loads. New: ratings B and C and screenings that judge outages by them, solved voltages in exports from the workbench, more limits to edit there. Left: identifiers and areas are lost from RAW to RAW (`psse-identifiers`), and `CZ = 1` with another nominal voltage needs PSS/E to decide (`psse-cz1-voltage`).
 
 - Website: PSS/E RAW downloads for all 34 test networks; the validation page and one guide were wider than a phone, and an e2e test now checks every page of the site map at 390 px.

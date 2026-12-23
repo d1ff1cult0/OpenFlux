@@ -9,7 +9,7 @@ import type { NetworkRef } from "@/engine/current";
 import { layoutNetwork } from "@/engine/layout";
 import { branchNames, busNames } from "@/engine/names";
 import { placeNetwork, type Placing } from "@/engine/placing";
-import type { CapacityResult, CapacityRow, NetworkDoc } from "@/engine/types";
+import type { CapacityResult, CapacityRow, NetworkDoc, Rating } from "@/engine/types";
 
 /** From little to much room; the outline keeps the lightest one visible. */
 const RAMP = ["#dcefed", "#a5d3cf", "#66afa9", "#2b8680", "#08524e"];
@@ -17,7 +17,7 @@ const RAMP = ["#dcefed", "#a5d3cf", "#66afa9", "#2b8680", "#08524e"];
 const colour = (k: number, count: number) => RAMP[count < 2 ? 2 : Math.round((k * (RAMP.length - 1)) / (count - 1))];
 
 /** Result of the "Connection capacity" experiment: a map of the network and a table of the buses. */
-export function ConnectionCapacity({ net, result, network, balance, running }: { net: NetworkDoc | null; result: CapacityResult | null; network: NetworkRef | null; balance: boolean; running: boolean }) {
+export function ConnectionCapacity({ rating, net, result, network, balance, running }: { rating: Rating; net: NetworkDoc | null; result: CapacityResult | null; network: NetworkRef | null; balance: boolean; running: boolean }) {
   const [chosen, setChosen] = useState<number | null>(null);
   const [placing, setPlacing] = useState<{ net: NetworkDoc; placing: Placing } | null>(null);
   useEffect(() => {
@@ -43,7 +43,7 @@ export function ConnectionCapacity({ net, result, network, balance, running }: {
     <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1fr)" }}>
       <Figure
         title="Connection capacity"
-        sub={result ? `the largest ${load ? "load" : "generation"} at one bus at a time${secure ? ", also after the outage of any branch" : ""}` : "how much can be connected at every bus"}
+        sub={result ? `the largest ${load ? "load" : "generation"} at one bus at a time${secure ? `, also after the outage of any branch${rating === "a" ? "" : `, on rating ${rating.toUpperCase()}`}` : ""}` : "how much can be connected at every bus"}
         foot={
           <span>
             Power is added at one bus until the AC power flow overloads a branch or takes a voltage out of its range that the network keeps without it. The slack bus compensates it, and it brings no reactive power.{" "}

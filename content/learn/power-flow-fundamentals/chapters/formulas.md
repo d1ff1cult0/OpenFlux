@@ -10,7 +10,7 @@ From [chapter 1](/learn/power-flow-fundamentals/per-unit).
 
 | Quantity | Formula |
 |:--|:--|
-| Base impedance and admittance | $Z_\text{base} = V_\text{base}^2 / S_\text{base}, \quad Y_\text{base} = 1/Z_\text{base}$ |
+| Base impedance and admittance | ${Z_\text{base} = V_\text{base}^2 / S_\text{base}}$, ${Y_\text{base} = 1/Z_\text{base}}$ |
 | Base current | $I_\text{base} = S_\text{base} / (\sqrt{3}\,V_\text{base})$ |
 | To another base | $z_\text{new} = z_\text{old}\,\dfrac{S_\text{new}}{S_\text{old}} \left(\dfrac{V_\text{old}}{V_\text{new}}\right)^2$ |
 | Impedance in Ω seen through a transformer | $Z' = Z\,(V_2/V_1)^2$ from side 1 to side 2 |

@@ -12,7 +12,7 @@ describe("lab links", () => {
     const used: Record<Experiment, (keyof LabSettings)[]> = {
       "n-1": ["method", "elements", "overload", "rating"],
       "n-2": ["method", "overload", "rating"],
-      capacity: ["connect", "secure"],
+      capacity: ["connect", "secure", "rating"],
       "load-scaling": ["method", "step"],
       "maximum-loading": ["direction"],
       "load-profile": ["follow", "load"],
@@ -21,6 +21,9 @@ describe("lab links", () => {
       const expected = Object.fromEntries((["caseId", "experiment", "balance", ...used[experiment]] as const).map((k) => [k, { ...settings, experiment }[k]]));
       expect(parse(labQuery({ ...settings, experiment }))).toEqual(expected);
     }
+  });
+  it("have a rating for the capacity only with outages", () => {
+    expect(labQuery({ ...settings, experiment: "capacity", secure: false })).not.toContain("rating");
   });
   it("hold the reactive limits of an AC screening, and the changes to the network", () => {
     const query = labQuery({ ...settings, method: "ac", set: "b3s:0,l1p:50", loadScale: 1.1 });

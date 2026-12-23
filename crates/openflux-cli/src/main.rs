@@ -387,6 +387,10 @@ enum Command {
         /// power, or the current (the power divided by the voltage in per unit).
         #[arg(long, value_enum, default_value = "power")]
         loading: LoadingArg,
+        /// The rating that applies after an outage: B is often the one for a
+        /// limited time. With everything in service it is A.
+        #[arg(long, value_enum, default_value = "a")]
+        outage_rating: RatingArg,
         /// Convergence tolerance on the largest power mismatch, per unit.
         #[arg(long, default_value_t = 1e-8)]
         tol: f64,
@@ -776,6 +780,7 @@ fn main() -> ExitCode {
             balance,
             overload_percent,
             loading,
+            outage_rating,
             tol,
             max_iter,
             enforce_q_limits,
@@ -787,6 +792,13 @@ fn main() -> ExitCode {
             let net = match load(&case) {
                 Ok(n) => n,
                 Err(c) => return c,
+            };
+            let outage_rating = match Rating::from_name(outage_rating.name(), &net) {
+                Ok(rating) => rating,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    return ExitCode::from(2);
+                }
             };
             let study = capacity::Study {
                 direction: if consumer {
@@ -804,6 +816,7 @@ fn main() -> ExitCode {
                 outages: n_1.then_some(OutageSet::Single),
                 overload_percent,
                 loading: loading.into(),
+                outage_rating,
             };
             if let Err(e) = capacity::check(&study, &net) {
                 eprintln!("error: {e}");

@@ -454,7 +454,7 @@ Defined in `crates/openflux-io/src/capacity.rs`; the method is in
 | `buses` | all that are not isolated | Numbers of the buses to answer for |
 | `balance` | `"slack"` | What compensates the addition: `"slack"`, the slack bus, or `"share"`, all generators in the same part of the network in proportion to the room each has up to its limit, while the slack bus covers the change in losses |
 | `outages` | `"none"` | `"none"`, or the outages that must be survived too, as in `openflux.screening-request` |
-| `overload_percent`, `loading` | 100, `"power"` | As in `openflux.screening-request` |
+| `overload_percent`, `loading`, `outage_rating` | 100, `"power"`, `"a"` | As in `openflux.screening-request`; with everything in service, rating A applies. An overload that the outage causes by itself may grow by 5 percentage points, and one that starts with the addition may not, so a higher rating can give a slightly lower capacity |
 | `options` | | As in `openflux.powerflow-request` |
 
 ## `openflux.capacity-result` v0
