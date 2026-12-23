@@ -173,11 +173,13 @@ whether everything builds. For a release:
 3. The workflow puts programs for Linux, macOS and Windows, Python wheels,
    licence texts and checksums in a **draft** release. Check it and publish it.
 4. Publishing starts the workflow *Publish to PyPI*, which uploads the wheels and
-   the source distribution of that release. It needs a trusted publisher on PyPI
+   the source distribution of that release if the repository variable `PYPI_READY` is `true`. It needs a trusted publisher on PyPI
    (the values are at the top of `.github/workflows/publish.yml`); it can also be
    started by hand for a release that is already out. Nothing goes to crates.io.
 5. Change the version in the install commands of `README.md`,
    `crates/openflux-python/README.md` and the install page of the website.
+6. After a change to the signatures or docstrings of the Python package, run
+   `python3 crates/openflux-python/reference.py` for the reference on the website; a test checks it.
 
 ## Good first issues
 
