@@ -65,6 +65,40 @@ test("solves again after an edit, and reverts it", async ({ page }) => {
   await expect(inspector(page)).not.toContainText("Modified");
 });
 
+test("a load can depend on the voltage, also in a copied link", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page, "of_2bus");
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await page.getByRole("button", { name: "Select bus 2", exact: true }).click();
+  await page.getByRole("tab", { name: "Selection" }).click();
+  await page.getByLabel("Model", { exact: true }).selectOption("Constant impedance");
+  await page.getByRole("tab", { name: "Buses" }).click();
+  // The voltage divider 1 / (1 + Z Y) with Z = 0.01 + j0.1 and Y = 0.5 - j0.2.
+  const divider = (1 / Math.hypot(1 + 0.01 * 0.5 + 0.1 * 0.2, 0.1 * 0.5 - 0.01 * 0.2)).toFixed(4);
+  expect(divider).not.toBe(closedForm(0.5, 0.2).toFixed(4));
+  await expect(voltage(page, 2)).toHaveText(divider);
+
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByText(/Link copied/)).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(await page.evaluate(() => navigator.clipboard.readText()));
+  await other.getByRole("tab", { name: "Buses" }).click();
+  await expect(voltage(other, 2)).toHaveText(divider);
+  await other.close();
+
+  // The parts of a mixed load.
+  await page.getByRole("tab", { name: "Selection" }).click();
+  await page.getByLabel("Model", { exact: true }).selectOption("Mixed (ZIP)");
+  const impedance = page.getByRole("spinbutton", { name: "P: impedance", exact: true });
+  await expect(impedance).toHaveValue("40");
+  await expect(page.getByRole("spinbutton", { name: "Q: current", exact: true })).toHaveValue("30");
+  await impedance.fill("100");
+  await impedance.press("Enter");
+  // Fitted models can have a negative part.
+  await expect(inspector(page)).toContainText("P: power-30.0 %");
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+});
+
 test("a slow answer for the previous case does not replace the chosen one", async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((r) => (release = r));

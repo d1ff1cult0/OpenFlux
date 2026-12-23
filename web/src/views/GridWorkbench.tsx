@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
 import { Changes } from "@/components/Changes";
@@ -26,6 +26,7 @@ import { latexTables } from "@/engine/latex";
 import { MAX_BUSES as STEPS_BUSES } from "@/engine/steps";
 import { MAX_BUSES as MATRIX_BUSES } from "@/engine/ybus";
 import { branchNames, busNames, endNames } from "@/engine/names";
+import { LOAD_MODELS, modelOf, setModel, SHARES, type LoadModel } from "@/engine/loads";
 import { applyOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
 import { packNetwork, packPlaces, placesIn, SHARED, unpackNetwork, unpackPlaces } from "@/engine/sharedNetwork";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
@@ -463,6 +464,29 @@ function BusInspector({ net, id, result, baseline, edit, build }: { net: Network
           <dl className="props">
             <NumField label="P" unit="MW" value={l.p_mw} onCommit={(v) => edit((n) => void (n.loads[i].p_mw = v))} />
             <NumField label="Q" unit="MVAr" value={l.q_mvar ?? 0} onCommit={(v) => edit((n) => void (n.loads[i].q_mvar = v))} />
+            <dt>
+              <label htmlFor={`load-model-${i}`}>Model</label>
+            </dt>
+            <dd>
+              <select id={`load-model-${i}`} value={modelOf(l)} onChange={(e) => edit((n) => setModel(n.loads[i], e.target.value as LoadModel))}>
+                {Object.entries(LOAD_MODELS).map(([value, name]) => (
+                  <option key={value} value={value}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </dd>
+            {modelOf(l) === "mixed" && (
+              <>
+                {SHARES.map(({ of, impedance, current }) => (
+                  <Fragment key={of}>
+                    <NumField label={`${of}: impedance`} unit="%" value={l[impedance] ?? 0} onCommit={(v) => edit((n) => void (n.loads[i][impedance] = v))} />
+                    <NumField label={`${of}: current`} unit="%" value={l[current] ?? 0} onCommit={(v) => edit((n) => void (n.loads[i][current] = v))} />
+                    <Prop k={`${of}: power`} v={`${fmt(100 - (l[impedance] ?? 0) - (l[current] ?? 0), 1)} %`} />
+                  </Fragment>
+                ))}
+              </>
+            )}
             <dt>In service</dt>
             <dd>
               <input type="checkbox" aria-label={`Load ${i + 1} in service`} checked={l.in_service !== false} onChange={(e) => edit((n) => void (n.loads[i].in_service = e.target.checked))} />
@@ -1045,7 +1069,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const changed = (edits > 0 || loadScale !== 1) && !!baseline && result !== baseline;
   const was = changed ? baseline.summary : null;
   const info = cases.find((c) => c.id === caseId);
-  const overloaded = (result?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > 100);
+  const overloaded = (result?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > (net?.branches[b.index - 1]?.max_loading_percent ?? 100));
   const limits = useMemo(() => new Map(net?.buses.map((b) => [b.id, b])), [net]);
   const vViol = useMemo(
     () =>

@@ -7,6 +7,7 @@ import { LineOptions } from "@/components/LineOptions";
 import { CopyLink, useSharedNetwork } from "@/components/ShareNetwork";
 import { packNetwork } from "@/engine/sharedNetwork";
 import { toNumber } from "@/engine/table";
+import { withoutVoltageDependence } from "@/engine/loads";
 import { dcFlow, fastDecoupled, flows, gaussSeidel, injections, latex, networkOf, newton, parseBuses, problem, suspicious, textOf, type BusSpec, type Dc, type Decoupled, type Half, type GaussStep, type Newton, type Problem, type Quantity, type Status } from "@/engine/steps";
 import type { NetworkDoc } from "@/engine/types";
 import { parseLines, parseShunts, rectangular, type Line, type LineForm, type Shunt } from "@/engine/ybus";
@@ -496,9 +497,14 @@ export function StepsTool() {
     setChosen(0);
     setNote("");
   };
+  const openNetwork = (network: NetworkDoc) => {
+    open(textOf(network));
+    const { buses } = withoutVoltageDependence(network);
+    if (buses.length) setNote(`These steps take constant power. The constant-current loads at bus ${buses.join(", ")} have their power at 1 pu here.`);
+  };
   useSharedNetwork((network, settings) => {
     if (!network) return setNote("The network in this link cannot be read.");
-    open(textOf(network));
+    openNetwork(network);
     const asked = settings.get("method");
     if (asked && asked in METHODS) setMethod(asked as Method);
   });
@@ -506,7 +512,7 @@ export function StepsTool() {
     try {
       const r = await fetch(`/cases/${caseId}.json`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      open(textOf((await r.json()) as NetworkDoc));
+      openNetwork((await r.json()) as NetworkDoc);
     } catch (e) {
       setNote(`The example could not be loaded: ${(e as Error).message}`);
     }

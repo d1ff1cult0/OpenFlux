@@ -1,5 +1,6 @@
 /** A power flow with every intermediate number, for exercises of a few buses. Everything in per unit. */
 
+import { withoutVoltageDependence } from "./loads";
 import { abs, add, argDeg, c, conj, div, mul, polar, scale, sub, type C } from "../learn/physics";
 import { reached } from "./factors";
 import { finite, readTable } from "./table";
@@ -321,8 +322,9 @@ export function flows(lines: Line[], buses: BusSpec[], v: C[]): Flow[] {
   });
 }
 
-/** The network in the form that this page reads. */
-export function textOf(net: NetworkDoc): { buses: string; lines: string; shunts: string } {
+/** The network in the form that this page reads. Loads of constant impedance become shunts, and those of constant current have their power at 1 pu. */
+export function textOf(network: NetworkDoc): { buses: string; lines: string; shunts: string } {
+  const { net } = withoutVoltageDependence(network);
   const n = (x: number) => String(Number((x / net.base_mva).toPrecision(12)));
   const on = <T extends { bus: number; in_service?: boolean }>(list: T[], id: number) => list.filter((e) => e.bus === id && e.in_service !== false);
   const total = (values: (number | undefined)[]) => values.reduce<number>((a, b) => a + (b ?? 0), 0);
