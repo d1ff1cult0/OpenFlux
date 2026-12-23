@@ -7,6 +7,7 @@
 >>> openflux.matrices.admittance(net).bus     # Ybus, a SciPy sparse matrix
 >>> openflux.matrices.jacobian(net).matrix    # at the solution of the power flow
 >>> openflux.matrices.voltage_sensitivities(net).vm_q    # dV/dQ in pu per MVAr
+>>> openflux.matrices.flow_sensitivities(net).loading_p  # % per MW, AC
 
 Rows and columns follow the network order, counted from 0, like the tables of a
 result: they are positions, not the numbers of the buses. ``solve(net).buses["id"]``
@@ -27,9 +28,11 @@ from . import Network, PowerFlowResult, _native, solve
 
 __all__ = [
     "Admittance",
+    "FlowSensitivities",
     "Jacobian",
     "VoltageSensitivities",
     "admittance",
+    "flow_sensitivities",
     "jacobian",
     "lodf",
     "ptdf",
@@ -76,6 +79,25 @@ class VoltageSensitivities(NamedTuple):
     vm_q: Any
     va_p: Any
     va_q: Any
+
+
+class FlowSensitivities(NamedTuple):
+    """How flows and losses change with the power that enters: a row per branch, a column per bus.
+
+    ``p_p`` and ``p_q`` are changes of the active power into a branch at its from end, in MW per MW and
+    per MVAr, ``q_p`` and ``q_q`` those of the reactive power there. ``loading_p`` and ``loading_q`` are changes
+    of its loading, in % per MW and per MVAr. ``loss_p`` and ``loss_q`` have one value per bus: the
+    change of the losses of all branches together, in MW per MW and per MVAr.
+    """
+
+    p_p: Any
+    p_q: Any
+    q_p: Any
+    q_q: Any
+    loading_p: Any
+    loading_q: Any
+    loss_p: Any
+    loss_q: Any
 
 
 def ptdf(
@@ -226,6 +248,155 @@ def voltage_sensitivities(
     tables[:, isolated, :] = np.nan
     tables[:, :, np.isin(columns, isolated)] = np.nan
     return VoltageSensitivities(*tables)
+
+
+def flow_sensitivities(
+    network: Network,
+    result: PowerFlowResult | None = None,
+    *,
+    branches: Iterable[int] | None = None,
+    buses: Iterable[int] | None = None,
+    loading: str = "power",
+) -> FlowSensitivities:
+    """The change of every flow, loading and of the losses for 1 MW or 1 MVAr more at a bus (AC).
+
+    ``p_p`` is the AC counterpart of :func:`ptdf`: at a solution, with voltages, losses and reactive
+    power. ``loading_p[k, i]`` says how many percentage points branch ``k`` is loaded more per MW that
+    enters at bus ``i``, and ``loss_p[i]`` is the marginal loss factor of the bus. The conventions
+    are those of :func:`voltage_sensitivities`: small changes, the slack bus covers the difference,
+    voltage control holds.
+
+    The loading is that of the result, the higher one of both ends. ``loading="current"`` takes the
+    current instead of the apparent power. It is NaN for a branch without a rating, out of service or without
+    any flow. ``branches`` and ``buses`` select rows and columns by position, counted from 0; a few
+    of either in a large network take little time and memory.
+    """
+    if loading not in ("power", "current"):
+        raise ValueError(f"loading must be 'power' or 'current', got {loading!r}")
+    count = _native(network).counts()[1]
+    rows = np.arange(count) if branches is None else np.array(_positions(branches), dtype=np.int64)
+    if len(rows) and rows.max() >= count:
+        raise ValueError(f"there is no branch {rows.max()}: the network has {count}, counted from 0")
+    result = solve(network) if result is None else result
+    state = _FlowState(network, result)
+    document = network.to_dict()["branches"]
+    rate = np.array([b.get("rate_a_mva") or np.nan for b in document], dtype=float)
+    limits = np.where([b["in_service"] for b in document], rate, np.nan) / network.base_mva
+    size, slope = state.magnitudes(current=loading == "current")
+    worst = rows + count * (size[count:][rows] > size[:count][rows])
+    power = state.slopes[rows]
+    loads = _rows(slope[worst], 100 / limits[rows])
+    p, q, change = (state.respond(g, buses) for g in (power.real, power.imag, loads))
+    loss_p, loss_q = state.losses(buses)
+    return FlowSensitivities(*p, *q, *(c / network.base_mva for c in change), loss_p, loss_q)
+
+
+class _FlowState:
+    """The power at both ends of every branch and its slopes, with the factors of the Jacobian.
+
+    ``power`` and ``slopes`` are in per unit, with a row for every from end and then one for every to end. The
+    columns of the slopes are the angles of all buses (radians), then all voltages. ``alive`` tells whether
+    anything can flow there. ``shunts`` are admittances that count as part of a branch, at its ends.
+    """
+
+    def __init__(self, network: Network, result: PowerFlowResult, shunts: Any = (0.0, 0.0)) -> None:
+        sparse = _scipy()
+        native = _native(network)
+        self.buses, count, *_ = native.counts()
+        self.base = network.base_mva
+        self.matrix, self.angle, self.magnitude = jacobian(network, result)
+        self.isolated = np.asarray(native.bus_roles()[2], dtype=np.int64)
+        *_, ends, y = native.admittance()
+        yff, yft, ytf, ytt = np.frombuffer(y, dtype=np.complex128).reshape(count, 4).T
+        f, t = np.array(ends, dtype=np.int64).reshape(count, 2).T
+        dead = np.isin(f, self.isolated) | np.isin(t, self.isolated)
+        vm = result.buses["vm_pu"].copy()
+        vm[self.isolated] = 1.0
+        v = vm * np.exp(1j * np.radians(np.nan_to_num(result.buses["va_deg"])))
+        parts = []
+        for own, mutual, extra, a, b in ((yff, yft, shunts[0], f, t), (ytt, ytf, shunts[1], t, f)):
+            through = np.where(dead, 0.0, v[a] * np.conj(mutual * v[b]))
+            at_end = np.where(dead, 0.0, vm[a] ** 2 * np.conj(own + extra))
+            slopes = [1j * through, -1j * through, (through + 2 * at_end) / vm[a], through / vm[b]]
+            parts.append((through + at_end, slopes, [a, b, self.buses + a, self.buses + b], through != 0))
+        powers, values, columns, alive = zip(*parts, strict=True)
+        self.power, self.alive, self.count = np.concatenate(powers), np.concatenate(alive), count
+        self.vm, self.bus = vm, np.concatenate([f, t])
+        entries = np.hstack([np.stack(s, axis=1).ravel() for s in values])
+        places = np.hstack([np.stack(c, axis=1).ravel() for c in columns])
+        starts = 4 * np.arange(2 * count + 1)
+        self.slopes = sparse.csr_array((entries, places, starts), shape=(2 * count, 2 * self.buses))
+        self._factors: Any = None
+
+    def magnitudes(self, *, current: bool) -> tuple[np.ndarray, Any]:
+        """The apparent power, or the current, at every end, and its slopes: NaN where nothing flows."""
+        size = np.abs(self.power)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            slopes = _rows(self.slopes, np.conj(self.power) / size).real
+        if current:
+            # The third slope of every row is that of the voltage at the end itself.
+            vm = self.vm[self.bus]
+            slopes = _rows(slopes, 1 / vm)
+            slopes.data[2::4] -= size / vm**2
+            size = size / vm
+        return size, slopes
+
+    def losses(self, buses: Iterable[int] | None) -> tuple[np.ndarray, np.ndarray]:
+        """The change of the losses of all branches."""
+        total = np.asarray(self.slopes.real.sum(axis=0)).reshape(1, -1)
+        p, q = self.respond(_scipy().csr_array(total), buses)
+        return p[0], q[0]
+
+    def respond(self, slopes: Any, buses: Iterable[int] | None) -> tuple[np.ndarray, np.ndarray]:
+        """The changes of quantities with these slopes, per power that enters at the buses as active and
+        as reactive power, all in per unit."""
+        from scipy.sparse.linalg import splu
+
+        columns = np.arange(self.buses) if buses is None else np.array(_positions(buses, "buses"), dtype=np.int64)
+        if len(columns) and columns.max() >= self.buses:
+            raise ValueError(f"there is no bus {columns.max()}: the network has {self.buses} buses, counted from 0")
+        unknown = np.isnan(slopes.sum(axis=1))
+        slopes = _rows(slopes, np.ones(len(unknown)))
+        slopes.data = np.nan_to_num(slopes.data)
+        slopes = slopes[:, np.concatenate([self.angle, self.buses + self.magnitude])]
+        size = self.matrix.shape[0]
+        out = np.zeros((2, slopes.shape[0], len(columns)))
+        if size and len(columns) and slopes.shape[0]:
+            self._factors = self._factors or splu(self.matrix)
+            where = []
+            for rows, offset in ((self.angle, 0), (self.magnitude, len(self.angle))):
+                row_of = np.full(self.buses, -1)
+                row_of[rows] = offset + np.arange(len(rows))
+                at = np.flatnonzero(row_of[columns] >= 0)
+                where.append((at, row_of[columns[at]]))
+            if slopes.shape[0] <= sum(len(at) for at, _ in where):
+                # One solution per quantity, with the transposed matrix.
+                for first in range(0, slopes.shape[0], _AT_ONCE):
+                    some = slice(first, first + _AT_ONCE)
+                    solved = self._factors.solve(slopes[some].toarray().T, trans="T")
+                    for table, (at, row) in zip(out, where, strict=True):
+                        table[some, at] = solved[row].T
+            else:
+                for table, (at, row) in zip(out, where, strict=True):
+                    for first in range(0, len(at), _AT_ONCE):
+                        some = slice(first, first + _AT_ONCE)
+                        change = np.zeros((size, len(at[some])))
+                        change[row[some], np.arange(len(at[some]))] = 1.0
+                        table[:, at[some]] = slopes @ self._factors.solve(change)
+        out[:, :, np.isin(columns, self.isolated)] = np.nan
+        out[:, unknown] = np.nan
+        return out[0], out[1]
+
+
+# Right-hand sides solved together, which bounds the memory.
+_AT_ONCE = 512
+
+
+def _rows(matrix: Any, factors: np.ndarray) -> Any:
+    """The matrix with every row times its factor."""
+    out = matrix.tocsr().astype(np.result_type(matrix.dtype, factors.dtype))
+    out.data = out.data * np.repeat(factors, np.diff(out.indptr))
+    return out
 
 
 def _table(data: bytearray, rows: int, columns: int) -> np.ndarray:

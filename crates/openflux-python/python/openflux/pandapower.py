@@ -65,7 +65,7 @@ from . import (
     solve_outages,
     solve_scenarios,
 )
-from .matrices import VoltageSensitivities, voltage_sensitivities
+from .matrices import FlowSensitivities, VoltageSensitivities, _FlowState, _rows, voltage_sensitivities
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -221,6 +221,73 @@ class PandapowerCase:
         return VoltageSensitivities(
             *(pd.DataFrame(t[np.ix_(rows, of)], index=self.positions.index, columns=chosen.index) for t in tables)
         )
+
+    def flow_sensitivities(
+        self,
+        result: PowerFlowResult | None = None,
+        *,
+        elements: Iterable[tuple[str, int]] | None = None,
+        buses: Iterable[int] | None = None,
+    ) -> FlowSensitivities:
+        """How flows, loadings and losses change per MW and per Mvar at a bus, with the numbers of the net.
+
+        ``case.flow_sensitivities().loading_p.loc[("line", 7), 3]`` is the change of ``loading_percent`` of line 7,
+        in percentage points, per MW that enters more at bus 3. The rows are all lines and transformers, or
+        ``elements`` such as ``[("line", 7), ("trafo", 0)]``. Active and reactive power are those that enter at the
+        from bus or the high-voltage side, and ``loss_p`` and ``loss_q`` are Series with the change of all losses.
+        The rest is as in :func:`openflux.matrices.flow_sensitivities`, with ``buses`` as indices of ``net.bus``.
+        """
+        import pandas as pd
+
+        if result is None:
+            result = solve(self.network, "ac", **self._options({}))
+        m, base = self._model, self.network.base_mva
+        state = _FlowState(self.network, result, (m["y_from"] / base, m["y_to"] / base))
+        size, slope = state.magnitudes(current=True)
+        # For every end of an element its row in those, and the % of its limit per unit of current.
+        ends: dict[tuple[str, int], list[tuple[int, float]]] = {}
+        for kind in ("line", "trafo", "trafo3w"):
+            table = self._net[kind]
+            if table.empty:
+                continue
+            sides = ("hv", "mv", "lv") if kind == "trafo3w" else ("hv", "lv")
+            branches = np.split(np.arange(*m["lookup"][kind]), 3 if kind == "trafo3w" else 1)
+            for n, side in enumerate(sides):
+                k = branches[n % len(branches)]
+                end = "from" if side == "hv" else "to"
+                kv = m["kv"][m[end][k]]
+                if kind == "line":
+                    limit = math.sqrt(3) * kv * (table.max_i_ka * table.df * table.parallel).to_numpy(float)
+                else:
+                    mva = table[f"sn_{side}_mva"] if kind == "trafo3w" else table.sn_mva * table.df * table.parallel
+                    limit = kv * (mva / table[f"vn_{side}_kv"]).to_numpy(float)
+                with np.errstate(divide="ignore"):
+                    percent = 100 * base / limit
+                rows = k + (0 if end == "from" else state.count)
+                for i, row, factor in zip(table.index.tolist(), rows.tolist(), percent.tolist(), strict=True):
+                    ends.setdefault((kind, i), []).append((row, factor))
+        chosen = list(ends) if elements is None else [(str(kind), int(i)) for kind, i in elements]
+        if missing := [e for e in chosen if e not in ends]:
+            raise KeyError(f"the net has no {missing[0][0]} {missing[0][1]}")
+        worst = [max(ends[e], key=lambda end: size[end[0]] * end[1]) for e in chosen]
+        power = state.slopes[[ends[e][0][0] for e in chosen]]
+        # Out of service, or without supply: the loading is 0 and stays 0.
+        idle = np.array([not any(state.alive[row] for row, _ in ends[e]) for e in chosen], dtype=bool)
+        loads = _rows(slope[[row for row, _ in worst]], np.array([factor for _, factor in worst]))
+        loads.data[np.repeat(idle, np.diff(loads.indptr))] = 0.0
+
+        wanted = self.positions if buses is None else self.positions.loc[list(buses)]
+        columns, of = np.unique(wanted.to_numpy(), return_inverse=True)
+        index = pd.MultiIndex.from_tuples(chosen, names=["element", "index"])
+        tables = []
+        for change, unit in ((power.real, 1.0), (power.imag, 1.0), (loads, base)):
+            for values in state.respond(change, columns):
+                tables.append(pd.DataFrame(values[:, of] / unit, index=index, columns=wanted.index))
+        losses = [
+            pd.Series(values[of], index=wanted.index, name=name)
+            for values, name in zip(state.losses(columns), ("loss_p", "loss_q"), strict=True)
+        ]
+        return FlowSensitivities(*tables, *losses)
 
     def solve(self, **options: Any) -> PandapowerResult:
         """AC power flow; ``options`` as for :func:`openflux.solve`.

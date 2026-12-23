@@ -3197,6 +3197,61 @@
       ]
      },
      {
+      "id": "openflux.pandapower.PandapowerCase.flow_sensitivities",
+      "name": "flow_sensitivities",
+      "signature": "flow_sensitivities(\n    result: PowerFlowResult | None = None,\n    *,\n    elements: Iterable[tuple[str, int]] | None = None,\n    buses: Iterable[int] | None = None,\n) -> FlowSensitivities",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "How flows, loadings and losses change per MW and per Mvar at a bus, with the numbers of the net."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "case.flow_sensitivities().loading_p.loc[(\"line\", 7), 3]"
+         },
+         " is the change of ",
+         {
+          "code": "loading_percent"
+         },
+         " of line 7, in percentage points, per MW that enters more at bus 3. The rows are all lines and transformers, or ",
+         {
+          "code": "elements"
+         },
+         " such as ",
+         {
+          "code": "[(\"line\", 7), (\"trafo\", 0)]"
+         },
+         ". Active and reactive power are those that enter at the from bus or the high-voltage side, and ",
+         {
+          "code": "loss_p"
+         },
+         " and ",
+         {
+          "code": "loss_q"
+         },
+         " are Series with the change of all losses. The rest is as in ",
+         {
+          "code": "openflux.matrices.flow_sensitivities",
+          "to": "openflux.matrices.flow_sensitivities"
+         },
+         ", with ",
+         {
+          "code": "buses"
+         },
+         " as indices of ",
+         {
+          "code": "net.bus"
+         },
+         "."
+        ]
+       }
+      ]
+     },
+     {
       "id": "openflux.pandapower.PandapowerCase.solve",
       "name": "solve",
       "signature": "solve(**options: Any) -> PandapowerResult",
@@ -4422,7 +4477,7 @@
    },
    {
     "kind": "code",
-    "text": ">>> import openflux\n>>> net = openflux.load(\"case118.m\")\n>>> openflux.matrices.ptdf(net)               # 186 branches x 118 buses\n>>> openflux.matrices.lodf(net)               # 186 branches x 186 outages\n>>> openflux.matrices.admittance(net).bus     # Ybus, a SciPy sparse matrix\n>>> openflux.matrices.jacobian(net).matrix    # at the solution of the power flow\n>>> openflux.matrices.voltage_sensitivities(net).vm_q    # dV/dQ in pu per MVAr"
+    "text": ">>> import openflux\n>>> net = openflux.load(\"case118.m\")\n>>> openflux.matrices.ptdf(net)               # 186 branches x 118 buses\n>>> openflux.matrices.lodf(net)               # 186 branches x 186 outages\n>>> openflux.matrices.admittance(net).bus     # Ybus, a SciPy sparse matrix\n>>> openflux.matrices.jacobian(net).matrix    # at the solution of the power flow\n>>> openflux.matrices.voltage_sensitivities(net).vm_q    # dV/dQ in pu per MVAr\n>>> openflux.matrices.flow_sensitivities(net).loading_p  # % per MW, AC"
    },
    {
     "kind": "text",
@@ -4661,6 +4716,72 @@
       ]
      }
     ]
+   },
+   {
+    "id": "openflux.matrices.flow_sensitivities",
+    "name": "flow_sensitivities",
+    "signature": "flow_sensitivities(\n    network: Network,\n    result: PowerFlowResult | None = None,\n    *,\n    branches: Iterable[int] | None = None,\n    buses: Iterable[int] | None = None,\n    loading: str = \"power\",\n) -> FlowSensitivities",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "The change of every flow, loading and of the losses for 1 MW or 1 MVAr more at a bus (AC)."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "p_p"
+       },
+       " is the AC counterpart of ",
+       {
+        "code": "ptdf",
+        "to": "openflux.matrices.ptdf"
+       },
+       ": at a solution, with voltages, losses and reactive power. ",
+       {
+        "code": "loading_p[k, i]"
+       },
+       " says how many percentage points branch ",
+       {
+        "code": "k"
+       },
+       " is loaded more per MW that enters at bus ",
+       {
+        "code": "i"
+       },
+       ", and ",
+       {
+        "code": "loss_p[i]"
+       },
+       " is the marginal loss factor of the bus. The conventions are those of ",
+       {
+        "code": "voltage_sensitivities",
+        "to": "openflux.matrices.voltage_sensitivities"
+       },
+       ": small changes, the slack bus covers the difference, voltage control holds."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The loading is that of the result, the higher one of both ends. ",
+       {
+        "code": "loading=\"current\""
+       },
+       " takes the current instead of the apparent power. It is NaN for a branch without a rating, out of service or without any flow. ",
+       {
+        "code": "branches"
+       },
+       " and ",
+       {
+        "code": "buses"
+       },
+       " select rows and columns by position, counted from 0; a few of either in a large network take little time and memory."
+      ]
+     }
+    ]
    }
   ],
   "classes": [
@@ -4836,6 +4957,105 @@
       "id": "openflux.matrices.VoltageSensitivities.va_q",
       "name": "va_q",
       "signature": "va_q: Any",
+      "doc": []
+     }
+    ]
+   },
+   {
+    "id": "openflux.matrices.FlowSensitivities",
+    "name": "FlowSensitivities",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "How flows and losses change with the power that enters: a row per branch, a column per bus."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "p_p"
+       },
+       " and ",
+       {
+        "code": "p_q"
+       },
+       " are changes of the active power into a branch at its from end, in MW per MW and per MVAr, ",
+       {
+        "code": "q_p"
+       },
+       " and ",
+       {
+        "code": "q_q"
+       },
+       " those of the reactive power there. ",
+       {
+        "code": "loading_p"
+       },
+       " and ",
+       {
+        "code": "loading_q"
+       },
+       " are changes of its loading, in % per MW and per MVAr. ",
+       {
+        "code": "loss_p"
+       },
+       " and ",
+       {
+        "code": "loss_q"
+       },
+       " have one value per bus: the change of the losses of all branches together, in MW per MW and per MVAr."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.matrices.FlowSensitivities.p_p",
+      "name": "p_p",
+      "signature": "p_p: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.FlowSensitivities.p_q",
+      "name": "p_q",
+      "signature": "p_q: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.FlowSensitivities.q_p",
+      "name": "q_p",
+      "signature": "q_p: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.FlowSensitivities.q_q",
+      "name": "q_q",
+      "signature": "q_q: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.FlowSensitivities.loading_p",
+      "name": "loading_p",
+      "signature": "loading_p: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.FlowSensitivities.loading_q",
+      "name": "loading_q",
+      "signature": "loading_q: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.FlowSensitivities.loss_p",
+      "name": "loss_p",
+      "signature": "loss_p: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.FlowSensitivities.loss_q",
+      "name": "loss_q",
+      "signature": "loss_q: Any",
       "doc": []
      }
     ]

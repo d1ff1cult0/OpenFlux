@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import openflux
 import pytest
-from openflux.matrices import admittance, jacobian, lodf, ptdf, voltage_sensitivities
+from openflux.matrices import admittance, flow_sensitivities, jacobian, lodf, ptdf, voltage_sensitivities
 
 CASES = Path(__file__).resolve().parents[3] / "validation" / "cases"
 # Phase shifters, parallel lines, radial branches, taps and shunts.
@@ -178,6 +178,69 @@ def test_voltage_sensitivities_of_some_buses_and_without_supply():
     dead = voltage_sensitivities(openflux.Network.from_dict(document))
     assert np.isnan(dead.vm_q[13]).all() and np.isnan(dead.vm_q[:, 13]).all()
     assert np.isfinite(dead.vm_q[:13, :13]).all()
+
+
+@pytest.mark.parametrize("loading", ["power", "current"])
+def test_flow_sensitivities_are_the_change_of_the_solution(loading):
+    pytest.importorskip("scipy")
+    document = openflux.load("example:ieee14").to_dict()
+    model = {"const_z_p_percent": 40, "const_i_q_percent": 50}
+    document["loads"] = [load | model for load in document["loads"]]
+    document["branches"][6]["in_service"] = False
+    del document["branches"][9]["rate_a_mva"]
+    position = {bus["id"]: i for i, bus in enumerate(document["buses"])}
+
+    def solved(k, **extra):
+        load = {"bus": document["buses"][k]["id"], "p_mw": 0.0, "q_mvar": 0.0, "in_service": True} | extra
+        r = openflux.solve(openflux.Network.from_dict(document | {"loads": [*document["loads"], load]}), tolerance_pu=1e-12)
+        table = r.branches
+        sizes = []
+        for end in ("from", "to"):
+            vm = r.buses["vm_pu"][[position[i] for i in table[end]]]
+            sizes.append(np.hypot(table[f"p_{end}_mw"], table[f"q_{end}_mvar"]) / (vm if loading == "current" else 1.0))
+        rate = np.array([b.get("rate_a_mva", np.nan) if b["in_service"] else np.nan for b in document["branches"]])
+        percent = 100 * np.maximum(*sizes) / rate
+        if loading == "power":
+            np.testing.assert_allclose(percent, table["loading_percent"])
+        return table["p_from_mw"], table["q_from_mvar"], percent, r.summary["branch_losses_mw"]
+
+    net = openflux.Network.from_dict(document)
+    s = flow_sensitivities(net, loading=loading)
+    assert np.isnan(s.loading_p[[6, 9]]).all() and np.isfinite(np.delete(s.loading_p, [6, 9], axis=0)).all()
+    assert not s.p_p[6].any()
+    h = 0.01
+    for k in range(len(document["buses"])):
+        for name, tables in (
+            ("p_mw", (s.p_p, s.q_p, s.loading_p, s.loss_p)),
+            ("q_mvar", (s.p_q, s.q_q, s.loading_q, s.loss_q)),
+        ):
+            less, more = solved(k, **{name: h}), solved(k, **{name: -h})
+            for table, low, high in zip(tables, less, more, strict=True):
+                np.testing.assert_allclose(table[..., k], (high - low) / (2 * h), atol=2e-6)
+    # A few rows, or a few columns, take another way to the same numbers.
+    for a, b in zip(flow_sensitivities(net, branches=[12, 3], loading=loading), s, strict=True):
+        np.testing.assert_allclose(a, b[[12, 3]] if b.ndim == 2 else b, atol=1e-12)
+    for a, b in zip(flow_sensitivities(net, buses=[13, 0, 4], loading=loading), s, strict=True):
+        np.testing.assert_allclose(a, b[..., [13, 0, 4]], atol=1e-12)
+    for wrong, message in (({"branches": [20]}, "no branch 20"), ({"buses": [14]}, "no bus 14"), ({"loading": "x"}, "loading must")):
+        with pytest.raises(ValueError, match=message):
+            flow_sensitivities(net, **wrong)
+
+
+def test_flow_sensitivities_without_losses_are_the_ptdf():
+    """With little load, no resistance, taps or charging, the AC factors become those of the DC power flow."""
+    pytest.importorskip("scipy")
+    document = openflux.load("example:ieee14").to_dict()
+    for branch in document["branches"]:
+        branch |= {"r_pu": 0.0, "b_pu": 0.0, "tap_ratio": 1.0}
+    document["shunts"] = []
+    document["buses"] = [bus | {"kind": "pq" if bus["kind"] == "pv" else bus["kind"]} for bus in document["buses"]]
+    document["loads"] = [load | {"p_mw": 1e-3, "q_mvar": 0.0} for load in document["loads"]]
+    document["generators"] = [
+        g | {"p_mw": 0.0, "q_mvar": 0.0, "vm_setpoint_pu": 1.0} for g in document["generators"] if g["bus"] == 1
+    ]
+    net = openflux.Network.from_dict(document)
+    np.testing.assert_allclose(flow_sensitivities(net).p_p, ptdf(net), atol=1e-6)
 
 
 def test_an_invalid_network_is_an_error():

@@ -157,7 +157,7 @@ Measure it on your own machine with
 For your own method, take the matrices the solver itself uses:
 
 ```python
-from openflux.matrices import admittance, jacobian, lodf, ptdf, voltage_sensitivities
+from openflux.matrices import admittance, flow_sensitivities, jacobian, lodf, ptdf, voltage_sensitivities
 
 factors = ptdf(net)                          # DC: MW on each branch per MW at each bus
 transfer = factors[:, 9] - factors[:, 58]    # MW per MW sent from the 10th to the 59th bus
@@ -172,6 +172,8 @@ injected = v * np.conj(y.bus @ v) * net.base_mva
 
 j = jacobian(net, result)                    # j.matrix, j.angle_buses, j.magnitude_buses
 dv = voltage_sensitivities(net, result)      # dv.vm_q[4, 9]: pu at the 5th bus per MVAr at the 10th
+df = flow_sensitivities(net, result)         # df.loading_p[7, 9]: % on branch 7 per MW at the 10th bus
+print(df.loss_p[9])                          # MW of losses per MW at the 10th bus
 ```
 
 - Rows and columns are in network order and count from 0. `ptdf(net, [3, 7])` and
@@ -182,7 +184,10 @@ dv = voltage_sensitivities(net, result)      # dv.vm_q[4, 9]: pu at the 5th bus 
 - Positions are not bus numbers: `result.buses["id"]` has the number at each position. For a
   pandapower net, `case.positions` maps `net.bus` to them, and
   `case.voltage_sensitivities().vm_q.loc[7, 3]` uses the numbers of the net.
-- Loads that depend on the voltage are in `jacobian` and `voltage_sensitivities`.
+- `flow_sensitivities` is the AC counterpart of `ptdf`, at a solution: active and reactive flows (`p_p`, `p_q`, `q_p`,
+  `q_q`), loadings and losses, per MW and per MVAr. `case.flow_sensitivities().loading_p.loc[("line", 7), 3]` has it for a
+  pandapower net.
+- Loads that depend on the voltage are in `jacobian` and both kinds of sensitivities.
 
 How far the linear factors can be trusted is the subject of a notebook,
 [`examples/linear-factors.ipynb`](https://github.com/d1ff1cult0/OpenFlux/blob/main/examples/linear-factors.ipynb).

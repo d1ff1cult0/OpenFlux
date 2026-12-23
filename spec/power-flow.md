@@ -402,16 +402,33 @@ found by a depth-first search and get NaN, also when the part that is cut off ha
 generator and could run as an island. Implementation: `openflux_solver::sensitivity`;
 Python: `openflux.matrices`.
 
+**At an AC solution.** With $x$ the angles and voltages that are free, $J$ the Jacobian of section 5 and
+$h(x)$ a flow, a loading or the losses, the change per unit of power that enters is
+
+$$\frac{\partial h}{\partial (P, Q)} = \frac{\partial h}{\partial x}\,J^{-1}$$
+
+For the power at an end of a branch, $S_f = V_f (y_{ff} V_f + y_{ft} V_t)^* = b + a$ with
+$a = V_f (y_{ft} V_t)^*$ and $b = |V_f|^2 y_{ff}^*$:
+
+$$\frac{\partial S_f}{\partial \theta_f} = -\frac{\partial S_f}{\partial \theta_t} = j a, \qquad
+\frac{\partial S_f}{\partial |V_f|} = \frac{a + 2 b}{|V_f|}, \qquad
+\frac{\partial S_f}{\partial |V_t|} = \frac{a}{|V_t|}$$
+
+A loading follows the end with the higher value, so it has a kink where both ends are equal. The losses are the
+sum of $\operatorname{Re}(S_f + S_t)$ over all branches. The tests compare all of them with central differences of
+the power flow itself, in OpenFlux and in pandapower. Implementation: `flow_sensitivities` in `openflux.matrices`.
+
 ## 8. Assumptions and limitations
 
-- Constant-power loads; no voltage-dependent load models.
+- Loads have a constant power, or parts with constant current and constant impedance (the
+  `const_*_percent` fields in `spec/formats.md`); no other dependence on the voltage and none on the frequency.
 - Reactive limits are reported, and enforced only on request (section 6a);
   held generators are not released again if their bus voltage later moves
   back (MATPOWER behaviour, no PQ→PV back-switching).
 - Single or multiple fixed slack buses. A distributed slack is a separate step
   that changes the set points (section 6c), not part of the power flow.
 - No automatic tap-changer, phase-shifter or remote voltage control in a power flow. The Python
-  package moves tap changers between power flows, in time series of pandapower nets.
+  package moves the tap changers of pandapower nets between power flows.
 - No HVDC or FACTS models (a two-terminal DC line of a PSS/E file is imported as
   fixed loads); balanced positive-sequence model only.
 - Newton's method converges locally; heavily loaded cases or poor initial

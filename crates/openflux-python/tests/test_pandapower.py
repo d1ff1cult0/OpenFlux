@@ -702,6 +702,51 @@ def test_voltage_sensitivities_have_the_buses_of_the_net():
     pd.testing.assert_frame_equal(some.vm_p, tables.vm_p[[second, first]])
 
 
+@pytest.mark.parametrize("make", [lambda: nw.create_cigre_network_mv(with_der="pv_wind"), nw.example_multivoltage])
+def test_flow_sensitivities_are_the_change_of_the_result_tables(make):
+    pytest.importorskip("scipy")
+    net = make()
+    # One line more that is out of service, beside a line that stays, so that nothing loses its supply.
+    line = net.line.iloc[2]
+    out = pp.create_line_from_parameters(net, line.from_bus, line.to_bus, 1.0, 0.1, 0.1, 10.0, 1.0, in_service=False)
+    net.line["df"] = 0.8
+    case = from_pandapower(net)
+    s = case.flow_sensitivities()
+    elements = [(kind, int(i)) for kind in ("line", "trafo", "trafo3w") for i in net[kind].index]
+    assert list(s.loading_p.index) == elements and s.loading_p.columns.equals(net.bus.index)
+    assert not s.loading_p.loc[("line", out)].any()
+    # The error of the difference falls with the square of the step; at 0.4 kV it takes a small one.
+    h = 2e-4
+    kinds = {"line": "from", "trafo": "hv", "trafo3w": "hv"}
+    for bus in net.load.bus.unique()[[0, 3, -1]]:
+        for name, p, q, loading, loss in (
+            ("p_mw", s.p_p, s.q_p, s.loading_p, s.loss_p),
+            ("q_mvar", s.p_q, s.q_q, s.loading_q, s.loss_q),
+        ):
+            solved = []
+            for change in (h, -h):
+                changed = copy.deepcopy(net)
+                pp.create_sgen(changed, bus, **{"p_mw": 0.0, "q_mvar": 0.0, name: change})
+                pp.runpp(changed, tolerance_mva=1e-10, max_iteration=50)
+                solved.append(changed)
+            more, less = solved
+            lost = 0.0
+            for kind, side in kinds.items():
+                if net[kind].empty:
+                    continue
+                slope = (more[f"res_{kind}"] - less[f"res_{kind}"]).fillna(0.0) / (2 * h)
+                lost += slope.pl_mw.sum()
+                np.testing.assert_allclose(p[bus][kind], slope[f"p_{side}_mw"], atol=1e-5)
+                np.testing.assert_allclose(q[bus][kind], slope[f"q_{side}_mvar"], atol=1e-5)
+                np.testing.assert_allclose(loading[bus][kind], slope.loading_percent, rtol=1e-5, atol=1e-3)
+            if make is not nw.example_multivoltage:
+                assert loss[bus] == pytest.approx(lost, abs=1e-5)
+    some = case.flow_sensitivities(elements=[elements[5], elements[0]], buses=[bus])
+    pd.testing.assert_frame_equal(some.loading_p, s.loading_p.loc[[elements[5], elements[0]], [bus]])
+    with pytest.raises(KeyError, match="the net has no line 999"):
+        case.flow_sensitivities(elements=[("line", 999)])
+
+
 def test_outages_and_limiting_elements_can_be_looked_up_in_the_net():
     net = nw.case_ieee30()
     net.line["max_i_ka"] = 0.3
