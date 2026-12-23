@@ -257,3 +257,50 @@ def test_a_link_that_cannot_be_read_says_why(net):
     packed = base64.urlsafe_b64encode(bomb.compress(b" " * 5_000_000) + bomb.flush()).decode()
     with pytest.raises(ValueError, match="too large"):
         openflux.load("https://openflux.eu/engineer/grid#network=" + packed)
+
+
+def test_tables_count_from_0_like_the_outages():
+    network = openflux.load("example:ieee14")
+    result = openflux.solve(network)
+    for table in (result.branches, result.generators):
+        assert table["index"].tolist() == list(range(len(table["index"])))
+    assert result.branches["index"] is result.branches["index"]
+    # The document is that of the command line.
+    assert result.document["branches"][0]["index"] == 1
+    k = int(result.branches["index"][6])
+    out = openflux.solve_outages(network, [k], outputs=["p_from_mw"])
+    assert out.p_from_mw[0, k] == 0
+
+
+def test_a_failed_power_flow_says_if_the_generation_is_far_off():
+    network = openflux.load("example:epri39")
+    result = openflux.solve(network)
+    assert not result.converged and "openflux.balance(network)" in str(result)
+    with pytest.raises(openflux.NotConvergedError, match="for a load of 6254 MW"):
+        result.summary
+    assert openflux.solve(openflux.balance(network)).converged
+    # Not where the slack bus is the only source.
+    feeder = {
+        "format": "openflux.network", "version": 0, "base_mva": 1,
+        "buses": [{"id": 1, "kind": "slack", "base_kv": 10}, {"id": 2, "kind": "pq", "base_kv": 10}],
+        "branches": [{"from": 1, "to": 2, "r_pu": 1, "x_pu": 1}],
+        "generators": [{"bus": 1, "p_mw": 0}], "loads": [{"bus": 2, "p_mw": 5}],
+    }  # fmt: skip
+    failed = openflux.solve(openflux.Network.from_dict(feeder))
+    assert not failed.converged and "balance" not in str(failed)
+
+
+def test_loads_can_depend_on_the_voltage():
+    feeder = {
+        "format": "openflux.network", "version": 0, "base_mva": 100,
+        "buses": [{"id": 1, "kind": "slack", "base_kv": 10}, {"id": 2, "kind": "pq", "base_kv": 10}],
+        "branches": [{"from": 1, "to": 2, "r_pu": 0, "x_pu": 0.1}],
+        "generators": [{"bus": 1, "p_mw": 0}],
+        "loads": [{"bus": 2, "p_mw": 100, "const_z_p_percent": 100}],
+    }  # fmt: skip
+    network = openflux.Network.from_dict(feeder)
+    result = openflux.solve(network, tolerance_pu=1e-12)
+    exact = 1 / abs(1 + 0.1j)
+    assert result.buses["vm_pu"][1] == pytest.approx(exact, abs=1e-12)
+    assert result.summary["load_mw"] == pytest.approx(100 * exact**2)
+    assert openflux.Network.from_dict(network.to_dict()).to_dict() == network.to_dict()

@@ -145,7 +145,8 @@ def test_an_inactive_generator_supplies_nothing(distribute_slack):
 def test_a_snapshot_without_a_solution_is_nan():
     n = build()
     n.loads_t.p_set.loc[n.snapshots[2], "load B2"] = 1e5
-    info = pf(n)
+    with pytest.warns(UserWarning, match=r"1 of \d+ snapshots have no solution"):
+        info = pf(n)
     failed = ~info["converged"]
     assert failed.to_numpy().sum() == 1 and failed.loc[n.snapshots[2]].any()
     assert n.buses_t.v_mag_pu.loc[n.snapshots[2], ["B0", "B1"]].isna().all()
@@ -325,7 +326,8 @@ def test_a_choice_of_outages_and_snapshots():
 def test_a_snapshot_without_a_solution_has_no_outages(distribute_slack):
     n = build(3)
     n.loads_t.p_set.loc[n.snapshots[1], "load B2"] = 1e5
-    result = screen(n, distribute_slack=distribute_slack)
+    with pytest.warns(UserWarning, match="1 of 3 snapshots have no solution"):
+        result = screen(n, distribute_slack=distribute_slack)
     assert (result.snapshots.status == "converged").tolist() == [True, False, True]
     assert n.snapshots[1] not in result.outages.index.get_level_values(0)
     none = screen(n, n.snapshots[1], distribute_slack=distribute_slack)

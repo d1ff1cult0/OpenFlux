@@ -229,10 +229,11 @@ class Network:
 class _Result:
     """Common part of the result classes."""
 
-    __slots__ = ("_tables", "document")
+    __slots__ = ("_hint", "_tables", "document")
 
     def __init__(self, document: dict[str, Any]) -> None:
         self.document = document
+        self._hint = ""
         self._tables: dict[str, dict[str, np.ndarray]] = {}
 
     @property
@@ -255,12 +256,25 @@ class _Result:
 
     def _get(self, key: str) -> Any:
         if not self.converged:
-            raise NotConvergedError(self.status, self.document["error"]["message"])
+            raise NotConvergedError(self.status, self._message)
         return self.document[key]
+
+    @property
+    def _message(self) -> str:
+        """Why there is no solution, and what may help."""
+        return self.document["error"]["message"] + self._hint
 
     def _table(self, key: str) -> dict[str, np.ndarray]:
         if key not in self._tables:
             self._tables[key] = _columns(self._get(key))
+        return self._tables[key]
+
+    def _numbered(self, key: str) -> dict[str, np.ndarray]:
+        """A table whose ``index`` counts from 0, where the document counts from 1."""
+        if key not in self._tables:
+            table = self._table(key)
+            if "index" in table:
+                table["index"] = table["index"] - 1
         return self._tables[key]
 
 
@@ -274,7 +288,9 @@ class PowerFlowResult(_Result):
     """An openflux.powerflow-result document with its element tables as arrays.
 
     ``buses``, ``generators`` and ``branches`` map column names to arrays in
-    network order, ready for ``pandas.DataFrame(result.buses)``.
+    network order, ready for ``pandas.DataFrame(result.buses)``. ``index`` counts generators and
+    branches from 0, like the outages of :func:`screen` and :func:`solve_outages`; ``document``, which is
+    the JSON of the command line, counts them from 1.
     """
 
     __slots__ = ()
@@ -285,12 +301,12 @@ class PowerFlowResult(_Result):
 
     @property
     def generators(self) -> dict[str, np.ndarray]:
-        return self._table("generators")
+        return self._numbered("generators")
 
     @property
     def branches(self) -> dict[str, np.ndarray]:
         """``loading_percent`` is NaN where a branch has no rating or is out of service."""
-        table = self._table("branches")
+        table = self._numbered("branches")
         # The engine omits the field where it does not apply, so it may be in no row.
         table.setdefault("loading_percent", np.full(len(self.document["branches"]), np.nan))
         return table
@@ -311,7 +327,7 @@ class PowerFlowResult(_Result):
         """The main results in a few lines, for ``print(result)``."""
         case = self.document.get("case") or "network"
         if not self.converged:
-            return f"{case}: {self.status}, {self.document['error']['message']}"
+            return f"{case}: {self.status}, {self._message}"
         s = self.summary
         dc = self.document["method"] == "dc"
         solved = "DC power flow" if dc else f"AC power flow, {self.iterations} iterations"
@@ -795,7 +811,28 @@ def solve(
     exceed their reactive limits (AC only).
     """
     text = _native(network).solve(method, tolerance_pu, max_iterations, flat_start, enforce_q_limits)
-    return PowerFlowResult(json.loads(text))
+    result = PowerFlowResult(json.loads(text))
+    if result.status in ("diverged", "not_converged", "singular_matrix"):
+        result._hint = _imbalance(network)
+    return result
+
+
+def _imbalance(network: Network) -> str:
+    """A hint for a power flow without a solution, if the set points are far from covering the load."""
+    document = network.to_dict()
+    live = {bus["id"]: bus["kind"] for bus in document["buses"] if bus["kind"] != "isolated"}
+    if all(live.get(g["bus"], "slack") == "slack" for g in document["generators"] if g["in_service"]):
+        return ""  # a feeder: its slack bus is there to supply it
+    generation, load = (
+        sum(x["p_mw"] for x in document[name] if x["in_service"] and x["bus"] in live)
+        for name in ("generators", "loads")
+    )
+    if abs(generation - load) <= 0.1 * abs(load):
+        return ""
+    return (
+        f". The generators are set to {generation:.0f} MW for a load of {load:.0f} MW, and the slack bus has to make "
+        "up the difference; openflux.balance(network) shares it over all generators"
+    )
 
 
 def solve_scenarios(
@@ -856,7 +893,11 @@ def _scenario_tables(
             raise ValueError(f"{name} is {array[row, column]} in row {row}, column {column}")
         if array.ndim != 2 or array.shape[1] != width or count not in (None, len(array)):
             rows = "scenarios" if count is None else count
-            raise ValueError(f"{name} must have shape ({rows}, {width}), got {array.shape}")
+            what = "generator" if name.startswith("generator") else "load"
+            raise ValueError(
+                f"{name} must have shape ({rows}, {width}), got {array.shape}: "
+                f'one column for each entry of network.to_dict()["{what}s"], in that order'
+            )
         count = len(array)
         tables.append(array.tobytes())
     if count is None:

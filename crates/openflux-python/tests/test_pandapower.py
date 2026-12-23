@@ -100,9 +100,10 @@ def test_reactive_limits_as_in_pandapower(name):
 
 def test_options_stored_in_the_net_are_used():
     net = nw.case118()
-    pp.set_user_pf_options(net, enforce_q_lims=True, trafo_model="pi", switch_rx_ratio=1)
+    pp.set_user_pf_options(net, enforce_q_lims=True, trafo_model="pi", max_iteration=30, mine=1)
     ours = runpp(net)
-    assert ours.case.notes == ["options stored in the net that are not used: switch_rx_ratio"]
+    assert ours.case.notes == ["options stored in the net that are not used: mine"]
+    del net.user_pf_options["mine"]
     solve_pandapower(net)
     np.testing.assert_allclose(ours.res_bus.vm_pu, net.res_bus.vm_pu, rtol=0, atol=1e-7)
 
@@ -223,8 +224,10 @@ def test_differences_are_noted():
     net = small()
     net.load["const_z_p_percent"] = 50.0
     pp.create_storage(net, 1, p_mw=0.5, max_e_mwh=1)
+    net.line["max_loading_percent_nminus1"] = 120.0
     notes = " ".join(from_pandapower(net).notes)
-    assert "voltage-dependent" in notes and "storage" in notes
+    for text in ("voltage-dependent loads next to other loads or generation: 1.", "storage", "0.9 to 1.1 pu", "nminus1"):
+        assert text in notes
 
 
 def test_loads_keep_their_rows_and_fused_buses_share_a_number():

@@ -1,4 +1,4 @@
-"""Power flows of PyPSA networks (``pip install "openflux-engine[pypsa]"``).
+"""Power flows of PyPSA networks (``pip install pypsa``).
 
 >>> from openflux.pypsa import from_pypsa, pf
 >>> info = pf(n)                      # instead of n.pf(): all snapshots at once
@@ -14,6 +14,7 @@ sub-networks mean what they mean in ``n.pf``: PyPSA's own methods prepare them.
 from __future__ import annotations
 
 import math
+import warnings
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -89,7 +90,7 @@ def pf(
     Takes the place of ``n.pf()``: the same inputs (``p_set``, ``q_set``,
     ``v_mag_pu_set``, controls), the same output tables, and a dictionary with
     ``n_iter`` and ``converged`` per snapshot and sub-network. Snapshots are
-    solved in parallel (``threads=0``: all processors).
+    solved in parallel (``threads=0``: all processors). Snapshots without a solution give a warning.
 
     Differences: snapshots without a solution are NaN instead of the last
     iterate, set points that are not given count as zero, inactive generators
@@ -101,7 +102,13 @@ def pf(
     weights = slack_weights if distribute_slack else None
     out, iterations, converged = _flow(n, subs, sns, weights, x_tol, max_iterations, threads)
     out.write()
+    _warn_without_solution(converged.all(axis=1).to_numpy(bool))
     return {"n_iter": iterations, "converged": converged}
+
+
+def _warn_without_solution(solved: np.ndarray) -> None:
+    if not solved.all():
+        warnings.warn(f"{int((~solved).sum())} of {len(solved)} snapshots have no solution", stacklevel=3)
 
 
 def _flow(
@@ -262,6 +269,7 @@ def screen(
         rows.append({"status": result.status, **base, **result.summary})
         tables.append(_named(result, case, index))
         solved.append(snapshot)
+    _warn_without_solution(np.array([row["status"] == "converged" for row in rows]))
     columns = sns.names if sns.nlevels > 1 else [sns.name or "snapshot"]
     if tables:
         table = pd.concat(tables, keys=solved, names=columns)

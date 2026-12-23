@@ -989,7 +989,25 @@
        {
         "code": "pandas.DataFrame(result.buses)"
        },
-       "."
+       ". ",
+       {
+        "code": "index"
+       },
+       " counts generators and branches from 0, like the outages of ",
+       {
+        "code": "screen",
+        "to": "openflux.screen"
+       },
+       " and ",
+       {
+        "code": "solve_outages",
+        "to": "openflux.solve_outages"
+       },
+       "; ",
+       {
+        "code": "document"
+       },
+       ", which is the JSON of the command line, counts them from 1."
       ]
      }
     ],
@@ -1939,9 +1957,9 @@
    {
     "kind": "text",
     "text": [
-     "Exchange networks with pandapower (",
+     "Exchange networks with pandapower 3.5 or later (",
      {
-      "code": "pip install \"openflux-engine[pandapower]\""
+      "code": "pip install \"pandapower>=3.5,<4\""
      },
      ")."
     ]
@@ -1970,6 +1988,107 @@
      },
      ". The pandapower net is never modified."
     ]
+   },
+   {
+    "kind": "text",
+    "text": [
+     "Options of ",
+     {
+      "code": "pandapower.runpp",
+      "to": "openflux.pandapower.runpp"
+     },
+     " can be given to every function here, and those that ",
+     {
+      "code": "pandapower.set_user_pf_options"
+     },
+     " has stored in the net are used too. These change the network: ",
+     {
+      "code": "trafo_model"
+     },
+     ", ",
+     {
+      "code": "trafo3w_losses"
+     },
+     ", ",
+     {
+      "code": "calculate_voltage_angles"
+     },
+     ", ",
+     {
+      "code": "voltage_depend_loads"
+     },
+     ", ",
+     {
+      "code": "consider_line_temperature"
+     },
+     ", ",
+     {
+      "code": "neglect_open_switch_branches"
+     },
+     ", ",
+     {
+      "code": "switch_rx_ratio"
+     },
+     ", ",
+     {
+      "code": "enforce_p_lims"
+     },
+     " and ",
+     {
+      "code": "enforce_q_lims"
+     },
+     ". ",
+     {
+      "code": "tolerance_mva"
+     },
+     " and ",
+     {
+      "code": "max_iteration"
+     },
+     " are used, and those that change nothing in a solution, such as ",
+     {
+      "code": "algorithm"
+     },
+     ", ",
+     {
+      "code": "init"
+     },
+     " and ",
+     {
+      "code": "numba"
+     },
+     ", are ignored. ",
+     {
+      "code": "distributed_slack=True"
+     },
+     ", ",
+     {
+      "code": "tdpf=True"
+     },
+     ", ",
+     {
+      "code": "run_control=True"
+     },
+     " and ",
+     {
+      "code": "trafo_loading=\"power\""
+     },
+     " raise a ",
+     {
+      "code": "ValueError"
+     },
+     "."
+    ]
+   },
+   {
+    "kind": "text",
+    "text": [
+     "Two things are not as in pandapower. Loads that depend on the voltage (",
+     {
+      "code": "const_z_p_percent"
+     },
+     " and the like) each follow their own numbers here; pandapower applies the plain mean of the loads at a bus to all power at that bus, static generators included, which differs if there is more than one of them. And units that share a bus may divide its reactive power differently."
+    ]
    }
   ],
   "functions": [
@@ -1988,31 +2107,23 @@
       "kind": "text",
       "text": [
        {
-        "code": "trafo_model"
+        "code": "options"
        },
-       ", ",
-       {
-        "code": "calculate_voltage_angles"
-       },
-       " and ",
-       {
-        "code": "enforce_q_lims"
-       },
-       " mean what they mean in ",
+       " are those of ",
        {
         "code": "pandapower.runpp",
         "to": "openflux.pandapower.runpp"
        },
-       ", and so do the ones stored with ",
-       {
-        "code": "pandapower.set_user_pf_options"
-       },
-       "; other options are those of ",
+       ", as the documentation of this module says, and those of ",
        {
         "code": "openflux.solve",
         "to": "openflux.solve"
        },
-       "."
+       ". Options stored with ",
+       {
+        "code": "pandapower.set_user_pf_options"
+       },
+       " are used as well."
       ]
      }
     ]
@@ -2020,7 +2131,7 @@
    {
     "id": "openflux.pandapower.run_contingency",
     "name": "run_contingency",
-    "signature": "run_contingency(\n    net: Any,\n    nminus1_cases: Mapping[str, Mapping[str, Iterable[int]]],\n    *,\n    write_to_net: bool = True,\n    raise_errors: bool = False,\n    trafo_model: str | None = None,\n    calculate_voltage_angles: bool | str | None = None,\n    enforce_q_lims: bool | None = None,\n    ignore_unsupported: bool = False,\n    threads: int = 0,\n) -> dict[str, dict[str, np.ndarray]]",
+    "signature": "run_contingency(\n    net: Any,\n    nminus1_cases: Mapping[str, Mapping[str, Iterable[int]]],\n    *,\n    write_to_net: bool = True,\n    raise_errors: bool = False,\n    ignore_unsupported: bool = False,\n    threads: int = 0,\n    **options: Any,\n) -> dict[str, dict[str, np.ndarray]]",
     "doc": [
      {
       "kind": "text",
@@ -2122,7 +2233,16 @@
        {
         "code": "raise_errors=True"
        },
-       ". As in pandapower, a part without an external grid or slack generator has no supply."
+       ". As in pandapower, a part without an external grid or slack generator has no supply. ",
+       {
+        "code": "options"
+       },
+       " are those of ",
+       {
+        "code": "pandapower.runpp",
+        "to": "openflux.pandapower.runpp"
+       },
+       "; those stored in the net are used too. Loads that depend on the voltage do so after every outage."
       ]
      }
     ]
@@ -2130,7 +2250,7 @@
    {
     "id": "openflux.pandapower.run_timeseries",
     "name": "run_timeseries",
-    "signature": "run_timeseries(\n    net: Any,\n    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,\n    time_steps: Iterable[Any] | None = None,\n    *,\n    log_variables: Iterable[tuple[str, str]] = ((\"res_bus\", \"vm_pu\"), (\"res_line\", \"loading_percent\"), (\"res_trafo\", \"loading_percent\")),\n    trafo_model: str | None = None,\n    calculate_voltage_angles: bool | str | None = None,\n    ignore_unsupported: bool = False,\n    **options: Any,\n) -> TimeseriesResult",
+    "signature": "run_timeseries(\n    net: Any,\n    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,\n    time_steps: Iterable[Any] | None = None,\n    *,\n    log_variables: Iterable[tuple[str, str]] = ((\"res_bus\", \"vm_pu\"), (\"res_line\", \"loading_percent\"), (\"res_trafo\", \"loading_percent\")),\n    ignore_unsupported: bool = False,\n    **options: Any,\n) -> TimeseriesResult",
     "doc": [
      {
       "kind": "text",
@@ -2203,8 +2323,8 @@
        },
        ". The other options are those of ",
        {
-        "code": "from_pandapower",
-        "to": "openflux.pandapower.from_pandapower"
+        "code": "pandapower.runpp",
+        "to": "openflux.pandapower.runpp"
        },
        " and ",
        {
@@ -2219,7 +2339,7 @@
    {
     "id": "openflux.pandapower.capacity_timeseries",
     "name": "capacity_timeseries",
-    "signature": "capacity_timeseries(\n    net: Any,\n    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,\n    time_steps: Iterable[Any] | None = None,\n    buses: Iterable[int] | None = None,\n    direction: str = \"generation\",\n    *,\n    outages: Any = None,\n    max_mw: float | None = None,\n    trafo_model: str | None = None,\n    calculate_voltage_angles: bool | str | None = None,\n    ignore_unsupported: bool = False,\n    **options: Any,\n) -> TimeseriesCapacity",
+    "signature": "capacity_timeseries(\n    net: Any,\n    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,\n    time_steps: Iterable[Any] | None = None,\n    buses: Iterable[int] | None = None,\n    direction: str = \"generation\",\n    *,\n    outages: Any = None,\n    max_mw: float | None = None,\n    ignore_unsupported: bool = False,\n    **options: Any,\n) -> TimeseriesCapacity",
     "doc": [
      {
       "kind": "text",
@@ -2286,7 +2406,7 @@
    {
     "id": "openflux.pandapower.screen_timeseries",
     "name": "screen_timeseries",
-    "signature": "screen_timeseries(\n    net: Any,\n    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,\n    time_steps: Iterable[Any] | None = None,\n    outages: Any = \"branches\",\n    *,\n    trafo_model: str | None = None,\n    calculate_voltage_angles: bool | str | None = None,\n    ignore_unsupported: bool = False,\n    **options: Any,\n) -> TimeseriesScreening",
+    "signature": "screen_timeseries(\n    net: Any,\n    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,\n    time_steps: Iterable[Any] | None = None,\n    outages: Any = \"branches\",\n    *,\n    ignore_unsupported: bool = False,\n    **options: Any,\n) -> TimeseriesScreening",
     "doc": [
      {
       "kind": "text",
@@ -2348,35 +2468,43 @@
    {
     "id": "openflux.pandapower.from_pandapower",
     "name": "from_pandapower",
-    "signature": "from_pandapower(\n    net: Any,\n    *,\n    trafo_model: str | None = None,\n    calculate_voltage_angles: bool | str | None = None,\n    ignore_unsupported: bool = False,\n) -> PandapowerCase",
+    "signature": "from_pandapower(\n    net: Any,\n    *,\n    ignore_unsupported: bool = False,\n    **options: Any,\n) -> PandapowerCase",
     "doc": [
      {
       "kind": "text",
       "text": [
-       "Convert a pandapower net. See the module documentation."
+       "Convert a pandapower net."
       ]
      },
      {
       "kind": "text",
       "text": [
        {
-        "code": "trafo_model"
+        "code": "options"
        },
-       " and ",
+       " are those of ",
        {
-        "code": "calculate_voltage_angles"
+        "code": "pandapower.runpp",
+        "to": "openflux.pandapower.runpp"
        },
-       " default to what the net has stored with ",
+       "; the documentation of this module says which change the network and which are ignored. Those that ",
        {
         "code": "pandapower.set_user_pf_options"
        },
-       ", else to ",
+       " has stored in the net are used as well, unless they are given here with another value."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "With ",
        {
-        "code": "\"t\""
+        "code": "ignore_unsupported=True"
        },
-       " and ",
+       ", elements that OpenFlux cannot represent are left out with a note instead of raising ",
        {
-        "code": "True"
+        "code": "UnsupportedElementsError",
+        "to": "openflux.pandapower.UnsupportedElementsError"
        },
        "."
       ]
@@ -2445,7 +2573,38 @@
        {
         "code": "net.load"
        },
-       ", in order. ",
+       ", in order, after their ",
+       {
+        "code": "scaling"
+       },
+       ". Storage units, motors, wards and what else draws power are further loads after those, one per bus. For ",
+       {
+        "code": "openflux.solve_scenarios",
+        "to": "openflux.solve_scenarios"
+       },
+       " on ",
+       {
+        "code": "network"
+       },
+       ", multiply your values by ",
+       {
+        "code": "net.load.scaling"
+       },
+       " and keep the columns of the others; ",
+       {
+        "code": "run_timeseries",
+        "to": "openflux.pandapower.run_timeseries"
+       },
+       " does both. Buses without voltage limits in the net get 0.9 and 1.1 pu in studies, and ",
+       {
+        "code": "max_loading_percent"
+       },
+       " of lines and transformers is the loading above which they count as overloaded."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
        {
         "code": "buses"
        },
@@ -2556,7 +2715,11 @@
          {
           "code": "[[(\"line\", 7), (\"gen\", 1)]]"
          },
-         ". ",
+         ". The form of pandapower, ",
+         {
+          "code": "{\"line\": {\"index\": [1, 2]}}"
+         },
+         ", works too. ",
          {
           "code": "\"branches\""
          },
@@ -2568,7 +2731,11 @@
          {
           "code": "net.bus"
          },
-         ". ",
+         ". A line or transformer is overloaded above its ",
+         {
+          "code": "max_loading_percent"
+         },
+         " (100 without one). ",
          {
           "code": "attrs[\"result\"]"
          },
@@ -2658,7 +2825,19 @@
          {
           "code": "\"branches\""
          },
-         " for N-1. Buses that are out of service or without supply are left out. ",
+         " for N-1. Buses that are out of service or without supply are left out. The limits are ",
+         {
+          "code": "max_loading_percent"
+         },
+         " of lines and transformers, and ",
+         {
+          "code": "min_vm_pu"
+         },
+         " and ",
+         {
+          "code": "max_vm_pu"
+         },
+         " of buses. ",
          {
           "code": "attrs[\"result\"]"
          },
@@ -3106,6 +3285,12 @@
       "doc": []
      },
      {
+      "id": "openflux.pandapower.TimeseriesScreening.limit_percent",
+      "name": "limit_percent",
+      "signature": "limit_percent: pd.Series | None",
+      "doc": []
+     },
+     {
       "id": "openflux.pandapower.TimeseriesScreening.summary",
       "name": "summary",
       "signature": "summary: pd.DataFrame",
@@ -3130,7 +3315,7 @@
     "text": [
      "Power flows of PyPSA networks (",
      {
-      "code": "pip install \"openflux-engine[pypsa]\""
+      "code": "pip install pypsa"
      },
      ")."
     ]
@@ -3197,7 +3382,7 @@
        {
         "code": "threads=0"
        },
-       ": all processors)."
+       ": all processors). Snapshots without a solution give a warning."
       ]
      },
      {

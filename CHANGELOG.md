@@ -12,6 +12,8 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Loads that depend on the voltage: each can be constant power, constant current and constant impedance in any proportion (`const_z_p_percent`, `const_i_p_percent`, `const_z_q_percent`, `const_i_q_percent` in the network format). All AC methods use them, including outages, scenarios, connection capacity and maximum loading. Results for constant-power loads are the same to the last bit (validation 99 / 99, as before).
+- Python, `openflux.pandapower`: every function takes the options of `pandapower.runpp`. New are `voltage_depend_loads`, `consider_line_temperature`, `neglect_open_switch_branches`, `switch_rx_ratio`, `trafo3w_losses` and `enforce_p_lims`, and reactive limits from capability curves.
+- Branches can have a loading limit other than 100 % of their rating, `max_loading_percent` in the network format. Screening, connection capacity and profiles use it, and the import from pandapower keeps it.
 - Website: [Load flow, step by step](https://openflux.eu/engineer/newton-raphson): Newton-Raphson, fast decoupled, Gauss-Seidel and DC load flow for your own exercise of up to 14 buses, with every matrix, mismatch and correction, and iterations to copy as LaTeX. The Grid workbench opens its network in it.
 - Guide: [DC power flow in Python](https://openflux.eu/learn/guides/dc-power-flow-python), with its error against AC on five networks and what causes it.
 - Guide: [load flow in MATLAB or Octave](https://openflux.eu/learn/guides/newton-raphson-matlab), with the files in `examples/matlab`.
@@ -27,10 +29,18 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Python: `index` in `result.branches` and `result.generators` counts from 0, like the outages of `screen` and `solve_outages`. It counted from 1. `result.document` still does, as on the command line.
+- Python, `openflux.pandapower`: `distributed_slack=True`, `tdpf=True`, `run_control=True` and `trafo_loading="power"` raise a `ValueError`, also if they are stored in the net. They were ignored with a note, and `run_contingency` did not show it.
 - Constant-current loads of PSS/E files stay constant current. They were constant power at the voltage in the file.
 
 ### Fixed
 
+- Python, `openflux.pandapower`: loads that depend on the voltage were solved as constant power, with only a note. In one example that gives a line 126 % loading instead of 99 %.
+- Python, `openflux.pandapower`: with `enforce_q_lims=True`, reactive capability curves of generators and the reactive limits of static generators had no effect.
+- Python, `openflux.pandapower`: `screen` and `capacity` ignored `max_loading_percent`, and used only one of the voltage limits of buses that a closed switch joins. They now use the tightest.
+- Python, `openflux.pandapower`: external grids at one bus divide their active power as in pandapower. The first got all of it.
+- Python, `openflux.pypsa`: `pf` and `screen` warn when a snapshot has no solution.
+- Python: a power flow without a solution mentions `openflux.balance` if the generation is far from the load, and other messages say what is expected.
 - Website: the calculators refuse what can be read in two ways, such as an empty cell in the middle of a row, instead of giving a wrong answer. A decimal comma in a number field is a decimal point in every browser language; in English, Chrome made 12 of 0,12.
 - Website: `http://` and `www.` redirect to the one address of every page.
 

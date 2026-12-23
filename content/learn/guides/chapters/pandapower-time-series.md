@@ -128,7 +128,8 @@ that is turned down now and then. Where the new plants could go is the subject o
 - `year.case` is the network from which every step starts, with the mean of the profiles.
 - `year.reproducibility` has the versions, options and hashes of the network and the profiles, to
   publish with your results.
-- Loads that depend on the voltage are taken as constant power. `year.case.notes` says so.
+- Loads that depend on the voltage (`const_z_p_percent` and the like) do so in every step. If several share a bus,
+  each keeps its own voltage dependence, where pandapower applies the mean to the whole bus.
 - A step without a solution is NaN in the tables and False in `year.converged`.
 
 ## How fast, and how accurate?

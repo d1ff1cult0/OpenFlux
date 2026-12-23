@@ -1,4 +1,4 @@
-"""Exchange networks with pandapower (``pip install "openflux-engine[pandapower]"``).
+"""Exchange networks with pandapower 3.5 or later (``pip install "pandapower>=3.5,<4"``).
 
 >>> from openflux.pandapower import from_pandapower, runpp, to_pandapower
 >>> result = runpp(net)              # solve a pandapower net with OpenFlux
@@ -16,6 +16,20 @@ wards, open line switches and fused buses mean exactly what they mean in
 ``pandapower.runpp``. What OpenFlux cannot represent raises
 :class:`UnsupportedElementsError`; what it represents differently is listed in
 ``PandapowerCase.notes``. The pandapower net is never modified.
+
+Options of ``pandapower.runpp`` can be given to every function here, and those that
+``pandapower.set_user_pf_options`` has stored in the net are used too. These change the network:
+``trafo_model``, ``trafo3w_losses``, ``calculate_voltage_angles``, ``voltage_depend_loads``,
+``consider_line_temperature``, ``neglect_open_switch_branches``, ``switch_rx_ratio``,
+``enforce_p_lims`` and ``enforce_q_lims``. ``tolerance_mva`` and ``max_iteration`` are used, and those
+that change nothing in a solution, such as ``algorithm``, ``init`` and ``numba``, are ignored.
+``distributed_slack=True``, ``tdpf=True``, ``run_control=True`` and ``trafo_loading="power"`` raise a
+``ValueError``.
+
+Two things are not as in pandapower. Loads that depend on the voltage (``const_z_p_percent`` and
+the like) each follow their own numbers here; pandapower applies the plain mean of the loads at a bus to
+all power at that bus, static generators included, which differs if there is more than one of them.
+And units that share a bus may divide its reactive power differently.
 """
 
 from __future__ import annotations
@@ -80,11 +94,29 @@ _UNSUPPORTED = (
 )  # fmt: skip
 # Tables whose elements are branches of a network and can fail.
 _EQUIPMENT = ("line", "trafo", "trafo3w", "impedance")
-# Options of runpp that change its result and that this module does not know.
-_CHANGES_THE_MODEL = {
-    "consider_line_temperature", "distributed_slack", "neglect_open_switch_branches",
-    "switch_rx_ratio", "tdpf",
+# Options of runpp that change the network that pandapower builds, with their defaults.
+_MODEL_OPTIONS = {
+    "trafo_model": "t", "trafo3w_losses": "hv", "calculate_voltage_angles": True,
+    "voltage_depend_loads": True, "consider_line_temperature": False,
+    "neglect_open_switch_branches": False, "switch_rx_ratio": 2, "enforce_p_lims": False,
+    "enforce_q_lims": False,
 }  # fmt: skip
+# Options that change the result in a way that this module does not know: the value that does not,
+# and what happens without.
+_REFUSED_OPTIONS = {
+    "distributed_slack": (False, "the external grids cover all losses and all missing generation"),
+    "tdpf": (False, "resistances do not depend on the loading"),
+    "run_control": (False, "the present tap positions and set points are used"),
+    "trafo_loading": ("current", "the loading of transformers is that of their current"),
+}
+# Options that do not change a solution.
+_IDLE_OPTIONS = {
+    "algorithm", "check_connectivity", "delta", "delta_q", "init", "init_va_degree", "init_vm_pu",
+    "lightsim2grid", "max_iter_bfsw", "max_iter_nr", "numba", "only_v_results", "recycle",
+    "tdpf_delay_s", "tdpf_update_r_theta", "use_umfpack", "permc_spec", "v_debug",
+}  # fmt: skip
+_SOLVER_OPTIONS = {"tolerance_mva", "max_iteration"}
+_RUNPP_OPTIONS = {*_MODEL_OPTIONS, *_REFUSED_OPTIONS, *_IDLE_OPTIONS, *_SOLVER_OPTIONS}
 # Results that run_timeseries can keep, and what it needs for them.
 _FLOWS = ("p_{}_mw", "q_{}_mvar", "pl_mw", "ql_mvar", "i_{}_ka")
 _LOGGED = {
@@ -120,7 +152,13 @@ class PandapowerCase:
     """A pandapower net as an OpenFlux network, with the way back.
 
     ``network.to_dict()["loads"]`` starts with the rows of ``net.load``, in
-    order. ``buses`` gives the OpenFlux bus number of every pandapower bus:
+    order, after their ``scaling``. Storage units, motors, wards and what else draws power are further
+    loads after those, one per bus. For :func:`openflux.solve_scenarios` on ``network``, multiply your
+    values by ``net.load.scaling`` and keep the columns of the others; :func:`run_timeseries` does both.
+    Buses without voltage limits in the net get 0.9 and 1.1 pu in studies, and ``max_loading_percent`` of
+    lines and transformers is the loading above which they count as overloaded.
+
+    ``buses`` gives the OpenFlux bus number of every pandapower bus:
     buses joined by a closed bus-bus switch share one. ``branches`` and
     ``generators`` say which element each branch and generator of ``network`` is, as
     ``("line", 7)``: the table of the net and the index in it.
@@ -145,23 +183,45 @@ class PandapowerCase:
 
     def solve(self, **options: Any) -> PandapowerResult:
         """AC power flow; ``options`` as for :func:`openflux.solve`."""
-        return self.results(solve(self.network, "ac", **_options(self._net, options)))
+        return self.results(solve(self.network, "ac", **self._options(options)))
+
+    def _options(self, options: Mapping[str, Any]) -> dict[str, Any]:
+        """Options of the solver: these, and else those the net was converted with."""
+        given = dict(options)
+        for name in [k for k in given if k in _RUNPP_OPTIONS]:
+            value = given.pop(name)
+            if name == "enforce_q_lims":
+                given.setdefault("enforce_q_limits", value)
+            elif name in _SOLVER_OPTIONS:
+                given = _solver_options({name: value}, self._net.sn_mva) | given
+            elif name not in _IDLE_OPTIONS and value != self._model["options"].get(name, _refused(name)):
+                raise ValueError(f"{name} changes the network; pass it to from_pandapower(net, {name}={value!r})")
+        given = self._model["solver"] | {k: v for k, v in given.items() if v is not None}
+        enforced, count = self._model["options"]["enforce_q_lims"], self._model["beyond_q_limits"]
+        if count and bool(given["enforce_q_limits"]) != enforced:
+            raise ValueError(
+                f"static generators beyond their reactive limits: {count}. The network depends on enforce_q_lims; "
+                f"convert it with from_pandapower(net, enforce_q_lims={not enforced})"
+            )
+        return given
 
     def screen(self, outages: Any = "branches", **options: Any) -> pd.DataFrame:
         """N-1 screening as a table that names the elements of the net.
 
         ``outages`` and ``options`` as for :func:`openflux.screen`; an entry of a list
         can also be an element, as in ``[("line", 7), ("trafo", 0)]``, or a list of
-        elements that fail together: ``[[("line", 7), ("gen", 1)]]``. ``"branches"`` are the
+        elements that fail together: ``[[("line", 7), ("gen", 1)]]``. The form of pandapower,
+        ``{"line": {"index": [1, 2]}}``, works too. ``"branches"`` are the
         lines, transformers and impedances of the net, so a three-winding transformer is one
         outage. One row per outage, in their order. ``overloads`` lists the elements with a new or worse
-        overload, highest loading first, and buses have their index in ``net.bus``.
+        overload, highest loading first, and buses have their index in ``net.bus``. A line or
+        transformer is overloaded above its ``max_loading_percent`` (100 without one).
         ``attrs["result"]`` has the :class:`openflux.ScreeningResult`. Loadings are those of the
         current, as in pandapower's result tables, unless ``loading="power"``.
         """
         import pandas as pd
 
-        options = {"loading": "current"} | _options(self._net, options)
+        options = {"loading": "current"} | self._options(options)
         result = screen(self.network, self._outages(outages), **options)
         t = result.outages
         branch = [self._label(e) for e in self.branches]
@@ -194,7 +254,8 @@ class PandapowerCase:
         violate, such as ``line 7 (North)`` or ``voltage at bus 3``, and the ``outage`` in which that
         happens. ``options`` are those of :func:`openflux.connection_capacity`, with ``buses`` as
         indices of ``net.bus``, and ``outages`` are those of :meth:`screen`: ``"branches"`` for N-1. Buses
-        that are out of service or without supply are left out. ``attrs["result"]`` has the
+        that are out of service or without supply are left out. The limits are ``max_loading_percent`` of
+        lines and transformers, and ``min_vm_pu`` and ``max_vm_pu`` of buses. ``attrs["result"]`` has the
         :class:`openflux.CapacityResult`. Loadings are those of the current unless ``loading="power"``.
 
         The iron losses of a transformer are at its bus here and not part of its loading, which
@@ -203,7 +264,7 @@ class PandapowerCase:
         """
         import pandas as pd
 
-        options = {"loading": "current"} | _options(self._net, options)
+        options = {"loading": "current"} | self._options(options)
         wanted = self._supplied(options.get("buses"))
         options["buses"] = list(dict.fromkeys(wanted))
         if outages is not None:
@@ -251,6 +312,8 @@ class PandapowerCase:
 
     def _outages(self, outages: Any) -> Any:
         """Outages as :func:`openflux.screen` takes them, by element of the net."""
+        if isinstance(outages, Mapping):  # as in pandapower.contingency
+            outages = [(t, int(i)) for t, given in outages.items() for i in _index_of(given)]
         if not isinstance(outages, str):
             return [self._positions(entry) for entry in outages]
         if outages not in ("branches", "pairs", "generators", "all"):
@@ -295,7 +358,7 @@ class PandapowerCase:
         import pandas as pd
 
         if not result.converged:
-            raise NotConvergedError(result.status, result.document["error"]["message"])
+            raise NotConvergedError(result.status, result._message)
         b, g = result.branches, result.generators
         tables = self._express(
             np.where(result.buses["kind"] != "isolated", result.buses["vm_pu"], np.nan),
@@ -379,6 +442,9 @@ class PandapowerCase:
                 loading.append(100 * current * kv * math.sqrt(3) / mva)
             columns["loading_percent"] = np.max(loading, axis=0)
 
+        for k, weight in m["references"]:  # pandapower divides what they supply
+            s_gen = s_gen.copy()
+            s_gen[..., k] = s_gen[..., k].real.sum(axis=-1, keepdims=True) * weight + 1j * s_gen[..., k].imag
         for element in ("ext_grid", "gen"):
             rows = m["generators"].get(element, {})
             k = np.array([rows.get(i, -1) for i in self._net[element].index], dtype=int)
@@ -432,11 +498,10 @@ class PandapowerResult:
 def runpp(net: Any, *, ignore_unsupported: bool = False, **options: Any) -> PandapowerResult:
     """Solve a pandapower net with OpenFlux; the net itself is not modified.
 
-    ``trafo_model``, ``calculate_voltage_angles`` and ``enforce_q_lims`` mean what they
-    mean in ``pandapower.runpp``, and so do the ones stored with
-    ``pandapower.set_user_pf_options``; other options are those of :func:`openflux.solve`.
+    ``options`` are those of ``pandapower.runpp``, as the documentation of this module says, and those
+    of :func:`openflux.solve`. Options stored with ``pandapower.set_user_pf_options`` are used as well.
     """
-    model = {k: options.pop(k) for k in ("trafo_model", "calculate_voltage_angles") if k in options}
+    model = {k: options.pop(k) for k in list(options) if k in _RUNPP_OPTIONS}
     return from_pandapower(net, ignore_unsupported=ignore_unsupported, **model).solve(**options)
 
 
@@ -471,11 +536,9 @@ def run_contingency(
     *,
     write_to_net: bool = True,
     raise_errors: bool = False,
-    trafo_model: str | None = None,
-    calculate_voltage_angles: bool | str | None = None,
-    enforce_q_lims: bool | None = None,
     ignore_unsupported: bool = False,
     threads: int = 0,
+    **options: Any,
 ) -> dict[str, dict[str, np.ndarray]]:
     """Take elements out one at a time; takes the place of ``pandapower.contingency.run_contingency``.
 
@@ -490,16 +553,13 @@ def run_contingency(
     With ``write_to_net`` the net gets the results of ``pandapower.runpp`` and the same new columns in
     its ``res_`` tables. An outage without a solution is left out with a warning, or raises
     :class:`openflux.NotConvergedError` with ``raise_errors=True``. As in pandapower, a part without an
-    external grid or slack generator has no supply.
+    external grid or slack generator has no supply. ``options`` are those of ``pandapower.runpp``; those
+    stored in the net are used too. Loads that depend on the voltage do so after every outage.
     """
-    model = {
-        k: v
-        for k, v in (("trafo_model", trafo_model), ("calculate_voltage_angles", calculate_voltage_angles))
-        if v is not None
-    }
-    limits = {} if enforce_q_lims is None else {"enforce_q_lims": enforce_q_lims}
-    case = from_pandapower(net, ignore_unsupported=ignore_unsupported, **model)
-    base = case.solve(**limits)
+    if wrong := sorted(set(options) - _RUNPP_OPTIONS):
+        raise TypeError(f"{wrong[0]!r} is not an option of pandapower.runpp or run_contingency")
+    case = from_pandapower(net, ignore_unsupported=ignore_unsupported, **options)
+    base = case.solve()
     tables = [t for t in ("bus", "line", "trafo", "trafo3w") if len(net[t])]
     out: dict[str, dict[str, np.ndarray]] = {}
     current: dict[str, np.ndarray] = {}
@@ -539,7 +599,7 @@ def run_contingency(
             [rows[o] for o in part],
             outputs=_BATCH_OUTPUTS[:6],
             threads=threads,
-            enforce_q_limits=_options(net, limits)["enforce_q_limits"],
+            **case._options({}),
         )
         vm = batch.vm_pu.copy()
         for k, outage in enumerate(part):
@@ -584,7 +644,14 @@ def run_contingency(
     if write_to_net:
         from pandapower import runpp as solve_in_net
 
-        solve_in_net(net, **model, **limits)
+        # The same options as above, whatever the net has stored: runpp takes the stored value where the
+        # one given is its default.
+        stored = net.get("user_pf_options")
+        net["user_pf_options"] = {k: v for k, v in (stored or {}).items() if k not in options}
+        try:
+            solve_in_net(net, **{k: v for k, v in options.items() if v is not None})
+        finally:
+            net["user_pf_options"] = stored
         for table, result in out.items():
             for name, values_ in result.items():
                 if name != "index" and name not in net["res_" + table]:
@@ -643,14 +710,70 @@ class _Unsupplied:
         return ~np.isin(part, part[self._sources])
 
 
-def _options(net: Any, options: Mapping[str, Any]) -> dict[str, Any]:
-    """Solver options, with pandapower's name for reactive limits and what the net has stored."""
-    options = dict(options)
-    if "enforce_q_lims" in options:
-        options["enforce_q_limits"] = options.pop("enforce_q_lims")
-    stored = (net.get("user_pf_options") or {}).get("enforce_q_lims", False)
-    options["enforce_q_limits"] = bool(options.get("enforce_q_limits", stored))
-    return options
+def _index_of(cases: Any) -> Iterable[int]:
+    """The outages of one table: ``{"index": [1, 2]}`` or ``[1, 2]``."""
+    return cases["index"] if isinstance(cases, Mapping) else cases
+
+
+def _refused(name: str) -> Any:
+    return _REFUSED_OPTIONS[name][0] if name in _REFUSED_OPTIONS else None
+
+
+def _solver_options(options: Mapping[str, Any], base_mva: float) -> dict[str, Any]:
+    """pandapower's options of the iteration, as those of :func:`openflux.solve`."""
+    out: dict[str, Any] = {}
+    if options.get("tolerance_mva") is not None:
+        out["tolerance_pu"] = float(options["tolerance_mva"]) / base_mva
+    if options.get("max_iteration") not in (None, "auto"):
+        out["max_iterations"] = int(options["max_iteration"])
+    return out
+
+
+def _read_options(net: Any, options: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
+    """Options for the conversion and for the solver, and notes.
+
+    Those stored in the net count, unless there is another value in ``options``.
+    """
+    for name in options:
+        if name not in _RUNPP_OPTIONS:
+            raise TypeError(f"{name!r} is not an option of pandapower.runpp or from_pandapower")
+    stored = dict(net.get("user_pf_options") or {})
+    given = {k: v for k, v in options.items() if v is not None}
+    both = stored | given
+    for name, (harmless, instead) in _REFUSED_OPTIONS.items():
+        if both.get(name, harmless) != harmless:
+            where = "" if name in given else ", stored in the net with set_user_pf_options,"
+            raise ValueError(
+                f"{name}={both[name]!r}{where} is not supported. "
+                f"With {name}={harmless!r}, {instead}."
+            )
+    unknown = sorted(k for k in stored if k not in _RUNPP_OPTIONS)
+    notes = [f"options stored in the net that are not used: {', '.join(unknown)}"] if unknown else []
+    model = {k: both.get(k, default) for k, default in _MODEL_OPTIONS.items()}
+    model["enforce_q_lims"] = bool(model["enforce_q_lims"])
+    solver = _solver_options(both, float(net.sn_mva)) | {"enforce_q_limits": model["enforce_q_lims"]}
+    return model, solver, notes
+
+
+def _reactive_limits(net: Any, element: str) -> tuple[pd.Series, pd.Series]:
+    """Lowest and highest ``q_mvar`` of each unit, from its capability curve at its ``p_mw`` if it
+    has one, as in ``pandapower.runpp``; NaN without a limit."""
+    import pandas as pd
+
+    table = net[element]
+    limits = [
+        table[c].astype(float).copy() if c in table else pd.Series(np.nan, index=table.index)
+        for c in ("min_q_mvar", "max_q_mvar")
+    ]
+    curves = net.get("q_capability_characteristic")
+    if curves is not None and len(curves) and "reactive_capability_curve" in table:
+        for i in table.index[table["reactive_capability_curve"].fillna(False).astype(bool)]:
+            curve = curves.loc[table.at[i, "id_q_capability_characteristic"]]
+            for limit, column in zip(limits, ("q_min_characteristic", "q_max_characteristic"), strict=True):
+                value = float(curve[column](table.at[i, "p_mw"]))
+                if math.isfinite(value):
+                    limit.at[i] = value
+    return limits[0], limits[1]
 
 
 # What a profile can change, with its sign as a load.
@@ -667,8 +790,6 @@ def run_timeseries(
         ("res_line", "loading_percent"),
         ("res_trafo", "loading_percent"),
     ),
-    trafo_model: str | None = None,
-    calculate_voltage_angles: bool | str | None = None,
     ignore_unsupported: bool = False,
     **options: Any,
 ) -> TimeseriesResult:
@@ -682,9 +803,8 @@ def run_timeseries(
     keeps its value, and ``scaling`` applies as always.
 
     ``time_steps`` picks rows by their label (default: all). ``log_variables`` are the results
-    to keep, as for pandapower's ``OutputWriter``. The other options are those of
-    :func:`from_pandapower` and :func:`openflux.solve_scenarios`; every step starts from the
-    solution for the mean of the profiles.
+    to keep, as for pandapower's ``OutputWriter``. The other options are those of ``pandapower.runpp`` and
+    :func:`openflux.solve_scenarios`; every step starts from the solution for the mean of the profiles.
     """
     import pandas as pd
 
@@ -693,14 +813,10 @@ def run_timeseries(
         if column not in _LOGGED.get(table, ()):
             there = ", ".join(sorted(_LOGGED.get(table, _LOGGED)))
             raise ValueError(f"{table}.{column} is not a result of run_timeseries; there is {there}")
-    options = _options(net, options)
-    model = {
-        "trafo_model": trafo_model,
-        "calculate_voltage_angles": calculate_voltage_angles,
-        "ignore_unsupported": ignore_unsupported,
-    }
-    series = _prepare(net, profiles, time_steps, model)
+    model: dict[str, Any] = {k: options.pop(k) for k in list(options) if k in _RUNPP_OPTIONS}
+    series = _prepare(net, profiles, time_steps, model | {"ignore_unsupported": ignore_unsupported})
     case, index = series.case, series.index
+    options = case._options(options)
 
     parts: dict[tuple[str, str], list[np.ndarray]] = {key: [] for key in wanted}
     converged = []
@@ -789,6 +905,14 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
                 stacklevel=3,
             )
         given = dict(profiles)
+    for key, table in given.items():
+        if not (isinstance(key, tuple) and len(key) == 2):
+            raise TypeError(f'profiles are given by element and column, such as ("load", "p_mw"), not {key!r}')
+        if not isinstance(table, pd.DataFrame):
+            raise TypeError(
+                f"the profile {'.'.join(key)} must be a pandas.DataFrame with a row per time step and the index "
+                f"of net.{key[0]} as columns, not {type(table).__name__}"
+            )
     given = {key: table for key, table in given.items() if table.shape[1]}
     if not given or not len(next(iter(given.values()))):
         raise ValueError("there are no profiles, and the net has no ConstControl with a data source")
@@ -863,8 +987,11 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
         power = {c: np.tile([load[c] for load in doc["loads"]], (count, 1)) for c in ("p_mw", "q_mvar")}
         generation = np.tile([g["p_mw"] for g in doc["generators"]], (count, 1))
         for (element, column), table in given.items():
-            units = net[element].loc[table.columns]
-            values = table.iloc[rows].to_numpy(float) * units.scaling.to_numpy(float)
+            units = case._net[element].loc[table.columns]
+            values = table.iloc[rows].to_numpy(float)
+            if (element, column) in reactive:
+                values = np.clip(values, *reactive[element, column])
+            values = values * units.scaling.to_numpy(float)
             if element == "load":
                 power[column][:, net.load.index.get_indexer(table.columns)] = values
             elif element == "gen":
@@ -885,6 +1012,20 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
             "generator_p_mw": generation if generation.shape[1] else None,
         }
 
+    reactive = {}
+    if case._model["options"]["enforce_q_lims"]:
+        if ("sgen", "q_mvar") in given:
+            columns = given["sgen", "q_mvar"].columns
+            limits = [limit.loc[columns].to_numpy(float) for limit in _reactive_limits(net, "sgen")]
+            low, high = (np.where(np.isnan(x), free, x) for x, free in zip(limits, (-np.inf, np.inf), strict=True))
+            reactive["sgen", "q_mvar"] = (low, high)
+        for element in ("gen", "sgen"):
+            if (element, "p_mw") in given and net[element].get("reactive_capability_curve", pd.Series(dtype=bool)).any():
+                warnings.warn(
+                    f"the reactive limits from the capability curves of net.{element} are those at the mean of "
+                    "the profiles",
+                    stacklevel=3,
+                )
     varies_sgen = any(element == "sgen" for element, _ in given)
     digest = hashlib.sha256()
     for (element, column), table in sorted(given.items()):
@@ -927,8 +1068,6 @@ def capacity_timeseries(
     *,
     outages: Any = None,
     max_mw: float | None = None,
-    trafo_model: str | None = None,
-    calculate_voltage_angles: bool | str | None = None,
     ignore_unsupported: bool = False,
     **options: Any,
 ) -> TimeseriesCapacity:
@@ -945,14 +1084,10 @@ def capacity_timeseries(
     """
     import pandas as pd
 
-    options = {"loading": "current"} | _options(net, options)
-    model = {
-        "trafo_model": trafo_model,
-        "calculate_voltage_angles": calculate_voltage_angles,
-        "ignore_unsupported": ignore_unsupported,
-    }
-    series = _prepare(net, profiles, time_steps, model)
+    model: dict[str, Any] = {k: options.pop(k) for k in list(options) if k in _RUNPP_OPTIONS}
+    series = _prepare(net, profiles, time_steps, model | {"ignore_unsupported": ignore_unsupported})
     case, index = series.case, series.index
+    options = {"loading": "current"} | case._options(options)
     wanted = case._supplied(buses)
     numbers = list(dict.fromkeys(wanted))
     if max_mw is None:
@@ -1017,6 +1152,8 @@ class TimeseriesScreening:
     case: PandapowerCase
     reproducibility: dict[str, Any] = field(repr=False)
     overload_percent: float = 100.0
+    #: ``max_loading_percent`` of every line and transformer.
+    limit_percent: pd.Series | None = field(default=None, repr=False)
 
     @property
     def summary(self) -> pd.DataFrame:
@@ -1025,10 +1162,13 @@ class TimeseriesScreening:
         import pandas as pd
 
         loading = self.worst_loading_percent.dropna(axis=1, how="all")
+        limit = self.overload_percent
+        if self.limit_percent is not None:
+            limit = limit * self.limit_percent[loading.columns] / 100.0
         when = loading.idxmax()
         outage = [self.worst_outage.at[when[c], c] for c in loading.columns]
         table = {
-            "steps_overloaded": (loading > self.overload_percent).sum(),
+            "steps_overloaded": (loading > limit).sum(),
             "max_loading_percent": loading.max(),
             "at": when,
             "outage": pd.Series(outage, index=loading.columns, dtype=object),
@@ -1047,8 +1187,6 @@ def screen_timeseries(
     time_steps: Iterable[Any] | None = None,
     outages: Any = "branches",
     *,
-    trafo_model: str | None = None,
-    calculate_voltage_angles: bool | str | None = None,
     ignore_unsupported: bool = False,
     **options: Any,
 ) -> TimeseriesScreening:
@@ -1064,14 +1202,10 @@ def screen_timeseries(
     """
     import pandas as pd
 
-    options = {"loading": "current"} | _options(net, options)
-    model = {
-        "trafo_model": trafo_model,
-        "calculate_voltage_angles": calculate_voltage_angles,
-        "ignore_unsupported": ignore_unsupported,
-    }
-    series = _prepare(net, profiles, time_steps, model)
+    model: dict[str, Any] = {k: options.pop(k) for k in list(options) if k in _RUNPP_OPTIONS}
+    series = _prepare(net, profiles, time_steps, model | {"ignore_unsupported": ignore_unsupported})
     case, index = series.case, series.index
+    options = {"loading": "current"} | case._options(options)
     outages = case._outages(outages)
     series.check_outages(outages)
 
@@ -1133,6 +1267,11 @@ def screen_timeseries(
         case=case,
         reproducibility=series.record("screen_timeseries", {"outages": names} | options),
         overload_percent=float(options.get("overload_percent", 100.0)),
+        limit_percent=pd.Series(
+            [case._document["branches"][ks[0]].get("max_loading_percent", 100.0) for ks in groups.values()],
+            index=elements,
+            dtype=float,
+        ),
     )
 
 
@@ -1181,34 +1320,22 @@ def _controlled(net: Any, replaced: bool, skip: bool) -> dict[tuple[str, str], p
     return found
 
 
-def from_pandapower(
-    net: Any,
-    *,
-    trafo_model: str | None = None,
-    calculate_voltage_angles: bool | str | None = None,
-    ignore_unsupported: bool = False,
-) -> PandapowerCase:
-    """Convert a pandapower net. See the module documentation.
+def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: Any) -> PandapowerCase:
+    """Convert a pandapower net.
 
-    ``trafo_model`` and ``calculate_voltage_angles`` default to what the net has stored
-    with ``pandapower.set_user_pf_options``, else to ``"t"`` and ``True``.
+    ``options`` are those of ``pandapower.runpp``; the documentation of this module says which change the
+    network and which are ignored. Those that ``pandapower.set_user_pf_options`` has stored in the net are
+    used as well, unless they are given here with another value.
+
+    With ``ignore_unsupported=True``, elements that OpenFlux cannot represent are left out with a note
+    instead of raising :class:`UnsupportedElementsError`.
     """
     import pandas as pd
     from pandapower.auxiliary import _init_runpp_options
     from pandapower.pd2ppc import _pd2ppc
 
     net = copy.deepcopy(net)
-    notes: list[str] = []
-    stored = net.get("user_pf_options") or {}
-    if trafo_model is None:
-        trafo_model = stored.get("trafo_model", "t")
-    if calculate_voltage_angles is None:
-        calculate_voltage_angles = stored.get("calculate_voltage_angles", True)
-    ignored = sorted(k for k in stored if k in _CHANGES_THE_MODEL)
-    if stored.get("trafo_loading", "current") != "current":
-        ignored.append("trafo_loading")
-    if ignored:
-        notes.append(f"options stored in the net that are not used: {', '.join(ignored)}")
+    model_options, solver, notes = _read_options(net, options)
     _check_buses(net)
     unsupported = {}
     for name in _UNSUPPORTED:
@@ -1233,10 +1360,23 @@ def from_pandapower(
             raise UnsupportedElementsError(unsupported)
         notes += [f"left out: {count} {name}" for name, count in unsupported.items()]
 
-    voltage_dependent = [c for c in net.load.columns if c.startswith(("const_z", "const_i"))]
-    count = int((net.load.in_service & (net.load[voltage_dependent] != 0).any(axis=1)).sum())
-    if count:
-        notes.append(f"{count} voltage-dependent loads are treated as constant power")
+    if model_options["enforce_p_lims"]:
+        for element in ("gen", "sgen"):
+            table = net[element]
+            low, high = (table[c] if c in table else None for c in ("min_p_mw", "max_p_mw"))
+            table["p_mw"] = table["p_mw"].clip(lower=low, upper=high)
+    if len(net.gen):
+        net.gen["min_q_mvar"], net.gen["max_q_mvar"] = _reactive_limits(net, "gen")
+    # pandapower keeps static generators within their reactive limits only if it enforces them.
+    beyond = 0
+    if len(net.sgen):
+        low, high = _reactive_limits(net, "sgen")
+        within = net.sgen["q_mvar"].clip(lower=low, upper=high)
+        beyond = int((net.sgen["in_service"].astype(bool) & (within != net.sgen["q_mvar"])).sum())
+        if model_options["enforce_q_lims"]:
+            net.sgen["q_mvar"] = within
+            if beyond:
+                notes.append(f"static generators held at a reactive limit: {beyond}")
     if len(net.controller) and net.controller.in_service.any():
         notes.append("controllers are not run; the present tap positions and set points are used")
 
@@ -1251,11 +1391,11 @@ def from_pandapower(
     _init_runpp_options(
         net,
         algorithm="nr",
-        calculate_voltage_angles=calculate_voltage_angles,
+        calculate_voltage_angles=model_options["calculate_voltage_angles"],
         init="flat",
         max_iteration="auto",
         tolerance_mva=1e-8,
-        trafo_model=trafo_model,
+        trafo_model=model_options["trafo_model"],
         trafo_loading="current",
         enforce_p_lims=False,
         enforce_q_lims=False,
@@ -1263,6 +1403,10 @@ def from_pandapower(
         voltage_depend_loads=False,
         numba=False,
         lightsim2grid=False,
+        trafo3w_losses=model_options["trafo3w_losses"],
+        consider_line_temperature=model_options["consider_line_temperature"],
+        neglect_open_switch_branches=model_options["neglect_open_switch_branches"],
+        switch_rx_ratio=model_options["switch_rx_ratio"],
     )
     ppc, _ = _pd2ppc(net)
     base = float(ppc["baseMVA"])
@@ -1301,13 +1445,19 @@ def from_pandapower(
         buses.append(doc)
     if len(net.ext_grid) or len(net.gen):
         # The matrix has the set point of the slack as its limits; the table has the real ones.
-        for key, column in (("vm_min_pu", "min_vm_pu"), ("vm_max_pu", "max_vm_pu")):
-            values = net.bus[column] if column in net.bus else pd.Series(np.nan, index=net.bus.index)
-            for doc in buses:
-                value = values.get(doc["id"], np.nan)
+        # Of buses that closed switches join, the tightest ones count.
+        there = net.bus["in_service"].astype(bool) & (position >= 0)
+        for key, column, tightest in (("vm_min_pu", "min_vm_pu", "max"), ("vm_max_pu", "max_vm_pu", "min")):
+            values = net.bus[column].astype(float) if column in net.bus else pd.Series(np.nan, index=net.bus.index)
+            values = values[there & np.isfinite(values)]
+            limits = values.groupby(position[values.index]).agg(tightest)
+            for i, doc in enumerate(buses):
                 doc.pop(key, None)
-                if np.isfinite(value):
-                    doc[key] = float(value)
+                if i in limits.index:
+                    doc[key] = float(limits[i])
+    free = sum(1 for doc in buses if doc["kind"] != "isolated" and not {"vm_min_pu", "vm_max_pu"} <= doc.keys())
+    if free:
+        notes.append(f"buses without a voltage limit, for which studies use 0.9 to 1.1 pu: {free}")
 
     f, t = branch[:, _F_BUS].astype(int), branch[:, _T_BUS].astype(int)
     tap = np.where(branch[:, _TAP] == 0, 1.0, branch[:, _TAP])
@@ -1323,6 +1473,9 @@ def from_pandapower(
     for element in ("trafo", "trafo3w"):
         if element in lookup["branch"]:
             transformer[slice(*lookup["branch"][element])] = True
+    limit = _loading_limits(net, lookup["branch"], len(branch))
+    if any("max_loading_percent_nminus1" in net[e] for e in ("line", "trafo", "trafo3w")):
+        notes.append("max_loading_percent_nminus1 is used by run_contingency only")
     branches = [
         {
             "from": numbers[f[k]],
@@ -1334,6 +1487,7 @@ def from_pandapower(
             "tap_ratio": tap[k],
             "phase_shift_deg": row[_SHIFT],
             "rate_a_mva": rating[k],
+            "max_loading_percent": limit[k],
             "in_service": bool(on[k]),
         }
         for k, row in enumerate(branch)
@@ -1385,12 +1539,13 @@ def from_pandapower(
     # at a bus (wards, motors, storage, ...) is one more load there.
     rest = bus[:, _PD] + 1j * bus[:, _QD]
     loads = []
+    parts = [f"const_{kind}_{power}_percent" for kind in "zi" for power in "pq"]
+    parts = [c for c in parts if c in net.load and model_options["voltage_depend_loads"]]
     for row in net.load.itertuples():
         i = position.at[row.bus]
         s = complex(row.p_mw, row.q_mvar) * row.scaling
-        loads.append(
-            {"bus": numbers[i], "p_mw": s.real, "q_mvar": s.imag, "in_service": bool(row.in_service)}
-        )
+        load = {"bus": numbers[i], "p_mw": s.real, "q_mvar": s.imag, "in_service": bool(row.in_service)}
+        loads.append(load | {c: float(v) for c in parts if (v := getattr(row, c))})
         if row.in_service and kinds[i] != "isolated":
             rest[i] -= s
     for row in net.sgen.itertuples():
@@ -1408,6 +1563,12 @@ def from_pandapower(
     loads += [{"bus": numbers[i], "p_mw": rest[i].real, "q_mvar": rest[i].imag} for i in others]
     if others:
         notes.append(f"other injections (wards, motors, storage, ...) are one load at {len(others)} buses")
+
+    if mixed := _mixed_loads(net, position, loads, parts, rest):
+        notes.append(
+            f"buses with voltage-dependent loads next to other loads or generation: {mixed}. Each load follows its "
+            "own voltage dependence, where pandapower applies the mean of the loads to the whole bus"
+        )
 
     doc = {
         "format": "openflux.network",
@@ -1435,6 +1596,10 @@ def from_pandapower(
         "kv": bus[:, _BASE_KV],
         "lookup": lookup["branch"],
         "generators": order,
+        "references": _references(gen, units, net),
+        "options": model_options,
+        "solver": solver,
+        "beyond_q_limits": beyond,
     }
     elements = [("branch", k) for k in range(len(branch))]
     for element, (start, stop) in lookup["branch"].items():
@@ -1446,6 +1611,35 @@ def from_pandapower(
             for k in range(start, stop):
                 elements[k] = (element, int(index[(k - start) % len(index)]))
     return PandapowerCase(network, position.map(numbers), notes, elements, units, net, model)
+
+
+def _mixed_loads(net: Any, position: pd.Series, loads: list[dict[str, Any]], parts: list[str], rest: np.ndarray) -> int:
+    """At how many buses pandapower gives loads or generators another voltage dependence than their own."""
+    kinds: dict[int, set[tuple[float, ...]]] = {}
+    for bus, load in zip(net.load["bus"], loads[: len(net.load)], strict=True):
+        if load["in_service"] and (load["p_mw"] or load["q_mvar"]):
+            kinds.setdefault(int(position.at[bus]), set()).add(tuple(load.get(c, 0.0) for c in parts))
+    others = {i for i in np.flatnonzero(np.abs(rest) > 1e-9).tolist()}
+    others |= {int(position.at[bus]) for bus, on in zip(net.sgen["bus"], net.sgen["in_service"], strict=True) if on}
+    return sum(1 for i, own in kinds.items() if len(own) > 1 or (i in others and any(map(any, own))))
+
+
+def _references(gen: np.ndarray, units: list[tuple[str, int]], net: Any) -> list[tuple[list[int], np.ndarray]]:
+    """The external grids and slack generators that share a bus, with the part of each in the active
+    power that they supply together."""
+    at: dict[int, list[int]] = {}
+    for k, (element, i) in enumerate(units[: len(gen)]):
+        slack = element == "ext_grid" or (element == "gen" and "slack" in net.gen and bool(net.gen["slack"].get(i, False)))
+        if slack and gen[k, _GEN_STATUS] > 0:
+            at.setdefault(int(gen[k, _GEN_BUS]), []).append(k)
+    out = []
+    for ks in at.values():
+        if len(ks) > 1:
+            tables = [net[units[k][0]] for k in ks]
+            weight = np.array([t.get("slack_weight", {}).get(units[k][1], 0.0) for k, t in zip(ks, tables, strict=True)])
+            weight = np.nan_to_num(weight.astype(float))
+            out.append((ks, weight / weight.sum() if weight.sum() > 0 else np.full(len(ks), 1 / len(ks))))
+    return out
 
 
 def _check_buses(net: Any) -> None:
@@ -1484,6 +1678,17 @@ def _ratings(net: Any, kv: np.ndarray, f: np.ndarray, lookup: dict, size: int) -
     return [float(r) if 0 < r < _UNLIMITED else None for r in rate]
 
 
+def _loading_limits(net: Any, lookup: dict, size: int) -> list[float]:
+    """``max_loading_percent`` of every branch; 100 where the net has none."""
+    limit = np.full(size, 100.0)
+    for element in ("line", "trafo", "trafo3w"):
+        if element in lookup and "max_loading_percent" in net[element]:
+            own = net[element]["max_loading_percent"].to_numpy(float)
+            start, stop = lookup[element]
+            limit[start:stop] = np.tile(np.where(own > 0, own, 100.0), (stop - start) // max(len(own), 1))
+    return limit.tolist()
+
+
 def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
     """Convert a network to a pandapower net with the same power flow.
 
@@ -1518,6 +1723,17 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
     if doc["loads"]:
         c = _columns(doc["loads"])
         pp.create_loads(net, c["bus"], c["p_mw"], c["q_mvar"], in_service=c["in_service"])
+        shares = [f"const_{kind}_{power}_percent" for kind in "zi" for power in "pq"]
+        if any(name in c for name in shares):
+            for name in shares:
+                net.load[name] = np.nan_to_num(c.get(name, 0.0))
+            kinds_at = net.load[net.load.in_service].groupby("bus")[shares].nunique().max(axis=1)
+            if len(several := kinds_at.index[kinds_at > 1]):
+                warnings.warn(
+                    f"bus {several[0]} has loads with a different voltage dependence; pandapower applies the mean "
+                    "of them to the whole bus, so its results will differ",
+                    stacklevel=2,
+                )
     regulated, fixed = [], []
     for g in doc["generators"]:
         (regulated if kinds[g["bus"]] in ("pv", "slack") else fixed).append(g)
@@ -1541,10 +1757,12 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
             pp.create_sgens(net, c["bus"], q_mvar=c["q_mvar"], **common)
 
     lines, transformers = [], []
+    limited = any("max_loading_percent" in br for br in doc["branches"])
     charging: dict[int, complex] = {}
     for br in doc["branches"]:
         a, z, on = br["from"], br["to"], br["in_service"]
         r, x, tap, shift = br["r_pu"], br["x_pu"], br["tap_ratio"], br["phase_shift_deg"]
+        limit = {"max_loading_percent": br.get("max_loading_percent", 100.0)} if limited else {}
         rate = br["rate_a_mva"]
         if tap == 1 and shift == 0 and kv[a] == kv[z] and br["kind"] == "line":
             ohm = kv[a] ** 2 / base
@@ -1557,6 +1775,7 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
                     "c_nf_per_km": br["b_pu"] / ohm / (2 * math.pi * f_hz) * 1e9,
                     "max_i_ka": 99999.0 if rate is None else rate / (math.sqrt(3) * kv[a]),
                     "in_service": on,
+                    **limit,
                 }
             )
             continue
@@ -1580,6 +1799,7 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
                 "vkr_percent": r * percent,
                 "shift_degree": shift,
                 "in_service": on,
+                **limit,
             }
         )
     if lines:
