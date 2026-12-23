@@ -29,7 +29,7 @@ voltages of the others, also those from the same sweep; with only the old ones i
 ## The data
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.9.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.10.0
 curl -O https://openflux.eu/cases/pglib_case5_pjm.m
 curl -O https://openflux.eu/cases/pglib_case14_ieee.m
 curl -O https://openflux.eu/cases/pglib_case30_ieee.m

@@ -9,6 +9,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-23
+
 ### Added
 
 - Loads that depend on the voltage: each can be constant power, constant current and constant impedance in any proportion (`const_z_p_percent`, `const_i_p_percent`, `const_z_q_percent`, `const_i_q_percent` in the network format). All AC methods use them, including outages, scenarios, connection capacity and maximum loading. Results for constant-power loads are the same to the last bit (validation 99 / 99, as before).

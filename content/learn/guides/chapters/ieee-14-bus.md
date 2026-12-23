@@ -52,7 +52,7 @@ because the case sets an upper voltage limit of 1.06 pu.
 ## Reproduce it in Python
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.9.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.10.0
 curl -O https://openflux.eu/cases/pglib_case14_ieee.m
 ```
 
