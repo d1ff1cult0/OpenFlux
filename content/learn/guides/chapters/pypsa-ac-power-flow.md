@@ -62,8 +62,9 @@ The optimisation kept every line at or below 100 %, but it knew no losses. They 
 them, and the only two lines at its bus both reach about 176.5 %. That says something about
 the method, not about the grid. With `distribute_slack=True` the generators share the losses in
 proportion to their output. The 110 % that remains comes from what the linear model
-leaves out: losses, reactive power and voltages. Your numbers may differ a little if the
-solver finds another dispatch of the same cost.
+leaves out: losses, reactive power and voltages. Your numbers may differ a little: several
+dispatches have the same lowest cost, and which one you get depends on the solver. With other methods of HiGHS
+1.16.1 (another seed, interior point) the 1,961 MW became 1,959 to 1,969 MW, and the loadings stayed the same.
 
 ## Outages and other studies for one snapshot
 

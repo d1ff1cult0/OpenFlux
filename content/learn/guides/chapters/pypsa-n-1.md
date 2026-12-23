@@ -55,7 +55,8 @@ s_max_pu 0.7: cost 9.20 M, 1456 of 22752 outages overload a line
 
 (The log of the solver is left out here.) The margin helps, and it is not enough. At 70 % the dispatch
 costs 38 % more than without a margin, and in this network 1,456 outages, 6 % of all, still overload a line.
-Your numbers may differ a little if the solver finds another dispatch of the same cost.
+Your numbers may differ: several dispatches have the same lowest cost, and which one you get depends on the
+solver. With other methods of HiGHS 1.16.1 (another seed, interior point) the 1,456 outages became 1,405 to 1,456.
 
 All 22,752 power flows of one check take about 4 seconds on an Intel i5-8400 with 6 cores.
 
