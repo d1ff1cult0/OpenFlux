@@ -237,14 +237,18 @@ costs, are not converted.
 ## With PyPSA
 
 ```python
-from openflux.pypsa import from_pypsa, pf
+from openflux.pypsa import from_pypsa, pf, screen
 
 info = pf(n)                           # instead of n.pf(); also distribute_slack=True
 info["converged"]                      # per snapshot and sub-network
 n.buses_t.v_mag_pu, n.lines_t.p0       # the same tables as after n.pf()
 
+n1 = screen(n, distribute_slack=True)  # AC N-1: every line and transformer, in every snapshot
+n1.snapshots.secure                    # how many outages are secure, per snapshot
+n1.outages.query("new_overloads > 0")  # by snapshot, component and name
+
 case = from_pypsa(n, n.snapshots[0])   # one snapshot as a network, for the other studies
-openflux.screen(case.network).summary
+openflux.maximum_loading(case.network).lambda_max
 ```
 
 `pf` reads the same set points and controls as `n.pf()` and fills the same tables,
@@ -261,6 +265,11 @@ transmission grid of PyPSA's examples (585 buses), in seconds:
 
 Median of three runs with version 0.1.0 on an Intel i5-8400, 6 cores, PyPSA 1.4.0; the time includes PyPSA's own preparation of the
 network. Measure it with [`benchmarks/pypsa_series.py`](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/pypsa_series.py).
+`screen` checks the dispatch of an optimisation with AC power flows, where `n.lpf_contingency()` is
+linear: 24 hours of that network with 948 outages each, so 22,752 power flows, take 4.3 s on the same processor.
+`outages=["12", ("Transformer", "T1")]` takes only these. The tests compare outages with `n.pf()` on a
+network without the branch: loadings, voltages, and the branch and bus where they occur.
+
 The tests compare every result table with `n.pf()` on a network with line and
 transformer types, both transformer models, taps on either side, shunts, storage,
 links and several sub-networks. Not supported: DC sub-networks, processes,

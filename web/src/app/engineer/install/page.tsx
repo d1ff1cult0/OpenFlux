@@ -47,13 +47,14 @@ const SPEED = [
 ];
 
 const pypsa = `import openflux
-from openflux.pypsa import from_pypsa, pf
+from openflux.pypsa import from_pypsa, pf, screen
 
 pf(n)                                  # n: your pypsa.Network
 print(n.buses_t.v_mag_pu)
 
+screen(n).outages                      # AC N-1 of every snapshot, as a DataFrame
 case = from_pypsa(n, n.snapshots[0])   # one snapshot, for the other studies
-print(openflux.screen(case.network).summary)`;
+print(openflux.maximum_loading(case.network).lambda_max)`;
 
 const pandapower = `import pandapower.networks as pn
 from openflux.pandapower import run_timeseries, runpp

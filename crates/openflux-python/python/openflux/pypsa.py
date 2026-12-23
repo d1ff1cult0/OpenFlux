@@ -3,8 +3,9 @@
 >>> from openflux.pypsa import from_pypsa, pf
 >>> info = pf(n)                      # instead of n.pf(): all snapshots at once
 >>> n.buses_t.v_mag_pu                # the same tables, filled in place
+>>> screen(n).outages                 # AC N-1 of every snapshot, as a DataFrame
 >>> case = from_pypsa(n, n.snapshots[0])
->>> openflux.screen(case.network)     # N-1 analysis of one snapshot
+>>> openflux.maximum_loading(case.network)   # any other study, for one snapshot
 
 Line and transformer types, the T model, tap sides, links, bus controls and
 sub-networks mean what they mean in ``n.pf``: PyPSA's own methods prepare them.
@@ -13,17 +14,19 @@ sub-networks mean what they mean in ``n.pf``: PyPSA's own methods prepare them.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from . import Network, solve_scenarios
+from . import Network, ScreeningResult, solve_scenarios
+from . import screen as _screen
 
 if TYPE_CHECKING:
     import pandas as pd
 
-__all__ = ["PypsaCase", "from_pypsa", "pf"]
+__all__ = ["PypsaCase", "PypsaScreening", "from_pypsa", "pf", "screen"]
 
 # PyPSA computes per unit of 1 MVA.
 _BASE = 100.0
@@ -50,6 +53,27 @@ class PypsaCase:
         return text if not count else f"{text[:-1]}; {count} {'note' if count == 1 else 'notes'}>"
 
 
+@dataclass(frozen=True)
+class PypsaScreening:
+    """Outages in every snapshot of a PyPSA network, from :func:`screen`.
+
+    ``snapshots`` has a row per snapshot: ``status``, the highest loading and the lowest
+    and highest voltage with everything in service, and how many of the ``outages`` are
+    ``secure`` or not, by reason. ``outages`` has a row per snapshot and outage, with the
+    component and name of the branch in its index. Its columns are those of
+    :attr:`openflux.ScreeningResult.outages`, with the names of PyPSA: a branch is a pair
+    such as ``("Line", "12")``. It has no rows for a snapshot without a solution.
+    """
+
+    snapshots: pd.DataFrame
+    outages: pd.DataFrame
+    notes: list[str]
+
+    def __repr__(self) -> str:
+        secure, count = int(self.outages.secure.sum()), len(self.outages)
+        return f"<PypsaScreening: {len(self.snapshots)} snapshots, {secure} of {count} outages secure>"
+
+
 def pf(
     n: Any,
     snapshots: Any = None,
@@ -72,14 +96,31 @@ def pf(
     take no part in a distributed slack, and ``slack_weights`` is ``"p_set"``, ``"p_nom"`` or
     ``"p_nom_opt"``, not a table of weights.
     """
+    subs = _prepare(n)
+    sns = _snapshots(n, snapshots)
+    weights = slack_weights if distribute_slack else None
+    out, iterations, converged = _flow(n, subs, sns, weights, x_tol, max_iterations, threads)
+    out.write()
+    return {"n_iter": iterations, "converged": converged}
+
+
+def _flow(
+    n: Any,
+    subs: list[Any],
+    sns: Any,
+    slack_weights: str | None,
+    x_tol: float = 1e-6,
+    max_iterations: int = 30,
+    threads: int = 0,
+) -> tuple[_Tables, pd.DataFrame, pd.DataFrame]:
+    """The power flows of :func:`pf`, without writing them into ``n``. Without weights the
+    slack generators supply what is missing."""
     import pandas as pd
 
-    if slack_weights not in ("p_set", "p_nom", "p_nom_opt"):
+    if slack_weights not in (None, "p_set", "p_nom", "p_nom_opt"):
         raise ValueError("slack_weights must be 'p_set', 'p_nom' or 'p_nom_opt'; for others use n.pf()")
     if not x_tol > 0:
         raise ValueError(f"x_tol must be positive, got {x_tol}")
-    subs = _prepare(n)
-    sns = _snapshots(n, snapshots)
     out = _Tables(n, sns)
     scheduled_p, scheduled_q = _injections(n, sns, out)
     columns = [sub.name for sub in subs]
@@ -91,7 +132,7 @@ def pf(
     buses, generators = n.buses.index, n.generators.index
     generator_bus = buses.get_indexer(n.generators.bus)
     active = n.generators.active.to_numpy(bool)
-    if slack_weights == "p_set":
+    if slack_weights in (None, "p_set"):
         weights = out["Generator", "p"].copy()
     else:
         weights = np.tile(n.generators[slack_weights].to_numpy(float), (len(sns), 1))
@@ -104,7 +145,7 @@ def pf(
         members = np.flatnonzero(active & (position[generator_bus] >= 0))
         scheduled = scheduled_p[:, at] + 1j * scheduled_q[:, at]
         share = None
-        if distribute_slack and len(members):
+        if slack_weights is not None and len(members):
             share = weights[:, members]
             total = share.sum(axis=1, keepdims=True)
             if (total == 0).any() and len(names) > 1:
@@ -147,11 +188,12 @@ def pf(
         k = generators.get_indexer(n.buses.generator[names[:controlled]])
         out["Generator", "q"][:, k] += (injected - scheduled).imag[:, :controlled]
 
-    out.write()
-    return {"n_iter": iterations, "converged": converged}
+    return out, iterations, converged
 
 
-def from_pypsa(n: Any, snapshot: Any = None) -> PypsaCase:
+def from_pypsa(
+    n: Any, snapshot: Any = None, *, distribute_slack: bool = False, slack_weights: str = "p_set"
+) -> PypsaCase:
     """Convert one snapshot (default: the first) of a PyPSA network.
 
     For outage screening, maximum loading and the other studies of
@@ -159,66 +201,163 @@ def from_pypsa(n: Any, snapshot: Any = None) -> PypsaCase:
     their limits, and links become loads at their buses. Buses without a line or
     transformer are left out. Branch ratings are ``s_nom``, without
     ``s_max_pu``; extendable components use their optimised size.
+
+    The slack generators supply the losses, which :mod:`openflux` leaves to the power flow. With
+    ``distribute_slack=True`` the generators get the output that :func:`pf` finds with this
+    option, so that little is left for the slack.
+    """
+    subs = _prepare(n)
+    sns = _snapshots(n, None if snapshot is None else [snapshot])[:1]
+    [(case, converged)] = _cases(n, subs, sns, slack_weights if distribute_slack else None)
+    if not converged:
+        raise ValueError(f"the power flow of snapshot {sns[0]} has no solution")
+    return case
+
+
+def screen(
+    n: Any,
+    snapshots: Any = None,
+    outages: Iterable[Any] | None = None,
+    *,
+    distribute_slack: bool = False,
+    slack_weights: str = "p_set",
+    overload_percent: float = 100.0,
+    loading: str = "power",
+    method: str = "ac",
+    threads: int = 0,
+) -> PypsaScreening:
+    """Screen the outage of lines and transformers in all snapshots with AC power flows (N-1).
+
+    The set points are those of :func:`pf`, for example after
+    ``n.optimize.fix_optimal_dispatch()``. ``outages`` are names of lines, or pairs such as
+    ``("Transformer", "T1")``; the default is every line and transformer in service. ``n`` keeps
+    its results.
+
+    With ``distribute_slack=True`` the generators share the losses before the outage, as in
+    :func:`pf`. The slack generator covers what an outage changes. A branch is overloaded above
+    ``overload_percent`` of ``s_nom``; ``s_max_pu`` has no influence. The conductance ``g`` of a
+    branch, which is small, stays at its buses in an outage and is not part of its loading.
+    :func:`openflux.screen` explains when an outage is secure, and the other options.
     """
     import pandas as pd
 
     subs = _prepare(n)
-    sns = _snapshots(n, None if snapshot is None else [snapshot])[:1]
+    sns = _snapshots(n, snapshots)
+    if not len(sns):
+        raise ValueError("give at least one snapshot")
+    weights = slack_weights if distribute_slack else None
+    options = {"overload_percent": overload_percent, "loading": loading, "method": method, "threads": threads}
+    rows: list[dict[str, Any]] = []
+    tables, solved = [], []
+    entries = index = None
+    for snapshot, (case, converged) in zip(sns, _cases(n, subs, sns, weights), strict=True):
+        if entries is None:
+            entries = _outages(case.branches, outages)
+            index = case.branches[entries]
+        result = _screen(case.network, entries, **options) if converged else None
+        if result is None or not result.converged:
+            rows.append({"status": result.status if result is not None else "not_converged"})
+            continue
+        base = {k: v for k, v in result.base.items() if np.isscalar(v) and not k.endswith(("branch", "bus"))}
+        rows.append({"status": result.status, **base, **result.summary})
+        tables.append(_named(result, case, index))
+        solved.append(snapshot)
+    columns = sns.names if sns.nlevels > 1 else [sns.name or "snapshot"]
+    if tables:
+        table = pd.concat(tables, keys=solved, names=columns)
+    else:
+        table = pd.DataFrame({"secure": np.zeros(0, dtype=bool)})
+    return PypsaScreening(pd.DataFrame(rows, index=sns), table, case.notes)
+
+
+def _outages(branches: pd.MultiIndex, outages: Iterable[Any] | None) -> list[int]:
+    """The rows of the branches to take out."""
+    if outages is None:
+        return list(range(len(branches)))
+    if isinstance(outages, str):
+        raise ValueError(f"outages must be a list, such as [{outages!r}]")
+    pairs = [o if isinstance(o, tuple) else ("Line", o) for o in outages]
+    at = [branches.get_loc(o) if o in branches else -1 for o in pairs]
+    if not at:
+        raise ValueError("give at least one outage")
+    if -1 in at:
+        raise ValueError(f"no branch {pairs[at.index(-1)]} in service")
+    return at
+
+
+def _named(result: ScreeningResult, case: PypsaCase, index: pd.MultiIndex) -> pd.DataFrame:
+    """The outages of a screening with the names of PyPSA."""
+    import pandas as pd
+
+    own = result.outages
+    names = [*case.branches, None]  # the last is for -1
+    buses = case.buses.index
+    skipped = ("branches", "generators", "lost_generation_mw")
+    table = pd.DataFrame({k: v for k, v in own.items() if k not in skipped}, index=index)
+
+    def column(values: Iterable[Any]) -> pd.Series:
+        return pd.Series(list(values), index=index, dtype=object)
+
+    table["max_loading_branch"] = column(names[k] for k in own["max_loading_branch"])
+    table["affected_branches"] = column(tuple(names[k] for k in row) for row in own["affected_branches"])
+    table["lost_buses"] = column(tuple(buses[b - 1] for b in row) for row in own["lost_buses"])
+    for name in ("vm_min_bus", "vm_max_bus"):
+        if name in own:
+            table[name] = column(buses[int(b) - 1] if b == b and b else None for b in own[name])
+    return table
+
+
+def _cases(n: Any, subs: list[Any], sns: Any, slack_weights: str | None) -> Iterator[tuple[PypsaCase, bool]]:
+    """Every snapshot as a network, and whether the power flow that shares the losses has a
+    solution. Without weights there is no such power flow."""
+    import pandas as pd
+
     out = _Tables(n, sns)
     _injections(n, sns, out)
+    converged = np.ones(len(sns), dtype=bool)
+    if slack_weights is not None:
+        flow, _, done = _flow(n, subs, sns, slack_weights)
+        converged = done.all(axis=1).to_numpy()
+        out["Generator", "p"][converged] = flow["Generator", "p"][converged]
     kept = [sub for sub in subs if len(sub.buses_o) > 1]
     if not kept:
         raise ValueError("the network has no line or transformer in service")
     names = pd.Index([name for sub in kept for name in sub.buses_o])
     number = pd.Series(range(1, len(names) + 1), index=names)
-    v_set = _dense(n, "Bus", "v_mag_pu_set", sns).iloc[0]
+    v_set = _dense(n, "Bus", "v_mag_pu_set", sns)[names].to_numpy(float)
     models = [_Branches(sub) for sub in kept]
-    doc = _document(n, names, v_set[names].to_numpy(), models)
+    doc = _document(n, names, models)
     doc["name"] = str(n.name or "")
     notes = []
     if len(subs) > len(kept):
         notes.append(f"{len(subs) - len(kept)} buses without a line or transformer are left out")
 
+    # What does not change: the numbers of the buses, and tables with a row per snapshot.
+    loads, generators = [], []
     for component in _ONE_PORTS:
         table = n.c[component].static
         table = table[table.active & table.bus.isin(names)]
         k = out.columns(component, table.index)
-        p, q = (out[component, a][0, k] * table.sign.to_numpy() for a in "pq")
+        p, q = (out[component, a][:, k] * table.sign.to_numpy() for a in "pq")
+        at = names.get_indexer(table.bus)
         if component == "Load":
-            doc["loads"] += [
-                {"bus": int(number[bus]), "p_mw": -a, "q_mvar": -b}
-                for bus, a, b in zip(table.bus, p, q, strict=True)
-            ]
+            loads.append((at + 1, -p, -q))
             continue
-        size = "e_nom" if component == "Store" else "p_nom"
-        limit = _size(table, size)
         if component == "Store":
-            low, high = np.full(len(table), -np.inf), np.full(len(table), np.inf)
+            low, high = np.full(p.shape, -np.inf), np.full(p.shape, np.inf)
         else:
+            limit = _size(table, "p_nom")
             low, high = (
-                _dense(n, component, a, sns).iloc[0][table.index].to_numpy() * limit
+                _dense(n, component, a, sns)[table.index].to_numpy(float) * limit
                 for a in ("p_min_pu", "p_max_pu")
             )
-        doc["generators"] += [
-            {
-                "bus": int(number[bus]),
-                "p_mw": a,
-                "q_mvar": b,
-                "vm_setpoint_pu": float(v_set[bus]),
-                "p_min_mw": _finite(lo),
-                "p_max_mw": _finite(hi),
-            }
-            for bus, a, b, lo, hi in zip(table.bus, p, q, low, high, strict=True)
-        ]
+        generators.append((at + 1, p, q, v_set[:, at], low, high))
     links = 0
     for port in _ports(n):
         table = n.links[n.links.active & n.links["bus" + port].isin(names)]
-        flow = out["Link", "p" + port][0, out.columns("Link", table.index)]
+        flow = out["Link", "p" + port][:, out.columns("Link", table.index)]
         links += len(table)
-        doc["loads"] += [
-            {"bus": int(number[bus]), "p_mw": a, "q_mvar": 0.0}
-            for bus, a in zip(table["bus" + port], flow, strict=True)
-        ]
+        loads.append((names.get_indexer(table["bus" + port]) + 1, flow, np.zeros(flow.shape)))
     if links:
         notes.append(f"{links} ends of links are loads with a fixed power")
     if any(np.any(m.g != 0) for m in models):
@@ -226,7 +365,26 @@ def from_pypsa(n: Any, snapshot: Any = None) -> PypsaCase:
     index = models[0].index
     for m in models[1:]:
         index = index.append(m.index)
-    return PypsaCase(Network.from_dict(doc), number, index, notes)
+
+    for row in range(len(sns)):
+        doc["loads"] = [
+            {"bus": int(bus), "p_mw": a, "q_mvar": b}
+            for at, p, q in loads
+            for bus, a, b in zip(at, p[row].tolist(), q[row].tolist(), strict=True)
+        ]
+        doc["generators"] = [
+            {
+                "bus": int(bus),
+                "p_mw": a,
+                "q_mvar": b,
+                "vm_setpoint_pu": v,
+                "p_min_mw": _finite(lo),
+                "p_max_mw": _finite(hi),
+            }
+            for at, *values in generators
+            for bus, a, b, v, lo, hi in zip(at, *(x[row].tolist() for x in values), strict=True)
+        ]
+        yield PypsaCase(Network.from_dict(doc), number, index, notes), bool(converged[row])
 
 
 def _prepare(n: Any) -> list[Any]:
@@ -365,7 +523,7 @@ class _Branches:
         self.rating = _size(table, "s_nom")
 
 
-def _document(n: Any, names: Any, v_set: np.ndarray, models: list[_Branches]) -> dict[str, Any]:
+def _document(n: Any, names: Any, models: list[_Branches]) -> dict[str, Any]:
     """The network without loads and generators; bus k of ``names`` has number k + 1."""
     buses = n.buses.loc[names]
     kinds = buses.control.str.lower()
@@ -465,7 +623,7 @@ def _solve(
     sets, which = np.unique(v_set[:, :controlled], axis=0, return_inverse=True)
     for k, setpoints in enumerate(sets):
         rows = np.flatnonzero(which.reshape(-1) == k)
-        doc = _document(n, names, v_set[rows[0]], [model])
+        doc = _document(n, names, [model])
         first = scheduled[rows[0]]
         doc["loads"] = [
             {"bus": i + 1, "p_mw": -s.real, "q_mvar": -s.imag} for i, s in enumerate(first)

@@ -9,7 +9,7 @@ import pytest
 
 pypsa = pytest.importorskip("pypsa")
 import pandas as pd  # noqa: E402
-from openflux.pypsa import from_pypsa, pf  # noqa: E402
+from openflux.pypsa import from_pypsa, pf, screen  # noqa: E402
 
 warnings.filterwarnings("ignore", module="pypsa")
 logging.getLogger("pypsa").setLevel("ERROR")
@@ -219,3 +219,117 @@ def test_a_snapshot_prints_in_one_line():
     text = repr(from_pypsa(n, n.snapshots[0]))
     assert text.startswith("<PypsaCase ") and text.endswith(" notes>")
     assert "\n" not in text
+
+
+def without_ends(hours=2, conductance=False):
+    """The network without the parts that hang on a single branch, so that PyPSA can solve every outage."""
+    n = build(hours)
+    n.remove("Transformer", "typed")
+    n.remove("Load", "town 2")
+    n.remove("Bus", "low 2")
+    n.remove("Generator", "idle")
+    if not conductance:
+        n.lines["g"] = 0.0
+        n.transformers["g"] = 0.0
+    return n
+
+
+@pytest.mark.parametrize(
+    ("distribute_slack", "conductance"), [(False, False), (True, False), (True, True)]
+)
+def test_outages_equal_pypsa_with_the_branch_out(distribute_slack, conductance):
+    # The conductance of a branch is a shunt at its buses, which stays in an outage and is not
+    # part of the loading. Half of it takes at most 0.05 MW at a line with a rating of 60 MW, and
+    # 0.2 MW at a transformer of 200 MVA: 0.1 percentage points.
+    atol, percent = (2e-5, 0.1) if conductance else (1e-8, 1e-5)
+    n = without_ends(conductance=conductance)
+    n.lines["s_nom"] = 60.0  # so that some outages overload something
+    found = screen(n, distribute_slack=distribute_slack)
+    assert list(found.outages.index.names) == ["snapshot", "component", "name"]
+    assert len(found.outages) == 2 * (n.lines.active.sum() + len(n.transformers))
+    assert 0 < found.outages.secure.sum() < len(found.outages)
+
+    # The same with PyPSA alone: share the losses, take one branch out, solve again.
+    reference = without_ends(conductance=conductance)
+    reference.lines["s_nom"] = 60.0
+    reference.pf(x_tol=1e-9, distribute_slack=distribute_slack)
+    reference.generators_t.p_set = reference.generators_t.p.copy()
+
+    def loadings():
+        rows = {}
+        for component, table in (("Line", reference.lines), ("Transformer", reference.transformers)):
+            t = reference.c[component].dynamic
+            s = np.maximum(np.hypot(t.p0, t.q0), np.hypot(t.p1, t.q1)) / table.s_nom * 100
+            rows |= {(component, name): s[name] for name in s if table.active[name]}
+        return pd.DataFrame(rows)
+
+    before = loadings()
+    solved = reference.buses.index[reference.buses.index != "remote"].drop("heat")
+    for component, name in found.outages.loc[n.snapshots[0]].index[::3]:
+        table = reference.c[component].static
+        table.loc[name, "active"] = False
+        assert reference.pf(x_tol=1e-9).converged.all(axis=None)
+        after = loadings()
+        voltage = reference.buses_t.v_mag_pu[solved]
+        table.loc[name, "active"] = True
+        for snapshot in n.snapshots:
+            row = found.outages.loc[(snapshot, component, name)]
+            assert row.max_loading_percent == pytest.approx(after.loc[snapshot].max(), abs=percent)
+            assert row.max_loading_branch == after.loc[snapshot].idxmax()
+            assert row.vm_min_pu == pytest.approx(voltage.loc[snapshot].min(), abs=atol)
+            assert voltage.loc[snapshot, row.vm_min_bus] == pytest.approx(row.vm_min_pu, abs=atol)
+            assert row.overloads == (after.loc[snapshot] > 100).sum()
+            new = (after.loc[snapshot] > 100) & ~(before.loc[snapshot].reindex(after.columns) > 100)
+            assert row.new_overloads == new.sum()
+            assert set(new.index[new]) <= set(row.affected_branches)
+
+
+def test_every_snapshot_is_that_of_the_converted_network():
+    n = build(4, moving_voltage=True)
+    n.generators_t.p_max_pu["wind"] = [0.2, 0.9, 0.5, 1.0]
+    result = screen(n, distribute_slack=True)
+    assert result.snapshots.index.equals(n.snapshots)
+    for snapshot in n.snapshots:
+        case = from_pypsa(n, snapshot, distribute_slack=True)
+        alone = openflux.screen(case.network)
+        rows = result.outages.loc[snapshot]
+        assert list(rows.index) == list(case.branches)
+        for column in ("max_loading_percent", "vm_min_pu", "missing_generation_mw", "secure", "lost_load_mw"):
+            np.testing.assert_allclose(rows[column].astype(float), alone.outages[column].astype(float), atol=1e-7)
+        assert result.snapshots.secure[snapshot] == alone.summary["secure"] == rows.secure.sum()
+        assert result.snapshots.max_loading_percent[snapshot] == pytest.approx(alone.base["max_loading_percent"])
+        # Little is left for the slack once the losses are shared.
+        planned = case.network.to_dict()["generators"][0]["p_mw"]
+        assert openflux.solve(case.network).generators["p_mw"][0] == pytest.approx(planned, abs=1e-4)
+    # The town hangs on one transformer.
+    town = result.outages.loc[(n.snapshots[0], "Transformer", "typed")]
+    assert town.lost_buses == ("low 2",) and town.lost_load_mw == pytest.approx(20) and not town.secure
+
+
+def test_a_choice_of_outages_and_snapshots():
+    n = build(4)
+    before = n.lines_t.p0.copy()
+    some = screen(n, n.snapshots[1:3], ["A0-1", ("Transformer", "t")])
+    assert some.outages.index.droplevel(0).unique().tolist() == [("Line", "A0-1"), ("Transformer", "t")]
+    whole = screen(n).outages.loc[some.outages.index]
+    pd.testing.assert_frame_equal(some.outages, whole)
+    pd.testing.assert_frame_equal(n.lines_t.p0, before)  # no results in n
+    for outages, message in ((["nope"], "no branch"), ("A0-1", "must be a list"), ([], "at least one"), (["off"], "in service")):
+        with pytest.raises(ValueError, match=message):
+            screen(n, outages=outages)
+    with pytest.raises(ValueError, match="at least one snapshot"):
+        screen(n, [])
+
+
+@pytest.mark.parametrize("distribute_slack", [False, True])
+def test_a_snapshot_without_a_solution_has_no_outages(distribute_slack):
+    n = build(3)
+    n.loads_t.p_set.loc[n.snapshots[1], "load B2"] = 1e5
+    result = screen(n, distribute_slack=distribute_slack)
+    assert (result.snapshots.status == "converged").tolist() == [True, False, True]
+    assert n.snapshots[1] not in result.outages.index.get_level_values(0)
+    none = screen(n, n.snapshots[1], distribute_slack=distribute_slack)
+    assert len(none.outages) == 0 and "0 of 0 outages secure" in repr(none)
+    if distribute_slack:
+        with pytest.raises(ValueError, match="no solution"):
+            from_pypsa(n, n.snapshots[1], distribute_slack=True)

@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.7.0.
 
 ## Log
 
+- 2026-12-23: `openflux.pypsa.screen`: AC N-1 of every PyPSA snapshot as a DataFrame, checked against `n.pf()` with the branch out (22 PyPSA tests). `from_pypsa(distribute_slack=True)`.
+
 - 2026-12-23: Y-bus calculator (`/engineer/y-bus`): the admittance matrix from line data with the terms of every element, checked against the guide and against PYPOWER's solution of the IEEE 14-bus system. Links from the guide, the lesson and the Solver tab.
 
 - 2026-12-23: The assignment maker takes a network of one's own from its link, with or without ratings.
