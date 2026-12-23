@@ -310,7 +310,7 @@ openflux` installs an unrelated project.** The wheels are part of each
 Windows on Python 3.10 and later (not the free-threaded builds):
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.10.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.11.0
 ```
 
 From a checkout of the repository, with a Rust toolchain:

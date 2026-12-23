@@ -926,6 +926,29 @@
       ]
      },
      {
+      "id": "openflux.Network.to_psse",
+      "name": "to_psse",
+      "signature": "to_psse(comment: str = \"\") -> str",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The network as a PSS/E RAW file of version 33."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "The first line of ",
+         {
+          "code": "comment"
+         },
+         ", up to 60 characters, becomes the second title line. Warns about what PSS/E holds in another way, such as the charging of a transformer."
+        ]
+       }
+      ]
+     },
+     {
       "id": "openflux.Network.save",
       "name": "save",
       "signature": "save(path: str | os.PathLike[str]) -> None",
@@ -937,7 +960,11 @@
          {
           "code": ".m"
          },
-         " (MATPOWER) or ",
+         " (MATPOWER), ",
+         {
+          "code": ".raw"
+         },
+         " (PSS/E) or ",
          {
           "code": ".json"
          },

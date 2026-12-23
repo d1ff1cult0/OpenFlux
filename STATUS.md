@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-23. Version: 0.10.0.
+Last updated: 2026-12-23. Version: 0.11.0.
 
 ## What works
 

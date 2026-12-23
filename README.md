@@ -45,7 +45,7 @@ flows](https://openflux.eu/explore/overview); and an [HTTP API](https://openflux
 **Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.10.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.11.0
 ```
 
 `pip install openflux` is an unrelated project. To try it without installing anything, open

@@ -9,6 +9,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-23
+
 ### Added
 
 - Guide: [ZIP loads in a power flow](https://openflux.eu/learn/guides/zip-load-model), with two lines for your own Newton-Raphson, voltage reduction and the loading limit on the 33-bus feeder.
