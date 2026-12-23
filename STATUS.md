@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.9.0.
 
 ## Log
 
+- 2026-12-23: Transmission line calculator at `/engineer/transmission-line` (short, medium and long models, ABCD constants, phasor diagram, link to a load flow); checked against a published example, a line in 2,000 pieces and the engine.
+
 - 2026-12-23: Python reference at `/engineer/python`, made from the source by `crates/openflux-python/reference.py`; a test fails if it is out of date.
 
 - 2026-12-23: Version 0.9.0: the drop-in for pandapower's `run_contingency`. Rust 149 passed, validation 99/99 without regressions, Python 313 and PyPSA 22 passed, web 267 unit and 72 end-to-end tests passed.
@@ -172,7 +174,7 @@ Last updated: 2026-12-23. Version: 0.9.0.
 
 - **2026-12-22**: Original set points for IEEE 14, 30, 57 and 118 (`engine/originalCases.ts`): with them the PGLib networks give PYPOWER's solutions of the original cases (voltages within 3e-12 pu on 14, 57 and 118; the 30-bus case checked against pandapower's copy). `scripts/indexnow.mjs` sends the public sitemap to search engines after a deployment.
 
-- **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 267 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.
+- **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 271 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.
 
 - **2026-12-22**: Page /teach (embed code, studies as links, an assignment with another case for every student; student links checked against the key on 7 networks). Grid workbench: values and flow directions in the diagram, a button to take a branch out of service beside the diagram and above the branch table, totals and largest changes against the baseline, the selection visible on a phone. Tables sort missing values last. Unit tests passed, end-to-end 42 passed, no serious accessibility violations.
 

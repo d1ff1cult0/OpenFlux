@@ -19,6 +19,8 @@ export interface Destination {
   label: string;
   /** One sentence: what a visitor can do there. */
   summary: string;
+  /** Label in the bar of the pillar, where there is little room. */
+  short?: string;
   /** Title in search results, in the words people search with; the label if absent. */
   search?: string;
   /** Shown but not yet available. */
@@ -73,8 +75,9 @@ export const PILLARS: Pillar[] = [
       { href: "/engineer/networks", search: "IEEE test systems and power flow test cases", label: "Test networks", summary: "IEEE, PGLib and other test systems from 2 to 2,853 buses: data, solved power flow and downloads for MATPOWER." },
       { href: "/engineer/forecasting", search: "Electricity price and load forecasting", label: "Forecasting lab", summary: "Baseline price and load forecasts with rolling backtests and prediction intervals." },
       { href: "/engineer/convert", search: "PSS/E RAW to MATPOWER converter", label: "Convert files", summary: "PSS/E RAW files to MATPOWER cases, in your browser, with a list of what could not be converted exactly." },
-      { href: "/engineer/per-unit", search: "Per-unit calculator for lines and transformers", label: "Per-unit calculator", summary: "Datasheet values of a line, cable or transformer in per unit, as a row for MATPOWER, and impedances from one base to another." },
-      { href: "/engineer/y-bus", search: "Y-bus calculator: bus admittance matrix online", label: "Y-bus calculator", summary: "The bus admittance matrix from line data, with what every element is made of, to copy into Python, MATLAB or LaTeX." },
+      { href: "/engineer/per-unit", search: "Per-unit calculator for lines and transformers", label: "Per-unit calculator", short: "Per unit", summary: "Datasheet values of a line, cable or transformer in per unit, as a row for MATPOWER, and impedances from one base to another." },
+      { href: "/engineer/y-bus", search: "Y-bus calculator: bus admittance matrix online", label: "Y-bus calculator", short: "Y-bus", summary: "The bus admittance matrix from line data, with what every element is made of, to copy into Python, MATLAB or LaTeX." },
+      { href: "/engineer/transmission-line", search: "Transmission line calculator: sending-end voltage, regulation, ABCD", label: "Transmission line calculator", short: "Line", summary: "Sending-end voltage and current, regulation, efficiency and ABCD constants with the short, medium and long line models." },
       { href: "/engineer/api", search: "Power flow and European energy data API", label: "API", summary: "Open energy data, the case library and the power-flow engine over HTTP, with licences in every response." },
       { href: "/engineer/install", search: "Power flow in Rust, Python and Docker", label: "Run it yourself", summary: "The engine as a command, a Python package or tools for an AI assistant, with pandapower and PyPSA, or the whole platform with Docker." },
       { href: "/engineer/python", within: "/engineer/install", search: "Python reference: power flow, N-1, pandapower and PyPSA", label: "Python reference", summary: "Every function and class of the openflux Python package: power flow, N-1, connection capacity, pandapower, PyPSA and matrices." },

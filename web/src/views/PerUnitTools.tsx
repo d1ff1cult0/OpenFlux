@@ -5,26 +5,26 @@ import { CopyCode } from "@/components/CopyCode";
 import { lineData, matpowerRow, short, transformerData } from "@/engine/parameters";
 import { changeBase, iBaseKA, zBase } from "@/learn/physics";
 
-interface Field {
+export interface Field {
   label: string;
   unit: string;
   start: number;
   /** What the value must be: above 0, 0 or more, a whole number above 0, or any number. */
-  must?: "positive" | "zero" | "count" | "any";
+  must?: "positive" | "zero" | "count" | "any" | "share";
 }
 
 type Values<F> = { [K in keyof F]: number };
 
-const RULE = { positive: "must be a number above 0", zero: "must be 0 or more", count: "must be a whole number above 0", any: "must be a number" };
+const RULE = { positive: "must be a number above 0", zero: "must be 0 or more", count: "must be a whole number above 0", any: "must be a number", share: "must be above 0 and at most 1" };
 
 function wrong({ must = "positive" }: Field, text: string): string | null {
   const x = Number(text);
-  const ok = text.trim() !== "" && Number.isFinite(x) && (must === "any" || (must === "zero" ? x >= 0 : x > 0)) && (must !== "count" || Number.isInteger(x));
+  const ok = text.trim() !== "" && Number.isFinite(x) && (must === "any" || (must === "zero" ? x >= 0 : x > 0)) && (must !== "count" || Number.isInteger(x)) && (must !== "share" || x <= 1);
   return ok ? null : RULE[must];
 }
 
 /** Inputs on the left and what follows from them on the right, updated as you type. */
-function Calculator<F extends Record<string, Field>>({ name, fields, children }: { name: string; fields: F; children: (values: Values<F>) => ReactNode }) {
+export function Calculator<F extends Record<string, Field>>({ name, fields, extra, children }: { name: string; fields: F; extra?: ReactNode; children: (values: Values<F>) => ReactNode }) {
   const id = useId();
   const [texts, setTexts] = useState(() => Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, String(f.start)])));
   const errors = Object.entries(fields).flatMap(([k, f]) => {
@@ -48,6 +48,7 @@ function Calculator<F extends Record<string, Field>>({ name, fields, children }:
             <span>{f.unit}</span>
           </div>
         ))}
+        {extra}
       </div>
       <div className="calculator-out" role="group" aria-label={`${name}: results`}>
         {errors.length ? (

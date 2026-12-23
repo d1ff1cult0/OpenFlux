@@ -12,6 +12,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Website: a [reference](https://openflux.eu/engineer/python) of every function and class of the Python package, made from its source.
+- Website: a [transmission line calculator](https://openflux.eu/engineer/transmission-line) with the short, medium and long line models side by side: voltage and current at the sending end, regulation, efficiency, ABCD constants and a phasor diagram.
 
 ## [0.9.0] - 2026-12-23
 

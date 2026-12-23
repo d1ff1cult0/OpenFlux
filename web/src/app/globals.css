@@ -2433,3 +2433,88 @@ table.data td.ok {
 .reference dl > div:target {
   background: var(--sunken);
 }
+
+/* ───────────── transmission line ───────────── */
+
+.transmission-page .calculator {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  max-width: none;
+}
+.calculator .calculator-choice {
+  display: block;
+  margin-top: 8px;
+}
+.calculator .calculator-choice .segmented {
+  display: flex;
+  width: fit-content;
+  margin-top: 6px;
+}
+.calculator .calculator-choice span {
+  color: var(--ink);
+  font-size: inherit;
+}
+.transmission-scroll {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+.transmission-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.transmission-scroll th,
+.transmission-scroll td {
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  white-space: nowrap;
+}
+.transmission-scroll th:first-child {
+  text-align: left;
+  font-weight: 400;
+}
+.transmission-scroll.formulas th,
+.transmission-scroll.formulas td {
+  text-align: left;
+}
+.phasors {
+  display: block;
+  width: 100%;
+  max-width: 540px;
+  margin-top: 16px;
+}
+.phasors line {
+  stroke-width: 2;
+}
+.phasors text {
+  font-size: 15px;
+  font-style: italic;
+}
+.phasors .load {
+  stroke: var(--ink);
+  fill: var(--ink);
+}
+.phasors .part {
+  stroke: var(--ink-3);
+  fill: var(--ink-3);
+}
+.phasors .total {
+  stroke: var(--accent);
+  fill: var(--accent);
+}
+.phasors .current {
+  stroke: var(--warn);
+  fill: var(--warn);
+}
+.phasors text {
+  stroke: none;
+}
+@media (max-width: 1000px) {
+  .transmission-page .calculator {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .transmission-page .calculator-out {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+}

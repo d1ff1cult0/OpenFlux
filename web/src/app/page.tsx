@@ -89,6 +89,7 @@ const AUDIENCES = [
       { href: "/learn/guides/three-bus-load-flow", label: "A 3-bus problem, step by step" },
       { href: "/engineer/per-unit", label: "Per-unit calculator" },
       { href: "/engineer/y-bus", label: "Y-bus calculator" },
+      { href: "/engineer/transmission-line", label: "Transmission line calculator" },
     ],
   },
   {

@@ -47,7 +47,7 @@ export interface LineResult extends BranchData {
 }
 
 /** sinh(t)/t and (cosh(t) - 1)/(t²/2) as power series in t², so that no complex root is needed. */
-function longLine(t2: C): { sinhc: C; coshc: C } {
+export function longLine(t2: C): { sinhc: C; coshc: C } {
   let sinhc = c(1);
   let coshc = c(1);
   let s = c(1);
