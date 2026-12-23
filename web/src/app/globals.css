@@ -457,8 +457,13 @@ a:hover {
   max-width: 72ch;
   font-size: var(--fs-md);
 }
-.page-head .spacer {
-  flex: 1;
+.page-head > div:first-child {
+  flex: 1 1 22rem;
+}
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .shell-app .page-head {
   padding-top: 14px;
@@ -1150,6 +1155,7 @@ table.data td.ok {
   font-size: 0.88em;
   background: var(--sunken);
   padding: 0 4px;
+  overflow-wrap: anywhere;
 }
 
 /* ───────────── hub pages (Explore, Engineer, Trust) ───────────── */

@@ -513,6 +513,7 @@
   background: var(--ground);
   padding: 1px 4px;
   border-radius: 2px;
+  overflow-wrap: anywhere;
 }
 .lesson-body .math-display {
   margin: 1.1em 0;

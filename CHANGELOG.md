@@ -9,6 +9,14 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Website: every [test network](https://openflux.eu/engineer/networks) can be downloaded as a PSS/E RAW file.
+
+### Fixed
+
+- Website: the validation page was wider than a phone. A test now opens every page at that width.
+
 ## [0.11.0] - 2026-12-23
 
 ### Added

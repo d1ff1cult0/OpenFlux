@@ -2,8 +2,8 @@
 // public/cases/ so the Grid Workbench and Simulation Lab work fully in the
 // browser (no engine server needed). Usage:
 //   node scripts/build-cases.mjs [path/to/openflux-cli] [repo-root]
-// Next to every network go the original MATPOWER file and its AC power flow, as
-// JSON for the page of the network and as CSV.
+// Next to every network go the original MATPOWER file, a PSS/E RAW file and its AC power
+// flow, as JSON for the page of the network and as CSV.
 // Every case keeps its source and licence; PGLib-OPF cases are CC BY 4.0.
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -71,6 +71,19 @@ function solve(src) {
   return { dispatch, result: JSON.parse(json.stdout), buses: csv("buses"), branches: csv("branches") };
 }
 
+/**
+ * The case as a PSS/E RAW file. Its second title line, of at most 60 characters, has the
+ * source and licence, as the format has no other place for them.
+ */
+function psse(c, src) {
+  const { status, stdout } = spawnSync(cli, ["convert", src, "--to", "raw"], { maxBuffer: 64 << 20, encoding: "utf8" });
+  if (status !== 0) throw new Error(`${c.id}: no RAW file`);
+  const lines = stdout.split("\n");
+  const change = c.source.includes("scaled") ? "loads scaled" : "converted";
+  lines[2] = c.license === "CC-BY-4.0" ? `From PGLib-OPF, CC BY 4.0, ${change} by OpenFlux` : `From OpenFlux, ${c.license}`;
+  return lines.join("\n");
+}
+
 const index = [];
 for (const c of corpus.cases) {
   const src = path.join(root, "validation", c.path);
@@ -78,6 +91,7 @@ for (const c of corpus.cases) {
   const net = JSON.parse(json);
   fs.writeFileSync(path.join(out, `${c.id}.json`), JSON.stringify(net));
   fs.copyFileSync(src, path.join(out, `${c.id}.m`));
+  fs.writeFileSync(path.join(out, `${c.id}.raw`), psse(c, src));
   const { dispatch, result, buses, branches } = solve(src);
   if (result) {
     const { summary } = result;

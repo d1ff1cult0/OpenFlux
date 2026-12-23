@@ -165,40 +165,42 @@ export function ValidationView() {
                   </div>
                 ))}
               </div>
-              <table className="data" style={{ marginTop: 8 }}>
-                <thead>
-                  <tr>
-                    <th>Quantity</th>
-                    <th className="r">AC tolerance</th>
-                    <th className="r">largest AC error</th>
-                    <th className="r">DC tolerance</th>
-                    <th className="r">largest DC error</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ["vm_pu", "voltage magnitude (pu)"],
-                    ["va_deg", "voltage angle (°)"],
-                    ["pg_mw", "generator P (MW)"],
-                    ["qg_mvar", "generator Q (MVAr)"],
-                    ["pf_mw", "branch P from (MW)"],
-                    ["qf_mvar", "branch Q from (MVAr)"],
-                  ].map(([q, label]) => {
-                    const tolKey = q.startsWith("p") ? "p_mw" : q.startsWith("q") ? "q_mvar" : q;
-                    const ac = r.formulations.ac.max_errors[q];
-                    const dc = r.formulations.dc.max_errors[q];
-                    return (
-                      <tr key={q}>
-                        <td>{label}</td>
-                        <td className="r">{r.tolerances.ac[tolKey] ?? "–"}</td>
-                        <td className="r" title={ac?.[1]}>{ac ? ac[0].toExponential(1) : "–"}</td>
-                        <td className="r">{r.tolerances.dc[tolKey] ?? "–"}</td>
-                        <td className="r" title={dc?.[1]}>{dc ? dc[0].toExponential(1) : "–"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="table-wrap" style={{ marginTop: 8 }} tabIndex={0} role="region" aria-label="Tolerances and largest errors">
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>Quantity</th>
+                      <th className="r">AC tolerance</th>
+                      <th className="r">largest AC error</th>
+                      <th className="r">DC tolerance</th>
+                      <th className="r">largest DC error</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      ["vm_pu", "voltage magnitude (pu)"],
+                      ["va_deg", "voltage angle (°)"],
+                      ["pg_mw", "generator P (MW)"],
+                      ["qg_mvar", "generator Q (MVAr)"],
+                      ["pf_mw", "branch P from (MW)"],
+                      ["qf_mvar", "branch Q from (MVAr)"],
+                    ].map(([q, label]) => {
+                      const tolKey = q.startsWith("p") ? "p_mw" : q.startsWith("q") ? "q_mvar" : q;
+                      const ac = r.formulations.ac.max_errors[q];
+                      const dc = r.formulations.dc.max_errors[q];
+                      return (
+                        <tr key={q}>
+                          <td>{label}</td>
+                          <td className="r">{r.tolerances.ac[tolKey] ?? "–"}</td>
+                          <td className="r" title={ac?.[1]}>{ac ? ac[0].toExponential(1) : "–"}</td>
+                          <td className="r">{r.tolerances.dc[tolKey] ?? "–"}</td>
+                          <td className="r" title={dc?.[1]}>{dc ? dc[0].toExponential(1) : "–"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </Figure>
             <Figure title="Error relative to tolerance" sub="every checked quantity of every case; below the line passes" actions={<FormSwitch forms={forms} form={form} setForm={setForm} />}>
               {errOption ? <Chart option={errOption} height={300} ariaLabel="Scatter of validation errors relative to tolerance by network size" /> : <Placeholder>Loading…</Placeholder>}

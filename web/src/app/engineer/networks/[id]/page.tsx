@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!meta || !net) return { title: "Network not found" };
   return {
     title: `${caseTitle(meta)}: data and power flow`,
-    description: `${caseTitle(meta)}: ${sentence(net)} Bus and branch data, solved AC power flow, and downloads as MATPOWER, JSON and CSV.`,
+    description: `${caseTitle(meta)}: ${sentence(net)} Bus and branch data, solved AC power flow, and downloads as MATPOWER, PSS/E RAW, JSON and CSV.`,
     alternates: { canonical: `/engineer/networks/${id}` },
   };
 }
@@ -69,9 +69,10 @@ function dataset(c: CaseMeta, net: NetworkDoc, about: string, cite: string[]) {
     creditText: licence.attribution.join("; "),
     citation: cite,
     isAccessibleForFree: true,
-    keywords: ["power flow", "test case", "electricity grid", `${net.buses.length} buses`, "MATPOWER"],
+    keywords: ["power flow", "test case", "electricity grid", `${net.buses.length} buses`, "MATPOWER", "PSS/E"],
     distribution: [
       file(`${c.id}.m`, "text/x-matlab", "MATPOWER case"),
+      file(`${c.id}.raw`, "text/plain", "PSS/E RAW file, version 33"),
       file(`${c.id}.json`, "application/json", "openflux.network document"),
       ...(c.dispatch ? [file(`${c.id}-buses.csv`, "text/csv", "Bus voltages of the AC power flow"), file(`${c.id}-branches.csv`, "text/csv", "Branch flows of the AC power flow")] : []),
     ],
@@ -114,6 +115,9 @@ export default async function NetworkPage({ params }: Params) {
         </Link>
         <a className="btn" href={`/cases/${id}.m`} download>
           MATPOWER file
+        </a>
+        <a className="btn" href={`/cases/${id}.raw`} download>
+          PSS/E file
         </a>
       </PageHead>
       <div className="content network-page">
@@ -169,6 +173,9 @@ export default async function NetworkPage({ params }: Params) {
             <ul>
               <li>
                 <a href={`/cases/${id}.m`} download>{`${id}.m`}</a>: the original MATPOWER case
+              </li>
+              <li>
+                <a href={`/cases/${id}.raw`} download>{`${id}.raw`}</a>: PSS/E RAW data, version 33 (<Link href="/learn/guides/matpower-to-psse">what is written in another way</Link>)
               </li>
               <li>
                 <a href={`/cases/${id}.json`} download>{`${id}.json`}</a>: the network as OpenFlux JSON
@@ -274,7 +281,7 @@ export default async function NetworkPage({ params }: Params) {
         <section className="prose" aria-labelledby="source">
           <h2 id="source">Source and licence</h2>
           <p>
-            {licence.url ? <a href={licence.url}>{licence.name}</a> : licence.name}. {licence.attribution.join("; ")}. The MATPOWER file is unchanged; the JSON file is a conversion.
+            {licence.url ? <a href={licence.url}>{licence.name}</a> : licence.name}. {licence.attribution.join("; ")}. The MATPOWER file is unchanged; the RAW and JSON files are conversions.
           </p>
           {cite.length > 0 && (
             <>

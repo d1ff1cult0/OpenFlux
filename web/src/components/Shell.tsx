@@ -208,8 +208,7 @@ export function PageHead({ title, lead, children }: { title: string; lead?: Reac
         <h1>{title}</h1>
         {lead && <p>{lead}</p>}
       </div>
-      <div className="spacer" />
-      {children}
+      {children && <div className="page-actions">{children}</div>}
     </header>
   );
 }

@@ -36,3 +36,19 @@ test("code of a guide can be copied, its output cannot", async ({ page, context 
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('openflux.load("example:ieee14")');
   await expect(page.locator(".copy-code").filter({ hasText: "259 MW now" })).toHaveCount(0);
 });
+
+test("no page is wider than a phone", async ({ page, request, problems }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const paths = [...(await (await request.get("/sitemap.xml")).text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+  expect(paths.length).toBeGreaterThan(80);
+  const wide: string[] = [];
+  for (const path of paths) {
+    await page.goto(path);
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (extra > 0) wide.push(`${path}: ${extra} px`);
+  }
+  expect(wide).toEqual([]);
+  // Pages with live data may lack it here; only their width counts.
+  problems.length = 0;
+});
