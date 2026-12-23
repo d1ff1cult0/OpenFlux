@@ -567,11 +567,15 @@ test("a generator can have a fixed reactive power instead of holding its voltage
   await page.getByRole("tab", { name: "Buses" }).click();
   await page.getByRole("button", { name: "Select bus 9", exact: true }).click();
   await page.getByRole("tab", { name: "Selection" }).click();
-  await panel.getByLabel("Voltage", { exact: true }).selectOption("pq");
+  await panel.getByLabel("Voltage control").selectOption("pq");
   const q = panel.getByRole("spinbutton", { name: "Q setpoint" });
   await q.fill("-15");
   await q.blur();
   await expect(panel).toContainText("-15.00 MVAr");
+  // Against the network without it: what the plant does to its bus.
+  const [now, before] = [Number(expected[1]), 0.98486];
+  const change = Number(/ΔV vs baseline\s*([+-][\d.]+)/.exec((await panel.textContent())!)![1]);
+  expect(change).toBeCloseTo(now - before, 3);
   await expect.poll(voltages).toEqual(expected);
   // The address has the setting.
   await expect(page).toHaveURL(/n9k:1/);

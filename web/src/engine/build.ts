@@ -73,11 +73,16 @@ export function makeSlack(n: NetworkDoc, id: number): void {
 
 /** Whether a result has the elements of this network, so that positions mean the same in both. */
 export function fits(result: PowerFlowResult, n: NetworkDoc): boolean {
-  const { buses, branches, generators } = result;
+  const { generators } = result;
+  return comparable(result, n) && (!generators || (generators.length === n.generators.length && generators.every((g, i) => g.bus === n.generators[i].bus)));
+}
+
+/** Whether voltages and flows of a result can be compared with those of this network; its generators may be others. */
+export function comparable(result: PowerFlowResult, n: NetworkDoc): boolean {
+  const { buses, branches } = result;
   return (
     (!buses || (buses.length === n.buses.length && buses.every((b, i) => b.id === n.buses[i].id))) &&
-    (!branches || (branches.length === n.branches.length && branches.every((b, i) => b.from === n.branches[i].from && b.to === n.branches[i].to))) &&
-    (!generators || (generators.length === n.generators.length && generators.every((g, i) => g.bus === n.generators[i].bus)))
+    (!branches || (branches.length === n.branches.length && branches.every((b, i) => b.from === n.branches[i].from && b.to === n.branches[i].to)))
   );
 }
 

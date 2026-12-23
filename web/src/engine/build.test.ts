@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addBranch, addBus, addShunt, fits, makeSlack, newNetwork, placeNew, removeBus, removeGenerator } from "./build";
+import { addBranch, addBus, addShunt, comparable, fits, makeSlack, newNetwork, placeNew, removeBus, removeGenerator } from "./build";
 import { addGenerator } from "./gridLink";
 import { computeLayout } from "./forceLayout";
 import { packNetwork, packPlaces, placesIn, unpackNetwork, unpackPlaces } from "./sharedNetwork";
@@ -50,8 +50,12 @@ describe("building a network", () => {
     const n = newNetwork();
     const result = { buses: [{ id: 1 }, { id: 2 }], branches: [{ from: 1, to: 2 }], generators: [{ bus: 1 }] } as PowerFlowResult;
     expect(fits(result, n)).toBe(true);
+    addGenerator(n, 2);
+    expect(fits(result, n)).toBe(false);
+    expect(comparable(result, n)).toBe(true);
     addBranch(n, 1, 2);
     expect(fits(result, n)).toBe(false);
+    expect(comparable(result, n)).toBe(false);
   });
 
   it("gives new buses a place of their own and leaves the others", () => {

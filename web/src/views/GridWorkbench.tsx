@@ -17,7 +17,7 @@ import { Ends } from "@/components/Ends";
 import { ImportNotes } from "@/components/ImportNotes";
 import { creditText, finishSvg, svgToPng } from "@/components/chartImage";
 import { drawNetwork, LEGEND_HEIGHT, legendSvg, SvgPen, type ColorMode, type DrawFigure, type Scene, type Selection } from "@/components/networkDrawing";
-import { addBranch, addBus, addShunt, fits, makeSlack, newNetwork, placeNew, removeBus, removeGenerator } from "@/engine/build";
+import { addBranch, addBus, addShunt, comparable, fits, makeSlack, newNetwork, placeNew, removeBus, removeGenerator } from "@/engine/build";
 import { addGenerator, addLoad, applyChanges, changesOf, gridQuery, parseGridQuery, scaleLoads, type GridLink } from "@/engine/gridLink";
 import { setRating } from "@/engine/lab";
 import { current, DEFAULT_CASE, isChanged, keep, kept, LOAD_SCALE, MAX_LINK, refQuery, remember, type NetworkRef } from "@/engine/current";
@@ -481,7 +481,7 @@ function BusInspector({ net, id, result, baseline, edit, build }: { net: Network
           {gens.length > 0 && (bus.kind === "pv" || bus.kind === "pq") ? (
             <>
               <dt>
-                <label htmlFor="bus-kind">Voltage</label>
+                <label htmlFor="bus-kind">Voltage control</label>
               </dt>
               <dd title="Wind and solar plants often run at a fixed power factor and do not hold the voltage of their bus.">
                 <select id="bus-kind" value={bus.kind} onChange={(e) => edit((n) => void (n.buses[at].kind = e.target.value as "pq" | "pv"))}>
@@ -733,7 +733,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const [compared, setBaseline] = useState<PowerFlowResult | null>(null);
   // Not those of a network with other buses or branches, whose positions mean something else.
   const result = useMemo(() => (solved && net && fits(solved, net) ? solved : null), [solved, net]);
-  const baseline = useMemo(() => (compared && net && fits(compared, net) ? compared : null), [compared, net]);
+  const baseline = useMemo(() => (compared && net && comparable(compared, net) ? compared : null), [compared, net]);
   const [method, setMethod] = useState<"ac" | "dc">(link.method ?? "ac");
   const [qLimits, setQLimits] = useState(!!link.qLimits);
   const [colorMode, setColorMode] = useState<ColorMode>("voltage");
@@ -890,7 +890,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           setResult(result);
           setSolveInfo({ ms, where });
           setError(null);
-          setBaseline((b) => (b && fits(b, effective) ? b : result.status === "converged" ? result : null));
+          setBaseline((b) => (b && comparable(b, effective) ? b : result.status === "converged" ? result : null));
         })
         .catch((e) => !cancelled && setError(e.message))
         .finally(() => !cancelled && setSolvedFor({ net: effective, method }));
