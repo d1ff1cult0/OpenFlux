@@ -6,7 +6,7 @@ that leaves out. `openflux.pypsa.pf(n)` takes the place of `n.pf()`: it reads th
 set points and controls and fills the same tables, but solves all snapshots together.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.14.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.15.0
 pip install "pypsa==1.4.0"
 ```
 

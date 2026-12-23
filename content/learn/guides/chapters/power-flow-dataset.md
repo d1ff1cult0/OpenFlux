@@ -2,10 +2,10 @@
 
 A neural network that replaces or speeds up a power flow needs many solved examples. Making them is often the slow part, and
 mistakes in the data come back in the results. This guide makes 100,000 AC power flows of the IEEE 118-bus network and
-88,500 more with 177 different topologies, checks every sample, and gives two simple baselines that a model has to beat.
+nearly 190,000 more with thousands of other topologies, checks every sample, and gives two simple baselines that a model has to beat.
 
 ```sh
-pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.14.0
+pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.15.0
 ```
 
 ## Random loads, and a dispatch that covers them
@@ -91,12 +91,36 @@ print(f"{len(parts)} topologies, {len(solved):,} samples in {time.perf_counter()
 
 ```text
 without line 65-68: 10 samples have no solution
-177 topologies, 88,500 samples in 3.8 s
+177 topologies, 88,500 samples in 3.2 s
 ```
 
 Leave the samples without a solution out of the training, but write down how many there are and where. They are not
 spread at random: here all of them belong to the outage of one line. A dataset that drops them silently looks safer
 than the network is.
+
+### Random outages in every sample
+
+One line out at a time is the usual test. To train on, a different set of outages in every sample is better, and that
+takes one call. Every branch gets two states to choose from, as it is and out of service, and a table says which one
+applies:
+
+```python
+count = len(document["branches"])
+states = {k: [{}, {"in_service": False}] for k in range(count)}
+out = (rng.random((100_000, count)) < 1.5 / count).astype(int)     # 1.5 lines on average
+start = time.perf_counter()
+mixed = openflux.solve_scenarios(net, **sample(100_000, rng), branch_options=states, branch_choice=out)
+seconds = time.perf_counter() - start
+print(f"{len(np.unique(out, axis=0)):,} topologies, {len(mixed):,} samples in {seconds:.1f} s")
+print({str(name): int(n) for name, n in zip(*np.unique(mixed.status, return_counts=True))})
+```
+
+```text
+32,365 topologies, 100,000 samples in 6.1 s
+{'converged': 98791, 'diverged': 16, 'invalid_network': 1170, 'not_converged': 23}
+```
+
+`invalid_network` means that the outages cut off a part without a plant that holds the voltage.
 
 ## Check every sample
 

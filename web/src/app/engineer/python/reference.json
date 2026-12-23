@@ -281,7 +281,11 @@
        {
         "code": "b_to_pu"
        },
-       " for admittances that come on top at its ends. What a set leaves out stays as in the network."
+       " for admittances that come on top at its ends. What a set leaves out stays as in the network. ",
+       {
+        "code": "{\"in_service\": False}"
+       },
+       " takes the branch out, so every scenario can have its own outages. If they cut off a part of the network without a generator that holds the voltage, that scenario has no solution."
       ]
      },
      {

@@ -20,7 +20,7 @@ openflux capacity example:ieee118 --n-1
 openflux cpf example:ieee118`;
 
 const COLAB = (name: string) => `${REPO_URL.replace("https://github.com", "https://colab.research.google.com/github")}/blob/main/examples/${name}.ipynb`;
-const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.14.0`;
+const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.15.0`;
 const python = `import openflux
 
 net = openflux.load("example:ieee118")   # or your own file, such as "grid.raw"
@@ -182,7 +182,7 @@ export default function Page() {
           <li>There is no optimal power flow, unit commitment or investment planning.</li>
           <li>There are no short circuits, no dynamics and no unbalanced phases.</li>
           <li>
-            Tap changers are controlled in <Link href="/learn/guides/tap-changer-python">time series of pandapower networks</Link> only. Phase shifters stay where the file puts them, and HVDC
+            Tap changers are controlled for <Link href="/learn/guides/tap-changer-python">pandapower networks</Link> only. Phase shifters stay where the file puts them, and HVDC
             lines have no model of their own.
           </li>
           <li>Reactive limits of generators are reported, and enforced only if you ask for it. They are not enforced along a PV curve.</li>

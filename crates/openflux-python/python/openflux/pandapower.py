@@ -1402,7 +1402,8 @@ class _Taps:
                 for r in rows:
                     b = case._document["branches"][r]
                     own = [b["r_pu"], b["x_pu"], b.get("b_pu", 0.0), b.get("tap_ratio", 1.0), b.get("phase_shift_deg", 0.0)]
-                    found.append([float(v) for v in own] + [float(v) for e in extra for v in (e[r].real, e[r].imag)])
+                    added = [float(v) for e in extra for v in (e[r].real, e[r].imag)]
+                    found.append([float(v) for v in own] + added + [float(b.get("in_service", True))])
                 seen[position] = found
 
     def choose(self, positions: np.ndarray) -> tuple[dict[str, Any], np.ndarray, np.ndarray]:

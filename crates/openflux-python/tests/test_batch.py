@@ -431,3 +431,42 @@ def test_branches_with_other_parameters(net):
     ):
         with pytest.raises(ValueError, match=message):
             openflux.solve_scenarios(net, **arguments)
+
+
+def test_every_scenario_has_its_own_outages(net):
+    branches = net.to_dict()["branches"]
+    count = len(branches)
+    rng = np.random.default_rng(5)
+    out = (rng.random((60, count)) < 0.015).astype(int)
+    out[0] = 0
+    ends = [i for b in branches for i in (b["from"], b["to"])]
+    lonely = {b["id"] for b in net.to_dict()["buses"] if b["kind"] == "pq" and ends.count(b["id"]) == 1}
+    single = next(k for k, b in enumerate(branches) if lonely & {b["from"], b["to"]})
+    out[1] = np.eye(count, dtype=int)[single]  # cuts off a bus without a generator
+    options = {k: [{}, {"in_service": False}] for k in range(count)}
+    batch = openflux.solve_scenarios(net, branch_options=options, branch_choice=out, outputs=openflux._OUTPUTS)
+    alone = openflux.solve_outages(net, [np.flatnonzero(row).tolist() for row in out], outputs=openflux._OUTPUTS)
+    assert batch.converged[0] and not batch.converged[1]
+    whole = alone.lost_load_mw == 0
+    assert (batch.converged[whole] == alone.converged[whole]).all() and batch.converged.sum() > 30
+    both = np.flatnonzero(batch.converged & alone.converged)
+    for name in ("vm_pu", "va_deg", "p_from_mw", "q_to_mvar", "generator_q_mvar", "loading_percent"):
+        np.testing.assert_allclose(getattr(batch, name)[both], getattr(alone, name)[both], atol=1e-5, err_msg=name)
+
+    # The other studies start from the network of the scenario as well.
+    lines, choice = {9: [{}, {"in_service": False}]}, [[0], [1]]
+    screened = openflux.screen_scenarios(net, [12, 40], branch_options=lines, branch_choice=choice)
+    room = openflux.capacity_scenarios(net, branch_options=lines, branch_choice=choice, buses=[5], max_mw=100.0)
+    document = net.to_dict()
+    document["branches"][9]["in_service"] = False
+    for row, one in enumerate((net, openflux.Network.from_dict(document))):
+        loading = openflux.screen(one, [12, 40]).outages["max_loading_percent"]
+        np.testing.assert_allclose(screened.max_loading_percent[row], loading, atol=1e-5)
+        most = openflux.connection_capacity(one, buses=[5], max_mw=100.0).buses["max_mw"]
+        np.testing.assert_allclose(room.max_mw[row], most, atol=1e-2)
+
+    off = openflux.Network.from_dict(document)
+    same = openflux.solve_scenarios(off, branch_options={9: [{}, {"r_pu": 0.1}]}, branch_choice=[[0], [1]])
+    np.testing.assert_allclose(same.vm_pu, np.tile(openflux.solve(off).buses["vm_pu"], (2, 1)), atol=1e-8)
+    with pytest.raises(ValueError, match="branch 9 is out of service in the network, and stays so"):
+        openflux.solve_scenarios(off, branch_options={9: [{"in_service": True}]}, branch_choice=[[0]])

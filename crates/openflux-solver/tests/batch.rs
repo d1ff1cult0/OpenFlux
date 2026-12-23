@@ -204,6 +204,7 @@ fn branches_have_other_parameters_per_scenario() {
             phase_shift_rad: 0.02 * j as f64,
             y_from_pu: Complex64::new(0.01 * j as f64, 0.0),
             y_to_pu: Complex64::new(0.0, -0.02 * j as f64),
+            in_service: true,
         }
     };
     let options = (0..2)
@@ -249,6 +250,65 @@ fn branches_have_other_parameters_per_scenario() {
             result.as_ref().unwrap(),
             &solve_ac(&single, &self::options()).unwrap(),
         );
+    }
+}
+
+#[test]
+fn branches_are_out_of_service_per_scenario() {
+    let net = grid();
+    let n = net.branches().len();
+    let as_is = |b: &openflux_core::Branch, in_service: bool| BranchParameters {
+        r_pu: b.r_pu,
+        x_pu: b.x_pu,
+        b_pu: b.b_pu,
+        tap_ratio: b.tap_ratio,
+        phase_shift_rad: b.phase_shift_rad,
+        y_from_pu: Complex64::new(0.0, 0.0),
+        y_to_pu: Complex64::new(0.0, 0.0),
+        in_service: in_service && b.in_service,
+    };
+    let options = net.branches().iter().enumerate();
+    let options = options
+        .map(|(k, b)| (BranchId::new(k), vec![as_is(b, true), as_is(b, false)]))
+        .collect();
+    // Every pair of outages, some of which cut the network in two, and nothing out at the end.
+    let mut outages: Vec<Vec<BranchId>> = (0..n * n)
+        .map(|k| vec![BranchId::new(k / n), BranchId::new(k % n)])
+        .collect();
+    outages.push(Vec::new());
+    let scenarios = Scenarios {
+        count: outages.len(),
+        branches: Some(BranchChoice {
+            options,
+            chosen: outages
+                .iter()
+                .flat_map(|out| (0..n).map(|k| usize::from(out.contains(&BranchId::new(k)))))
+                .collect(),
+        }),
+        ..Scenarios::default()
+    };
+    let mut expected = vec![None; outages.len()];
+    solve_outages(&net, &outages, &self::options(), 2, |s, r| {
+        expected[s] = Some(r)
+    });
+    for threads in [1, 3] {
+        let mut without = 0;
+        solve_scenarios(
+            &net,
+            &scenarios,
+            &self::options(),
+            threads,
+            |s, result| match (&result, expected[s].as_ref().unwrap()) {
+                (Ok(a), Ok(b)) => assert_close(a, b),
+                (Err(a), Err(b)) => {
+                    assert_eq!(std::mem::discriminant(a), std::mem::discriminant(b));
+                    without += 1;
+                }
+                (a, b) => panic!("outage {:?}: {a:?} and {b:?}", outages[s]),
+            },
+        )
+        .unwrap();
+        assert!(without > 0 && without < outages.len() / 2);
     }
 }
 

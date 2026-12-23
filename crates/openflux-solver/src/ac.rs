@@ -333,11 +333,8 @@ impl AcPowerFlow {
             .copied()
             .filter(|b| self.ybus.branches[b.index()].yff != zero)
             .collect();
-        for b in &out {
-            let branch = &net.branches()[b.index()];
-            if !self.connected(net, branch.from.index(), branch.to.index()) {
-                return None;
-            }
+        if !self.in_one_piece(net, &out) {
+            return None;
         }
         let mut solver = self.clone();
         solver.ybus.refresh(net, &out);
@@ -345,8 +342,17 @@ impl AcPowerFlow {
         Some(solver)
     }
 
-    /// Takes over other parameters of the branches `changed`, which are in service, and
-    /// of the shunts at their ends. Nothing remains of the parameters before.
+    /// Whether the buses at both ends of each of these branches are still connected in
+    /// `net`, by the branch itself or another way.
+    pub(crate) fn in_one_piece(&self, net: &Network, branches: &[BranchId]) -> bool {
+        branches.iter().all(|b| {
+            let branch = &net.branches()[b.index()];
+            branch.in_service || self.connected(net, branch.from.index(), branch.to.index())
+        })
+    }
+
+    /// Takes over the state and the parameters of the branches `changed`, and the shunts at
+    /// their ends. Nothing remains of what they were before.
     pub(crate) fn change_branches(&mut self, net: &Network, changed: &[BranchId]) {
         self.ybus.refresh_with_shunts(net, changed);
         self.fingerprint = net.structural_fingerprint();

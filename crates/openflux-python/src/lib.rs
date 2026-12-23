@@ -275,7 +275,7 @@ fn scenarios(
 /// Branches (0-based) with the parameters to choose from: r, x, b, tap ratio, phase shift
 /// in degrees, and the conductance and susceptance added at both ends; and the
 /// choice in every scenario.
-type BranchRows = (Vec<(usize, Vec<[f64; 9]>)>, Vec<usize>);
+type BranchRows = (Vec<(usize, Vec<[f64; 10]>)>, Vec<usize>);
 
 fn branch_choice(net: &Network, count: usize, rows: BranchRows) -> PyResult<BranchChoice> {
     let (rows, chosen) = rows;
@@ -288,7 +288,8 @@ fn branch_choice(net: &Network, count: usize, rows: BranchRows) -> PyResult<Bran
         if branch >= net.branches().len() {
             return Err(PyValueError::new_err(format!("no branch {branch}")));
         }
-        let wrong = |v: &[f64; 9]| {
+        let own = net.branches()[branch].in_service;
+        let wrong = |v: &[f64; 10]| {
             v.iter().any(|x| !x.is_finite()) || v[0].hypot(v[1]) == 0.0 || v[3] <= 0.0
         };
         let mut choices = chosen.iter().skip(k).step_by(width);
@@ -305,6 +306,7 @@ fn branch_choice(net: &Network, count: usize, rows: BranchRows) -> PyResult<Bran
             phase_shift_rad: v[4].to_radians(),
             y_from_pu: Complex64::new(v[5], v[6]),
             y_to_pu: Complex64::new(v[7], v[8]),
+            in_service: own && v[9] != 0.0,
         });
         options.push((BranchId::new(branch), parameters.collect()));
     }
@@ -774,8 +776,15 @@ impl NativeNetwork {
         };
         let mut out = Collector::new(net, count, outputs, loading)?;
         watched(py, || {
+            // A branch that is out in a scenario has no loading there.
+            let mut own = net.clone();
             solve_scenarios(net, &scenarios, &options, threads, |i, r| {
-                out.put(i, out.row(net, r))
+                if let Some(b) = &scenarios.branches {
+                    for ((id, options), &k) in b.options.iter().zip(b.row(i)) {
+                        own.branch_mut(*id).in_service = options[k].in_service;
+                    }
+                }
+                out.put(i, out.row(&own, r))
             })
         })?
         .map_err(|e| PyValueError::new_err(e.to_string()))?;

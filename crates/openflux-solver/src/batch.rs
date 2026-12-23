@@ -70,13 +70,14 @@ pub struct BranchParameters {
     pub y_from_pu: Complex64,
     /// Shunt admittance that is added at the to bus.
     pub y_to_pu: Complex64,
+    pub in_service: bool,
 }
 
 /// Which of several parameters a few branches have in every scenario.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BranchChoice {
-    /// The branches, and what there is to choose from for each. Branches that are out
-    /// of service stay so.
+    /// The branches, and what there is to choose from for each. A branch that is out of
+    /// service in the network cannot come into service in a scenario.
     pub options: Vec<(BranchId, Vec<BranchParameters>)>,
     /// Row-major with a row per scenario and a column per entry of `options`: the
     /// position in its list.
@@ -95,7 +96,8 @@ impl BranchChoice {
         }
     }
 
-    fn row(&self, scenario: usize) -> &[usize] {
+    /// The positions that a scenario has chosen, one per entry of `options`.
+    pub fn row(&self, scenario: usize) -> &[usize] {
         let width = self.options.len();
         &self.chosen[scenario * width..(scenario + 1) * width]
     }
@@ -111,6 +113,7 @@ impl BranchChoice {
             branch.b_pu = new.b_pu;
             branch.tap_ratio = new.tap_ratio;
             branch.phase_shift_rad = new.phase_shift_rad;
+            branch.in_service = new.in_service;
             for (end, y) in [new.y_from_pu, new.y_to_pu].into_iter().enumerate() {
                 let shunt = net.shunt_mut(ShuntId::new(first + 2 * k + end));
                 (shunt.g_pu, shunt.b_pu) = (y.re, y.im);
@@ -336,6 +339,13 @@ impl Scenarios {
         if let Some(b) = &self.branches {
             let size = self.count * b.options.len();
             assert_eq!(b.chosen.len(), size, "scenario table size");
+            for (id, options) in &b.options {
+                assert!(
+                    net.branches()[id.index()].in_service || options.iter().all(|o| !o.in_service),
+                    "branch {} is out of service in the network",
+                    id.index() + 1
+                );
+            }
         }
     }
 }
@@ -373,11 +383,15 @@ pub fn map_scenarios<T: Send>(
 /// Solves every scenario and calls `sink(index, result)` on the calling
 /// thread, in no particular order. `threads = 0` uses all processors.
 ///
+/// A scenario in which branches out of service cut off a part of the network without
+/// a slack or PV bus is [`PowerFlowError::InvalidNetwork`], as in [`solve_outages`].
+///
 /// # Errors
 /// The network is invalid for every scenario alike.
 ///
 /// # Panics
-/// If a table does not have `count` rows of the right width.
+/// If a table does not have `count` rows of the right width, or puts a branch in service
+/// that is out of service in `net`.
 pub fn solve_scenarios(
     net: &Network,
     scenarios: &Scenarios,
@@ -414,11 +428,23 @@ pub fn solve_scenarios(
         || (net.clone(), solver.clone(), None),
         |(net, solver, last), s| {
             scenarios.apply(net, s);
-            if *last != Some(branches.row(s)) {
-                solver.change_branches(net, &changing);
-                *last = Some(branches.row(s));
+            let row = branches.row(s);
+            let whole = match *last {
+                Some((before, whole)) if before == row => whole,
+                _ => {
+                    let whole = solver.in_one_piece(net, &changing);
+                    if whole {
+                        solver.change_branches(net, &changing);
+                    }
+                    *last = Some((row, whole));
+                    whole
+                }
+            };
+            if whole {
+                return solve_from(solver, net, options, start.as_ref(), true);
             }
-            solve_from(solver, net, options, start.as_ref(), true)
+            AcPowerFlow::new(net)
+                .and_then(|parts| solve_from(&parts, net, options, start.as_ref(), false))
         },
         sink,
     );

@@ -19,8 +19,9 @@ command, and a website that runs the same engine in your browser.
 | Check a PyPSA dispatch with an AC N-1 | | [`openflux.pypsa.screen`](https://openflux.eu/learn/guides/pypsa-n-1) | |
 | Find how much every bus can take, with N-1 | [Connection capacity](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=capacity&connect=generation&run=1) | `openflux.connection_capacity` | `openflux capacity` |
 | Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` | `openflux series` |
-| Make training data for machine learning | | [100,000 power flows in 3 s](https://openflux.eu/learn/guides/power-flow-dataset) | |
+| Make training data for machine learning | | [100,000 power flows in 4 s](https://openflux.eu/learn/guides/power-flow-dataset) | |
 | Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `openflux.maximum_loading` | `openflux cpf` |
+| Find the plants that relieve an overloaded line | | [`openflux.matrices.flow_sensitivities`](https://openflux.eu/learn/guides/redispatch-python) | |
 | Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators), for small networks | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | |
 | Convert between PSS/E RAW and MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 
@@ -47,7 +48,7 @@ flows](https://openflux.eu/explore/overview); and an [HTTP API](https://openflux
 **Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.14.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.15.0
 ```
 
 `pip install openflux` is an unrelated project. To try it without installing anything, open
@@ -166,7 +167,7 @@ also if everything was fine.
   curve they are not enforced.
 - During a power flow the slack bus covers the whole mismatch; `openflux balance` shares
   it over the generators as a separate step. For pandapower and PyPSA networks a distributed slack is an option.
-- Tap changers are controlled in time series of pandapower nets only
+- Tap changers are controlled for pandapower nets only
   ([guide](https://openflux.eu/learn/guides/tap-changer-python)); elsewhere they stay where the file puts them,
   and so do phase shifters. There is no model of HVDC lines: a two-terminal DC line in a PSS/E file becomes a fixed load at both ends.
 - Balanced networks and steady state only: no unbalanced phases, no short circuits, no

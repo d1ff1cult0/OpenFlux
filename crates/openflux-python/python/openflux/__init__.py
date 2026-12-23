@@ -912,6 +912,8 @@ def solve_scenarios(
     and a table with a column per branch says which one, 0 or 1, applies in every scenario. Possible are
     ``r_pu``, ``x_pu``, ``b_pu``, ``tap_ratio`` and ``phase_shift_deg``, and ``g_from_pu``, ``b_from_pu``, ``g_to_pu`` and
     ``b_to_pu`` for admittances that come on top at its ends. What a set leaves out stays as in the network.
+    ``{"in_service": False}`` takes the branch out, so every scenario can have its own outages. If they cut off a
+    part of the network without a generator that holds the voltage, that scenario has no solution.
 
     ``outputs`` are the tables of the result: ``vm_pu`` and ``va_deg`` per bus;
     ``loading_percent``, ``p_from_mw``, ``q_from_mvar``, ``p_to_mw`` and ``q_to_mvar`` per
@@ -937,10 +939,11 @@ def solve_scenarios(
     )
 
 
-# Parameters of a branch that can differ per scenario, in the order of the engine. The last four are
-# admittances (per unit) that come on top at its ends, such as iron losses.
+# Parameters of a branch that can differ per scenario, in the order of the engine. The four before the last
+# are admittances (per unit) that come on top at its ends, such as iron losses.
 _BRANCH_PARAMETERS = (
     "r_pu", "x_pu", "b_pu", "tap_ratio", "phase_shift_deg", "g_from_pu", "b_from_pu", "g_to_pu", "b_to_pu",
+    "in_service",
 )  # fmt: skip
 
 
@@ -960,8 +963,14 @@ def _branch_rows(
                 if not 0 <= branch < len(present):
                     raise ValueError(f"no branch {branch}; the network has {len(present)}, counted from 0")
                 own = present[branch]
-                default = {"tap_ratio": own.get("tap_ratio", 1.0)} | {k: own.get(k, 0.0) for k in _BRANCH_PARAMETERS if k != "tap_ratio"}
-                given = default | dict(given)
+                on = own.get("in_service", True)
+                if given.get("in_service") and not on:
+                    raise ValueError(
+                        f"branch {branch} is out of service in the network, and stays so. Put it in service there, "
+                        "and out of service in the scenarios without it"
+                    )
+                default = {k: own.get(k, 0.0) for k in _BRANCH_PARAMETERS}
+                given = default | {"tap_ratio": own.get("tap_ratio", 1.0), "in_service": on} | dict(given)
             values.append([float(given[k]) for k in _BRANCH_PARAMETERS])
         if len(choice) and not (0 <= choice[:, column].min() and choice[:, column].max() < len(values)):
             raise ValueError(f"branch_choice for branch {branch} must be from 0 to {len(values) - 1}")

@@ -80,7 +80,7 @@ export default function Page() {
           Install it with the command below, and import it as <code>openflux</code>. The <Link href="/engineer/install">overview</Link> shows what it is for, and the{" "}
           <Link href="/learn/guides">guides</Link> have complete examples with their output.
         </p>
-        <CopyCode label="installation">pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.14.0</CopyCode>
+        <CopyCode label="installation">pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.15.0</CopyCode>
         <nav aria-label="Contents">
           {MODULES.map((m) => (
             <div key={m.id}>

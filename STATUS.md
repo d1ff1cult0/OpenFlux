@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-23. Version: 0.14.0.
+Last updated: 2026-12-23. Version: 0.15.0.
 
 ## What works
 
@@ -73,6 +73,8 @@ Last updated: 2026-12-23. Version: 0.14.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+Version 0.15.0: AC sensitivities with a guide on redispatch, and branches out of service per scenario (`{"in_service": False}` in `branch_options`), with which 100,000 random operating points with 32,365 topologies of the 118-bus network take 5 to 6 s. A test of all pairs of outages gives the same as `solve_outages`, also where the network splits.
 
 Two guides that need no new release: line impedance in Python (Carson, Kron reduction, checked on the IEEE 13-node feeder), and a power-flow dataset for machine learning (100,000 samples of 118 buses in about 3 s, 177 topologies, a check of every sample with the Y-bus matrix, two baselines). While writing the second: all ten samples without a solution belong to one topology, and a linear fit is seven times worse on a topology that it has not seen.
 
