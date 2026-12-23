@@ -49,6 +49,9 @@ export default function Page() {
               Where the elements come from: <Link href="/learn/power-flow-fundamentals/network-model">the lesson on the network model</Link>.
             </li>
             <li>
+              Make it in Python: <Link href="/learn/guides/y-bus-python">with a loop, as a sparse matrix, and with Kron reduction</Link>.
+            </li>
+            <li>
               For larger networks: <a href={`${REPO_URL}/blob/main/crates/openflux-python/README.md#matrices-and-sensitivity-factors`}>openflux.matrices.admittance</a> in Python
               gives a sparse matrix.
             </li>

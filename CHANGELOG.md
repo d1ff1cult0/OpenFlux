@@ -12,6 +12,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Guide: [ZIP loads in a power flow](https://openflux.eu/learn/guides/zip-load-model), with two lines for your own Newton-Raphson, voltage reduction and the loading limit on the 33-bus feeder.
+- Guide: [the Y-bus matrix in Python](https://openflux.eu/learn/guides/y-bus-python), as a loop and as a sparse matrix, with line outages and Kron reduction.
 
 ### Fixed
 

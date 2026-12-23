@@ -74,7 +74,7 @@ Last updated: 2026-12-23. Version: 0.10.0.
 
 ## Log
 
-- Release 0.10.0 published and deployed. New guide on ZIP loads in a power flow (chapter 21). Python: Ctrl-C ends a long study within about a power flow (`openflux_solver::interrupt`); a study of 100 s that ignored it now stops at once. The first version could deadlock with a full result channel; a Rust test covers it. The mean of ZIP shares in pandapower is reported upstream by others (issue 3187).
+- Release 0.10.0 published and deployed. New guides on ZIP loads in a power flow and on the Y-bus in Python. Python: Ctrl-C ends a long study within about a power flow (`openflux_solver::interrupt`); a study of 100 s that ignored it now stops at once. The first version could deadlock with a full result channel; a Rust test covers it. The mean of ZIP shares in pandapower is reported upstream by others (issue 3187).
 
 - **2026-12-23**: Speed of single solves in Python. `openflux.solve` takes 1.0 ms instead of 2.6 ms (118 buses) and 11 ms instead of 29 ms (1,354 buses); `openflux.pandapower.runpp`, which was up to three times slower than pandapower for one power flow, is now as fast (113 against 121 ms on 2,869 buses). Most of the time went to JSON documents and to the search for exact decimals in the network hash; the hash is the same (tested against the old search). Medians of 9 or 11 runs on the project server. Corpus results bit-identical to 0.9.0, Rust 164 passed, validation 99/99, Python 420 passed.
 

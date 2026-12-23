@@ -35,7 +35,8 @@ def in_service(elements):
 ## 1. The admittance matrix
 
 Every branch is a pi model with series admittance $y = 1/(r + jx)$, half of the charging $b$ at
-each end, and a complex tap ratio $t$ at the *from* end. It adds four entries to $Y$.
+each end, and a complex tap ratio $t$ at the *from* end. It adds four entries to $Y$. The guide on
+[the Y-bus in Python](/learn/guides/y-bus-python) has more about this matrix.
 
 ```python
 def admittance_matrix(case):
