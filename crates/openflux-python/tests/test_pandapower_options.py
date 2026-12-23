@@ -14,6 +14,7 @@ from openflux.pandapower import (
     capacity_timeseries,
     from_pandapower,
     run_contingency,
+    run_outages,
     run_timeseries,
     runpp,
     screen_timeseries,
@@ -550,3 +551,42 @@ def test_a_distributed_slack_in_time_steps_and_where_it_is_refused():
         two = nw.case9()
         pp.create_ext_grid(two, 4)
         runpp(two, distributed_slack=True)
+
+
+@pytest.mark.parametrize("make", [with_everything, with_island, nw.case118, nw.example_multivoltage])
+def test_all_results_after_every_outage_as_in_pandapower(make):
+    net = make()
+    keep = [("res_bus", "vm_pu"), ("res_bus", "va_degree"), ("res_line", "loading_percent"), ("res_line", "p_from_mw")]
+    keep += [("res_trafo", "loading_percent"), ("res_trafo", "pl_mw"), ("res_trafo3w", "loading_percent")]
+    chosen = [("line", int(i)) for i in net.line.index[net.line.in_service][::5]]
+    chosen += [("trafo", int(i)) for i in net.trafo.index[:3]] + [("trafo3w", int(i)) for i in net.trafo3w.index]
+    result = run_outages(net, chosen, log_variables=keep)
+    assert [elements[0] for elements in result.outages] == chosen
+    assert (result.status == "converged").all()
+    for table, index in chosen:
+        one = copy.deepcopy(net)
+        one[table].loc[index, "in_service"] = False
+        pp.runpp(one, tolerance_mva=1e-8)
+        for name, column in keep:
+            got, expected = result[f"{name}.{column}"].loc[table, index], one[name][column]
+            # What is out of service, or has no supply, carries nothing.
+            np.testing.assert_array_equal(got.index, expected.index)
+            got, expected = (x.fillna(0.0).to_numpy(float) for x in (got, expected))
+            # The iron losses of a transformer that is out stay at its bus.
+            np.testing.assert_allclose(got, expected, atol=1e-6 if table == "line" else 2e-2, err_msg=f"{table} {index} {name}.{column}")
+
+
+def test_outages_of_several_elements_and_what_is_refused():
+    net = nw.case9()
+    result = run_outages(net, [("line", 0), [("line", 2), ("line", 3)]])
+    assert result.outages == [(("line", 0),), (("line", 2), ("line", 3))]
+    assert list(result.status.index) == ["line 0", "line 2 + line 3"]
+    assert result["res_line.loading_percent"].shape == (2, len(net.line))
+    whole = run_outages(net)
+    assert whole["res_bus.vm_pu"].index.names == ["element", "index"] and len(whole.status) == len(net.line)
+    with pytest.raises(ValueError, match="without generators"):
+        run_outages(net, [("gen", 0)])
+    with pytest.raises(ValueError, match="res_gen.p_mw is not a result of run_outages; there is res_bus, res_line"):
+        run_outages(net, log_variables=[("res_gen", "p_mw")])
+    with pytest.raises(KeyError, match="add it to log_variables"):
+        whole["res_line.i_ka"]

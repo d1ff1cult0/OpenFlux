@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.13.0.
 
 ## Log
 
+`openflux.pandapower`: `distributed_slack=True` (outer loop around the batch solver, within 1e-4 MW of pandapower on networks up to 1,354 buses) and `run_outages`, all result tables after every outage. The iron losses of a transformer that is out still stay at its bus (about 1e-6 pu); changing that needs a conductance in the branch model and was not worth it.
+
 Released 0.13.0 (Jacobian with voltage-dependent loads corrected). New guide on voltage sensitivities; the workbench keeps the baseline when a generator is added. Validation page rendered on the server, citation on the install page, and an honest comparison with power-grid-model in the time-series guide.
 
 Jacobian with voltage-dependent loads, and a race when a network is chosen early. A review by a subagent in the role of a PhD researcher found that `matrices.jacobian` left out the slopes of ZIP loads (the solver has them); now checked against finite differences of the power flow. New: `voltage_sensitivities`, `loading="current"` in batches, element keys in outage tables, complete records. A CI failure of the browser tests was a real defect: choosing a network while the last one of the tab was loading left the workbench empty and made the lab screen the wrong network; tests with a delayed router now cover both.

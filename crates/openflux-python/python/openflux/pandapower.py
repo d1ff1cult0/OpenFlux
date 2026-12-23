@@ -67,6 +67,7 @@ if TYPE_CHECKING:
     import pandas as pd
 
 __all__ = [
+    "OutageResult",
     "PandapowerCase",
     "PandapowerResult",
     "UnsupportedElementsError",
@@ -76,6 +77,7 @@ __all__ = [
     "TimeseriesScreening",
     "capacity_timeseries",
     "run_contingency",
+    "run_outages",
     "run_timeseries",
     "runpp",
     "screen_timeseries",
@@ -117,6 +119,7 @@ _IDLE_OPTIONS = {
 }  # fmt: skip
 _SOLVER_OPTIONS = {"tolerance_mva", "max_iteration"}
 _RUNPP_OPTIONS = {*_MODEL_OPTIONS, *_REFUSED_OPTIONS, *_IDLE_OPTIONS, *_SOLVER_OPTIONS, "distributed_slack"}
+_BRANCH_TABLES = ("res_line", "res_trafo", "res_trafo3w")
 # Results that run_timeseries can keep, and what it needs for them.
 _FLOWS = ("p_{}_mw", "q_{}_mvar", "pl_mw", "ql_mvar", "i_{}_ka")
 _LOGGED = {
@@ -484,13 +487,21 @@ class PandapowerCase:
         return self.buses.index if table == "res_bus" else self._net[table.removeprefix("res_")].index
 
     def _express(
-        self, vm: np.ndarray, va: np.ndarray, s_f: np.ndarray, s_t: np.ndarray, s_gen: np.ndarray, limited: bool
+        self,
+        vm: np.ndarray,
+        va: np.ndarray,
+        s_f: np.ndarray,
+        s_t: np.ndarray,
+        s_gen: np.ndarray,
+        limited: bool,
+        out_of_use: np.ndarray | None = None,
     ) -> dict[str, dict[str, np.ndarray]]:
         """Result tables of pandapower from values per bus, branch and generator of the network.
 
         The last axis has the buses, branches and generators, so this takes one power flow or
         many. Angles are in degrees and powers in MVA; ``vm`` is NaN at buses without supply.
-        ``limited`` says that the solution keeps the reactive limits of the generators.
+        ``limited`` says that the solution keeps the reactive limits of the generators, and
+        ``out_of_use`` which branches carry nothing.
         """
         m = self._model
         va = np.where(np.isnan(vm), np.nan, (va + 180.0) % 360.0 - 180.0)
@@ -498,6 +509,8 @@ class PandapowerCase:
         out = {"res_bus": {"vm_pu": vm[..., at], "va_degree": va[..., at]}}
 
         s_f, s_t = self._whole(vm, s_f, s_t, f, t)
+        if out_of_use is not None:
+            s_f, s_t = (np.where(out_of_use, 0.0, s) for s in (s_f, s_t))
         with np.errstate(invalid="ignore", divide="ignore"):
             i_f = np.abs(s_f) / (math.sqrt(3) * vm[..., f] * m["kv"][f])
             i_t = np.abs(s_t) / (math.sqrt(3) * vm[..., t] * m["kv"][t])
@@ -820,6 +833,122 @@ def run_contingency(
                 if name != "index" and name not in net["res_" + table]:
                     net["res_" + table].loc[result["index"], name] = values_
     return out
+
+
+@dataclass(frozen=True)
+class OutageResult:
+    """Results of :func:`run_outages`: ``result["res_line.loading_percent"]`` is a table with a row per
+    outage and a column per element of the net.
+
+    If every outage is one element, the rows have it as index, ``("line", 7)``, so
+    ``table.loc["line", 7]`` is what the loss of line 7 does and ``table.stack()`` a long table to join
+    with others. Outages of several elements have rows by name. ``outages`` has the elements of every row,
+    and ``status`` says whether there is a solution; without one the row is NaN.
+    """
+
+    tables: dict[str, pd.DataFrame]
+    status: pd.Series
+    outages: list[tuple[tuple[str, int], ...]]
+    case: PandapowerCase
+
+    def __getitem__(self, name: str) -> pd.DataFrame:
+        if name not in self.tables:
+            raise KeyError(f"no {name!r}; add it to log_variables. There is: {', '.join(self.tables)}")
+        return self.tables[name]
+
+    def __repr__(self) -> str:
+        count = f"{int((self.status == 'converged').sum())} of {len(self.status)}"
+        return f"<OutageResult: {count} outages converged; {', '.join(self.tables)}>"
+
+
+def run_outages(
+    net: Any,
+    outages: Any = "branches",
+    *,
+    log_variables: Iterable[tuple[str, str]] = (
+        ("res_bus", "vm_pu"),
+        ("res_line", "loading_percent"),
+        ("res_trafo", "loading_percent"),
+    ),
+    ignore_unsupported: bool = False,
+    threads: int = 0,
+    **options: Any,
+) -> OutageResult:
+    """The result tables of ``pandapower.runpp`` after every outage; the net itself is not modified.
+
+    ``outages`` is ``"branches"`` for every line, transformer and impedance in turn, ``"pairs"`` for
+    every two of them, or a list as for :meth:`PandapowerCase.screen`:
+    ``[("line", 7), [("line", 1), ("trafo", 0)]]``. ``log_variables`` are the results to keep, as in
+    :func:`run_timeseries`: every column of ``res_bus``, ``res_line``, ``res_trafo`` and ``res_trafo3w``.
+    Outages of generators are for :meth:`PandapowerCase.screen`.
+
+    As in pandapower, a part without an external grid or slack generator has no supply, and its buses
+    are NaN. The other options are those of ``pandapower.runpp`` and :func:`openflux.solve_outages`. To judge
+    outages by the limits instead of keeping all values, use :meth:`PandapowerCase.screen`.
+    """
+    import pandas as pd
+
+    wanted = [(str(table), str(column)) for table, column in log_variables]
+    for table, column in wanted:
+        if table in ("res_ext_grid", "res_gen") or column not in _LOGGED.get(table, ()):
+            known = ("res_bus", *_BRANCH_TABLES)
+            there = ", ".join(sorted(_LOGGED[table]) if table in known else known)
+            raise ValueError(f"{table}.{column} is not a result of run_outages; there is {there}")
+    model: dict[str, Any] = {k: options.pop(k) for k in list(options) if k in _RUNPP_OPTIONS}
+    case = from_pandapower(net, ignore_unsupported=ignore_unsupported, **model)
+    solver = case._options(options)
+    chosen = case._outages(outages)
+    if isinstance(chosen, str):
+        raise ValueError(f"outages must be 'branches', 'pairs' or a list, not {chosen!r}")
+    sets = []
+    for entry in chosen:
+        if not isinstance(entry, Mapping) or entry.get("generators"):
+            raise ValueError('an outage is an element such as ("line", 7) or a list of them, without generators')
+        sets.append(list(entry["branches"]))
+    lost = [case._elements(rows, ()) for rows in sets]
+
+    dead = _Unsupplied(case, net)
+    parts: dict[tuple[str, str], list[np.ndarray]] = {key: [] for key in wanted}
+    status: list[str] = []
+    step = max(32, 4_000_000 // max(1, len(case.branches)))
+    for start in range(0, len(sets), step):
+        part = sets[start : start + step]
+        batch = solve_outages(case.network, part, outputs=_BATCH_OUTPUTS[:6], threads=threads, **solver)
+        status += batch.status.tolist()
+        vm = batch.vm_pu.copy()
+        for k, rows in enumerate(part):
+            vm[k, dead(rows)] = np.nan
+        # A part that keeps a generator has a solution here, and no supply in pandapower.
+        off = np.isnan(vm) & batch.converged[:, None]
+        still = off[:, case._model["from"]] | off[:, case._model["to"]]
+        for k, rows in enumerate(part):
+            still[k, rows] = batch.converged[k]
+        tables = case._express(
+            vm,
+            batch.va_deg,
+            batch.p_from_mw + 1j * batch.q_from_mvar,
+            batch.p_to_mw + 1j * batch.q_to_mvar,
+            np.zeros((len(part), len(case.generators)), dtype=complex),
+            False,
+            still,
+        )
+        for table, column in wanted:
+            parts[table, column].append(tables[table].get(column, np.empty((len(part), 0))))
+
+    index: pd.Index
+    if lost and all(len(elements) == 1 for elements in lost):
+        index = pd.MultiIndex.from_tuples([elements[0] for elements in lost], names=["element", "index"])
+    else:
+        index = pd.Index([case._name(rows, ()) for rows in sets], name="outage")
+    frames = {}
+    for (table, column), pieces in parts.items():
+        columns = case._index(table)
+        values = np.concatenate(pieces) if pieces else np.empty((0, len(columns)))
+        frames[f"{table}.{column}"] = pd.DataFrame(values, index=index, columns=columns)
+    found = pd.Series(status, index=index, name="status", dtype=object)
+    if failed := int((found != "converged").sum()):
+        warnings.warn(f"{failed} of {len(found)} outages have no solution", stacklevel=2)
+    return OutageResult(frames, found, lost, case)
 
 
 def _nminus1_limit(table: pd.DataFrame) -> np.ndarray:

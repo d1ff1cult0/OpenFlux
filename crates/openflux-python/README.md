@@ -236,6 +236,10 @@ net = to_pandapower(openflux.load("example:ieee118"))
 Three-winding transformers and parts that lose their supply are included. The iron losses of a transformer that is out
 stay at its bus; in the tests that changes a loading by less than 0.01 percentage points.
 
+`run_outages` keeps all results of every outage instead of the extremes, with a row per outage and a column per element:
+`run_outages(net)["res_line.loading_percent"].loc["line", 7]` are the loadings without line 7. All 186 lines and
+transformers of the 118-bus network, one by one, take 0.2 s.
+
 `run_timeseries` solves a year of quarter-hours on a 97-bus SimBench network in 1.4 s, where
 pandapower's own takes 3.2 minutes, or 1.6 with lightsim2grid ([guide](https://openflux.eu/learn/guides/pandapower-time-series),
 [script](https://github.com/d1ff1cult0/OpenFlux/blob/main/crates/openflux-python/benchmarks/simbench_series.py)).

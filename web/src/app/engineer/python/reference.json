@@ -2469,6 +2469,101 @@
     ]
    },
    {
+    "id": "openflux.pandapower.run_outages",
+    "name": "run_outages",
+    "signature": "run_outages(\n    net: Any,\n    outages: Any = \"branches\",\n    *,\n    log_variables: Iterable[tuple[str, str]] = ((\"res_bus\", \"vm_pu\"), (\"res_line\", \"loading_percent\"), (\"res_trafo\", \"loading_percent\")),\n    ignore_unsupported: bool = False,\n    threads: int = 0,\n    **options: Any,\n) -> OutageResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "The result tables of ",
+       {
+        "code": "pandapower.runpp",
+        "to": "openflux.pandapower.runpp"
+       },
+       " after every outage; the net itself is not modified."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "outages"
+       },
+       " is ",
+       {
+        "code": "\"branches\""
+       },
+       " for every line, transformer and impedance in turn, ",
+       {
+        "code": "\"pairs\""
+       },
+       " for every two of them, or a list as for ",
+       {
+        "code": "PandapowerCase.screen",
+        "to": "openflux.pandapower.PandapowerCase.screen"
+       },
+       ": ",
+       {
+        "code": "[(\"line\", 7), [(\"line\", 1), (\"trafo\", 0)]]"
+       },
+       ". ",
+       {
+        "code": "log_variables"
+       },
+       " are the results to keep, as in ",
+       {
+        "code": "run_timeseries",
+        "to": "openflux.pandapower.run_timeseries"
+       },
+       ": every column of ",
+       {
+        "code": "res_bus"
+       },
+       ", ",
+       {
+        "code": "res_line"
+       },
+       ", ",
+       {
+        "code": "res_trafo"
+       },
+       " and ",
+       {
+        "code": "res_trafo3w"
+       },
+       ". Outages of generators are for ",
+       {
+        "code": "PandapowerCase.screen",
+        "to": "openflux.pandapower.PandapowerCase.screen"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "As in pandapower, a part without an external grid or slack generator has no supply, and its buses are NaN. The other options are those of ",
+       {
+        "code": "pandapower.runpp",
+        "to": "openflux.pandapower.runpp"
+       },
+       " and ",
+       {
+        "code": "openflux.solve_outages",
+        "to": "openflux.solve_outages"
+       },
+       ". To judge outages by the limits instead of keeping all values, use ",
+       {
+        "code": "PandapowerCase.screen",
+        "to": "openflux.pandapower.PandapowerCase.screen"
+       },
+       "."
+      ]
+     }
+    ]
+   },
+   {
     "id": "openflux.pandapower.run_timeseries",
     "name": "run_timeseries",
     "signature": "run_timeseries(\n    net: Any,\n    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,\n    time_steps: Iterable[Any] | None = None,\n    *,\n    log_variables: Iterable[tuple[str, str]] = ((\"res_bus\", \"vm_pu\"), (\"res_line\", \"loading_percent\"), (\"res_trafo\", \"loading_percent\")),\n    ignore_unsupported: bool = False,\n    **options: Any,\n) -> TimeseriesResult",
@@ -3398,6 +3493,79 @@
       "id": "openflux.pandapower.TimeseriesResult.reproducibility",
       "name": "reproducibility",
       "signature": "reproducibility: dict[str, Any]",
+      "doc": []
+     }
+    ]
+   },
+   {
+    "id": "openflux.pandapower.OutageResult",
+    "name": "OutageResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Results of ",
+       {
+        "code": "run_outages",
+        "to": "openflux.pandapower.run_outages"
+       },
+       ": ",
+       {
+        "code": "result[\"res_line.loading_percent\"]"
+       },
+       " is a table with a row per outage and a column per element of the net."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "If every outage is one element, the rows have it as index, ",
+       {
+        "code": "(\"line\", 7)"
+       },
+       ", so ",
+       {
+        "code": "table.loc[\"line\", 7]"
+       },
+       " is what the loss of line 7 does and ",
+       {
+        "code": "table.stack()"
+       },
+       " a long table to join with others. Outages of several elements have rows by name. ",
+       {
+        "code": "outages"
+       },
+       " has the elements of every row, and ",
+       {
+        "code": "status"
+       },
+       " says whether there is a solution; without one the row is NaN."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.pandapower.OutageResult.tables",
+      "name": "tables",
+      "signature": "tables: dict[str, pd.DataFrame]",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.OutageResult.status",
+      "name": "status",
+      "signature": "status: pd.Series",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.OutageResult.outages",
+      "name": "outages",
+      "signature": "outages: list[tuple[tuple[str, int], ...]]",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.OutageResult.case",
+      "name": "case",
+      "signature": "case: PandapowerCase",
       "doc": []
      }
     ]

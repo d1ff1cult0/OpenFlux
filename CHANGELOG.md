@@ -12,11 +12,13 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Python, `openflux.pandapower`: `distributed_slack=True` in `runpp`, `case.solve` and `run_timeseries`. External grids and generators share the losses in the ratio of their `slack_weight`, as in pandapower. It raised an error before, and still does for outages and connection capacity.
+- Python, `openflux.pandapower`: `run_outages` gives the result tables of `runpp` after every outage, with a row per outage such as `("line", 7)` and a column per element.
 - Python, `openflux.pandapower`: a note on asymmetric loads, which count with the sum of their phases as in `runpp`.
 - Guide: [voltage sensitivity in Python](https://openflux.eu/learn/guides/voltage-sensitivity-python), dV/dP and dV/dQ from the Jacobian, next to the estimate from R and X, and the reactive power that cancels a voltage rise.
 
 ### Changed
 
+- Simulation lab: it says that the calculation engine is loading, and Cancel works from then on. On a slow connection the page looked idle for seconds and accepted a second click.
 - Grid workbench: adding or removing a generator keeps the comparison with the network before it (ΔV and the list of changes).
 
 ## [0.13.0] - 2026-12-23
