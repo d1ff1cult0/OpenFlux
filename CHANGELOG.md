@@ -11,6 +11,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Website: [Load flow, step by step](https://openflux.eu/engineer/newton-raphson): Newton-Raphson and Gauss-Seidel for your own exercise of up to 14 buses, with every mismatch, Jacobian and correction, and iterations to copy as LaTeX. The Grid workbench opens its network in it.
+- Website: one [page for all calculators](https://openflux.eu/engineer/calculators).
 - Website: a [reference](https://openflux.eu/engineer/python) of every function and class of the Python package, made from its source.
 - Website: a [transmission line calculator](https://openflux.eu/engineer/transmission-line) with the short, medium and long line models side by side: voltage and current at the sending end, regulation, efficiency, ABCD constants and a phasor diagram.
 - Website: a [PTDF and LODF calculator](https://openflux.eu/engineer/ptdf-lodf) from line data, with a transfer between two buses and an outage, and tables to copy into Python, MATLAB, LaTeX or a spreadsheet. The Grid workbench opens its network in it.

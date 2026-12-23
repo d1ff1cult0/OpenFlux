@@ -23,6 +23,7 @@ import { current, DEFAULT_CASE, isChanged, keep, kept, LOAD_SCALE, MAX_LINK, ref
 import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import { latexTables } from "@/engine/latex";
+import { MAX_BUSES as STEPS_BUSES } from "@/engine/steps";
 import { MAX_BUSES as MATRIX_BUSES } from "@/engine/ybus";
 import { branchNames, busNames, endNames } from "@/engine/names";
 import { applyOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
@@ -969,7 +970,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     }
   };
 
-  const showMatrix = async (page: "y-bus" | "ptdf-lodf") => {
+  const showMatrix = async (page: "y-bus" | "ptdf-lodf" | "newton-raphson") => {
     const packed = await packNetwork(effective!).catch(() => null);
     if (packed) router.push(`/engineer/${page}#${packed}`);
   };
@@ -1431,6 +1432,12 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                 <p>
                   <button onClick={() => void showMatrix("y-bus")} title="The bus admittance matrix, and what every element is made of">Admittance matrix</button>{" "}
                   <button onClick={() => void showMatrix("ptdf-lodf")} title="How transfers and outages divide over the lines, from the linear power flow">PTDF and LODF</button>
+                  {effective.buses.length <= STEPS_BUSES && (
+                    <>
+                      {" "}
+                      <button onClick={() => void showMatrix("newton-raphson")} title="Every mismatch, Jacobian and correction, from a flat start">Every step</button>
+                    </>
+                  )}
                 </p>
               )}
               <h3 style={{ marginTop: 12 }}>Reproducibility record</h3>

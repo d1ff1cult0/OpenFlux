@@ -87,10 +87,8 @@ const AUDIENCES = [
       { href: "/learn/power-flow-fundamentals/power-flow", label: "How Newton-Raphson works" },
       { href: "/engineer/grid?case=pglib_case14_ieee", label: "Solve the IEEE 14-bus system" },
       { href: "/learn/guides/three-bus-load-flow", label: "A 3-bus problem, step by step" },
-      { href: "/engineer/per-unit", label: "Per-unit calculator" },
-      { href: "/engineer/y-bus", label: "Y-bus calculator" },
-      { href: "/engineer/transmission-line", label: "Transmission line calculator" },
-      { href: "/engineer/ptdf-lodf", label: "PTDF and LODF calculator" },
+      { href: "/engineer/newton-raphson", label: "Your own load flow, every step" },
+      { href: "/engineer/calculators", label: "Calculators: per unit, Y-bus, lines" },
     ],
   },
   {

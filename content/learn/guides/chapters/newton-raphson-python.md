@@ -170,7 +170,8 @@ largest difference 1e-15 pu
 - **Islands and errors.** A part without a slack bus makes $J$ singular. A good program says which
   buses, instead of "singular matrix".
 
-If you wrote this for a course, compare the elements of your Jacobian too:
+If you wrote this for a course, compare the elements of your Jacobian too. For up to 14 buses,
+[Load flow, step by step](/engineer/newton-raphson) shows the matrix of every iteration, and in Python
 `openflux.matrices.jacobian(network)` gives the matrix at the solution (it needs SciPy), with the
 buses in the order of the network instead of PV buses first. One iteration worked out by
 hand is in [the lesson](/learn/power-flow-fundamentals/power-flow).

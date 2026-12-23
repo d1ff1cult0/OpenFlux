@@ -1,0 +1,264 @@
+/** A power flow with every intermediate number, for exercises of a few buses. Everything in per unit. */
+
+import { abs, add, argDeg, c, conj, div, mul, polar, scale, sub, type C } from "../learn/physics";
+import type { NetworkDoc } from "./types";
+import { linesOf, ybus, type Line, type Shunt } from "./ybus";
+
+/** With more buses the Jacobian does not fit on a page. */
+export const MAX_BUSES = 14;
+
+export interface BusSpec {
+  id: number;
+  kind: "slack" | "pv" | "pq";
+  /** Power into the network: generation minus load. Not known at the slack bus; q only at PQ buses. */
+  p: number;
+  q: number;
+  /** Known at the slack bus and PV buses, and the start value at PQ buses. */
+  v: number;
+}
+
+/** Reads buses as "1 slack V", "2 PV P V" and "3 PQ P Q". */
+export function parseBuses(text: string): BusSpec[] {
+  const buses = text.split(/\r\n|\r|\n/).flatMap((row, i): BusSpec[] => {
+    const at = `Bus row ${i + 1}`;
+    const clean = row.replace(/[%#].*/, "").trim();
+    if (!clean) return [];
+    if (/\d,\d/.test(clean) && /\s/.test(clean.replace(/,\s+/g, ","))) throw new Error(`${at}: use a point for decimals, as in 0.02.`);
+    const [first, word = "", ...rest] = clean.split(/[\s,;]+/).filter(Boolean);
+    const id = Number(first);
+    if (!Number.isInteger(id) || id < 1) throw new Error(`${at}: start with the number of the bus, a whole number above 0.`);
+    const kind = { slack: "slack", swing: "slack", ref: "slack", pv: "pv", pq: "pq" }[word.toLowerCase()] as BusSpec["kind"] | undefined;
+    if (!kind) throw new Error(`${at}: the second word must be slack, PV or PQ.`);
+    const values = rest.map(Number);
+    const wants = { slack: "the voltage", pv: "P and the voltage", pq: "P and Q" }[kind];
+    if (values.length !== (kind === "slack" ? 1 : 2) || !values.every(Number.isFinite)) throw new Error(`${at}: a ${kind === "slack" ? "slack" : kind.toUpperCase()} bus needs ${wants}.`);
+    const v = kind === "pq" ? 1 : values[values.length - 1];
+    if (v <= 0) throw new Error(`${at}: the voltage must be above 0.`);
+    return [{ id, kind, p: kind === "slack" ? 0 : values[0], q: kind === "pq" ? values[1] : 0, v }];
+  });
+  const twice = buses.find((b, i) => buses.findIndex((o) => o.id === b.id) !== i);
+  if (twice) throw new Error(`Bus ${twice.id} is in the list twice.`);
+  const slack = buses.filter((b) => b.kind === "slack").length;
+  if (slack !== 1) throw new Error(slack ? "There can be only one slack bus here." : "One bus must be the slack bus.");
+  if (buses.length < 2) throw new Error("Enter at least two buses.");
+  return buses.sort((a, b) => a.id - b.id);
+}
+
+export interface Problem {
+  buses: BusSpec[];
+  y: C[][];
+}
+
+export function problem(lines: Line[], shunts: Shunt[], buses: BusSpec[]): Problem {
+  if (buses.length > MAX_BUSES) throw new Error(`This page shows every step for up to ${MAX_BUSES} buses, and these are ${buses.length}. The Grid workbench solves larger networks.`);
+  const { buses: ids, matrix } = ybus(lines, shunts);
+  const unknown = ids.find((id) => !buses.some((b) => b.id === id));
+  if (unknown !== undefined) throw new Error(`A line or shunt is at bus ${unknown}, but that bus is not in the list of buses.`);
+  const alone = buses.find((b) => !lines.some((l) => l.from === b.id || l.to === b.id));
+  if (alone) throw new Error(`No line goes to bus ${alone.id}.`);
+  return { buses, y: matrix };
+}
+
+/** Power into the network at every bus. */
+export function injections(y: C[][], v: C[]): C[] {
+  return y.map((row, i) => mul(v[i], conj(row.reduce((sum, a, k) => add(sum, mul(a, v[k])), c(0)))));
+}
+
+/** "angle" and "size" are the unknowns, "P" and "Q" the equations. */
+export interface Quantity {
+  of: "angle" | "size" | "P" | "Q";
+  bus: number;
+}
+export type Status = "converged" | "not converged" | "singular";
+
+export interface NewtonStep {
+  v: C[];
+  /** Calculated power at every bus. */
+  s: C[];
+  /** Known minus calculated, in the order of the equations. */
+  mismatch: number[];
+  /** Both missing once the mismatch is small enough. */
+  jacobian?: number[][];
+  /** Angles in rad; magnitudes in pu, or relative to the present ones. */
+  correction?: number[];
+}
+export interface Newton {
+  unknowns: Quantity[];
+  equations: Quantity[];
+  steps: NewtonStep[];
+  status: Status;
+}
+
+const TOLERANCE = 1e-8;
+const start = (buses: BusSpec[]) => buses.map((b) => c(b.v));
+const largest = (values: number[]) => Math.max(...values.map(Math.abs));
+
+/** Solves a x = b by elimination with row exchanges; null for a singular matrix. */
+function solve(a: number[][], b: number[]): number[] | null {
+  const n = b.length;
+  const m = a.map((row, i) => [...row, b[i]]);
+  const scaleOf = largest(a.flat());
+  for (let k = 0; k < n; k++) {
+    let p = k;
+    for (let r = k + 1; r < n; r++) if (Math.abs(m[r][k]) > Math.abs(m[p][k])) p = r;
+    if (!(Math.abs(m[p][k]) > 1e-13 * scaleOf)) return null;
+    [m[k], m[p]] = [m[p], m[k]];
+    for (let r = k + 1; r < n; r++) {
+      const f = m[r][k] / m[k][k];
+      for (let j = k; j <= n; j++) m[r][j] -= f * m[k][j];
+    }
+  }
+  const x = new Array<number>(n).fill(0);
+  for (let k = n - 1; k >= 0; k--) x[k] = (m[k][n] - x.reduce((sum, v, j) => (j > k ? sum + m[k][j] * v : sum), 0)) / m[k][k];
+  return x;
+}
+
+/** `relative` takes ΔV/V as the unknown, as many books do, instead of ΔV. */
+export function newton({ buses, y }: Problem, relative = false, most = 20): Newton {
+  const angles = buses.flatMap((b, i) => (b.kind === "slack" ? [] : [i]));
+  const sizes = buses.flatMap((b, i) => (b.kind === "pq" ? [i] : []));
+  const quantity = (of: Quantity["of"]) => (i: number) => ({ of, bus: buses[i].id });
+  const unknowns = [...angles.map(quantity("angle")), ...sizes.map(quantity("size"))];
+  const equations = [...angles.map(quantity("P")), ...sizes.map(quantity("Q"))];
+  const steps: NewtonStep[] = [];
+  let v = start(buses);
+  for (;;) {
+    const s = injections(y, v);
+    const mismatch = [...angles.map((i) => buses[i].p - s[i].re), ...sizes.map((i) => buses[i].q - s[i].im)];
+    const step: NewtonStep = { v, s, mismatch };
+    steps.push(step);
+    const status = largest(mismatch) < TOLERANCE ? "converged" : steps.length > most || !(largest(mismatch) < 1e6) ? "not converged" : null;
+    if (status) return { unknowns, equations, steps, status };
+    // dS_i/d(angle k) and dS_i/d|V_k|, as in the lesson on the power-flow problem.
+    const part = (i: number, k: number) => mul(mul(v[i], conj(y[i][k])), conj(v[k]));
+    const byAngle = (i: number, k: number) => (i === k ? mul(c(0, 1), sub(s[i], part(i, i))) : mul(c(0, -1), part(i, k)));
+    const bySize = (i: number, k: number) => scale(i === k ? add(s[i], part(i, i)) : part(i, k), relative ? 1 : 1 / abs(v[k]));
+    const row = (i: number, of: "re" | "im") => [...angles.map((k) => byAngle(i, k)[of]), ...sizes.map((k) => bySize(i, k)[of])];
+    step.jacobian = [...angles.map((i) => row(i, "re")), ...sizes.map((i) => row(i, "im"))];
+    const correction = solve(step.jacobian, mismatch);
+    if (!correction) return { unknowns, equations, steps, status: "singular" };
+    step.correction = correction;
+    v = v.map((old, i) => {
+      const [a, m] = [angles.indexOf(i), sizes.indexOf(i)];
+      const change = m < 0 ? 0 : correction[angles.length + m] * (relative ? abs(old) : 1);
+      return polar(abs(old) + change, argDeg(old) + (a < 0 ? 0 : (correction[a] * 180) / Math.PI));
+    });
+  }
+}
+
+export interface GaussStep {
+  v: C[];
+  /** What every bus did in this sweep; not for the start. */
+  updates: {
+    bus: number;
+    /** Reactive power that a PV bus uses. */
+    q: number;
+    /** What the formula gives, before the acceleration and before a PV bus gets its magnitude back. */
+    formula: C;
+    v: C;
+  }[];
+  /** Largest mismatch of P and Q. */
+  mismatch: number;
+}
+export interface Gauss {
+  steps: GaussStep[];
+  status: Status;
+}
+
+export function gaussSeidel({ buses, y }: Problem, acceleration = 1, most = 2000): Gauss {
+  const v = start(buses);
+  const missing = () => {
+    const s = injections(y, v);
+    return largest(buses.flatMap((b, i) => (b.kind === "slack" ? [] : b.kind === "pv" ? [b.p - s[i].re] : [b.p - s[i].re, b.q - s[i].im])));
+  };
+  const steps: GaussStep[] = [{ v: [...v], updates: [], mismatch: missing() }];
+  while (steps[steps.length - 1].mismatch >= TOLERANCE) {
+    const updates: GaussStep["updates"] = [];
+    for (const [i, b] of buses.entries()) {
+      if (b.kind === "slack") continue;
+      const q = b.kind === "pq" ? b.q : injections(y, v)[i].im;
+      const others = y[i].reduce((sum, a, k) => (k === i ? sum : add(sum, mul(a, v[k]))), c(0));
+      const formula = div(sub(div(c(b.p, -q), conj(v[i])), others), y[i][i]);
+      const next = add(v[i], scale(sub(formula, v[i]), acceleration));
+      v[i] = b.kind === "pv" ? scale(next, b.v / abs(next)) : next;
+      updates.push({ bus: b.id, q, formula, v: v[i] });
+    }
+    const mismatch = missing();
+    steps.push({ v: [...v], updates, mismatch });
+    if (steps.length > most || !(mismatch < 1e6)) return { steps, status: "not converged" };
+  }
+  return { steps, status: "converged" };
+}
+
+export interface Flow {
+  name: string;
+  /** Power into the line at its first and at its second bus. */
+  from: C;
+  to: C;
+}
+
+/** Power in every line, by the branch model of ybus(). */
+export function flows(lines: Line[], buses: BusSpec[], v: C[]): Flow[] {
+  return lines.map((l) => {
+    const { matrix, buses: ids } = ybus([l]);
+    const at = (id: number) => v[buses.findIndex((b) => b.id === id)];
+    const s = injections(matrix, ids.map(at));
+    return { name: `${l.from}–${l.to}`, from: s[ids.indexOf(l.from)], to: s[ids.indexOf(l.to)] };
+  });
+}
+
+/** The network in the form that this page reads. */
+export function textOf(net: NetworkDoc): { buses: string; lines: string; shunts: string } {
+  const n = (x: number) => String(Number((x / net.base_mva).toPrecision(12)));
+  const on = <T extends { bus: number; in_service?: boolean }>(list: T[], id: number) => list.filter((e) => e.bus === id && e.in_service !== false);
+  const total = (values: (number | undefined)[]) => values.reduce<number>((a, b) => a + (b ?? 0), 0);
+  const rows = net.buses
+    .filter((b) => b.kind !== "isolated")
+    .map((b) => {
+      const [gens, loads] = [on(net.generators, b.id), on(net.loads, b.id)];
+      const p = total(gens.map((g) => g.p_mw)) - total(loads.map((l) => l.p_mw));
+      const v = gens[0]?.vm_setpoint_pu ?? 1;
+      if (b.kind === "slack") return `${b.id}  slack  ${v}`;
+      if (b.kind === "pv") return `${b.id}  PV  ${n(p)}  ${v}`;
+      return `${b.id}  PQ  ${n(p)}  ${n(total(gens.map((g) => g.q_mvar)) - total(loads.map((l) => l.q_mvar)))}`;
+    });
+  return { buses: rows.join("\n"), ...linesOf(net) };
+}
+
+/** The other way around, for the workbench. */
+export function networkOf(lines: Line[], shunts: Shunt[], buses: BusSpec[]): NetworkDoc {
+  const base = 100;
+  return {
+    format: "openflux.network",
+    version: 0,
+    name: "My exercise",
+    base_mva: base,
+    buses: buses.map((b) => ({ id: b.id, kind: b.kind, base_kv: 110 })),
+    branches: lines.map((l) => ({ from: l.from, to: l.to, kind: l.tap !== 1 || l.shift ? "transformer" : "line", r_pu: l.r, x_pu: l.x, b_pu: l.b, tap_ratio: l.tap, phase_shift_deg: l.shift })),
+    generators: buses.filter((b) => b.kind !== "pq").map((b) => ({ bus: b.id, p_mw: b.p * base, vm_setpoint_pu: b.v })),
+    loads: buses.filter((b) => b.kind === "pq").map((b) => ({ bus: b.id, p_mw: -b.p * base, q_mvar: -b.q * base })),
+    shunts: shunts.map((s) => ({ bus: s.bus, g_mw: s.g * base, b_mvar: s.b * base })),
+  };
+}
+
+const symbol = ({ of, bus }: Quantity, relative: boolean) => (of === "angle" ? `\\Delta\\delta_{${bus}}` : of === "size" ? (relative ? `\\Delta V_{${bus}}/V_{${bus}}` : `\\Delta V_{${bus}}`) : `\\Delta ${of}_{${bus}}`);
+
+/** One iteration as an equation for a report. */
+export function latex(result: Newton, k: number, relative: boolean): string {
+  const { jacobian, mismatch, correction } = result.steps[k];
+  if (!jacobian || !correction) return "";
+  const column = (values: string[]) => `\\begin{bmatrix} ${values.join(" \\\\ ")} \\end{bmatrix}`;
+  const n = (x: number) => (Number(x.toFixed(4)) === 0 ? 0 : x).toFixed(4);
+  const wide = mismatch.length > 10 ? `\\setcounter{MaxMatrixCols}{${mismatch.length}}\n` : "";
+  return [
+    `% Needs \\usepackage{amsmath}. Iteration ${k + 1}, per unit and rad`,
+    `${wide}\\[`,
+    `  \\begin{bmatrix}\n${jacobian.map((r) => `    ${r.map(n).join(" & ")} \\\\`).join("\n")}\n  \\end{bmatrix}`,
+    `  ${column(result.unknowns.map((u) => symbol(u, relative)))}`,
+    `  = ${column(mismatch.map(n))}`,
+    "\\]",
+    "\\[",
+    `  ${column(result.unknowns.map((u) => symbol(u, relative)))} = ${column(correction.map(n))}`,
+    "\\]",
+  ].join("\n");
+}

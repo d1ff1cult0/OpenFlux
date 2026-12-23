@@ -140,7 +140,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="subnav-items">
             {subnav.map((it) => (
               <Link key={it.href} href={it.href} aria-current={path === it.href ? "page" : within === it.href ? "true" : undefined}>
-                {it.short ?? it.label}
+                {it.label}
               </Link>
             ))}
           </div>

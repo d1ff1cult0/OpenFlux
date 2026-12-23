@@ -212,7 +212,7 @@ case118_ieee 4 iterations
 For a distribution feeder without loops there is a method that is simpler than both, the
 [backward/forward sweep](/learn/guides/backward-forward-sweep).
 
-Did you write your own for a course? Compare your voltages with those of
+Did you write your own for a course? Compare [every sweep](/engineer/newton-raphson), or your voltages with those of
 [the 14-bus network](/learn/guides/ieee-14-bus), or paste your line data in the
 [Y-bus calculator](/engineer/y-bus) first: most mistakes are in that matrix.
 

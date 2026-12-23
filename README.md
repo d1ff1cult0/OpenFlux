@@ -30,7 +30,8 @@ student and an answer key, or into a live network for Moodle or Canvas. To see i
 is [a 3-bus problem, solved step by step](https://openflux.eu/learn/guides/three-bus-load-flow).
 
 Also on the website: a [course on power flow](https://openflux.eu/learn/power-flow-fundamentals)
-with figures that compute; calculators for [per-unit values](https://openflux.eu/engineer/per-unit),
+with figures that compute; calculators for
+[a load flow with every step](https://openflux.eu/engineer/newton-raphson), [per-unit values](https://openflux.eu/engineer/per-unit),
 [transmission lines](https://openflux.eu/engineer/transmission-line), the
 [Y-bus matrix](https://openflux.eu/engineer/y-bus) and
 [PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf);

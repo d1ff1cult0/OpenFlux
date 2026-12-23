@@ -30,6 +30,8 @@ workbench starts a network of your own, and *Copy link* puts it in a link for a 
 
 ::tool[Open this 3-bus problem in the workbench]{href="/engineer/grid#network=tZJbbsIwEEW3Us13ivIoFc1WKhQZmBArfmE7Bgmx905sQlMJiaqif7bn-tw7Hp-h1VYyDzVog6oVw2mh0B-17SGDgNZxraDOM1BMIqmq183gXozVG4GSJBvmsJGBQV3kpKIiOqg_z8B3dJRBzxUtwAm27Sd5H6hUkDrIxgxRFlizw300okPJVSzki4-0Z6ckXBSXLKHLG9qEZ3Krb-7hKdw1QSxT2-76Lq3VMiK8nnchuELys1dOTpXTtF4RIq3pFjONZZ7ryDDdmM91vPW3PFTFhqWZqEGIDCidQxv4lgbo7YBjrz9iVL-JUfxbivJRimL2GMtnx6AB7VEhKbVNI6JPnICNPEbKYQTYadoOvdFc-euI87coIG4SJZtD_ATzk3v9R6dyclo9tCr_aEU9Cs12s_aqybRYzlzf8_uXXTcoP95eX74A"}
 
+::tool[Do your own exercise with every step]{href="/engineer/newton-raphson"}
+
 The rest of this page calculates the same with NumPy.
 
 ## 1. The admittance matrix

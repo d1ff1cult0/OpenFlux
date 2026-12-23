@@ -8,7 +8,7 @@ describe("the site map", () => {
     const tools = PILLARS.find((p) => p.id === "engineer")!.items;
     const missing = tools.flatMap(({ href, within }) => {
       const preview = pageMetadata(href).openGraph!.images[0].url;
-      return [preview, ...(within ? [] : [`/screens/tool-${href.split("/").pop()}.webp`])].filter((file) => !existsSync(path.join(__dirname, "../public", file)));
+      return [preview, ...(within === "/engineer/install" ? [] : [`/screens/tool-${href.split("/").pop()}.webp`])].filter((file) => !existsSync(path.join(__dirname, "../public", file)));
     });
     expect(missing).toEqual([]);
   });

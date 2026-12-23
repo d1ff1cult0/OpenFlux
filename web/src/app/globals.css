@@ -2557,3 +2557,57 @@ table.data td.ok {
 .ybus-scroll thead th {
   white-space: nowrap;
 }
+
+/* ───────────── load flow, step by step ───────────── */
+
+.steps .ybus-scroll {
+  width: fit-content;
+  max-width: 100%;
+}
+.steps .ybus-scroll + .ybus-scroll,
+.steps .ybus-scroll + button {
+  margin-top: 12px;
+}
+.steps .ybus-scroll td {
+  padding: 7px 14px;
+  text-align: right;
+  white-space: nowrap;
+}
+.steps tbody th {
+  white-space: nowrap;
+}
+.steps tbody th button {
+  min-width: 52px;
+}
+.steps tr.chosen td,
+.steps tr.chosen th {
+  background: var(--accent-wash);
+}
+.steps tr.gap td,
+.steps tr.gap th {
+  border-top: 3px double var(--rule-strong);
+}
+.steps .steps-detail h3 {
+  margin: 20px 0 8px;
+}
+.steps .copy-code {
+  margin-top: 16px;
+}
+.steps-alpha {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.steps-alpha input {
+  width: 72px;
+  text-align: right;
+}
+.quantity {
+  white-space: nowrap;
+}
+.quantity sub {
+  line-height: 0;
+}
+.calculators-more {
+  margin-top: 40px;
+}
