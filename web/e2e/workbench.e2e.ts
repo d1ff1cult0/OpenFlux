@@ -527,3 +527,32 @@ test("exports the solved voltages, and the limits that were changed", async ({ p
   const generator = records[records.findIndex((r) => r[0].includes("BEGIN GENERATOR DATA") || r.join().includes("BEGIN GENERATOR DATA")) + 1];
   expect(Number(generator[4])).toBe(33);
 });
+
+test("a generator can have a fixed reactive power instead of holding its voltage", async ({ page }) => {
+  const panel = page.getByRole("tabpanel");
+  const voltages = async () => {
+    await page.getByRole("tab", { name: "Buses" }).click();
+    return Promise.all([4, 9, 14].map((bus) => voltage(page, bus).textContent()));
+  };
+  // The same as a negative load.
+  await page.goto("/engineer/grid?case=pglib_case14_ieee&add=l9&set=l12p:-50,l12q:15");
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+  const expected = await voltages();
+  expect(expected[1]).toMatch(/^[01]\.\d{4}$/);
+
+  await page.goto("/engineer/grid?case=pglib_case14_ieee&add=g9");
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await page.getByRole("button", { name: "Select bus 9", exact: true }).click();
+  await page.getByRole("tab", { name: "Selection" }).click();
+  await panel.getByLabel("Voltage", { exact: true }).selectOption("pq");
+  const q = panel.getByRole("spinbutton", { name: "Q setpoint" });
+  await q.fill("-15");
+  await q.blur();
+  await expect(panel).toContainText("-15.00 MVAr");
+  await expect.poll(voltages).toEqual(expected);
+  // The address has the setting.
+  await expect(page).toHaveURL(/n9k:1/);
+  await page.reload();
+  await expect.poll(voltages).toEqual(expected);
+});

@@ -48,6 +48,22 @@ describe("workbench links", () => {
     expect(applyChanges(rebuilt, parsed)).toBe(0);
     expect(rebuilt).toEqual(edited);
   });
+  it("keep whether a generator holds the voltage of its bus", () => {
+    const edited = net();
+    addGenerator(edited, 20);
+    edited.buses[1].kind = "pq";
+    edited.generators[1].q_mvar = -12;
+    expect(changesOf(net(), edited)).toEqual({ add: "g20", set: "g2q:-12,n2k:1" });
+    const rebuilt = net();
+    expect(applyChanges(rebuilt, { add: "g20", set: "g2q:-12,n2k:1" })).toBe(0);
+    expect(rebuilt).toEqual(edited);
+    // The slack bus stays, and a number has to stand for a kind.
+    for (const set of ["n1k:1", "n2k:3", "n2k:0", "n2k:none", "n9k:1"]) {
+      const same = net();
+      expect(applyChanges(same, { set })).toBe(1);
+      expect(same).toEqual(net());
+    }
+  });
   it("are short and need no escaping", () => {
     const edited = net();
     edited.branches[1].in_service = false;

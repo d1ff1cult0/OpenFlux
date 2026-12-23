@@ -12,6 +12,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - [Formula sheet](https://openflux.eu/learn/power-flow-fundamentals/formulas) in the course: per unit, the pi model, Y-bus, Newton-Raphson with its Jacobian, Gauss-Seidel, fast decoupled, DC power flow, PTDF and LODF, PV curves and yearly losses. Lessons and guides print without menus.
+- Grid workbench: a generator can run at a fixed reactive power, as wind and solar plants often do, instead of holding the voltage of its bus.
 - Guide: fast decoupled load flow in Python, with both schemes (XB and BX), its number of iterations and when it fails.
 - Areas, zones, the frequency and the identifiers of loads, generators and circuits stay as they are when a PSS/E file is read, changed and written again (`area`, `zone`, `frequency_hz` and `id` in the network format; MATPOWER files keep areas and zones). Parallel circuits are named by their identifier on the website.
 - PSS/E files of versions 29, 30 and 31 can be read, also if the version is only in the comment of the first line, and so can files that give buses by name and voltage ("extended bus names") and files of version 34 with switching devices. A section that ends with "end of area transaction cards" is no longer refused.

@@ -478,7 +478,21 @@ function BusInspector({ net, id, result, baseline, edit, build }: { net: Network
       <section>
         <h3>Bus {bus.id}{bus.name ? ` · ${bus.name}` : ""}</h3>
         <dl className="props">
-          <Prop k="Type" v={bus.kind.toUpperCase()} />
+          {gens.length > 0 && (bus.kind === "pv" || bus.kind === "pq") ? (
+            <>
+              <dt>
+                <label htmlFor="bus-kind">Voltage</label>
+              </dt>
+              <dd title="Wind and solar plants often run at a fixed power factor and do not hold the voltage of their bus.">
+                <select id="bus-kind" value={bus.kind} onChange={(e) => edit((n) => void (n.buses[at].kind = e.target.value as "pq" | "pv"))}>
+                  <option value="pv">held by generator (PV)</option>
+                  <option value="pq">not held, fixed Q (PQ)</option>
+                </select>
+              </dd>
+            </>
+          ) : (
+            <Prop k="Type" v={bus.kind.toUpperCase()} />
+          )}
           {r && (
             <>
               <Prop k="Voltage" v={`${r.vm_pu.toFixed(5)} pu`} cls={lowHigh ? "bad" : undefined} />
@@ -534,7 +548,11 @@ function BusInspector({ net, id, result, baseline, edit, build }: { net: Network
             <h3>Generator {i + 1}</h3>
             <dl className="props">
               <NumField label="P setpoint" unit="MW" value={g.p_mw ?? 0} onCommit={(v) => edit((n) => void (n.generators[i].p_mw = v))} />
-              <NumField label="V setpoint" unit="pu" step={0.005} value={g.vm_setpoint_pu ?? 1} onCommit={(v) => edit((n) => void (n.generators[i].vm_setpoint_pu = v))} />
+              {bus.kind === "pq" ? (
+                <NumField label="Q setpoint" unit="MVAr" value={g.q_mvar ?? 0} onCommit={(v) => edit((n) => void (n.generators[i].q_mvar = v))} />
+              ) : (
+                <NumField label="V setpoint" unit="pu" step={0.005} value={g.vm_setpoint_pu ?? 1} onCommit={(v) => edit((n) => void (n.generators[i].vm_setpoint_pu = v))} />
+              )}
               {([["Lowest Q", "MVAr", "q_min_mvar"], ["Highest Q", "MVAr", "q_max_mvar"], ["Highest P", "MW", "p_max_mw"]] as const).map(([label, unit, field]) => (
                 <LimitField key={field} label={label} unit={unit} value={g[field] ?? null} onCommit={(v) => edit((n) => void (n.generators[i][field] = v))} />
               ))}
