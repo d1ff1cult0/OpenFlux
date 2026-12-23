@@ -83,6 +83,9 @@ export default function Page() {
           <h2 id="next">Then what?</h2>
           <ul>
             <li>
+              You only know the tower and the conductor: <Link href="/engineer/line-parameters">line parameters from the geometry</Link>.
+            </li>
+            <li>
               Voltage drop, regulation and efficiency of the same line: <Link href="/engineer/transmission-line">the transmission line calculator</Link>.
             </li>
             <li>

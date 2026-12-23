@@ -2528,6 +2528,96 @@ table.data td.ok {
   }
 }
 
+/* ───────────── line parameters from the geometry ───────────── */
+
+.line-examples {
+  align-items: center;
+  margin-bottom: 16px;
+}
+.line-page .calculator {
+  max-width: none;
+}
+.line-page .positions {
+  width: 100%;
+  border-collapse: collapse;
+}
+.line-page .positions th {
+  padding: 3px 10px 3px 0;
+  text-align: left;
+  font-weight: 400;
+}
+.line-page .positions thead th {
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.line-page .positions tbody th {
+  white-space: nowrap;
+}
+.line-page .positions td {
+  padding: 3px 0 3px 10px;
+}
+.line-page .positions th + th {
+  padding: 3px 0 3px 10px;
+}
+.line-page .sequences thead th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+.line-page .sequences :is(th, td):last-child {
+  padding-right: 0;
+}
+.line-page fieldset {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.line-page legend {
+  padding: 0;
+  font-weight: 600;
+}
+.line-page fieldset > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px 48px;
+  gap: 10px;
+  align-items: center;
+  padding: 3px 0;
+}
+.line-page caption {
+  padding: 8px 0 4px;
+  text-align: left;
+  font-weight: 600;
+}
+.line-page .calculator-out .copy-code pre {
+  font-size: 12px;
+}
+.line-page details {
+  margin-top: 16px;
+}
+.tower {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+}
+.tower line {
+  stroke: var(--ink-3);
+}
+.tower .mast line {
+  stroke: var(--rule-strong, var(--ink-3));
+  stroke-width: 2;
+  opacity: 0.45;
+}
+.tower text {
+  fill: var(--ink-2);
+  font-size: 14px;
+}
+.tower .phase {
+  fill: var(--accent);
+}
+.tower .wire {
+  fill: var(--ink-3);
+}
+
 /* ───────────── PTDF and LODF ───────────── */
 
 .factors-explain {

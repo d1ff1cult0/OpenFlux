@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.14.0.
 
 ## Log
 
+Website: a calculator for line parameters from the tower geometry (GMD/GMR, Carson's earth return, Kron reduction, positive and zero sequence), checked against the published matrices of the IEEE 13-node test feeder: all 24 resistances and reactances to 1e-4 ohm per mile, susceptances within 0.01 µS per mile.
+
 Python: `flow_sensitivities` in `openflux.matrices` and for pandapower nets: the change of flows, loadings and losses per MW and MVAr at an AC solution (AC PTDF, marginal losses), checked with central differences of OpenFlux and pandapower. The guide "Redispatch in Python" is written and goes in with 0.15.0, which it needs. Two outdated limits in the specification corrected.
 
 Tap changers in the other studies: `runpp(net, run_control=True)`, `screen_timeseries` and `capacity_timeseries` (taps as they are before the outage). The engine side is public: `branch_options` and `branch_choice` of the scenario functions. The time limit of browser test expectations is 15 s, because the engine can need more than 5 s to start on a busy machine with a cold server; 48 starts in a row, also under load, all ended.

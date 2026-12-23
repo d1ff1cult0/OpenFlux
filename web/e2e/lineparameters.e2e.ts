@@ -1,0 +1,20 @@
+import { expect, test } from "./fixtures";
+
+test("line parameters follow the geometry and say what is wrong", async ({ page }) => {
+  await page.goto("/engineer/line-parameters");
+  const results = page.getByRole("group", { name: "Line: results" });
+  await page.getByRole("button", { name: "IEEE 13-node feeder, line 601" }).click();
+  await expect(page.getByRole("spinbutton", { name: "Phase c, sideways, m" })).toHaveValue("2.1336");
+  // 0.3465 + j1.0179 ohm per mile.
+  await results.getByText("Between the phases").click();
+  await expect(results.getByRole("cell", { name: "0.2153 + j0.6325" })).toBeVisible();
+
+  const zero = results.getByRole("row", { name: /^Reactance/ }).getByRole("cell").last();
+  const before = await zero.textContent();
+  await page.getByRole("group", { name: "Earth wires" }).getByRole("button", { name: "None" }).click();
+  await expect(zero).not.toHaveText(before!);
+  await expect(page.getByRole("spinbutton", { name: /Earth wire/ })).toHaveCount(0);
+
+  await page.getByRole("spinbutton", { name: "Phase a, sideways, m" }).fill("0");
+  await expect(results.getByRole("alert")).toHaveText("Phase a and phase b touch.");
+});

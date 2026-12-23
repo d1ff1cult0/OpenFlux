@@ -90,6 +90,9 @@ export default function Page() {
           <h2 id="input">If your data looks different</h2>
           <ul>
             <li>
+              The positions of the conductors instead of the reactance: <Link href="/engineer/line-parameters">line parameters from the geometry</Link>.
+            </li>
+            <li>
               Capacitance instead of susceptance: <TeX math="b = 2\pi f\,C" />. For example, 9 nF/km at 50 Hz is 2.83 µS/km.
             </li>
             <li>Values of the whole line, in ohm and siemens: enter them with a length of 1 km. The calculation only uses the products.</li>

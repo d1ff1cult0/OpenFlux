@@ -12,6 +12,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Python: `openflux.matrices.flow_sensitivities` gives the change of every flow, every loading and the losses per MW and per MVAr at a bus, at an AC solution: the AC counterpart of the PTDF, and marginal loss factors. `case.flow_sensitivities()` has them as tables with the lines, transformers and buses of a pandapower net.
+- Website: [line parameters from the tower geometry](https://openflux.eu/engineer/line-parameters), a calculator for the resistance, reactance and capacitance of an overhead line in the positive and zero sequence, with bundles, earth wires and the ground as return.
 
 ## [0.14.0] - 2026-12-23
 

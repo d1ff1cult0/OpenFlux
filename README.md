@@ -33,7 +33,8 @@ exercise by Newton-Raphson, fast decoupled, Gauss-Seidel and DC, and
 
 Also on the website: a [course on power flow](https://openflux.eu/learn/power-flow-fundamentals)
 with figures that compute; calculators for [per-unit values](https://openflux.eu/engineer/per-unit),
-[transmission lines](https://openflux.eu/engineer/transmission-line), the
+[transmission lines](https://openflux.eu/engineer/transmission-line),
+[R, X and C from the tower geometry](https://openflux.eu/engineer/line-parameters), the
 [Y-bus matrix](https://openflux.eu/engineer/y-bus) and
 [PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf);
 [34 test networks](https://openflux.eu/engineer/networks) with their solutions, which can be embedded
