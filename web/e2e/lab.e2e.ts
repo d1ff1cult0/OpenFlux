@@ -305,3 +305,22 @@ test("a network chosen while the last one is still on its way is the one that op
     await page.evaluate((last) => sessionStorage.setItem("openflux.current", JSON.stringify({ caseId: last })), CASE);
   }
 });
+
+test("the lab says that the engine is loading, and can be stopped", async ({ page }) => {
+  let deliver = () => {};
+  const held = new Promise<void>((done) => (deliver = done));
+  await page.route(/openflux_wasm_bg\.wasm/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/engineer/lab?case=pglib_case14_ieee&experiment=n-1&method=ac&run=1");
+  const loading = page.getByText("Loading the calculation engine…");
+  await expect(loading).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run experiment" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  deliver();
+  await expect(loading).toHaveCount(0);
+  await expect(page.getByText("No results yet")).toBeVisible();
+  await page.getByRole("button", { name: "Run experiment" }).click();
+  await expect(page.getByRole("row").filter({ hasText: "1–2" }).first()).toContainText("233");
+});

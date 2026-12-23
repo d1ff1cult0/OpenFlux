@@ -82,6 +82,8 @@ export function SimulationLabView() {
   const [secure, setSecure] = useState(initial.secure ?? false);
   const [room, setRoom] = useState<{ result: CapacityResult; network: NetworkDoc } | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  /** The first experiment waits for the engine, which takes seconds on a slow connection. */
+  const [starting, setStarting] = useState(false);
   const [screening, setScreening] = useState<Record<"n-1" | "n-2", Screening | null>>({ "n-1": null, "n-2": null });
   const [base, setBase] = useState<PowerFlowResult | null>(null);
   const [sweep, setSweep] = useState<SweepRow[] | null>(null);
@@ -227,7 +229,7 @@ export function SimulationLabView() {
   };
 
   const info = cases.find((c) => c.id === caseId);
-  const running = progress !== null && progress.done < progress.total;
+  const running = starting || (progress !== null && progress.done < progress.total);
   const pairs = net ? pairCount(net) : 0;
   const tooMuch = !!net && kind === "capacity" && effort(net, net.buses.length, secure) > MAX_EFFORT;
   const hasResult = kind === "capacity" ? !!room?.result.buses?.length : kind === "maximum-loading" ? curve !== null : kind === "load-profile" ? series !== null : kind === "load-scaling" ? !!sweep?.length : !!screening[kind]?.rows.length;
@@ -241,7 +243,10 @@ export function SimulationLabView() {
     if (ref && !(kind === "load-profile" && profile)) window.history.replaceState(null, "", `/engineer/lab?${query()}&run=1`);
     const t0 = performance.now();
     const started = new Date().toISOString();
+    setStarting(true);
     const engine = await engineVersion().catch(() => "unknown");
+    setStarting(false);
+    if (control.signal.aborted) return;
     try {
       const network = balanced ? await balanceGeneration(net) : net;
       if (kind === "maximum-loading") {
@@ -701,9 +706,10 @@ export function SimulationLabView() {
           </DispatchNotice>
         )}
         <span className="sr-only" role="status">
-          {running ? "Running experiment" : progress && runMeta ? `Experiment finished: ${progress.done} of ${progress.total} runs completed.` : ""}
+          {starting ? "Loading the calculation engine" : running ? "Running experiment" : progress && runMeta ? `Experiment finished: ${progress.done} of ${progress.total} runs completed.` : ""}
         </span>
-        {progress && (
+        {starting && <p style={{ fontSize: 12, color: "var(--text-2)" }}>Loading the calculation engine…</p>}
+        {progress && !starting && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "var(--text-2)" }}>
             <div
               role="progressbar"
