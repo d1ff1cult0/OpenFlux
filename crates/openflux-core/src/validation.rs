@@ -368,7 +368,7 @@ pub fn validate(net: &Network) -> ValidationReport {
     }
 
     for (i, l) in net.loads().iter().enumerate() {
-        if !(l.p_pu.is_finite() && l.q_pu.is_finite()) {
+        if !(l.p_pu.is_finite() && l.q_pu.is_finite() && l.voltage.is_finite()) {
             c.error(
                 IssueCode::NonFiniteValue,
                 format!(

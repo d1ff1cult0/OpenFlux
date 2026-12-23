@@ -156,18 +156,7 @@ pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issu
         .map(|&i| sol.vm_pu[i])
         .fold(f64::NEG_INFINITY, f64::max);
     let losses = sol.total_branch_losses_pu();
-    let load_p: f64 = net
-        .loads()
-        .iter()
-        .filter(|l| l.in_service)
-        .map(|l| l.p_pu)
-        .sum();
-    let load_q: f64 = net
-        .loads()
-        .iter()
-        .filter(|l| l.in_service)
-        .map(|l| l.q_pu)
-        .sum();
+    let load = sol.total_load_pu(net);
     let overloaded = branches
         .iter()
         .filter(|b| b.loading_percent.is_some_and(|l| l > 100.0))
@@ -191,8 +180,8 @@ pub fn solution_to_json(net: &Network, sol: &PowerFlowSolution, warnings: &[Issu
             "branches": branches.len(),
             "generation_mw": sol.gen_p_pu.iter().sum::<f64>() * base,
             "generation_mvar": sol.gen_q_pu.iter().sum::<f64>() * base,
-            "load_mw": load_p * base,
-            "load_mvar": load_q * base,
+            "load_mw": load.re * base,
+            "load_mvar": load.im * base,
             "branch_losses_mw": losses.re * base,
             "branch_losses_mvar": losses.im * base,
             "vm_min_pu": vmin,

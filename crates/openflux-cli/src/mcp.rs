@@ -566,6 +566,10 @@ fn altered(case: &std::path::Path, changes: &Changes) -> Result<(Network, String
         doc.loads.push(LoadDoc {
             bus: l.bus,
             p_mw: l.p_mw,
+            const_z_p_percent: 0.0,
+            const_i_p_percent: 0.0,
+            const_z_q_percent: 0.0,
+            const_i_q_percent: 0.0,
             q_mvar: l.q_mvar,
             in_service: true,
         });

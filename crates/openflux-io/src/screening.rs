@@ -527,12 +527,7 @@ fn row(
     rules: Rules,
 ) -> (OutageRow, Option<State>) {
     let net = case.network;
-    let lost_load: f64 = net
-        .loads()
-        .iter()
-        .filter(|l| l.in_service && case.unsupplied.binary_search(&l.bus).is_ok())
-        .map(|l| l.p_pu)
-        .fold(0.0, |sum, p| sum + p); // `sum()` of nothing is -0.0
+    let lost_load = case.lost_load_pu;
     let mut generators: Vec<usize> = outage.generators.iter().map(|g| g.index()).collect();
     generators.sort_unstable();
     generators.dedup();
@@ -967,6 +962,16 @@ mod tests {
     fn run(extra: &str) -> Value {
         let text = format!(r#"{{"network":{NET}{extra}}}"#);
         serde_json::from_str(&handle_screening_json(&text, 1)).unwrap()
+    }
+
+    #[test]
+    fn lost_load_is_what_the_load_drew_before_the_outage() {
+        let zip = NET.replace(r#""p_mw":12.5}"#, r#""p_mw":12.5,"const_z_p_percent":100}"#);
+        let text = format!(r#"{{"network":{zip}}}"#);
+        let doc: Value = serde_json::from_str(&handle_screening_json(&text, 1)).unwrap();
+        let lost = doc["outages"][3]["lost_load_mw"].as_f64().unwrap();
+        assert!(lost > 11.0 && lost < 12.4, "{lost}");
+        assert_eq!(doc["outages"][3]["secure"], false);
     }
 
     #[test]

@@ -632,12 +632,7 @@ impl NativeNetwork {
             let method = Method::AcNewtonRaphson;
             screen_outages(net, &outages, None, method, &options, threads, |case| {
                 let mut row = out.row(case.network, case.result);
-                let lost = case
-                    .network
-                    .loads()
-                    .iter()
-                    .filter(|l| l.in_service && case.unsupplied.binary_search(&l.bus).is_ok());
-                row.lost_load_mw = lost.fold(0.0, |sum, l| sum + l.p_pu) * net.base_mva();
+                row.lost_load_mw = case.lost_load_pu * net.base_mva();
                 row
             })
         });

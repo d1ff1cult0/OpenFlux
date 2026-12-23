@@ -36,6 +36,11 @@ export interface LoadDoc {
   bus: number;
   p_mw: number;
   q_mvar?: number;
+  /** Parts that are a constant impedance (z) or a constant current (i); the rest is constant power. */
+  const_z_p_percent?: number;
+  const_i_p_percent?: number;
+  const_z_q_percent?: number;
+  const_i_q_percent?: number;
   in_service?: boolean;
 }
 export interface ShuntDoc {

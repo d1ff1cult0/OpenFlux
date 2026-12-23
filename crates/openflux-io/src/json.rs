@@ -21,7 +21,9 @@
 use serde::{Deserialize, Serialize};
 
 use openflux_core::units::{deg_to_rad, rad_to_deg};
-use openflux_core::{Branch, BranchKind, Bus, BusKind, Generator, Load, Network, Shunt};
+use openflux_core::{
+    Branch, BranchKind, Bus, BusKind, Generator, Load, Network, Shunt, VoltageShares,
+};
 
 use crate::IoError;
 
@@ -177,17 +179,34 @@ pub struct GenDoc {
     pub in_service: bool,
 }
 
-/// A constant-power load.
+fn is_zero(value: &f64) -> bool {
+    *value == 0.0
+}
+
+/// A load. Its power is constant, or depends on the voltage through the four
+/// percentages, as in pandapower.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct LoadDoc {
     /// Bus number.
     pub bus: u64,
-    /// Active demand (MW).
+    /// Active demand at 1 pu voltage (MW).
     pub p_mw: f64,
-    /// Reactive demand (MVAr). Default 0.
+    /// Reactive demand at 1 pu voltage (MVAr). Default 0.
     #[serde(default)]
     pub q_mvar: f64,
+    /// Part of the active demand that is a constant impedance (%). Default 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub const_z_p_percent: f64,
+    /// Part of the active demand that is a constant current (%). Default 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub const_i_p_percent: f64,
+    /// Part of the reactive demand that is a constant impedance (%). Default 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub const_z_q_percent: f64,
+    /// Part of the reactive demand that is a constant current (%). Default 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub const_i_q_percent: f64,
     /// Status. Default true.
     #[serde(default = "yes")]
     pub in_service: bool,
@@ -312,6 +331,10 @@ pub fn to_doc(net: &Network) -> NetworkDoc {
                 bus: ext(l.bus),
                 p_mw: mw(l.p_pu),
                 q_mvar: mw(l.q_pu),
+                const_z_p_percent: l.voltage.z_p_percent,
+                const_i_p_percent: l.voltage.i_p_percent,
+                const_z_q_percent: l.voltage.z_q_percent,
+                const_i_q_percent: l.voltage.i_q_percent,
                 in_service: l.in_service,
             })
             .collect(),
@@ -404,6 +427,12 @@ pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
             bus: bus(&net, l.bus, &format!("load {}", k + 1))?,
             p_pu: pu(l.p_mw),
             q_pu: pu(l.q_mvar),
+            voltage: VoltageShares {
+                z_p_percent: l.const_z_p_percent,
+                i_p_percent: l.const_i_p_percent,
+                z_q_percent: l.const_z_q_percent,
+                i_q_percent: l.const_i_q_percent,
+            },
             in_service: l.in_service,
         })?;
     }
@@ -447,6 +476,20 @@ mod tests {
         assert_eq!(net.loads()[0].p_pu, 0.5);
         assert_eq!(net.generators()[0].q_max_pu, f64::INFINITY);
         assert!(net.branches()[0].in_service);
+    }
+
+    #[test]
+    fn loads_keep_their_voltage_dependence() {
+        let text = r#"{"format":"openflux.network","version":0,"base_mva":100,
+          "buses":[{"id":1,"kind":"slack","base_kv":1}],
+          "loads":[{"bus":1,"p_mw":1,"const_z_p_percent":7,"const_i_q_percent":-30.1},{"bus":1,"p_mw":1}]}"#;
+        let net = from_json_str(text).unwrap();
+        assert_eq!(net.loads()[0].voltage.z_p_percent, 7.0);
+        assert_eq!(net.loads()[0].voltage.i_q_percent, -30.1);
+        let again = to_json_string(&net);
+        assert_eq!(from_json_str(&again).unwrap(), net);
+        // Only where there is one: other documents stay as they were.
+        assert_eq!(again.matches("const_").count(), 2);
     }
 
     #[test]

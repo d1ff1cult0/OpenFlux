@@ -468,6 +468,9 @@ pub struct OutageCase<'a> {
     pub network: &'a Network,
     /// Buses cut off from every slack and PV bus, in network order.
     pub unsupplied: &'a [BusId],
+    /// What the loads at these buses draw without the outage (per unit): at 1 pu
+    /// voltage for DC, and if the base case has no solution.
+    pub lost_load_pu: f64,
     /// Number of separate parts that are still supplied.
     pub islands: usize,
     /// Outcome for the supplied parts.
@@ -572,10 +575,21 @@ pub fn screen_outages<T: Send>(
                 Method::AcNewtonRaphson => shared.solve(net, reused.as_ref()),
                 Method::Dc => solve_dc(net),
             };
+            // Not `sum()`, which is -0.0 for nothing.
+            let lost = net.loads().iter();
+            let lost_load_pu = lost
+                .filter(|l| l.in_service && unsupplied.binary_search(&l.bus).is_ok())
+                .map(|l| {
+                    let start = shared.start.as_ref();
+                    l.power_at(start.map_or(1.0, |s| s.voltages[l.bus.index()].norm()))
+                        .0
+                })
+                .fold(0.0, |sum, p| sum + p);
             let mapped = map(OutageCase {
                 index: s,
                 network: net,
                 unsupplied: &unsupplied,
+                lost_load_pu,
                 islands: parts,
                 result,
                 solver: reused,

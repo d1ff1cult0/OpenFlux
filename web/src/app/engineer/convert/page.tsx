@@ -24,7 +24,7 @@ export default function Page() {
         </p>
         <ul>
           <li>A transformer with three windings becomes an added star bus and three branches.</li>
-          <li>Constant-current loads, line shunts and magnetizing admittances become constant-power loads and bus shunts.</li>
+          <li>Line shunts and magnetizing admittances become bus shunts. Loads of constant current stay so, except in a MATPOWER file, which has constant power only.</li>
           <li>A two-terminal DC line becomes a fixed load at both ends, at its scheduled power.</li>
           <li>VSC and multi-terminal DC lines, FACTS devices and induction machines are left out.</li>
           <li>Only the first rating of a branch, A, is kept.</li>

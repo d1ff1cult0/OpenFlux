@@ -1,6 +1,8 @@
 //! Shared problem setup: validation gate, bus partition, specified injections
 //! and initial voltages.
 
+use std::borrow::Cow;
+
 use num_complex::Complex64;
 use openflux_core::{BusKind, Network, ValidationReport, validate};
 
@@ -55,7 +57,7 @@ pub fn checked_partition(
 }
 
 /// Specified complex injections `S_spec = Σ S_gen − Σ S_load` per bus (per
-/// unit), counting in-service elements at energized buses only. Generator
+/// unit) at 1 pu voltage, counting in-service elements at energized buses only. Generator
 /// reactive output at PV and slack buses is included but not used by the
 /// solvers (it is an unknown there), as in MATPOWER's `makeSbus`.
 pub fn specified_injections(
@@ -82,6 +84,80 @@ pub fn specified_injections(
         });
     }
     Ok(s)
+}
+
+/// Specified injections as a function of the voltage:
+/// `S_i(|V_i|) = S_i⁰ + a_i |V_i| + b_i |V_i|²`, where `a` and `b` come from the
+/// constant-current and constant-impedance parts of the loads.
+#[derive(Clone, Debug)]
+pub(crate) struct Injections {
+    constant: Vec<Complex64>,
+    /// `(i, a_i, b_i)` for the buses where one of them is not zero.
+    dependent: Vec<(usize, Complex64, Complex64)>,
+}
+
+impl Injections {
+    /// The set points of `net`.
+    pub fn new(net: &Network, kinds: &[BusKind]) -> Result<Self, PowerFlowError> {
+        Ok(Self::split(net, kinds, specified_injections(net, kinds)?))
+    }
+
+    /// `nominal` are the injections at 1 pu voltage, which include all loads.
+    pub fn split(net: &Network, kinds: &[BusKind], nominal: Vec<Complex64>) -> Self {
+        let mut constant = nominal;
+        let mut parts = std::collections::BTreeMap::new();
+        for l in net.loads() {
+            let i = l.bus.index();
+            if !l.in_service || kinds[i] == BusKind::Isolated || l.voltage.is_constant_power() {
+                continue;
+            }
+            let part = |p: f64, q: f64| Complex64::new(l.p_pu * p / 100.0, l.q_pu * q / 100.0);
+            let (a, b) = (
+                part(l.voltage.i_p_percent, l.voltage.i_q_percent),
+                part(l.voltage.z_p_percent, l.voltage.z_q_percent),
+            );
+            constant[i] += a + b;
+            let zero = Complex64::new(0.0, 0.0);
+            let sum: &mut (Complex64, Complex64) = parts.entry(i).or_insert((zero, zero));
+            sum.0 -= a;
+            sum.1 -= b;
+        }
+        let dependent = parts.into_iter().map(|(i, (a, b))| (i, a, b)).collect();
+        Self {
+            constant,
+            dependent,
+        }
+    }
+
+    /// The injections at the voltage magnitudes `vm`.
+    pub fn at(&self, vm: &[f64]) -> Cow<'_, [Complex64]> {
+        if self.dependent.is_empty() {
+            return Cow::Borrowed(&self.constant);
+        }
+        let mut s = self.constant.clone();
+        for &(i, a, b) in &self.dependent {
+            s[i] += vm[i] * (a + vm[i] * b);
+        }
+        Cow::Owned(s)
+    }
+
+    /// `(i, dS_i/d|V_i|)` where it is not zero.
+    pub fn slopes<'a>(&'a self, vm: &'a [f64]) -> impl Iterator<Item = (usize, Complex64)> + 'a {
+        let dependent = self.dependent.iter();
+        dependent.map(|&(i, a, b)| (i, a + 2.0 * vm[i] * b))
+    }
+
+    /// Whether the injection of bus `i` can be other than zero, as `(P, Q)`.
+    pub fn present(&self, i: usize) -> (bool, bool) {
+        let own = self.dependent.binary_search_by_key(&i, |d| d.0).ok();
+        own.map(|k| &self.dependent[k])
+            .into_iter()
+            .flat_map(|&(_, a, b)| [a, b])
+            .chain([self.constant[i]])
+            .fold((false, false), |(p, q), s| {
+                (p || s.re != 0.0, q || s.im != 0.0)
+            })
+    }
 }
 
 /// Voltage magnitude set point of each bus: the set point of the *last*

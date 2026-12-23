@@ -108,7 +108,14 @@ pub fn to_matpower(net: &Network, comment: &str) -> (String, Vec<String>) {
     let deg = |rad: f64| exact_inverse(rad, rad_to_deg(rad), deg_to_rad);
     let n = net.buses().len();
     let on_loads = net.loads().iter().filter(|l| l.in_service);
-    let (loads, merged_loads) = per_bus(n, on_loads.map(|l| (l.bus.index(), l.p_pu, l.q_pu)));
+    let (loads, merged_loads) = per_bus(
+        n,
+        on_loads.map(|l| {
+            // MATPOWER has constant power only; at this voltage it is the same.
+            let (p, q) = l.power_at(net.bus(l.bus).vm_init_pu);
+            (l.bus.index(), p, q)
+        }),
+    );
     let on_shunts = net.shunts().iter().filter(|s| s.in_service);
     let (shunts, merged_shunts) = per_bus(n, on_shunts.map(|s| (s.bus.index(), s.g_pu, s.b_pu)));
 
@@ -119,6 +126,17 @@ pub fn to_matpower(net: &Network, comment: &str) -> (String, Vec<String>) {
             "left out {} that {} out of service",
             count(off, "load", "loads"),
             if off == 1 { "is" } else { "are" }
+        ));
+    }
+    let dependent = net.loads().iter();
+    let dependent = dependent
+        .filter(|l| l.in_service && !l.voltage.is_constant_power())
+        .count();
+    if dependent > 0 {
+        notes.push(format!(
+            "wrote {} that {} on the voltage as constant power, at the voltage of the bus in the network",
+            count(dependent, "load", "loads"),
+            if dependent == 1 { "depends" } else { "depend" }
         ));
     }
     let off = net.shunts().iter().filter(|s| !s.in_service).count();
@@ -339,5 +357,27 @@ mod tests {
         assert_eq!(back.loads().len(), 1);
         assert_eq!((back.loads()[0].p_pu, back.loads()[0].q_pu), (0.75, 0.75));
         assert_eq!(back.shunts(), net.shunts());
+    }
+
+    #[test]
+    fn loads_that_depend_on_the_voltage_are_written_at_the_voltage_of_the_bus() {
+        let mut net = Network::new("zip", 100.0);
+        let a = net.add_bus(Bus::new(1, BusKind::Slack, 10.0)).unwrap();
+        net.update_bus(a, |b| b.vm_init_pu = 0.5);
+        net.add_generator(openflux_core::Generator::new(a, 0.0, 1.0))
+            .unwrap();
+        let mut load = Load::new(a, 0.4, 0.2);
+        load.voltage.i_p_percent = 100.0;
+        load.voltage.z_q_percent = 50.0;
+        net.add_load(load).unwrap();
+        let (text, notes) = to_matpower(&net, "");
+        assert_eq!(
+            notes,
+            [
+                "wrote 1 load that depends on the voltage as constant power, at the voltage of the bus in the network"
+            ]
+        );
+        let back = matpower::parse(&text).unwrap().to_network("").unwrap();
+        assert_eq!((back.loads()[0].p_pu, back.loads()[0].q_pu), (0.2, 0.125));
     }
 }

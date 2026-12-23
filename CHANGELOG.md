@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Loads that depend on the voltage: each can be constant power, constant current and constant impedance in any proportion (`const_z_p_percent`, `const_i_p_percent`, `const_z_q_percent`, `const_i_q_percent` in the network format). All AC methods use them, including outages, scenarios, connection capacity and maximum loading. Results for constant-power loads are the same to the last bit (validation 99 / 99, as before).
 - Website: [Load flow, step by step](https://openflux.eu/engineer/newton-raphson): Newton-Raphson, fast decoupled, Gauss-Seidel and DC load flow for your own exercise of up to 14 buses, with every matrix, mismatch and correction, and iterations to copy as LaTeX. The Grid workbench opens its network in it.
 - Guide: [DC power flow in Python](https://openflux.eu/learn/guides/dc-power-flow-python), with its error against AC on five networks and what causes it.
 - Guide: [load flow in MATLAB or Octave](https://openflux.eu/learn/guides/newton-raphson-matlab), with the files in `examples/matlab`.
@@ -23,6 +24,10 @@ Numerical-behaviour changes must state before/after validation numbers
 - Guide [Gauss-Seidel load flow in Python](https://openflux.eu/learn/guides/gauss-seidel-python): iterations by network size and acceleration factor, and a stopping rule that misleads.
 - Guide [Backward/forward sweep load flow in Python](https://openflux.eu/learn/guides/backward-forward-sweep) on the 33-bus feeder of Baran and Wu, with a matrix form for many hours at once.
 - Website: links to a tool show a picture of that tool in chats and on forums.
+
+### Changed
+
+- Constant-current loads of PSS/E files stay constant current. They were constant power at the voltage in the file.
 
 ### Fixed
 

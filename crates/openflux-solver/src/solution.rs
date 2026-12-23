@@ -113,6 +113,18 @@ impl PowerFlowSolution {
             .collect()
     }
 
+    /// Power of all loads in service at the voltages of the solution (per unit).
+    /// Loads at buses without supply count too, at 1 pu.
+    pub fn total_load_pu(&self, net: &Network) -> Complex64 {
+        let on = net.loads().iter().filter(|l| l.in_service);
+        on.fold(Complex64::new(0.0, 0.0), |sum, l| {
+            let i = l.bus.index();
+            let live = self.bus_kinds[i] != BusKind::Isolated && self.method != Method::Dc;
+            let (p, q) = l.power_at(if live { self.vm_pu[i] } else { 1.0 });
+            sum + Complex64::new(p, q)
+        })
+    }
+
     /// Total series and shunt branch losses `Σ (S_from + S_to)` (per unit).
     pub fn total_branch_losses_pu(&self) -> Complex64 {
         self.branch_flows
@@ -127,12 +139,13 @@ impl PowerFlowSolution {
 const Q_LIMIT_NOTICE_TOL_PU: f64 = 1e-6;
 
 /// Assigns generator outputs from computed bus injections (see module docs).
-/// `p_calc` and `q_calc` are net bus injections; `with_q` is false for DC.
+/// `p_calc` is the net injection per bus, and `ac` has the reactive one and the
+/// voltage magnitudes (`None` for DC).
 pub(crate) fn dispatch_generators(
     net: &Network,
     kinds: &[BusKind],
     p_calc: &[f64],
-    q_calc: Option<&[f64]>,
+    ac: Option<(&[f64], &[f64])>,
 ) -> (Vec<f64>, Vec<f64>, Vec<Notice>) {
     let n = kinds.len();
     let mut gen_p: Vec<f64> = net
@@ -149,8 +162,10 @@ pub(crate) fn dispatch_generators(
     let mut load_q = vec![0.0; n];
     for l in net.loads() {
         if l.in_service {
-            load_p[l.bus.index()] += l.p_pu;
-            load_q[l.bus.index()] += l.q_pu;
+            let i = l.bus.index();
+            let (p, q) = l.power_at(ac.map_or(1.0, |(_, vm)| vm[i]));
+            load_p[i] += p;
+            load_q[i] += q;
         }
     }
     let mut gens_at: Vec<Vec<usize>> = vec![Vec::new(); n];
@@ -170,15 +185,15 @@ pub(crate) fn dispatch_generators(
             gen_p[gens[0]] = total - others;
         }
         if matches!(kinds[i], BusKind::Slack | BusKind::Pv) {
-            let total = match q_calc {
-                Some(q) => q[i] + load_q[i],
+            let total = match ac {
+                Some((q, _)) => q[i] + load_q[i],
                 None => 0.0,
             };
             share_reactive(net, gens, total, &mut gen_q);
         }
     }
     let mut notices = Vec::new();
-    if q_calc.is_some() {
+    if ac.is_some() {
         for (k, g) in net.generators().iter().enumerate() {
             if !g.in_service || !matches!(kinds[g.bus.index()], BusKind::Slack | BusKind::Pv) {
                 continue;

@@ -15,7 +15,9 @@
 use std::collections::BTreeMap;
 
 use openflux_core::units::deg_to_rad;
-use openflux_core::{Branch, BranchKind, Bus, BusId, BusKind, Generator, Load, Network, Shunt};
+use openflux_core::{
+    Branch, BranchKind, Bus, BusId, BusKind, Generator, Load, Network, Shunt, VoltageShares,
+};
 
 use crate::{Import, IoError};
 
@@ -488,17 +490,8 @@ impl RawCase {
             let number = net.bus(bus).external_id;
             let in_service = r.integer(2, "STATUS", 1)? != 0;
             let value = |index, name| r.number(index, name, 0.0);
-            let (mut p, mut q) = (value(5, "PL")?, value(6, "QL")?);
+            let (p, q) = (value(5, "PL")?, value(6, "QL")?);
             let (ip, iq) = (value(7, "IP")?, value(8, "IQ")?);
-            if ip != 0.0 || iq != 0.0 {
-                let vm = net.bus(bus).vm_init_pu;
-                p += ip * vm;
-                q += iq * vm;
-                notes.add(
-                    "constant-current loads are read as constant power at the voltage in the file",
-                    format!("bus {number}"),
-                );
-            }
             // A constant admittance draws |V|² YP and −|V|² YQ, which is a shunt.
             let (yp, yq) = (value(9, "YP")?, value(10, "YQ")?);
             if yp != 0.0 || yq != 0.0 {
@@ -516,10 +509,21 @@ impl RawCase {
                     format!("bus {number}"),
                 );
             }
-            if p != 0.0 || q != 0.0 || (yp == 0.0 && yq == 0.0) {
+            if p != 0.0 || q != 0.0 || [ip, iq, yp, yq] == [0.0; 4] {
                 net.add_load(Load {
                     in_service,
                     ..Load::new(bus, self.pu(p), self.pu(q))
+                })?;
+            }
+            if ip != 0.0 || iq != 0.0 {
+                net.add_load(Load {
+                    in_service,
+                    voltage: VoltageShares {
+                        i_p_percent: 100.0,
+                        i_q_percent: 100.0,
+                        ..VoltageShares::default()
+                    },
+                    ..Load::new(bus, self.pu(ip), self.pu(iq))
                 })?;
             }
         }
@@ -1090,6 +1094,17 @@ mod tests {
 
     fn import(text: &str) -> Import {
         parse(text).unwrap().to_import("x").unwrap()
+    }
+
+    #[test]
+    fn constant_current_loads_keep_their_model() {
+        let text = case(33).replace("25.0,5.0,0,0,10.0,-4.0", "25.0,5.0,7.5,2.5,10.0,-4.0");
+        let net = import(&text).network;
+        let load = &net.loads()[1];
+        assert_eq!((load.p_pu, load.q_pu), (0.15, 0.05));
+        let (p, q) = load.power_at(0.9);
+        assert!((p - 0.135).abs() < 1e-15 && (q - 0.045).abs() < 1e-15);
+        assert_eq!((net.loads()[0].p_pu, net.loads()[0].q_pu), (0.5, 0.1));
     }
 
     #[test]

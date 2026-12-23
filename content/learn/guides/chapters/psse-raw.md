@@ -68,7 +68,7 @@ which the import adds.
 | Buses, constant-power loads, fixed shunts, generators, two-winding transformers | Same model |
 | Constant-admittance loads | Shunts, exact |
 | Three-winding transformer | Star bus and three branches; note |
-| Constant-current loads | Constant power at the voltage in the file; note |
+| Constant-current loads | Same model |
 | Switched shunt | Fixed at its initial value `BINIT`; note if it is not locked |
 | Line shunts, magnetizing admittance | Bus shunts, which stay if the branch is taken out; note |
 | Generator that regulates another bus | Holds its own bus; note |

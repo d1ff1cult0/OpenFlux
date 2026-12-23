@@ -70,6 +70,13 @@
 //! share of the tangent has dropped below a tenth of the largest one. While
 //! the nose is located, `k` is a voltage, because `t_λ` is zero there.
 //!
+//! # Voltage-dependent loads
+//!
+//! `λ` scales the power that a load has at 1 pu voltage, so with constant-current
+//! or constant-impedance parts `S_base` and `S_x` depend on `|V|`. `J` then has the
+//! terms `−∂(S_base + λ S_x)/∂|V|` on the diagonal, and `s_x` is evaluated at every
+//! point. A network of constant impedances alone has no nose.
+//!
 //! # Assumptions and limitations
 //!
 //! Generator reactive limits are not enforced along the curve (as in
@@ -89,7 +96,7 @@ use openflux_core::{BusId, BusKind, Network};
 use crate::ac::{AcOptions, AcPowerFlow};
 use crate::error::PowerFlowError;
 use crate::lu::{LuFactors, SparseLu};
-use crate::problem::{Initialization, specified_injections};
+use crate::problem::{Initialization, Injections};
 use crate::solution::PowerFlowSolution;
 use crate::sparse::CscPattern;
 
@@ -214,7 +221,7 @@ pub fn scaled_network(net: &Network, direction: CpfDirection, lambda: f64) -> Ne
 }
 
 /// The transfer `S_x` per bus.
-fn transfer(net: &Network, kinds: &[BusKind], direction: CpfDirection) -> Vec<Complex64> {
+fn transfer(net: &Network, kinds: &[BusKind], direction: CpfDirection) -> Injections {
     let mut sx = vec![Complex64::new(0.0, 0.0); kinds.len()];
     for l in net.loads() {
         if l.in_service && kinds[l.bus.index()] != BusKind::Isolated {
@@ -228,21 +235,20 @@ fn transfer(net: &Network, kinds: &[BusKind], direction: CpfDirection) -> Vec<Co
             }
         }
     }
-    sx
+    Injections::split(net, kinds, sx)
 }
 
 /// Prepared continuation problem for one network.
 struct Continuation<'a> {
     ac: &'a AcPowerFlow,
-    s_base: Vec<Complex64>,
-    sx: Vec<Complex64>,
-    /// `S_x` in equation order (`Re` at P rows, `Im` at Q rows).
-    b: Vec<f64>,
+    s_base: Injections,
+    sx: Injections,
     /// Template voltages: magnitudes at PV and slack buses, slack angles.
     vm0: Vec<f64>,
     va0: Vec<f64>,
-    /// Rows with a non-zero `b`: the entries of the last column of `M`.
-    b_rows: Vec<usize>,
+    /// Rows where `S_x` can be non-zero, which are the entries of the last column
+    /// of `M`, with the bus of each and whether it is a P row.
+    b_rows: Vec<(usize, usize, bool)>,
     /// The matrix `M` for the current continuation unknown.
     system: BorderedSystem,
     tol: f64,
@@ -260,10 +266,14 @@ struct BorderedSystem {
 }
 
 impl BorderedSystem {
-    fn new(ac: &AcPowerFlow, b_rows: &[usize], k: usize) -> Result<Self, PowerFlowError> {
+    fn new(
+        ac: &AcPowerFlow,
+        b_rows: &[(usize, usize, bool)],
+        k: usize,
+    ) -> Result<Self, PowerFlowError> {
         let dim = ac.dim;
         let mut coords = ac.jac_coords.clone();
-        coords.extend(b_rows.iter().map(|&r| (r, dim)));
+        coords.extend(b_rows.iter().map(|&(r, ..)| (r, dim)));
         coords.push((dim, k));
         let (pattern, pos) = CscPattern::from_coordinates(dim + 1, &coords);
         let lu = SparseLu::analyze(&pattern).map_err(|source| PowerFlowError::Linear {
@@ -300,32 +310,28 @@ impl<'a> Continuation<'a> {
         options: &CpfOptions,
     ) -> Result<Self, PowerFlowError> {
         let kinds = &ac.partition.kinds;
-        let s_base = specified_injections(net, kinds)?;
+        let s_base = Injections::new(net, kinds)?;
         let sx = transfer(net, kinds, options.direction);
         let dim = ac.dim;
-        let mut b = vec![0.0; dim];
+        let mut b_rows = Vec::new();
         for &i in &ac.partition.pvpq {
-            if let Some(r) = ac.theta_idx[i] {
-                b[r] = sx[i].re;
-            }
-            if let Some(r) = ac.vm_idx[i] {
-                b[r] = sx[i].im;
-            }
+            let (p, q) = sx.present(i);
+            b_rows.extend(ac.theta_idx[i].filter(|_| p).map(|r| (r, i, true)));
+            b_rows.extend(ac.vm_idx[i].filter(|_| q).map(|r| (r, i, false)));
         }
-        if b.iter().all(|&v| v == 0.0) {
+        b_rows.sort_unstable();
+        if b_rows.is_empty() {
             return Err(PowerFlowError::Continuation {
                 reason: "the direction changes no injection at a PV or PQ bus (no in-service load to scale)"
                     .into(),
             });
         }
-        let b_rows: Vec<usize> = (0..dim).filter(|&r| b[r] != 0.0).collect();
         // At the base case J is non-singular, so λ itself can be the unknown.
         let system = BorderedSystem::new(ac, &b_rows, dim)?;
         Ok(Self {
             ac,
             s_base,
             sx,
-            b,
             vm0: base.vm_pu.clone(),
             va0: base.va_rad.clone(),
             b_rows,
@@ -372,10 +378,10 @@ impl<'a> Continuation<'a> {
         let (vm, va) = self.polar(y);
         let v = self.voltages(&vm, &va);
         let currents = self.ac.ybus.currents(&v);
-        let spec: Vec<Complex64> = self
-            .s_base
+        let (s_base, sx) = (self.s_base.at(&vm), self.sx.at(&vm));
+        let spec: Vec<Complex64> = s_base
             .iter()
-            .zip(&self.sx)
+            .zip(sx.iter())
             .map(|(s, x)| s + lambda * x)
             .collect();
         self.ac.mismatch(&v, &currents, &spec, f).0
@@ -412,13 +418,17 @@ impl<'a> Continuation<'a> {
         let currents = self.ac.ybus.currents(&v);
         let mut jac = vec![0.0; nnz];
         self.ac.fill_jacobian(&v, &vm, &currents, &mut jac);
+        let growing = self.sx.slopes(&vm).map(|(i, s)| (i, y[dim] * s));
+        self.ac
+            .add_load_slopes(self.s_base.slopes(&vm).chain(growing), &mut jac);
+        let sx = self.sx.at(&vm);
         let pos = &self.system.pos;
         let mut values = vec![0.0; pos.len()];
         for (p, &value) in jac.iter().enumerate() {
             values[pos[p]] = value;
         }
-        for (p, &r) in self.b_rows.iter().enumerate() {
-            values[pos[nnz + p]] = -self.b[r];
+        for (p, &(_, i, active)) in self.b_rows.iter().enumerate() {
+            values[pos[nnz + p]] = if active { -sx[i].re } else { -sx[i].im };
         }
         values[pos[nnz + self.b_rows.len()]] = 1.0;
         let linear = |source| PowerFlowError::Linear {

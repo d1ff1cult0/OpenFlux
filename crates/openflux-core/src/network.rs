@@ -131,12 +131,48 @@ pub struct Generator {
 pub struct Load {
     /// Connection bus.
     pub bus: BusId,
-    /// Active power consumption (per unit).
+    /// Active power consumption at 1 pu voltage (per unit).
     pub p_pu: f64,
-    /// Reactive power consumption (per unit).
+    /// Reactive power consumption at 1 pu voltage (per unit).
     pub q_pu: f64,
+    /// How the consumption depends on the voltage; by default it does not.
+    pub voltage: VoltageShares,
     /// Whether the load is connected.
     pub in_service: bool,
+}
+
+/// The parts of a load that are a constant impedance and a constant current, in
+/// percent of its power at 1 pu voltage (the "ZIP" model). The rest is constant
+/// power. Fits to measurements can give negative parts, or more than 100.
+#[derive(Copy, Clone, Debug, Default, PartialEq)]
+pub struct VoltageShares {
+    /// Part of the active power that grows with the square of the voltage.
+    pub z_p_percent: f64,
+    /// Part of the active power that is proportional to the voltage.
+    pub i_p_percent: f64,
+    /// Part of the reactive power that grows with the square of the voltage.
+    pub z_q_percent: f64,
+    /// Part of the reactive power that is proportional to the voltage.
+    pub i_q_percent: f64,
+}
+
+impl VoltageShares {
+    /// Whether the load is constant power.
+    pub fn is_constant_power(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Whether all parts are numbers.
+    pub fn is_finite(&self) -> bool {
+        [
+            self.z_p_percent,
+            self.i_p_percent,
+            self.z_q_percent,
+            self.i_q_percent,
+        ]
+        .iter()
+        .all(|v| v.is_finite())
+    }
 }
 
 /// A constant-admittance shunt element. It draws `|V|² (g − jb)` per unit.
@@ -471,8 +507,25 @@ impl Load {
             bus,
             p_pu,
             q_pu,
+            voltage: VoltageShares::default(),
             in_service: true,
         }
+    }
+
+    /// Active and reactive power (per unit) at the voltage `vm_pu`.
+    pub fn power_at(&self, vm_pu: f64) -> (f64, f64) {
+        if self.voltage.is_constant_power() {
+            return (self.p_pu, self.q_pu);
+        }
+        let of = |z: f64, i: f64| {
+            let (z, i) = (z / 100.0, i / 100.0);
+            1.0 - z - i + vm_pu * (i + vm_pu * z)
+        };
+        let v = &self.voltage;
+        (
+            self.p_pu * of(v.z_p_percent, v.i_p_percent),
+            self.q_pu * of(v.z_q_percent, v.i_q_percent),
+        )
     }
 }
 

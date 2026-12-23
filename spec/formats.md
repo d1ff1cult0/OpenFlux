@@ -60,8 +60,22 @@ unlimited), `in_service` (default true).
 `q_min_mvar`, `q_max_mvar`, `p_min_mw`, `p_max_mw` (`null` = unbounded),
 `in_service` (default true).
 
-**Load** (constant power): `bus`, `p_mw` (required), `q_mvar` (default 0),
-`in_service` (default true).
+**Load**: `bus`, `p_mw` (required), `q_mvar` (default 0), both at 1 pu voltage,
+`in_service` (default true). A load is constant power, unless it has one of
+`const_z_p_percent`, `const_i_p_percent`, `const_z_q_percent` and
+`const_i_q_percent` (default 0): the parts of `p_mw` and `q_mvar` that are a
+constant impedance and a constant current, with the names and the meaning they have
+in pandapower:
+
+```text
+P(V) = p_mw · (1 − z − i + i·V + z·V²),   z = const_z_p_percent / 100,  i = const_i_p_percent / 100
+```
+
+The AC methods all use it, including outages, scenarios, connection capacity and
+continuation, where the parts scale with the load. DC and `openflux balance` take the
+voltage as 1 pu. `load_mw` in results and `lost_load_mw` are what the loads draw at the
+voltage of the solution. MATPOWER files have constant power only: the writer takes the
+value at the voltage of the bus in the network, with a note.
 
 **Shunt**: `bus`, `g_mw` (MW consumed at 1 pu, default 0), `b_mvar` (MVAr
 injected at 1 pu, positive = capacitive, default 0), `in_service` (default true).
@@ -88,7 +102,7 @@ and `n = NOMV/Vb` (1 if `NOMV` is 0):
 |---|---|
 | Load `PL`, `QL` | Load |
 | Load `YP`, `YQ` | Shunt `g = YP`, `b = YQ` (exact) |
-| Load `IP`, `IQ` | Added to the load, at the voltage in the file; note |
+| Load `IP`, `IQ` | One more load, of constant current |
 | Fixed shunt | Shunt |
 | Switched shunt | Shunt at `BINIT`; note if it is not locked |
 | Generator | Generator that holds its own bus at `VS`; note if it regulates another bus |

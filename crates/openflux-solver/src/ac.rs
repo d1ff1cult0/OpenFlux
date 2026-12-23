@@ -28,6 +28,13 @@
 //!
 //! where `I = Y V`. `J` has the sparsity of `Y` in each of its four blocks.
 //!
+//! # Voltage-dependent loads
+//!
+//! A load can be constant power, constant current and constant impedance in any
+//! proportion ([`openflux_core::VoltageShares`]). `S_spec,i` is then
+//! `S_i⁰ + a_i |V_i| + b_i |V_i|²`, and `∂F_i/∂|V_i|` has the extra term
+//! `−(a_i + 2 b_i |V_i|)`, which is on the diagonal of a block of `J`.
+//!
 //! # Convergence criterion
 //!
 //! The iteration stops when `‖F‖_∞ < tolerance` (per unit on the system base;
@@ -40,8 +47,8 @@
 //!
 //! # Assumptions and limitations
 //!
-//! * Constant-power loads, no voltage-dependent loads, no remote voltage
-//!   control: identical to MATPOWER `runpf` defaults.
+//! * No remote voltage control. With constant-power loads this is identical to
+//!   MATPOWER `runpf` defaults.
 //! * Generator reactive limits are checked and reported as notices. They are
 //!   enforced only with [`AcOptions::enforce_q_limits`] (see below).
 //! * Convergence is local and quadratic near the solution. Far from it (heavy
@@ -87,7 +94,7 @@ use openflux_core::{BranchId, BusId, BusKind, GenId, Network};
 use crate::error::PowerFlowError;
 use crate::lu::{LuFactors, SparseLu};
 use crate::problem::{
-    BusPartition, Initialization, checked_partition, initial_voltages, specified_injections,
+    BusPartition, Initialization, Injections, checked_partition, initial_voltages,
     voltage_setpoints,
 };
 use crate::solution::{
@@ -371,7 +378,7 @@ impl AcPowerFlow {
         let mut history = sol.convergence.mismatch_history.clone();
         loop {
             let kinds = sol.bus_kinds.clone();
-            let qg = generator_q_shares(&work, &kinds, &sol.q_injection_pu, &held);
+            let qg = generator_q_shares(&work, &kinds, &sol, &held);
             let mut violating: Vec<(usize, QLimit)> = Vec::new();
             for (k, g) in work.generators().iter().enumerate() {
                 if !g.in_service || held[k].is_some() || kinds[g.bus.index()] == BusKind::Isolated {
@@ -531,7 +538,7 @@ impl AcPowerFlow {
         }
         let part = &self.partition;
         let n = part.kinds.len();
-        let s_spec = specified_injections(net, &part.kinds)?;
+        let s_spec = Injections::new(net, &part.kinds)?;
         let mut v = initial_voltages(net, &part.kinds, options.initialization);
         if let Some(ws) = warm_start {
             if ws.len() != n {
@@ -570,7 +577,7 @@ impl AcPowerFlow {
 
         let mut f = vec![0.0; self.dim];
         let mut currents = self.ybus.currents(&v);
-        let mut norm = self.mismatch(&v, &currents, &s_spec, &mut f);
+        let mut norm = self.mismatch(&v, &currents, &s_spec.at(&vm), &mut f);
         let mut history = vec![norm.0];
         let mut iterations = 0;
         let mut jac_values = vec![0.0; self.jac.nnz];
@@ -595,6 +602,7 @@ impl AcPowerFlow {
             iterations += 1;
 
             self.fill_jacobian(&v, &vm, &currents, &mut jac_values);
+            self.add_load_slopes(s_spec.slopes(&vm), &mut jac_values);
             let context = || format!("Jacobian at iteration {iterations}");
             // The pivots of the previous Jacobian nearly always serve this one.
             let reused = factors.as_mut().is_some_and(|f| f.refactor(&jac_values));
@@ -640,7 +648,7 @@ impl AcPowerFlow {
                 }
             }
             currents = self.ybus.currents(&v);
-            norm = self.mismatch(&v, &currents, &s_spec, &mut f);
+            norm = self.mismatch(&v, &currents, &s_spec.at(&vm), &mut f);
             history.push(norm.0);
         }
 
@@ -718,6 +726,24 @@ impl AcPowerFlow {
         }
     }
 
+    /// Subtracts `dS_spec,i/d|V_i|` from the Jacobian values.
+    pub(crate) fn add_load_slopes(
+        &self,
+        slopes: impl Iterator<Item = (usize, Complex64)>,
+        values: &mut [f64],
+    ) {
+        let m = &self.ybus.matrix;
+        for (i, slope) in slopes {
+            let own = m.row_range(i).find(|&p| m.col(p) == i);
+            let slot = self.jac.slots[own.expect("Y has its diagonal")];
+            for (block, part) in [(1, slope.re), (3, slope.im)] {
+                if slot[block] != NONE {
+                    values[slot[block] as usize] -= part;
+                }
+            }
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn finish(
         &self,
@@ -735,7 +761,7 @@ impl AcPowerFlow {
         let s_calc: Vec<Complex64> = v.iter().zip(currents).map(|(v, i)| v * i.conj()).collect();
         let p_calc: Vec<f64> = s_calc.iter().map(|s| s.re).collect();
         let q_calc: Vec<f64> = s_calc.iter().map(|s| s.im).collect();
-        let (gen_p, gen_q, notices) = dispatch_generators(net, kinds, &p_calc, Some(&q_calc));
+        let (gen_p, gen_q, notices) = dispatch_generators(net, kinds, &p_calc, Some((&q_calc, vm)));
         let branch_flows = self
             .ybus
             .branches
@@ -787,14 +813,14 @@ impl AcPowerFlow {
 fn generator_q_shares(
     net: &Network,
     kinds: &[BusKind],
-    q_injection: &[f64],
+    sol: &PowerFlowSolution,
     held: &[Option<QLimit>],
 ) -> Vec<f64> {
     let n = kinds.len();
-    let mut total = q_injection.to_vec();
+    let mut total = sol.q_injection_pu.clone();
     for l in net.loads() {
         if l.in_service {
-            total[l.bus.index()] += l.q_pu;
+            total[l.bus.index()] += l.power_at(sol.vm_pu[l.bus.index()]).1;
         }
     }
     let mut free_at: Vec<Vec<usize>> = vec![Vec::new(); n];
