@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
 import type { Page } from "playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, ROOT, test } from "./fixtures";
 
 type Row = Record<string, string>;
 
@@ -141,4 +145,40 @@ test("the load of the workbench can be typed", async ({ page }) => {
   await expect(inspector).toContainText("loads × 0.88");
   await box.blur();
   await expect(box).toHaveValue("88");
+});
+
+test("a network of your own goes into a course page by its link, and not to the server", async ({ page, context, baseURL }) => {
+  const seen: string[] = [];
+  context.on("request", (r) => seen.push(r.url() + (r.postData() ?? "")));
+  const guide = readFileSync(path.join(ROOT, "content/learn/guides/chapters/three-bus-load-flow.md"), "utf8");
+  const fragment = /#(network=[\w-]+)/.exec(guide)![1];
+  await page.goto("/teach");
+  const tool = page.locator(".teach-tool").first();
+  const field = tool.getByLabel("or the link of your own");
+  await field.fill("https://openflux.eu/engineer/grid?case=pglib_case14_ieee");
+  const warning = tool.getByText("There is no network of your own in this link.");
+  await expect(warning).toBeVisible();
+  await field.fill(`https://openflux.eu/engineer/grid#${fragment}&at=0_0_1000_0_500_800`);
+  await expect(warning).toHaveCount(0);
+  await expect(tool.locator("pre")).toContainText(`/embed/own#${fragment}&amp;at=0_0_1000_0_500_800"`);
+
+  // The code on another site, for the server of this test.
+  const code = (await tool.locator("pre").first().innerText()).replace(/src="https?:\/\/[^/]+/, `src="${baseURL}`);
+  const site = http.createServer((_, res) => res.setHeader("Content-Type", "text/html").end(`<title>Lecture</title>${code.replace("/embed/own#", "/embed/own?out=1&amp;load=1.1#")}`));
+  await new Promise<void>((listening) => site.listen(0, "127.0.0.1", listening));
+  const lecture = await context.newPage();
+  await lecture.goto(`http://127.0.0.1:${(site.address() as AddressInfo).port}/`);
+  const frame = lecture.frameLocator("iframe");
+  await expect(frame.locator(".live-readout")).toContainText("165 MW");
+  await expect(frame.getByRole("combobox")).toContainText("Out: 1–2");
+  const losses = await frame.locator(".live-readout div").filter({ hasText: "Losses" }).locator("dd").innerText();
+  const [workbench] = await Promise.all([context.waitForEvent("page"), frame.getByRole("link", { name: "Open in OpenFlux" }).click()]);
+  await expect(workbench.locator(".inspector")).toContainText("loads × 1.10");
+  await expect(workbench.locator(".inspector .readings")).toContainText(`Losses${losses.replace(" ", "")}`);
+  await expect(workbench.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
+  site.close();
+  expect(seen.filter((u) => new URL(u.split("{")[0]).pathname.startsWith("/api/") || u.replace(/#.*/, "").includes("network="))).toEqual([]);
+
+  await page.goto("/embed/own#network=AAAA");
+  await expect(page.getByRole("alert").filter({ hasText: "no network in this address" })).toBeVisible();
 });

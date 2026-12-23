@@ -6,7 +6,7 @@ import { CopyCode } from "@/components/CopyCode";
 import { DataTable, fmt, type Column } from "@/components/DataTable";
 import { keyTable, makeVariants, MAX_STUDENTS, newSeed, questionText, studentTable, variantNetwork, workbenchPath, type Assignment, type Variant } from "@/engine/assignment";
 import { balanceGeneration, download, solve } from "@/engine/client";
-import { embedCode } from "@/engine/embed";
+import { embedCode, embedPath, fragmentOf } from "@/engine/embed";
 import type { NetworkDoc } from "@/engine/types";
 
 export interface TeachCase {
@@ -35,15 +35,29 @@ export function EmbedMaker({ cases, site }: { cases: TeachCase[]; site: string }
   const id = useId();
   const [caseId, setCaseId] = useState("pglib_case14_ieee");
   const [load, setLoad] = useState(100);
-  const { title } = cases.find((c) => c.id === caseId)!;
+  const [link, setLink] = useState("");
+  const fragment = fragmentOf(link) ?? undefined;
+  const title = fragment ? "Power network" : cases.find((c) => c.id === caseId)!.title;
   const query = load === 100 ? "" : `load=${load / 100}`;
-  const src = `/embed/${caseId}${query && `?${query}`}`;
+  const src = embedPath({ caseId, fragment, query });
   return (
     <div className="teach-tool">
       <div className="play-controls">
         <div className="tool-group">
           <label htmlFor={`${id}case`}>Network</label>
-          <CaseSelect id={`${id}case`} cases={cases} value={caseId} onChange={setCaseId} />
+          <CaseSelect
+            id={`${id}case`}
+            cases={cases}
+            value={caseId}
+            onChange={(next) => {
+              setCaseId(next);
+              setLink("");
+            }}
+          />
+        </div>
+        <div className="tool-group">
+          <label htmlFor={`${id}link`}>or the link of your own</label>
+          <input id={`${id}link`} type="text" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste it here" autoComplete="off" spellCheck={false} />
         </div>
         <div className="tool-group">
           <label htmlFor={`${id}load`}>Load at the start</label>
@@ -56,7 +70,12 @@ export function EmbedMaker({ cases, site }: { cases: TeachCase[]; site: string }
           </select>
         </div>
       </div>
-      <CopyCode label="the code for your course page">{embedCode({ site, caseId, title, query })}</CopyCode>
+      {link.trim() !== "" && !fragment && (
+        <p className="notice warn" role="status">
+          There is no network of your own in this link. Build or import one in the workbench, press Copy link, and paste the whole link here.
+        </p>
+      )}
+      <CopyCode label="the code for your course page">{embedCode({ site, caseId, fragment, title, query })}</CopyCode>
       {/* A new element for every address, as a frame that changes its address adds a step to the history. */}
       <iframe key={src} src={src} title={`${title}, interactive power flow`} loading="lazy" />
     </div>

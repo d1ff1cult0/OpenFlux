@@ -14,7 +14,10 @@ import { NetworkKey } from "./NetworkSketch";
 const MAX_OUTAGES = 10;
 
 export interface PlayProps {
-  caseId: string;
+  /** A network of the library. */
+  caseId?: string;
+  /** Or one of somebody's own, with the part of an address that holds it. It stays in the browser. */
+  own?: { network: NetworkDoc; fragment: string };
   title: string;
   placing: Placing;
   /** Solve with its generation balanced, as the file has no solution. */
@@ -31,9 +34,9 @@ export interface PlayProps {
  * A network to play with: a click takes a line out, a slider scales the load, and
  * the engine in the browser solves it again. For up to a few hundred buses.
  */
-export function NetworkPlay({ caseId, title, placing, balance, outages = [], load = 1, embedded = false, site }: PlayProps) {
+export function NetworkPlay({ caseId, own, title, placing, balance, outages = [], load = 1, embedded = false, site }: PlayProps) {
   const id = useId();
-  const [net, setNet] = useState<NetworkDoc | null>(null);
+  const [net, setNet] = useState<NetworkDoc | null>(own?.network ?? null);
   const [out, setOut] = useState<number[]>(outages);
   const [scale, setScale] = useState(load);
   const [result, setResult] = useState<PowerFlowResult | null>(null);
@@ -41,6 +44,7 @@ export function NetworkPlay({ caseId, title, placing, balance, outages = [], loa
   const latest = useRef(0);
 
   useEffect(() => {
+    if (!caseId) return;
     const stop = new AbortController();
     fetch(`/cases/${caseId}.json`, { signal: stop.signal })
       .then((r) => (r.ok ? (r.json() as Promise<NetworkDoc>) : Promise.reject(new Error(`HTTP ${r.status}`))))
@@ -59,7 +63,7 @@ export function NetworkPlay({ caseId, title, placing, balance, outages = [], loa
     }
     for (const k of out) if (n.branches[k - 1]) n.branches[k - 1].in_service = false;
     const turn = ++latest.current;
-    solve({ network: n, method: "ac" }, { library: true })
+    solve({ network: n, method: "ac" }, { library: !!caseId })
       .then((r) => {
         // A newer change overtook this one.
         if (turn !== latest.current) return;
@@ -67,7 +71,7 @@ export function NetworkPlay({ caseId, title, placing, balance, outages = [], loa
         setError(null);
       })
       .catch((e: Error) => turn === latest.current && setError(`The engine did not run: ${e.message}`));
-  }, [net, out, scale]);
+  }, [net, out, scale, caseId]);
 
   const at = useMemo(() => new Map(placing.buses.map((b) => [b.id, b])), [placing]);
   const limits = useMemo(() => new Map(net?.buses.map((b) => [b.id, [b.vm_min_pu ?? 0, b.vm_max_pu ?? Infinity]])), [net]);
@@ -95,8 +99,8 @@ export function NetworkPlay({ caseId, title, placing, balance, outages = [], loa
   const changed = out.length > 0 || scale !== 1;
 
   const state = [out.length > 0 && `out=${out.join(",")}`, scale !== 1 && `load=${scale}`].filter(Boolean);
-  const workbench = `/engineer/grid?${[`case=${caseId}`, ...state, balance && "balance=1"].filter(Boolean).join("&")}`;
-  const frame = embedCode({ site, caseId, title, query: state.join("&") });
+  const workbench = `/engineer/grid?${[caseId && `case=${caseId}`, ...state, balance && "balance=1"].filter(Boolean).join("&")}${own ? `#${own.fragment}` : ""}`;
+  const frame = embedCode({ site, caseId, fragment: own?.fragment, title, query: state.join("&") });
   const small = placing.buses.length <= 40;
   const { dot } = placing;
 
@@ -211,7 +215,8 @@ export function NetworkPlay({ caseId, title, placing, balance, outages = [], loa
             Open in OpenFlux
           </a>
           <span>
-            {title}. AC power flow, solved in your browser. <a href={`/engineer/networks/${caseId}`} target="_blank" rel="noopener">Data and licence</a>
+            {title}. AC power flow, solved in your browser.{" "}
+            {caseId && <a href={`/engineer/networks/${caseId}`} target="_blank" rel="noopener">Data and licence</a>}
           </span>
         </p>
       ) : (

@@ -52,7 +52,7 @@ export default async function TeachPage() {
             <h2 id="embed">A live network in your course page</h2>
             <p>
               Students take lines out with a click, scale the load, and see losses, voltages and overloads change. Paste the code into Moodle, Canvas or any page that allows an
-              iframe.
+              iframe. It can be a network of the library, or your own.
             </p>
           </div>
           <EmbedMaker cases={cases} site={SITE_URL} />
@@ -61,8 +61,7 @@ export default async function TeachPage() {
         <section className="prose" aria-labelledby="links">
           <h2 id="links">A study as a link</h2>
           <p>
-            <b>Copy link</b> in the Grid workbench and the Simulation lab puts the whole study in the address, so students start where you stopped. This works for the networks of
-            the library; a file you import stays in your browser.
+            <b>Copy link</b> in the Grid workbench and the Simulation lab puts the whole study in the address, so students start where you stopped.
           </p>
           <ul>
             <li>

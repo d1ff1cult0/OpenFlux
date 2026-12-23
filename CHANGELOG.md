@@ -9,6 +9,11 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Website: a network of your own can be embedded in a course page. Paste its link on the Teach page to get the code; the network is in
+  the address after "#", which the server does not get.
+
 ## [0.7.0] - 2026-12-23
 
 ### Added
