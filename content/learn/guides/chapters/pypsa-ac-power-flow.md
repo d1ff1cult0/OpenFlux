@@ -6,7 +6,7 @@ that leaves out. `openflux.pypsa.pf(n)` takes the place of `n.pf()`: it reads th
 set points and controls and fills the same tables, but solves all snapshots together.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.7.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.8.0
 pip install "pypsa==1.4.0"
 ```
 
@@ -86,6 +86,9 @@ at the end of a line, whose own wind and solar power at this hour cannot supply 
 `from_pypsa` takes the set points of the snapshot, with a single slack bus. `case.branches`
 names the PyPSA line or transformer of every branch, and `case.notes` says what is
 represented differently. See [N-1 contingency analysis in Python](/learn/guides/n-1-python).
+
+To screen all snapshots at once, with the losses shared and the names of PyPSA in the result, use
+`openflux.pypsa.screen(n)`: [Is 70 % line loading N-1 secure?](/learn/guides/pypsa-n-1)
 
 ## How fast is it?
 

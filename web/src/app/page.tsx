@@ -148,7 +148,7 @@ const BIBTEX = `@software{openflux,
   author = {{The OpenFlux contributors}},
   year   = {2026},
   url    = {${REPO_URL}},
-  note   = {Apache-2.0. Version 0.7.0}
+  note   = {Apache-2.0. Version 0.8.0}
 }`;
 
 const YEAR = `import simbench

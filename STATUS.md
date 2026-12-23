@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-23. Version: 0.7.0.
+Last updated: 2026-12-23. Version: 0.8.0.
 
 ## What works
 
@@ -73,6 +73,8 @@ Last updated: 2026-12-23. Version: 0.7.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+- 2026-12-23: Version 0.8.0: AC N-1 for PyPSA, and the guide "Is 70 % line loading N-1 secure?" on the German grid. Rust 149 passed, validation 99/99 without regressions, Python 307 and PyPSA 22 passed, web 267 unit and 72 end-to-end tests passed.
 
 - 2026-12-23: `openflux.pypsa.screen`: AC N-1 of every PyPSA snapshot as a DataFrame, checked against `n.pf()` with the branch out (22 PyPSA tests). `from_pypsa(distribute_slack=True)`.
 
@@ -164,7 +166,7 @@ Last updated: 2026-12-23. Version: 0.7.0.
 
 - **2026-12-22**: Original set points for IEEE 14, 30, 57 and 118 (`engine/originalCases.ts`): with them the PGLib networks give PYPOWER's solutions of the original cases (voltages within 3e-12 pu on 14, 57 and 118; the 30-bus case checked against pandapower's copy). `scripts/indexnow.mjs` sends the public sitemap to search engines after a deployment.
 
-- **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 266 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.
+- **2026-12-22**: Outage screening with a chosen overload limit (`overload_percent`, CLI, Python, MCP, lab), the list of violated branches and buses per outage, numbers for parallel branches, and networks that go from the workbench to the lab and back. Rust 124 passed, validation 99/99 without regressions, Python 267 passed, web 181 unit and 44 end-to-end tests passed. Tag v0.1.0 pushed; the draft is being built.
 
 - **2026-12-22**: Page /teach (embed code, studies as links, an assignment with another case for every student; student links checked against the key on 7 networks). Grid workbench: values and flow directions in the diagram, a button to take a branch out of service beside the diagram and above the branch table, totals and largest changes against the baseline, the selection visible on a phone. Tables sort missing values last. Unit tests passed, end-to-end 42 passed, no serious accessibility violations.
 

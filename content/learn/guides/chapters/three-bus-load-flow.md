@@ -223,7 +223,7 @@ the tolerance.
 ## Check it with a program
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.7.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.8.0
 ```
 
 ```python

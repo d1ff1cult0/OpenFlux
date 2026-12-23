@@ -31,7 +31,7 @@ behavior*, IEEE Computer Applications in Power 10(1), 1997
 The voltages in a case file are the starting point of many programs. Here they are poor on purpose:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.7.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.8.0
 pip install matplotlib
 ```
 

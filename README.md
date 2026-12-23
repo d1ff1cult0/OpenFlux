@@ -16,6 +16,7 @@ command, and a website that runs the same engine in your browser.
 |---|---|---|---|
 | Build a network and solve an AC or DC power flow | [Grid workbench](https://openflux.eu/engineer/grid) | `openflux.solve` | `openflux solve` |
 | Screen every single or double outage | [N-2 on IEEE 118](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=n-2&method=ac&run=1) | `openflux.solve_outages` | `openflux screen` |
+| Check a PyPSA dispatch with an AC N-1 | | [`openflux.pypsa.screen`](https://openflux.eu/learn/guides/pypsa-n-1) | |
 | Find how much every bus can take, with N-1 | [Connection capacity](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=capacity&connect=generation&run=1) | `openflux.connection_capacity` | `openflux capacity` |
 | Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` | `openflux series` |
 | Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `openflux.maximum_loading` | `openflux cpf` |
@@ -40,7 +41,7 @@ flows](https://openflux.eu/explore/overview), and an [HTTP API](https://openflux
 **Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.7.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.8.0
 ```
 
 `pip install openflux` is an unrelated project. To try it without installing anything, open
@@ -122,7 +123,8 @@ Time per outage in an N-1 analysis from Python, every outage a full AC solution:
 | pandapower `runpp` in a loop, numba | 19.5 ms | 32.0 ms |
 
 A month of hours on PyPSA's German example network (585 buses): 0.56 s with
-`openflux.pypsa.pf(n)` instead of 12.1 s with `n.pf()`, with the same result tables.
+`openflux.pypsa.pf(n)` instead of 12.1 s with `n.pf()`, with the same result tables. An AC N-1 of
+its 24 hours, 22,752 power flows, takes 4.3 s with `openflux.pypsa.screen(n)`.
 
 A year of quarter-hours (35,136 power flows) on a 97-bus SimBench network: 1.4 s with
 `openflux.pandapower.run_timeseries(net, profiles)` instead of 3.2 minutes with pandapower's

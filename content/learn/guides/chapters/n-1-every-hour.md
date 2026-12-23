@@ -7,7 +7,7 @@ AC power flow per hour and per outage: 887,000 for the network below. This guide
 a minute, for a pandapower net with profiles.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.7.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.8.0
 pip install "pandapower==3.5.6" "simbench==1.6.3"
 ```
 

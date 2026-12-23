@@ -9,11 +9,14 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 ### Added
 
 - Python: `openflux.pypsa.screen(n)` screens the outage of every line and transformer in all snapshots of a PyPSA network with AC power
   flows. The result is a DataFrame with the names of PyPSA. `from_pypsa` can share the losses among the generators with
   `distribute_slack=True`, as `pf` can.
+- Guide: is 70 % line loading N-1 secure? AC outages for every PyPSA snapshot, on the German grid.
 - Website: a Y-bus calculator. It makes the bus admittance matrix from line data, shows the terms of every element, and gives the matrix
   as Python, MATLAB, LaTeX or CSV. The Solver tab of the Grid workbench opens it with the network on the screen.
 - Website: the Teach page makes assignments with a different case for every student on a network of your own too. Without line ratings the

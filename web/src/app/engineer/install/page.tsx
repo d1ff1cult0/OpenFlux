@@ -19,7 +19,7 @@ openflux capacity example:ieee118 --n-1
 openflux cpf example:ieee118`;
 
 const COLAB = (name: string) => `${REPO_URL.replace("https://github.com", "https://colab.research.google.com/github")}/blob/main/examples/${name}.ipynb`;
-const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.7.0`;
+const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.8.0`;
 const python = `import openflux
 
 net = openflux.load("example:ieee118")   # or your own file, such as "grid.raw"
@@ -164,7 +164,7 @@ export default function Page() {
 
         <p>
           Guides with complete examples: <Link href="/learn/guides/n-1-python">N-1 analysis</Link>, <Link href="/learn/guides/ptdf-lodf-python">PTDF and LODF</Link>,{" "}
-          <Link href="/learn/guides/pypsa-ac-power-flow">PyPSA snapshots</Link> and <Link href="/learn/guides/pandapower-from-ppc">why pandapower and MATPOWER can differ</Link>. Each has a link that runs it in Google Colab.
+          <Link href="/learn/guides/pypsa-ac-power-flow">PyPSA snapshots</Link>, <Link href="/learn/guides/pypsa-n-1">N-1 for a PyPSA dispatch</Link> and <Link href="/learn/guides/pandapower-from-ppc">why pandapower and MATPOWER can differ</Link>. Each has a link that runs it in Google Colab.
         </p>
 
         <h2 id="pypsa">With PyPSA</h2>
