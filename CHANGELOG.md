@@ -18,6 +18,10 @@ Numerical-behaviour changes must state before/after validation numbers
 - Guide [Backward/forward sweep load flow in Python](https://openflux.eu/learn/guides/backward-forward-sweep) on the 33-bus feeder of Baran and Wu, with a matrix form for many hours at once.
 - Website: links to a tool show a picture of that tool in chats and on forums.
 
+### Fixed
+
+- Website: `http://` and `www.` redirect to the one address of every page.
+
 ## [0.9.0] - 2026-12-23
 
 ### Added

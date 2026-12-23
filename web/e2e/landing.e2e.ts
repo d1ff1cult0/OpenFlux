@@ -43,3 +43,17 @@ test("every page of the sitemap exists and describes itself", async ({ request, 
     expect(res.headers()["content-type"], picture).toBe("image/jpeg");
   }
 });
+
+test("every page has one address", async ({ request }) => {
+  const to = async (path: string, headers: Record<string, string>) => {
+    const res = await request.get(path, { headers, maxRedirects: 0 });
+    return `${res.status()} ${res.headers().location ?? ""}`.trim();
+  };
+  const plain = { "cf-visitor": '{"scheme":"http"}' };
+  expect(await to("/engineer/grid?case=pglib_case14_ieee", { host: "www.openflux.example" })).toBe("308 https://openflux.example/engineer/grid?case=pglib_case14_ieee");
+  expect(await to("/", { host: "www.openflux.example" })).toMatch(/^308 https:\/\/openflux\.example\/?$/);
+  expect(await to("/learn", { host: "openflux.example", ...plain })).toBe("308 https://openflux.example/learn");
+  // Everything else stays: encrypted visitors, and a copy on somebody's own computer.
+  expect(await to("/learn", { host: "openflux.example", "cf-visitor": '{"scheme":"https"}' })).toBe("200");
+  expect(await to("/learn", {})).toBe("200");
+});

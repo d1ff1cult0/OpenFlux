@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.9.0.
 
 ## Log
 
+- 2026-12-23: `www.` and unencrypted visits redirect to the main address. A web search finds the GitHub page, but not openflux.eu yet; the maintainer can speed that up with Google Search Console.
+
 - 2026-12-23: Guide "Backward/forward sweep load flow in Python" with a notebook, on the 33-bus feeder: equal to Newton-Raphson within 4e-9 pu for 8,784 hours, and it converges up to the limit of the continuation power flow (3.622 times the load).
 
 - 2026-12-23: Link previews with a picture of every tool (`web/public/screens/share-*.jpg`, from `scripts/screenshots.mjs`), and the calculators on the page for teachers.
@@ -723,7 +725,7 @@ Last updated: 2026-12-23. Version: 0.9.0.
   squashed by long tables. Scripted keyboard-only walkthrough: 20/20 steps pass.
 - Open: table alternatives for 13 charts, manual screen-reader check.
   Details in COMPLIANCE.md.
-- Verification: `npm run typecheck` clean; `npm test` 75 passed; `npm run lint`
+- Verification: `npm run typecheck` clean; `npm test` 76 passed; `npm run lint`
   0 errors, 2 warnings (generated wasm glue); `npm run build` succeeded.
 
 ### 2026-12-09: platform unit tests (`vitest-platform`), `branch-protection` blocked
@@ -739,7 +741,7 @@ Last updated: 2026-12-23. Version: 0.9.0.
 - `branch-protection` marked blocked: main is not protected and private
   vulnerability reporting is off (checked read-only via the GitHub API);
   enabling them needs the maintainer.
-- Verification: `npm test` 75 passed (6 files); `npm run typecheck` clean;
+- Verification: `npm test` 76 passed (6 files); `npm run typecheck` clean;
   `npm run lint` 0 errors, 2 warnings (generated wasm glue); `npm run build`
   succeeded.
 
