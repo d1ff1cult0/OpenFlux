@@ -23,7 +23,9 @@ use std::sync::mpsc;
 
 use num_complex::Complex64;
 use openflux_core::topology::{classify_buses, islands};
-use openflux_core::{BranchId, Bus, BusId, BusKind, GenId, Generator, LoadId, Network};
+use openflux_core::{
+    BranchId, Bus, BusId, BusKind, GenId, Generator, LoadId, Network, Shunt, ShuntId,
+};
 
 use crate::ac::{AcOptions, AcPowerFlow};
 use crate::balance::share;
@@ -49,6 +51,72 @@ pub struct Scenarios {
     /// Voltage set points of the generators. At a bus with several, the last one in
     /// service counts, as in a network.
     pub gen_vm_pu: Option<Vec<f64>>,
+    /// Branches with other parameters, such as transformers with a tap changer.
+    pub branches: Option<BranchChoice>,
+}
+
+/// Parameters that a branch can have instead of its own, such as those of a
+/// transformer in another tap position. In per unit and radians, as in
+/// [`openflux_core::Branch`].
+#[derive(Clone, Debug, PartialEq)]
+#[allow(missing_docs)]
+pub struct BranchParameters {
+    pub r_pu: f64,
+    pub x_pu: f64,
+    pub b_pu: f64,
+    pub tap_ratio: f64,
+    pub phase_shift_rad: f64,
+    /// Shunt admittance that is added at the from bus, such as iron losses.
+    pub y_from_pu: Complex64,
+    /// Shunt admittance that is added at the to bus.
+    pub y_to_pu: Complex64,
+}
+
+/// Which of several parameters a few branches have in every scenario.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BranchChoice {
+    /// The branches, and what there is to choose from for each. Branches that are out
+    /// of service stay so.
+    pub options: Vec<(BranchId, Vec<BranchParameters>)>,
+    /// Row-major with a row per scenario and a column per entry of `options`: the
+    /// position in its list.
+    pub chosen: Vec<usize>,
+}
+
+impl BranchChoice {
+    /// `net` with the two shunts that every branch needs, at its from and its to bus.
+    fn prepare(&self, net: &mut Network) {
+        for (id, _) in &self.options {
+            let branch = &net.branches()[id.index()];
+            for bus in [branch.from, branch.to] {
+                net.add_shunt(Shunt::new(bus, 0.0, 0.0))
+                    .expect("the bus of a branch exists");
+            }
+        }
+    }
+
+    fn row(&self, scenario: usize) -> &[usize] {
+        let width = self.options.len();
+        &self.chosen[scenario * width..(scenario + 1) * width]
+    }
+
+    fn apply(&self, net: &mut Network, scenario: usize) {
+        let first = net.shunts().len() - 2 * self.options.len();
+        for (k, ((id, options), &choice)) in self.options.iter().zip(self.row(scenario)).enumerate()
+        {
+            let new = &options[choice];
+            let branch = net.branch_mut(*id);
+            branch.r_pu = new.r_pu;
+            branch.x_pu = new.x_pu;
+            branch.b_pu = new.b_pu;
+            branch.tap_ratio = new.tap_ratio;
+            branch.phase_shift_rad = new.phase_shift_rad;
+            for (end, y) in [new.y_from_pu, new.y_to_pu].into_iter().enumerate() {
+                let shunt = net.shunt_mut(ShuntId::new(first + 2 * k + end));
+                (shunt.g_pu, shunt.b_pu) = (y.re, y.im);
+            }
+        }
+    }
 }
 
 /// Number of threads for `count` tasks: `requested`, or all processors if 0.
@@ -239,6 +307,18 @@ impl Scenarios {
         for (k, &vm) in row(&self.gen_vm_pu, scenario, ng).iter().enumerate() {
             net.generator_mut(GenId::new(k)).vm_setpoint_pu = vm;
         }
+        if let Some(branches) = &self.branches {
+            branches.apply(net, scenario);
+        }
+    }
+
+    /// The network that [`Self::apply`] changes.
+    fn prepare(&self, net: &Network) -> Network {
+        let mut net = net.clone();
+        if let Some(branches) = &self.branches {
+            branches.prepare(&mut net);
+        }
+        net
     }
 
     fn check(&self, net: &Network) {
@@ -252,6 +332,10 @@ impl Scenarios {
             if let Some(t) = table {
                 assert_eq!(t.len(), self.count * width, "scenario table size");
             }
+        }
+        if let Some(b) = &self.branches {
+            let size = self.count * b.options.len();
+            assert_eq!(b.chosen.len(), size, "scenario table size");
         }
     }
 }
@@ -273,6 +357,7 @@ pub fn map_scenarios<T: Send>(
     scenarios.check(net);
     let threads = thread_count(threads, usize::MAX);
     let inner = (threads / scenarios.count.max(1)).max(1);
+    let net = &scenarios.prepare(net);
     run(
         scenarios.count,
         threads,
@@ -301,15 +386,39 @@ pub fn solve_scenarios(
     sink: impl FnMut(usize, Result<PowerFlowSolution, PowerFlowError>),
 ) -> Result<(), PowerFlowError> {
     scenarios.check(net);
+    let net = &scenarios.prepare(net);
     let solver = AcPowerFlow::new(net)?;
     let start = Start::new(&solver, net, options);
+    let Some(branches) = &scenarios.branches else {
+        run(
+            scenarios.count,
+            threads,
+            || net.clone(),
+            |net, s| {
+                scenarios.apply(net, s);
+                solve_from(&solver, net, options, start.as_ref(), true)
+            },
+            sink,
+        );
+        return Ok(());
+    };
+    let changing: Vec<BranchId> = branches
+        .options
+        .iter()
+        .map(|(id, _)| *id)
+        .filter(|id| net.branches()[id.index()].in_service)
+        .collect();
     run(
         scenarios.count,
         threads,
-        || net.clone(),
-        |net, s| {
+        || (net.clone(), solver.clone(), None),
+        |(net, solver, last), s| {
             scenarios.apply(net, s);
-            solve_from(&solver, net, options, start.as_ref(), true)
+            if *last != Some(branches.row(s)) {
+                solver.change_branches(net, &changing);
+                *last = Some(branches.row(s));
+            }
+            solve_from(solver, net, options, start.as_ref(), true)
         },
         sink,
     );

@@ -119,12 +119,13 @@ that is turned down now and then. Where the new plants could go is the subject o
 ## What it does and does not do
 
 - `p_mw` and `q_mvar` of loads, static generators and storage units can have a profile, and
-  `p_mw` of generators. `scaling` and `in_service` of the net apply. From the version after
-  0.13.0, so can the voltage set point `vm_pu` of generators and external grids.
+  `p_mw` of generators. `scaling` and `in_service` of the net apply. From version
+  0.14.0, so can the voltage set point `vm_pu` of generators and external grids.
 - `log_variables` picks the results, for example `[("res_ext_grid", "p_mw"), ("res_line",
   "pl_mw")]` for exchange and losses.
-- Every step is a power flow of its own. The state of charge of a storage unit, or a tap
-  changer that moves, is not simulated; another controller than `ConstControl` is an error.
+- Every step is a power flow of its own, except that a [tap changer](/learn/guides/tap-changer-python) with a
+  `DiscreteTapControl` goes on from where it was. The state of charge of a storage unit is not simulated, and
+  any other controller is an error.
 - Reactive limits of generators count with `enforce_q_lims=True`, or if the net has that stored.
 - `year.case` is the network from which every step starts, with the mean of the profiles.
 - `year.reproducibility` has the versions, options and hashes of the network and the profiles, to

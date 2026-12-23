@@ -1,7 +1,13 @@
 //! Batches of variants against one solve at a time.
 
-use openflux_core::{Branch, BranchId, Bus, BusKind, GenId, Generator, Load, LoadId, Network};
-use openflux_solver::batch::{Outage, Scenarios, screen_outages, solve_outages, solve_scenarios};
+use num_complex::Complex64;
+use openflux_core::{
+    Branch, BranchId, Bus, BusKind, GenId, Generator, Load, LoadId, Network, Shunt,
+};
+use openflux_solver::batch::{
+    BranchChoice, BranchParameters, Outage, Scenarios, screen_outages, solve_outages,
+    solve_scenarios,
+};
 use openflux_solver::{AcOptions, Method, PowerFlowError, PowerFlowSolution, solve_ac, solve_dc};
 
 type Outcome = Result<PowerFlowSolution, PowerFlowError>;
@@ -176,6 +182,73 @@ fn voltage_set_points_vary_per_scenario() {
             }
         })
         .unwrap();
+    }
+}
+
+#[test]
+fn branches_have_other_parameters_per_scenario() {
+    let net = grid();
+    // The first two branches in service, each with three sets of parameters.
+    let ids: Vec<usize> = (0..net.branches().len())
+        .filter(|&k| net.branches()[k].in_service)
+        .take(2)
+        .collect();
+    let option = |k: usize, j: usize| {
+        let b = &net.branches()[ids[k]];
+        let f = 1.0 + 0.1 * j as f64;
+        BranchParameters {
+            r_pu: b.r_pu * f,
+            x_pu: b.x_pu * f,
+            b_pu: b.b_pu * f,
+            tap_ratio: 0.95 + 0.05 * j as f64,
+            phase_shift_rad: 0.02 * j as f64,
+            y_from_pu: Complex64::new(0.01 * j as f64, 0.0),
+            y_to_pu: Complex64::new(0.0, -0.02 * j as f64),
+        }
+    };
+    let options = (0..2)
+        .map(|k| {
+            (
+                BranchId::new(ids[k]),
+                (0..3).map(|j| option(k, j)).collect(),
+            )
+        })
+        .collect();
+    let choice = |s: usize| [s % 3, (s / 3) % 3];
+    let scenarios = Scenarios {
+        count: 12,
+        branches: Some(BranchChoice {
+            options,
+            chosen: (0..12).flat_map(choice).collect(),
+        }),
+        ..Scenarios::default()
+    };
+    let batch = |threads: usize| {
+        let mut out = vec![None; 12];
+        solve_scenarios(&net, &scenarios, &self::options(), threads, |s, result| {
+            out[s] = Some(result.unwrap());
+        })
+        .unwrap();
+        out
+    };
+    let results = batch(1);
+    assert_eq!(batch(3), results);
+    for (s, result) in results.iter().enumerate() {
+        let mut single = net.clone();
+        for k in 0..2 {
+            let new = option(k, choice(s)[k]);
+            let branch = single.branch_mut(BranchId::new(ids[k]));
+            (branch.r_pu, branch.x_pu, branch.b_pu) = (new.r_pu, new.x_pu, new.b_pu);
+            (branch.tap_ratio, branch.phase_shift_rad) = (new.tap_ratio, new.phase_shift_rad);
+            let ends = [(branch.from, new.y_from_pu), (branch.to, new.y_to_pu)];
+            for (bus, y) in ends {
+                single.add_shunt(Shunt::new(bus, y.re, y.im)).unwrap();
+            }
+        }
+        assert_close(
+            result.as_ref().unwrap(),
+            &solve_ac(&single, &self::options()).unwrap(),
+        );
     }
 }
 

@@ -345,6 +345,13 @@ impl AcPowerFlow {
         Some(solver)
     }
 
+    /// Takes over other parameters of the branches `changed`, which are in service, and
+    /// of the shunts at their ends. Nothing remains of the parameters before.
+    pub(crate) fn change_branches(&mut self, net: &Network, changed: &[BranchId]) {
+        self.ybus.refresh_with_shunts(net, changed);
+        self.fingerprint = net.structural_fingerprint();
+    }
+
     /// Whether in-service branches of `net` connect two buses. `net` may have
     /// fewer branches in service than this solver's network, not more.
     fn connected(&self, net: &Network, from: usize, to: usize) -> bool {

@@ -35,6 +35,7 @@ all power at that bus, static generators included, which differs if there is mor
 from __future__ import annotations
 
 import copy
+import dataclasses
 import hashlib
 import itertools
 import math
@@ -48,11 +49,13 @@ import numpy as np
 
 from . import (
     __version__,
+    _taps,
     Network,
     NotConvergedError,
     PowerFlowResult,
     _columns,
     _shunts,
+    _solve_scenarios,
     capacity_scenarios,
     connection_capacity,
     screen,
@@ -127,6 +130,8 @@ _LOGGED = {
     "res_line": {n.format(s) for n in _FLOWS for s in ("from", "to")} | {"i_ka", "loading_percent"},
     "res_trafo": {n.format(s) for n in _FLOWS for s in ("hv", "lv")} | {"loading_percent"},
     "res_trafo3w": {n.format(s) for n in _FLOWS for s in ("hv", "mv", "lv")} | {"loading_percent"},
+    "trafo": {"tap_pos"},
+    "trafo3w": {"tap_pos"},
     "res_ext_grid": {"p_mw", "q_mvar"},
     "res_gen": {"p_mw", "q_mvar"},
 }
@@ -1092,7 +1097,13 @@ def run_timeseries(
     returns. Without ``profiles`` the ``ConstControl`` controllers of the net are used, as in
     ``pandapower.timeseries.run_timeseries``. ``p_mw`` and ``q_mvar`` of loads, static generators
     and storage units can change, ``p_mw`` and the voltage set point ``vm_pu`` of generators, and
-    ``vm_pu`` of external grids. Whatever has no profile keeps its value, and ``scaling`` applies as always.
+    ``vm_pu`` of external grids, and ``tap_pos`` of transformers. Whatever has no profile keeps its value,
+    and ``scaling`` applies as always.
+
+    Transformers with a ``DiscreteTapControl`` change their tap in every step until the voltage is in the
+    band, and start from the position of the step before, as in pandapower. ``("trafo", "tap_pos")`` in
+    ``log_variables`` gives the positions. Where the changers do not come to rest within 30 moves, which is
+    an error in pandapower, the step counts as one without a solution.
 
     ``time_steps`` picks rows by their label (default: all). ``log_variables`` are the results
     to keep, as for pandapower's ``OutputWriter``. The other options are those of ``pandapower.runpp`` and
@@ -1106,28 +1117,42 @@ def run_timeseries(
             there = ", ".join(sorted(_LOGGED.get(table, _LOGGED)))
             raise ValueError(f"{table}.{column} is not a result of run_timeseries; there is {there}")
     model: dict[str, Any] = {k: options.pop(k) for k in list(options) if k in _RUNPP_OPTIONS}
-    series = _prepare(net, profiles, time_steps, model | {"ignore_unsupported": ignore_unsupported})
+    model["ignore_unsupported"] = ignore_unsupported
+    series = _prepare(net, profiles, time_steps, model, taps=True)
     case, index = series.case, series.index
     options = case._options(options, spread=True)
     shared = options["distributed_slack"]
     solver = {k: v for k, v in options.items() if k != "distributed_slack"}
+    if shared and series.taps:
+        raise ValueError("distributed_slack=True together with tap positions that change is not supported")
+    positions, rest = series.taps.positions(series, solver) if series.taps else (np.empty((len(index), 0)), None)
 
     parts: dict[tuple[str, str], list[np.ndarray]] = {key: [] for key in wanted}
     converged = []
+    done = 0
     for set_points in series.pieces(numbers=4 * len(case.branches) + 2 * len(case._model["kv"])):
         found: Any = True
         if shared:
             set_points["generator_p_mw"], found = case._spread(series.network, set_points, solver)
-        batch = solve_scenarios(series.network, **set_points, outputs=_BATCH_OUTPUTS, **solver)
+        now = slice(done, done + len(set_points["load_p_mw"]))
+        done = now.stop
+        branches, extra_f, extra_t = series.taps.choose(positions[now]) if series.taps else (None, 0.0, 0.0)
+        batch = _solve_scenarios(
+            series.network, tuple(set_points.values()), _BATCH_OUTPUTS, branches=branches, **solver
+        )
+        if rest is not None:
+            found = rest[now]
         converged.append(batch.converged & found)
         tables = case._express(
             np.where(converged[-1][:, None], batch.vm_pu, np.nan),
             batch.va_deg,
-            batch.p_from_mw + 1j * batch.q_from_mvar,
-            batch.p_to_mw + 1j * batch.q_to_mvar,
+            batch.p_from_mw + 1j * batch.q_from_mvar + extra_f * batch.vm_pu[:, case._model["from"]] ** 2,
+            batch.p_to_mw + 1j * batch.q_to_mvar + extra_t * batch.vm_pu[:, case._model["to"]] ** 2,
             batch.generator_p_mw + 1j * batch.generator_q_mvar,
             options["enforce_q_limits"],
         )
+        for element in ("trafo", "trafo3w"):
+            tables[element] = {"tap_pos": _tap_table(case._net[element], element, series.taps, positions[now])}
         for table, column in wanted:
             # Without such elements a table can lack its columns.
             none = np.empty((len(batch), 0))
@@ -1142,6 +1167,12 @@ def run_timeseries(
     solved = pd.Series(np.concatenate(converged), index=index, name="converged")
     if not solved.all():
         warnings.warn(f"{int((~solved).sum())} of {len(solved)} time steps have no solution", stacklevel=2)
+    if series.taps and (idle := series.taps.idle()):
+        warnings.warn(
+            f"the tap position makes no difference for {', '.join(idle)}: pandapower ignores tap_pos where "
+            'tap_changer_type is empty; for a tap changer it is "Ratio"',
+            stacklevel=2,
+        )
     return TimeseriesResult(frames, solved, case, series.record("run_timeseries", options))
 
 
@@ -1159,6 +1190,8 @@ class _Series:
     varies_sgen: bool
     #: Identifies the profiles in the reproducibility record.
     profile_hash: str
+    #: Transformers whose tap position changes.
+    taps: _Taps | None = None
 
     def check_outages(self, outages: Any) -> None:
         lost = {k for o in outages if isinstance(o, Mapping) for k in o.get("generators", ())}
@@ -1183,7 +1216,7 @@ class _Series:
             "time_steps": len(self.index),
             "network_hash": base.get("network_hash"),
             "profile_hash": self.profile_hash,
-        }
+        } | ({"tap_changers": self.taps.record()} if self.taps and self.taps.changers else {})
 
     def pieces(self, numbers: int) -> Iterator[dict[str, Any]]:
         """Set points of all time steps in pieces, because a year of quarter-hours of a large net
@@ -1193,10 +1226,135 @@ class _Series:
             yield self.set_points(slice(at, at + size))
 
 
-def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) -> _Series:
+class _Taps:
+    """Transformers with a tap position that changes, and what the engine needs for each position."""
+
+    def __init__(
+        self,
+        case: PandapowerCase,
+        net: Any,
+        model: dict[str, Any],
+        moving: list[_taps.Changer],
+        profiles: dict[str, pd.DataFrame],
+    ) -> None:
+        self.case, self.net, self.model, self.changers = case, net, model, moving
+        self.fixed = np.concatenate([t.to_numpy(float) for t in profiles.values()], axis=1) if profiles else None
+        self.elements = [u.element for u in moving] + [(e, int(i)) for e, t in profiles.items() for i in t.columns]
+        self.base = [self._position(*element) for element in self.elements]
+        self.rows = []
+        for element, i in self.elements:
+            first, last = case._model["lookup"][element]
+            count = len(net[element])
+            self.rows.append(list(range(first + net[element].index.get_loc(i), last, count)))
+        #: Per transformer the parameters of its branches in every position met so far.
+        self.known: list[dict[float, list[list[float]]]] = [{} for _ in self.elements]
+
+    def _position(self, element: str, i: int) -> float:
+        row = self.net[element].loc[i]
+        return float(row.tap_neutral if math.isnan(row.tap_pos) else row.tap_pos)
+
+    def _learn(self, positions: np.ndarray) -> None:
+        """The parameters in all these positions, from networks that pandapower itself builds."""
+        new = [[p for p in np.unique(column).tolist() if p not in seen] for column, seen in zip(positions.T, self.known, strict=True)]
+        base = self.case.network.base_mva
+        y = [self.case._model[name] for name in ("y_from", "y_to")]
+        for turn in range(max(map(len, new), default=0)):
+            net = copy.deepcopy(self.net)
+            now = [todo[min(turn, len(todo) - 1)] if todo else at for todo, at in zip(new, self.base, strict=True)]
+            for (element, i), position in zip(self.elements, now, strict=True):
+                net[element]["tap_pos"] = net[element]["tap_pos"].astype(float)
+                net[element].loc[i, "tap_pos"] = position
+            case = from_pandapower(net, **self.model)
+            extra = [(case._model[name] - before) / base for name, before in zip(("y_from", "y_to"), y, strict=True)]
+            for seen, rows, position in zip(self.known, self.rows, now, strict=True):
+                found = []
+                for r in rows:
+                    b = case._document["branches"][r]
+                    own = [b["r_pu"], b["x_pu"], b.get("b_pu", 0.0), b.get("tap_ratio", 1.0), b.get("phase_shift_deg", 0.0)]
+                    found.append([float(v) for v in own] + [float(v) for e in extra for v in (e[r].real, e[r].imag)])
+                seen[position] = found
+
+    def choose(self, positions: np.ndarray) -> tuple[Any, np.ndarray, np.ndarray]:
+        """What the batch solver takes for the positions in every row, and the power (MVA at 1 pu) that the
+        added shunts take at the ends of every branch."""
+        self._learn(positions)
+        options, columns = [], []
+        extra = np.zeros((2, len(positions), len(self.case.branches)), dtype=complex)
+        for k, (seen, rows) in enumerate(zip(self.known, self.rows, strict=True)):
+            kinds, column = np.unique(positions[:, k], return_inverse=True)
+            for j, r in enumerate(rows):
+                table = [seen[p][j] for p in kinds.tolist()]
+                options.append((r, table))
+                columns.append(column.reshape(-1))
+                y = np.array(table)[column.reshape(-1)] * self.case.network.base_mva
+                extra[0, :, r], extra[1, :, r] = y[:, 5] - 1j * y[:, 6], y[:, 7] - 1j * y[:, 8]
+        return (options, np.stack(columns, axis=1).ravel().tolist()), extra[0], extra[1]
+
+    def positions(self, series: _Series, solver: dict[str, Any]) -> tuple[np.ndarray, np.ndarray | None]:
+        """The position of every transformer in every time step, and in which steps they are at rest."""
+        steps = len(series.index)
+        if not self.changers:
+            assert self.fixed is not None
+            return self.fixed, None
+        moving = len(self.changers)
+        buses = [u.bus for u in self.changers]
+
+        def voltages(rows: np.ndarray, positions: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+            vm, solved = [], []
+            for at in range(0, len(rows), size):
+                some = rows[at : at + size]
+                states = positions[at : at + size]
+                if self.fixed is not None:
+                    states = np.concatenate([states, self.fixed[some]], axis=1)
+                batch = _solve_scenarios(
+                    series.network,
+                    tuple(series.set_points(some).values()),
+                    ["vm_pu"],
+                    branches=self.choose(states)[0],
+                    **solver,
+                )
+                vm.append(np.where(batch.vm_pu[:, buses] == 0, np.nan, batch.vm_pu[:, buses]))
+                solved.append(batch.converged)
+            return np.concatenate(vm), np.concatenate(solved)
+
+        size = max(64, 10_000_000 // max(series.network._native.counts()[0] + 2 * series.network._native.counts()[3], 1))
+        start = np.array(self.base[:moving])
+        # What one position does to the voltages, in the first time step.
+        moved = np.vstack([start, start + np.diag([1.0 if s < u.high else -1.0 for s, u in zip(start, self.changers, strict=True)])])
+        vm, _ = voltages(np.zeros(len(moved), dtype=int), moved)
+        effect = np.nan_to_num((vm[1:] - vm[0]) / np.diag(moved[1:] - start)[:, None]).T
+        ends, rest = _taps.follow(self.changers, self.base[:moving], steps, voltages, effect)
+        if self.fixed is not None:
+            ends = np.concatenate([ends, self.fixed], axis=1)
+        return ends, rest
+
+    def idle(self) -> list[str]:
+        """The transformers whose position makes no difference in the network."""
+        seen = zip(self.elements, self.known, strict=True)
+        return [f"{e} {i}" for (e, i), k in seen if len(k) > 1 and all(v == next(iter(k.values())) for v in k.values())]
+
+    def record(self) -> list[dict[str, Any]]:
+        return [
+            {"element": u.element[0], "index": u.element[1], "vm_lower_pu": u.lower, "vm_upper_pu": u.upper}
+            for u in self.changers
+        ]
+
+
+def _tap_table(table: pd.DataFrame, element: str, taps: _Taps | None, positions: np.ndarray) -> np.ndarray:
+    """The tap position of every transformer of the net in these time steps."""
+    out = np.tile(table["tap_pos"].to_numpy(float), (len(positions), 1))
+    if taps is not None:
+        for k, (e, i) in enumerate(taps.elements):
+            if e == element:
+                out[:, table.index.get_loc(i)] = positions[:, k]
+    return out
+
+
+def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any], *, taps: bool = False) -> _Series:
     import pandas as pd
 
-    given = _controlled(net, profiles is not None, model["ignore_unsupported"])
+    controls: list[Any] = []
+    given = _controlled(net, profiles is not None, model["ignore_unsupported"], controls if taps else None)
     if profiles is not None:
         if given:
             warnings.warn(
@@ -1217,6 +1375,8 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
         raise ValueError("there are no profiles, and the net has no ConstControl with a data source")
     allowed = {(e, c) for e in _VARIES for c in ("p_mw", "q_mvar")} | {("gen", "p_mw")}
     allowed |= {("gen", "vm_pu"), ("ext_grid", "vm_pu")}
+    if taps:
+        allowed |= {("trafo", "tap_pos"), ("trafo3w", "tap_pos")}
     for element, column in given:
         if (element, column) not in allowed:
             raise ValueError(f"a profile for {element}.{column} is not supported")
@@ -1257,12 +1417,14 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
                 f"{name} is {values[step, k]} at time step {index[step]}, {element} {table.columns[k]}; it must be above 0"
             )
         given[element, column] = table
+    positions = {element: table for (element, column), table in given.items() if column == "tap_pos"}
+    injected = {key: table for key, table in given.items() if key[1] != "tap_pos"}
 
     # Every step starts from the solution for the mean of the profiles, or without them if that
     # has none: a flat start does not know the phase shifts of the transformers.
     net = copy.deepcopy(net)
     for share in (1.0, 0.0):
-        for (element, column), table in given.items():
+        for (element, column), table in injected.items():
             net[element][column] = net[element][column].astype(float)
             net[element].loc[table.columns, column] = table.mean() * (1.0 if column == "vm_pu" else share)
         try:
@@ -1278,7 +1440,7 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
     doc = case.network.to_dict()
     own = len(net.load)
     changing = {}
-    for element, _ in given:
+    for element, _ in injected:
         if element in ("sgen", "storage"):
             for i in net[element].index:
                 changing.setdefault(int(case.buses[net[element].bus[i]]), own + len(changing))
@@ -1295,7 +1457,7 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
         count = len(index[rows])
         power = {c: np.tile([load[c] for load in doc["loads"]], (count, 1)) for c in ("p_mw", "q_mvar")}
         generation = np.tile([g["p_mw"] for g in doc["generators"]], (count, 1))
-        for (element, column), table in given.items():
+        for (element, column), table in injected.items():
             if column == "vm_pu":
                 continue
             units = case._net[element].loc[table.columns]
@@ -1364,7 +1526,16 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
     for (element, column), table in sorted(given.items()):
         digest.update(f"{element}.{column} {list(table.columns)}".encode())
         digest.update(table.to_numpy(float).tobytes())
-    return _Series(case, network, index, set_points, varies_sgen, f"sha256:{digest.hexdigest()}")
+    series = _Series(case, network, index, set_points, varies_sgen, f"sha256:{digest.hexdigest()}")
+    at = dict(zip(net.bus.index.tolist(), case._model["at"].tolist(), strict=True))
+    moving = _taps.changers(net, controls, at.__getitem__) if controls else []
+    if not moving and not positions:
+        return series
+    for unit in moving:
+        element, i = unit.element
+        if element in positions and i in positions[element].columns:
+            raise ValueError(f"{element} {i} has both a profile and a DiscreteTapControl for its tap position")
+    return dataclasses.replace(series, taps=_Taps(case, net, model, moving, positions))
 
 
 @dataclass(frozen=True)
@@ -1622,14 +1793,17 @@ def screen_timeseries(
     )
 
 
-def _controlled(net: Any, replaced: bool, skip: bool) -> dict[tuple[str, str], pd.DataFrame]:
+def _controlled(
+    net: Any, replaced: bool, skip: bool, taps: list[Any] | None = None
+) -> dict[tuple[str, str], pd.DataFrame]:
     """The profiles of the ``ConstControl`` controllers of a net.
 
     ``replaced`` says that there are other profiles, so that only the other controllers matter,
-    and ``skip`` leaves out those that cannot be run.
+    and ``skip`` leaves out those that cannot be run. ``DiscreteTapControl`` controllers are added to
+    ``taps``, if it is given.
     """
     import pandas as pd
-    from pandapower.control import ConstControl
+    from pandapower.control import ConstControl, DiscreteTapControl
 
     found: dict[tuple[str, str], pd.DataFrame] = {}
 
@@ -1642,13 +1816,16 @@ def _controlled(net: Any, replaced: bool, skip: bool) -> dict[tuple[str, str], p
         source = getattr(control, "data_source", None)
         table = getattr(source, "df", None)
         constant = type(control) is ConstControl
+        if taps is not None and type(control) is DiscreteTapControl:
+            taps.append(control)
+            continue
         if not constant or not (replaced or isinstance(table, pd.DataFrame)):
             message = f"controller {row.Index} ({type(control).__name__}) cannot be run"
             if skip:
                 warnings.warn(f"{message}; the net is used as it is", stacklevel=4)
                 continue
             raise ValueError(
-                f"{message}; only ConstControl with a table (DFData) can. Take it out of service, or "
+                f"{message}; only ConstControl with a table (DFData) can, and DiscreteTapControl in run_timeseries. Take it out of service, or "
                 "pass ignore_unsupported=True to go on with the present tap positions and set points"
             )
         if not isinstance(table, pd.DataFrame):

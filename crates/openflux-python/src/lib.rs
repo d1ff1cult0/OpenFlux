@@ -27,7 +27,9 @@ use openflux_io::screening::{
 };
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, network_at, run_series};
 use openflux_io::{Import, IoError, api, continuation, examples, json, matpower, psse, results};
-use openflux_solver::batch::{Outage, Scenarios, screen_outages, solve_scenarios};
+use openflux_solver::batch::{
+    BranchChoice, BranchParameters, Outage, Scenarios, screen_outages, solve_scenarios,
+};
 use openflux_solver::interrupt::interruptible;
 use openflux_solver::problem::checked_partition;
 use openflux_solver::ybus::Ybus;
@@ -264,7 +266,47 @@ fn scenarios(
         load_q_pu: table(load_q_mvar, count, net.loads().len(), base)?,
         gen_p_pu: table(generator_p_mw, count, net.generators().len(), base)?,
         gen_vm_pu: table(generator_vm_pu, count, net.generators().len(), 1.0)?,
+        branches: None,
     })
+}
+
+/// Branches (0-based) with the parameters to choose from: r, x, b, tap ratio, phase shift
+/// in degrees, and the conductance and susceptance added at both ends; and the
+/// choice in every scenario.
+type BranchRows = (Vec<(usize, Vec<[f64; 9]>)>, Vec<usize>);
+
+fn branch_choice(net: &Network, count: usize, rows: BranchRows) -> PyResult<BranchChoice> {
+    let (rows, chosen) = rows;
+    if chosen.len() != count * rows.len() {
+        return Err(PyValueError::new_err("table size does not match"));
+    }
+    let width = rows.len();
+    let mut options = Vec::with_capacity(width);
+    for (k, (branch, values)) in rows.into_iter().enumerate() {
+        if branch >= net.branches().len() {
+            return Err(PyValueError::new_err(format!("no branch {branch}")));
+        }
+        let wrong = |v: &[f64; 9]| {
+            v.iter().any(|x| !x.is_finite()) || v[0].hypot(v[1]) == 0.0 || v[3] <= 0.0
+        };
+        let mut choices = chosen.iter().skip(k).step_by(width);
+        if values.iter().any(wrong) || choices.any(|&c| c >= values.len()) {
+            return Err(PyValueError::new_err(format!(
+                "branch {branch} has parameters that are not valid"
+            )));
+        }
+        let parameters = values.into_iter().map(|v| BranchParameters {
+            r_pu: v[0],
+            x_pu: v[1],
+            b_pu: v[2],
+            tap_ratio: v[3],
+            phase_shift_rad: v[4].to_radians(),
+            y_from_pu: Complex64::new(v[5], v[6]),
+            y_to_pu: Complex64::new(v[7], v[8]),
+        });
+        options.push((BranchId::new(branch), parameters.collect()));
+    }
+    Ok(BranchChoice { options, chosen })
 }
 
 /// `{name: (width, bytes)}`, the bytes being a row-major `f64` table.
@@ -709,10 +751,11 @@ impl NativeNetwork {
         flat_start: bool,
         enforce_q_limits: bool,
         loading: &str,
+        branches: Option<BranchRows>,
     ) -> PyResult<BatchTables<'py>> {
         check_tolerance(tolerance_pu)?;
         let net = &self.net;
-        let scenarios = scenarios(
+        let mut scenarios = scenarios(
             net,
             count,
             load_p_mw,
@@ -720,6 +763,7 @@ impl NativeNetwork {
             generator_p_mw,
             generator_vm_pu,
         )?;
+        scenarios.branches = branches.map(|b| branch_choice(net, count, b)).transpose()?;
         let options = AcOptions {
             tolerance_pu,
             max_iterations,

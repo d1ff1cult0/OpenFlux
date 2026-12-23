@@ -911,8 +911,39 @@ def solve_scenarios(
     the default. ``loading_percent`` is the apparent power in percent of the rating, or with
     ``loading="current"`` the current, as in the result tables of pandapower.
     """
+    return _solve_scenarios(
+        network,
+        (load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu),
+        outputs,
+        threads,
+        tolerance_pu,
+        max_iterations,
+        flat_start,
+        enforce_q_limits,
+        loading,
+    )
+
+
+def _solve_scenarios(
+    network: Network,
+    set_points: tuple[Any, Any, Any, Any],
+    outputs: Sequence[str] = _OUTPUTS[:3],
+    threads: int = 0,
+    tolerance_pu: float = 1e-8,
+    max_iterations: int = 10,
+    flat_start: bool = False,
+    enforce_q_limits: bool = False,
+    loading: str = "power",
+    branches: tuple[list[tuple[int, list[list[float]]]], list[int]] | None = None,
+) -> BatchResult:
+    """:func:`solve_scenarios`, also for branches with other parameters in some of them.
+
+    ``branches`` are lists of parameters for a few branches (r, x, b, tap ratio, phase shift in degrees, and
+    g and b to add at the from and the to bus, all in per unit), and the position in its list that each
+    of them has in every scenario.
+    """
     native = _native(network)
-    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu)
+    count, tables = _scenario_tables(native, *set_points)
     return BatchResult(
         *native.solve_scenarios(
             count,
@@ -924,6 +955,7 @@ def solve_scenarios(
             flat_start,
             enforce_q_limits,
             loading,
+            branches,
         )
     )
 

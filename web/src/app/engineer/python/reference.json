@@ -2633,11 +2633,33 @@
        {
         "code": "vm_pu"
        },
-       " of external grids. Whatever has no profile keeps its value, and ",
+       " of external grids, and ",
+       {
+        "code": "tap_pos"
+       },
+       " of transformers. Whatever has no profile keeps its value, and ",
        {
         "code": "scaling"
        },
        " applies as always."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Transformers with a ",
+       {
+        "code": "DiscreteTapControl"
+       },
+       " change their tap in every step until the voltage is in the band, and start from the position of the step before, as in pandapower. ",
+       {
+        "code": "(\"trafo\", \"tap_pos\")"
+       },
+       " in ",
+       {
+        "code": "log_variables"
+       },
+       " gives the positions. Where the changers do not come to rest within 30 moves, which is an error in pandapower, the step counts as one without a solution."
       ]
      },
      {

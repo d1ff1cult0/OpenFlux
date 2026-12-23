@@ -340,7 +340,7 @@ def test_a_time_series_equals_one_power_flow_per_step():
 
 
 def test_a_time_series_uses_the_controllers_of_the_net():
-    from pandapower.control import ConstControl, DiscreteTapControl
+    from pandapower.control import ConstControl, ContinuousTapControl
     from pandapower.timeseries import DFData
 
     net = nw.example_simple()
@@ -360,8 +360,8 @@ def test_a_time_series_uses_the_controllers_of_the_net():
     solve_pandapower(net)
     assert ours["res_bus.vm_pu"].loc[1].to_numpy() == pytest.approx(net.res_bus.vm_pu.to_numpy(), abs=1e-6, nan_ok=True)
 
-    DiscreteTapControl(net, net.trafo.index[0], 0.98, 1.02)
-    with pytest.raises(ValueError, match="DiscreteTapControl"):
+    ContinuousTapControl(net, net.trafo.index[0], 1.0)
+    with pytest.raises(ValueError, match="ContinuousTapControl"):
         run_timeseries(net)
 
 
@@ -479,7 +479,7 @@ def test_the_reactive_limits_stored_in_the_net_count_in_every_study():
 
 
 def test_controllers_are_run_in_their_order_or_named():
-    from pandapower.control import ConstControl, DiscreteTapControl
+    from pandapower.control import ConstControl, ContinuousTapControl
     from pandapower.timeseries import DFData, OutputWriter
     from pandapower.timeseries import run_timeseries as pandapower_series
 
@@ -496,9 +496,9 @@ def test_controllers_are_run_in_their_order_or_named():
     profile = {("load", "p_mw"): pd.DataFrame({loads[0]: [1.0]})}
     with pytest.warns(UserWarning, match="ConstControl controllers of the net are not used"):
         run_timeseries(net, profile)
-    DiscreteTapControl(net, int(net.trafo.index[0]), 0.99, 1.01)
+    ContinuousTapControl(net, int(net.trafo.index[0]), 1.0)
     for profiles in (None, profile):
-        with pytest.raises(ValueError, match=r"\(DiscreteTapControl\) cannot be run"):
+        with pytest.raises(ValueError, match=r"\(ContinuousTapControl\) cannot be run"):
             run_timeseries(net, profiles)
     with pytest.warns(UserWarning, match="the net is used as it is"):
         run_timeseries(net, ignore_unsupported=True)

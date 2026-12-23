@@ -13,9 +13,12 @@ Numerical-behaviour changes must state before/after validation numbers
 
 - Python, `openflux.pandapower`: `distributed_slack=True` in `runpp`, `case.solve` and `run_timeseries`. External grids and generators share the losses in the ratio of their `slack_weight`, as in pandapower. It raised an error before, and still does for outages and connection capacity.
 - Python, `openflux.pandapower`: `run_outages` gives the result tables of `runpp` after every outage, with a row per outage such as `("line", 7)` and a column per element.
+- Python, `openflux.pandapower`: `run_timeseries` runs the `DiscreteTapControl` of a net, for transformers with two and three windings and with the tap positions of pandapower itself. A year of quarter-hours with two tap changers on a 20 kV network of 96 buses takes 4.6 s, where pandapower needs about 18 minutes. `("trafo", "tap_pos")` can also have a profile, and be logged. A tap position that pandapower ignores, because `tap_changer_type` is empty, gives a warning.
+- Rust: `Scenarios::branches`, branches with other parameters in some scenarios.
 - Python, `openflux.pandapower`: the voltage set points `("gen", "vm_pu")` and `("ext_grid", "vm_pu")` can have a profile, in `run_timeseries`, `screen_timeseries` and `capacity_timeseries`, also from a `ConstControl`. It was refused before.
 - Python: `generator_vm_pu` in `solve_scenarios`, `screen_scenarios` and `capacity_scenarios`; `gen_vm_pu` in `Scenarios` of the Rust crate.
 - Python, `openflux.pandapower`: a note on asymmetric loads, which count with the sum of their phases as in `runpp`.
+- Guide: [on-load tap changer over a year](https://openflux.eu/learn/guides/tap-changer-python), the width of the voltage band against the number of tap operations.
 - Guide: [voltage sensitivity in Python](https://openflux.eu/learn/guides/voltage-sensitivity-python), dV/dP and dV/dQ from the Jacobian, next to the estimate from R and X, and the reactive power that cancels a voltage rise.
 
 ### Changed

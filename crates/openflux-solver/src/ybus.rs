@@ -101,6 +101,17 @@ pub fn branch_admittance(br: &openflux_core::Branch) -> BranchAdmittance {
     }
 }
 
+/// Shunt admittance at each bus.
+fn bus_shunts(net: &Network) -> Vec<Complex64> {
+    let mut shunts = vec![Complex64::new(0.0, 0.0); net.buses().len()];
+    for sh in net.shunts() {
+        if sh.in_service && net.bus(sh.bus).kind != BusKind::Isolated {
+            shunts[sh.bus.index()] += Complex64::new(sh.g_pu, sh.b_pu);
+        }
+    }
+    shunts
+}
+
 impl Ybus {
     /// Assembles `Y` for a network. The network must be free of validation
     /// errors (in particular, no zero-impedance in-service branch).
@@ -108,9 +119,11 @@ impl Ybus {
         let n = net.buses().len();
         let branches: Vec<BranchAdmittance> =
             net.branches().iter().map(branch_admittance).collect();
-        let mut triplets = Vec::with_capacity(n + 4 * branches.len() + net.shunts().len());
-        for i in 0..n {
-            triplets.push((i, i, Complex64::new(0.0, 0.0)));
+        let mut triplets = Vec::with_capacity(n + 4 * branches.len());
+        // Also where there is no shunt, so that every diagonal entry is stored.
+        let shunts = bus_shunts(net);
+        for (i, &y) in shunts.iter().enumerate() {
+            triplets.push((i, i, y));
         }
         for (b, br) in branches.iter().zip(net.branches()) {
             if !br.in_service {
@@ -120,15 +133,6 @@ impl Ybus {
             triplets.push((b.from, b.to, b.yft));
             triplets.push((b.to, b.from, b.ytf));
             triplets.push((b.to, b.to, b.ytt));
-        }
-        let mut shunts = vec![Complex64::new(0.0, 0.0); n];
-        for sh in net.shunts() {
-            if sh.in_service && net.bus(sh.bus).kind != BusKind::Isolated {
-                let i = sh.bus.index();
-                let y = Complex64::new(sh.g_pu, sh.b_pu);
-                shunts[i] += y;
-                triplets.push((i, i, y));
-            }
         }
         let mut incident_ptr = vec![0u32; n + 1];
         for b in &branches {
@@ -200,6 +204,12 @@ impl Ybus {
                 *self.matrix.value_mut(p) = mutual;
             }
         }
+    }
+
+    /// [`Self::refresh`], if shunts at the ends of these branches changed as well.
+    pub(crate) fn refresh_with_shunts(&mut self, net: &Network, changed: &[BranchId]) {
+        self.shunts = bus_shunts(net);
+        self.refresh(net, changed);
     }
 
     /// Bus current injections `I = Y V`.

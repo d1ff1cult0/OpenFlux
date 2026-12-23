@@ -52,6 +52,7 @@ class NativeNetwork:
         flat_start: bool,
         enforce_q_limits: bool,
         loading: str,
+        branches: tuple[list[tuple[int, list[list[float]]]], list[int]] | None = None,
     ) -> tuple[list[str], list[int], dict[str, tuple[int, bytearray]]]: ...
     def solve_outages(
         self,
