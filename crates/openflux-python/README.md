@@ -4,6 +4,7 @@ The [OpenFlux](https://github.com/d1ff1cult0/OpenFlux) power-flow engine as a
 Python package: AC and DC power flow, reactive-limit enforcement, and the
 maximum loading of a network with its PV curve. It runs the same Rust code as
 the command line, the server and the browser, and returns the same documents.
+Every function and class is in the [reference](https://openflux.eu/engineer/python).
 
 ```python
 import openflux

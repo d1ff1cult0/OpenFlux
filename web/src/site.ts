@@ -23,6 +23,8 @@ export interface Destination {
   search?: string;
   /** Shown but not yet available. */
   planned?: boolean;
+  /** Part of another page of the pillar: reached from there, and not in the navigation. */
+  within?: string;
 }
 
 export interface Pillar {
@@ -75,6 +77,7 @@ export const PILLARS: Pillar[] = [
       { href: "/engineer/y-bus", search: "Y-bus calculator: bus admittance matrix online", label: "Y-bus calculator", summary: "The bus admittance matrix from line data, with what every element is made of, to copy into Python, MATLAB or LaTeX." },
       { href: "/engineer/api", search: "Power flow and European energy data API", label: "API", summary: "Open energy data, the case library and the power-flow engine over HTTP, with licences in every response." },
       { href: "/engineer/install", search: "Power flow in Rust, Python and Docker", label: "Run it yourself", summary: "The engine as a command, a Python package or tools for an AI assistant, with pandapower and PyPSA, or the whole platform with Docker." },
+      { href: "/engineer/python", within: "/engineer/install", search: "Python reference: power flow, N-1, pandapower and PyPSA", label: "Python reference", summary: "Every function and class of the openflux Python package: power flow, N-1, connection capacity, pandapower, PyPSA and matrices." },
     ],
   },
   {

@@ -304,7 +304,7 @@ a:hover {
   color: var(--ink);
   border-bottom-color: var(--rule-strong);
 }
-.subnav-items a[aria-current="page"] {
+.subnav-items a[aria-current] {
   color: var(--ink);
   font-weight: 600;
   border-bottom-color: var(--accent);
@@ -2369,4 +2369,67 @@ table.data td.ok {
   white-space: pre;
   overflow-x: auto;
   max-height: 320px;
+}
+
+/* ───────────── reference of the Python package ───────────── */
+
+.reference nav {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0 8px;
+}
+.reference nav p {
+  margin: 4px 0 0;
+  line-height: 1.9;
+}
+.reference nav p a {
+  margin-right: 6px;
+}
+.reference h2 {
+  margin-top: 56px;
+  font-size: var(--fs-xl);
+}
+.reference .module {
+  margin-top: 0;
+}
+.reference pre {
+  white-space: pre;
+  overflow-x: auto;
+}
+.reference article {
+  padding-top: 8px;
+  margin-top: 28px;
+  border-top: 1px solid var(--rule);
+}
+.reference h3 {
+  margin: 8px 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.reference h3 small {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.reference h2,
+.reference h3,
+.reference dl > div {
+  scroll-margin-top: 80px;
+}
+.reference dl > div {
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+}
+.reference dt code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.reference dd {
+  margin: 4px 0 0 16px;
+}
+.reference dd p {
+  margin: 4px 0;
+}
+.reference h3:target,
+.reference dl > div:target {
+  background: var(--sunken);
 }

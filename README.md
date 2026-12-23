@@ -93,7 +93,8 @@ outage  status         max loading  on branch  new or worse overloads  lowest vo
 ...
 ```
 
-More: [Python guide](crates/openflux-python/README.md) with pandapower and PyPSA,
+More: [Python guide](crates/openflux-python/README.md) with pandapower and PyPSA, the
+[reference](https://openflux.eu/engineer/python) of every function,
 notebooks with results ([a tour](examples/python-tour.ipynb),
 [linear factors against full AC](examples/linear-factors.ipynb),
 [every radial layout of a feeder](examples/feeder-reconfiguration.ipynb),

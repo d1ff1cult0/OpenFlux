@@ -1,0 +1,3777 @@
+[
+ {
+  "id": "openflux",
+  "doc": [
+   {
+    "kind": "text",
+    "text": [
+     "OpenFlux power-flow engine."
+    ]
+   },
+   {
+    "kind": "code",
+    "text": ">>> import openflux\n>>> net = openflux.load(\"case14.m\")          # MATPOWER case or openflux.network JSON\n>>> result = openflux.solve(net)              # AC power flow\n>>> result.buses[\"vm_pu\"]                     # NumPy arrays, in network order\n>>> openflux.maximum_loading(net).lambda_max  # continuation power flow"
+   },
+   {
+    "kind": "text",
+    "text": [
+     "Every result keeps the JSON document the engine produced in ",
+     {
+      "code": "document"
+     },
+     "; its fields and units are specified in ",
+     {
+      "code": "spec/formats.md"
+     },
+     " of the repository. A result that did not converge has no values: reading them raises ",
+     {
+      "code": "NotConvergedError",
+      "to": "openflux.NotConvergedError"
+     },
+     "."
+    ]
+   }
+  ],
+  "functions": [
+   {
+    "id": "openflux.load",
+    "name": "load",
+    "signature": "load(path: str | os.PathLike[str]) -> Network",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Read a ",
+       {
+        "code": ".m"
+       },
+       " (MATPOWER), ",
+       {
+        "code": ".raw"
+       },
+       " (PSS/E) or ",
+       {
+        "code": ".json"
+       },
+       " (openflux.network) file."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "\"example:ieee14\""
+       },
+       ", ",
+       {
+        "code": "\"example:epri39\""
+       },
+       " and ",
+       {
+        "code": "\"example:ieee118\""
+       },
+       " are networks of PGLib-OPF that are part of the package. A link from \"Copy link\" on openflux.eu that has the network in it works too; see ",
+       {
+        "code": "Network.from_link",
+        "to": "openflux.Network.from_link"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Warns if the file holds something the network cannot represent; see ",
+       {
+        "code": "Network.notes",
+        "to": "openflux.Network.notes"
+       },
+       "."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.convert",
+    "name": "convert",
+    "signature": "convert(\n    source: str | os.PathLike[str],\n    target: str | os.PathLike[str] | None = None,\n) -> dict[str, Any]",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Convert a case file to an openflux.network document, and write it to ",
+       {
+        "code": "target"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "A target that ends in ",
+       {
+        "code": ".m"
+       },
+       " gets a MATPOWER case, any other the document as JSON."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.check",
+    "name": "check",
+    "signature": "check(network: Network) -> dict[str, Any]",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Validate a network; ",
+       {
+        "code": "ok"
+       },
+       " is false if it has errors, all findings are in ",
+       {
+        "code": "issues"
+       },
+       "."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.balance",
+    "name": "balance",
+    "signature": "balance(\n    network: Network,\n    *,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 20,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> Network",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Share the difference between generation and load over all generators."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Returns the network with new active set points that cover the load and the losses, each generator moving in proportion to the room it has left within its limits. Use it when a power flow has no solution because the set points in the file do not cover the load. Raises ",
+       {
+        "code": "NotConvergedError"
+       },
+       " if the limits leave no such dispatch or the power flow fails."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.solve",
+    "name": "solve",
+    "signature": "solve(\n    network: Network,\n    method: str = \"ac\",\n    *,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> PowerFlowResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Solve the ",
+       {
+        "code": "\"ac\""
+       },
+       " (Newton-Raphson) or ",
+       {
+        "code": "\"dc\""
+       },
+       " power flow."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "A solve that fails returns a result with ",
+       {
+        "code": "converged"
+       },
+       " false; it does not raise. ",
+       {
+        "code": "enforce_q_limits"
+       },
+       " switches buses from PV to PQ where generators exceed their reactive limits (AC only)."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.solve_scenarios",
+    "name": "solve_scenarios",
+    "signature": "solve_scenarios(\n    network: Network,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    outputs: Sequence[str] = _OUTPUTS[:3],\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> BatchResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Solve the AC power flow for many sets of loads and generation at once."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Each table has one row per scenario and one column per load (or generator), in the order of ",
+       {
+        "code": "network.to_dict()[\"loads\"]"
+       },
+       "; tables left out keep the values of the network. Scenarios are solved in parallel (",
+       {
+        "code": "threads=0"
+       },
+       ": all processors), starting from the solution of the network itself. The result does not depend on the number of threads."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.solve_outages",
+    "name": "solve_outages",
+    "signature": "solve_outages(\n    network: Network,\n    outages: Iterable[int | Iterable[int]] | None = None,\n    *,\n    outputs: Sequence[str] = _OUTPUTS[:3],\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> BatchResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Solve the AC power flow with branches out of service (N-1 screening)."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "outages"
+       },
+       " has one entry per case: a branch, or several branches that are out together. Branches are counted from 0, like the rows of ",
+       {
+        "code": "result.branches"
+       },
+       " and the columns of the arrays. By default every in-service branch is taken out in turn."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Where an outage cuts a part of the network off from every source, the rest is solved, the voltages in that part are NaN and ",
+       {
+        "code": "lost_load_mw"
+       },
+       " has its load. A part that keeps a generator with voltage control is solved with its bus as the slack."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.screen",
+    "name": "screen",
+    "signature": "screen(\n    network: Network,\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    *,\n    pairs: bool = False,\n    lost_generation: str = \"share\",\n    method: str = \"ac\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n) -> ScreeningResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Screen outages against the limits (N-1, or N-2 with ",
+       {
+        "code": "pairs=True"
+       },
+       ")."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Every outage is a full power flow. The result says which outages are secure, which limits each breaks that the base case keeps, and how much load it cuts off: parts without a source are left out and the rest is solved."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "In ",
+       {
+        "code": "result.outages"
+       },
+       ", ",
+       {
+        "code": "new_overloads"
+       },
+       " counts the branches that are overloaded by the outage and not in the base case. ",
+       {
+        "code": "worse_overloads"
+       },
+       " counts those that are overloaded in the base case and gain more than 5 percentage points; ",
+       {
+        "code": "affected_branches"
+       },
+       " lists both, highest loading first. An outage is ",
+       {
+        "code": "secure"
+       },
+       " if it has a solution, neither of these, no new voltage violation, no load lost and enough generation: ",
+       {
+        "code": "missing_generation_mw"
+       },
+       " is what the remaining generators have to produce beyond the sum of their limits, more than in the base case."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "outages"
+       },
+       " is ",
+       {
+        "code": "\"branches\""
+       },
+       " (every branch in turn, the default), ",
+       {
+        "code": "\"pairs\""
+       },
+       ", ",
+       {
+        "code": "\"generators\""
+       },
+       ", ",
+       {
+        "code": "\"all\""
+       },
+       " (every branch and every generator), or a list. Its entries are as for ",
+       {
+        "code": "solve_outages",
+        "to": "openflux.solve_outages"
+       },
+       ", which returns the voltages and loadings themselves, or mappings with ",
+       {
+        "code": "branches"
+       },
+       ", ",
+       {
+        "code": "generators"
+       },
+       " and ",
+       {
+        "code": "name"
+       },
+       ", such as ",
+       {
+        "code": "{\"name\": \"Unit 2 and a line\", \"branches\": [6], \"generators\": [1]}"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The other generators take over what a lost one produced, in proportion to the room each has up to its limit. With ",
+       {
+        "code": "lost_generation=\"slack\""
+       },
+       " the slack bus covers it, as in ",
+       {
+        "code": "solve",
+        "to": "openflux.solve"
+       },
+       " on a network without the generator."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "A branch counts as overloaded above ",
+       {
+        "code": "overload_percent"
+       },
+       " of its rating, for example 120 for a short-time rating. The loading is that of the apparent power, as in ",
+       {
+        "code": "solve",
+        "to": "openflux.solve"
+       },
+       "; with ",
+       {
+        "code": "loading=\"current\""
+       },
+       " it is the power divided by the voltage in per unit at that end, so the rating is a current at nominal voltage. Without ratings there are no overloads to find, which gives a warning."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.connection_capacity",
+    "name": "connection_capacity",
+    "signature": "connection_capacity(\n    network: Network,\n    direction: str = \"generation\",\n    *,\n    buses: Iterable[int] | None = None,\n    q_per_p: float = 0.0,\n    max_mw: float | None = None,\n    balance: str = \"slack\",\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> CapacityResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "How much generation (or ",
+       {
+        "code": "\"load\""
+       },
+       ") can be connected at every bus, one bus at a time."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The answer is the largest power, within 0.1 %, with which no limit is violated that the network keeps without it: loadings, voltages, and the limits of the generators together. An overload that is there already may grow by up to 5 percentage points, as in ",
+       {
+        "code": "screen",
+        "to": "openflux.screen"
+       },
+       ", and a voltage that is outside its range already may move 0.005 pu further away. Every answer is found with full AC power flows, on the assumption that what a small power violates, a larger one violates too."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "With ",
+       {
+        "code": "outages=\"branches\""
+       },
+       " the same must hold after the outage of any branch (N-1), compared with that outage without the addition; other choices are those of ",
+       {
+        "code": "screen",
+        "to": "openflux.screen"
+       },
+       ". An outage that separates the bus from the slack bus sets no limit."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "q_per_p"
+       },
+       " is the reactive power in Mvar per MW, produced by generation or consumed by a load: ",
+       {
+        "code": "-0.33"
+       },
+       " for a plant that takes in reactive power at a power factor of 0.95. The slack bus compensates the addition, or with ",
+       {
+        "code": "balance=\"share\""
+       },
+       " all generators, in proportion to the room each has up to its limit. Powers up to ",
+       {
+        "code": "max_mw"
+       },
+       " are tried, by default the load of the whole network. ",
+       {
+        "code": "overload_percent"
+       },
+       " and ",
+       {
+        "code": "loading"
+       },
+       " are those of ",
+       {
+        "code": "screen",
+        "to": "openflux.screen"
+       },
+       "."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.capacity_scenarios",
+    "name": "capacity_scenarios",
+    "signature": "capacity_scenarios(\n    network: Network,\n    direction: str = \"generation\",\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    buses: Iterable[int] | None = None,\n    q_per_p: float = 0.0,\n    max_mw: float | None = None,\n    balance: str = \"slack\",\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> ScenarioCapacity",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "What can be connected at a bus in many scenarios, such as every hour of a year."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The tables with set points are those of ",
+       {
+        "code": "solve_scenarios",
+        "to": "openflux.solve_scenarios"
+       },
+       ", and all other options those of ",
+       {
+        "code": "connection_capacity",
+        "to": "openflux.connection_capacity"
+       },
+       "; every scenario gives what that function gives for a network with its set points. Scenarios are solved in parallel. By default powers up to the load of ",
+       {
+        "code": "network"
+       },
+       " are tried in all of them."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.screen_scenarios",
+    "name": "screen_scenarios",
+    "signature": "screen_scenarios(\n    network: Network,\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    lost_generation: str = \"share\",\n    method: str = \"ac\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n) -> ScenarioScreening",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Screen the same outages in many scenarios, such as N-1 for every hour of a year."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The tables with set points are those of ",
+       {
+        "code": "solve_scenarios",
+        "to": "openflux.solve_scenarios"
+       },
+       ", and the outages and all other options those of ",
+       {
+        "code": "screen",
+        "to": "openflux.screen"
+       },
+       "; every scenario gives what ",
+       {
+        "code": "screen",
+        "to": "openflux.screen"
+       },
+       " gives for a network with its set points. Scenarios are solved in parallel."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The result has arrays with a row per scenario and a column per outage, so about 100 MB for 8,760 hours and 186 outages. Split longer series into pieces."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.solve_profile",
+    "name": "solve_profile",
+    "signature": "solve_profile(\n    network: Network,\n    profile: Any,\n    *,\n    generation_follows_load: bool = True,\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> ProfileResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Solve the AC power flow for every step of a load profile."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "profile"
+       },
+       " is the path of a CSV file, a pandas ",
+       {
+        "code": "DataFrame"
+       },
+       " or a mapping from column names to sequences. Columns: ",
+       {
+        "code": "load"
+       },
+       " and ",
+       {
+        "code": "generation"
+       },
+       " (factors on the values in the network), ",
+       {
+        "code": "load_mw"
+       },
+       " and ",
+       {
+        "code": "generation_mw"
+       },
+       " (totals), each also for one bus, as in ",
+       {
+        "code": "load_mw@12"
+       },
+       ", and ",
+       {
+        "code": "time"
+       },
+       " for labels (default: the index of the frame). Generators without a column share the change in load within their limits, unless ",
+       {
+        "code": "generation_follows_load"
+       },
+       " is false; then the slack bus supplies it."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "solve_scenarios",
+        "to": "openflux.solve_scenarios"
+       },
+       " takes a value for every single load and generator and returns all voltages and loadings; this returns the extremes."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.network_at",
+    "name": "network_at",
+    "signature": "network_at(\n    network: Network,\n    profile: Any,\n    step: int,\n    *,\n    generation_follows_load: bool = True,\n) -> Network",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "The network with the loads and generation of one step, counted from 0, of a profile as in ",
+       {
+        "code": "solve_profile",
+        "to": "openflux.solve_profile"
+       },
+       "."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.maximum_loading",
+    "name": "maximum_loading",
+    "signature": "maximum_loading(\n    network: Network,\n    direction: str = \"load_and_generation\",\n    *,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 20,\n    flat_start: bool = False,\n) -> ContinuationResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Continuation power flow: how far the loading can grow, and the PV curve."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "direction"
+       },
+       " is ",
+       {
+        "code": "\"load_and_generation\""
+       },
+       " or ",
+       {
+        "code": "\"load_only\""
+       },
+       ". Generator reactive limits are not enforced along the curve."
+      ]
+     }
+    ]
+   }
+  ],
+  "classes": [
+   {
+    "id": "openflux.NotConvergedError",
+    "name": "NotConvergedError",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Values were read from a result that has none. ",
+       {
+        "code": "status"
+       },
+       " says why."
+      ]
+     }
+    ],
+    "members": []
+   },
+   {
+    "id": "openflux.Network",
+    "name": "Network",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "An immutable network. To change one, edit ",
+       {
+        "code": "to_dict()"
+       },
+       " and use ",
+       {
+        "code": "from_dict"
+       },
+       "."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.Network.from_file",
+      "name": "from_file",
+      "signature": "Network.from_file(path: str | os.PathLike[str]) -> Network",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Read a ",
+         {
+          "code": ".m"
+         },
+         " (MATPOWER), ",
+         {
+          "code": ".raw"
+         },
+         " (PSS/E) or ",
+         {
+          "code": ".json"
+         },
+         " (openflux.network) file."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "\"example:ieee14\""
+         },
+         ", ",
+         {
+          "code": "\"example:epri39\""
+         },
+         " and ",
+         {
+          "code": "\"example:ieee118\""
+         },
+         " are networks of PGLib-OPF that are part of the package."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "Warns if the file holds something the network cannot represent; see ",
+         {
+          "code": "notes"
+         },
+         "."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.from_json",
+      "name": "from_json",
+      "signature": "Network.from_json(text: str) -> Network",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Parse the text of an openflux.network document."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.from_dict",
+      "name": "from_dict",
+      "signature": "Network.from_dict(document: Mapping[str, Any]) -> Network",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Build a network from an openflux.network document."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.from_matpower",
+      "name": "from_matpower",
+      "signature": "Network.from_matpower(text: str, name: str = \"\") -> Network",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Parse the text of a MATPOWER case; ",
+         {
+          "code": "name"
+         },
+         " is used if it has none."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.from_psse",
+      "name": "from_psse",
+      "signature": "Network.from_psse(text: str, name: str = \"\") -> Network",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Parse the text of a PSS/E RAW file (versions 32 to 35). Warns like ",
+         {
+          "code": "from_file"
+         },
+         "."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.from_link",
+      "name": "from_link",
+      "signature": "Network.from_link(link: str) -> Network",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Read the network in a link of ",
+         {
+          "code": "link()"
+         },
+         ", or of \"Copy link\" on openflux.eu."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "The network is in the link itself: nothing is downloaded."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.link",
+      "name": "link",
+      "signature": "link() -> str",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "A link that opens this network in the Grid workbench of openflux.eu."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "The network is in the part of the link after \"#\", which browsers do not send to the website. Whoever has the link can read it. Nothing is uploaded here either. Raises ",
+         {
+          "code": "ValueError"
+         },
+         " for a network of more than about 1 MB as JSON."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "The link has about 500 characters for a network of 3 buses and 7000 for one of 118. Mail and chat programs may cut off links of more than about 4000."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.notes",
+      "name": "notes",
+      "signature": "notes: list[str]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "What the file held and this network leaves out or approximates."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "The notes belong to the import: they are not part of the document."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.name",
+      "name": "name",
+      "signature": "name: str",
+      "doc": []
+     },
+     {
+      "id": "openflux.Network.base_mva",
+      "name": "base_mva",
+      "signature": "base_mva: float",
+      "doc": []
+     },
+     {
+      "id": "openflux.Network.to_json",
+      "name": "to_json",
+      "signature": "to_json() -> str",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The openflux.network document as JSON text."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.to_matpower",
+      "name": "to_matpower",
+      "signature": "to_matpower(comment: str = \"\") -> str",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The network as a MATPOWER case, with the lines of ",
+         {
+          "code": "comment"
+         },
+         " at the top."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "Warns if it holds something MATPOWER cannot, such as a load out of service."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.save",
+      "name": "save",
+      "signature": "save(path: str | os.PathLike[str]) -> None",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Write a ",
+         {
+          "code": ".m"
+         },
+         " (MATPOWER) or ",
+         {
+          "code": ".json"
+         },
+         " (openflux.network) file."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.to_dict",
+      "name": "to_dict",
+      "signature": "to_dict() -> dict[str, Any]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The openflux.network document: a new dictionary at every call."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.PowerFlowResult",
+    "name": "PowerFlowResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "An openflux.powerflow-result document with its element tables as arrays."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "buses"
+       },
+       ", ",
+       {
+        "code": "generators"
+       },
+       " and ",
+       {
+        "code": "branches"
+       },
+       " map column names to arrays in network order, ready for ",
+       {
+        "code": "pandas.DataFrame(result.buses)"
+       },
+       "."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.PowerFlowResult.status",
+      "name": "status",
+      "signature": "status: str",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "\"converged\""
+         },
+         " or the reason why there is no solution."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.PowerFlowResult.converged",
+      "name": "converged",
+      "signature": "converged: bool",
+      "doc": []
+     },
+     {
+      "id": "openflux.PowerFlowResult.summary",
+      "name": "summary",
+      "signature": "summary: dict[str, Any]",
+      "doc": []
+     },
+     {
+      "id": "openflux.PowerFlowResult.reproducibility",
+      "name": "reproducibility",
+      "signature": "reproducibility: dict[str, Any] | None",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Engine version, effective options and network hash."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.PowerFlowResult.buses",
+      "name": "buses",
+      "signature": "buses: dict[str, np.ndarray]",
+      "doc": []
+     },
+     {
+      "id": "openflux.PowerFlowResult.generators",
+      "name": "generators",
+      "signature": "generators: dict[str, np.ndarray]",
+      "doc": []
+     },
+     {
+      "id": "openflux.PowerFlowResult.branches",
+      "name": "branches",
+      "signature": "branches: dict[str, np.ndarray]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "loading_percent"
+         },
+         " is NaN where a branch has no rating or is out of service."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.PowerFlowResult.iterations",
+      "name": "iterations",
+      "signature": "iterations: int",
+      "doc": []
+     },
+     {
+      "id": "openflux.PowerFlowResult.notices",
+      "name": "notices",
+      "signature": "notices: list[dict[str, str]]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "For example enforced or violated reactive limits."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.ScreeningResult",
+    "name": "ScreeningResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "An openflux.screening-result document: outages compared with the base case."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.ScreeningResult.status",
+      "name": "status",
+      "signature": "status: str",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "\"converged\""
+         },
+         " or the reason why there is no solution."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ScreeningResult.converged",
+      "name": "converged",
+      "signature": "converged: bool",
+      "doc": []
+     },
+     {
+      "id": "openflux.ScreeningResult.summary",
+      "name": "summary",
+      "signature": "summary: dict[str, Any]",
+      "doc": []
+     },
+     {
+      "id": "openflux.ScreeningResult.reproducibility",
+      "name": "reproducibility",
+      "signature": "reproducibility: dict[str, Any] | None",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Engine version, effective options and network hash."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ScreeningResult.base",
+      "name": "base",
+      "signature": "base: dict[str, Any]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Highest loading, voltages and violations of the base case."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ScreeningResult.outages",
+      "name": "outages",
+      "signature": "outages: dict[str, np.ndarray]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "One row per outage, ready for ",
+         {
+          "code": "pandas.DataFrame(result.outages)"
+         },
+         "."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "Branches and generators count from 0 here, as in ",
+         {
+          "code": "solve_outages",
+          "to": "openflux.solve_outages"
+         },
+         ": ",
+         {
+          "code": "branches"
+         },
+         " and ",
+         {
+          "code": "generators"
+         },
+         " hold a tuple per outage, and ",
+         {
+          "code": "max_loading_branch"
+         },
+         " is -1 where there is none; ",
+         {
+          "code": "affected_branches"
+         },
+         " holds a tuple too. In ",
+         {
+          "code": "document"
+         },
+         " they count from 1. ",
+         {
+          "code": "name"
+         },
+         " is there if an outage has one. ",
+         {
+          "code": "screen",
+          "to": "openflux.screen"
+         },
+         " explains the counts."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.CapacityResult",
+    "name": "CapacityResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "An openflux.capacity-result document: the power that can be connected at every bus."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.CapacityResult.status",
+      "name": "status",
+      "signature": "status: str",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "\"converged\""
+         },
+         " or the reason why there is no solution."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.CapacityResult.converged",
+      "name": "converged",
+      "signature": "converged: bool",
+      "doc": []
+     },
+     {
+      "id": "openflux.CapacityResult.summary",
+      "name": "summary",
+      "signature": "summary: dict[str, Any]",
+      "doc": []
+     },
+     {
+      "id": "openflux.CapacityResult.reproducibility",
+      "name": "reproducibility",
+      "signature": "reproducibility: dict[str, Any] | None",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Engine version, effective options and network hash."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.CapacityResult.buses",
+      "name": "buses",
+      "signature": "buses: dict[str, np.ndarray]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "One row per bus, ready for ",
+         {
+          "code": "pandas.DataFrame(result.buses)"
+         },
+         "."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "max_mw"
+         },
+         " is the largest power without a new violation. ",
+         {
+          "code": "limit"
+         },
+         " says what a little more would violate: ",
+         {
+          "code": "\"loading\""
+         },
+         " of ",
+         {
+          "code": "branch"
+         },
+         ", ",
+         {
+          "code": "\"voltage\""
+         },
+         " at ",
+         {
+          "code": "limit_bus"
+         },
+         ", ",
+         {
+          "code": "\"generation\""
+         },
+         " (the generators have no room left), ",
+         {
+          "code": "\"no_solution\""
+         },
+         ", or ",
+         {
+          "code": "\"\""
+         },
+         " if nothing does up to ",
+         {
+          "code": "max_considered_mw"
+         },
+         ". ",
+         {
+          "code": "outage"
+         },
+         " is the position in ",
+         {
+          "code": "outages"
+         },
+         " of the outage in which that happens, or -1 with everything in service. Branches and outages count from 0 here, with -1 where there is none; in ",
+         {
+          "code": "document"
+         },
+         " they count from 1."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.CapacityResult.outages",
+      "name": "outages",
+      "signature": "outages: list[dict[str, Any]]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The outages that had to be survived: ",
+         {
+          "code": "branches"
+         },
+         " and ",
+         {
+          "code": "generators"
+         },
+         ", counted from 0."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.CapacityResult.max_considered_mw",
+      "name": "max_considered_mw",
+      "signature": "max_considered_mw: float",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The largest power that was tried."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.ProfileResult",
+    "name": "ProfileResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "An openflux.series-result document: a power flow for every step of a profile."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Steps and branches count from 0 here, with -1 where there is none; in ",
+       {
+        "code": "document"
+       },
+       " they count from 1."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.ProfileResult.status",
+      "name": "status",
+      "signature": "status: str",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "\"converged\""
+         },
+         " or the reason why there is no solution."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ProfileResult.converged",
+      "name": "converged",
+      "signature": "converged: bool",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Whether the network was valid. ",
+         {
+          "code": "steps[\"status\"]"
+         },
+         " has each step."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ProfileResult.summary",
+      "name": "summary",
+      "signature": "summary: dict[str, Any]",
+      "doc": []
+     },
+     {
+      "id": "openflux.ProfileResult.reproducibility",
+      "name": "reproducibility",
+      "signature": "reproducibility: dict[str, Any] | None",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Engine version, effective options and network hash."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ProfileResult.steps",
+      "name": "steps",
+      "signature": "steps: dict[str, np.ndarray]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "One row per step: load, losses, highest loading, voltages, violations."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ProfileResult.branches",
+      "name": "branches",
+      "signature": "branches: dict[str, np.ndarray]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Highest loading of every branch, its step, and the steps with an overload."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ProfileResult.buses",
+      "name": "buses",
+      "signature": "buses: dict[str, np.ndarray]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Lowest and highest voltage of every bus, and the steps outside its limits."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.ContinuationResult",
+    "name": "ContinuationResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "An openflux.continuation-result document: maximum loading and PV curve."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.ContinuationResult.status",
+      "name": "status",
+      "signature": "status: str",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "\"converged\""
+         },
+         " or the reason why there is no solution."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ContinuationResult.converged",
+      "name": "converged",
+      "signature": "converged: bool",
+      "doc": []
+     },
+     {
+      "id": "openflux.ContinuationResult.summary",
+      "name": "summary",
+      "signature": "summary: dict[str, Any]",
+      "doc": []
+     },
+     {
+      "id": "openflux.ContinuationResult.reproducibility",
+      "name": "reproducibility",
+      "signature": "reproducibility: dict[str, Any] | None",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Engine version, effective options and network hash."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ContinuationResult.lambda_max",
+      "name": "lambda_max",
+      "signature": "lambda_max: float",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Maximum loading parameter: ",
+         {
+          "code": "1 + lambda_max"
+         },
+         " times the base loading."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ContinuationResult.critical_bus",
+      "name": "critical_bus",
+      "signature": "critical_bus: int | None",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Number of the bus whose voltage falls fastest at the limit."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ContinuationResult.buses",
+      "name": "buses",
+      "signature": "buses: dict[str, np.ndarray]",
+      "doc": []
+     },
+     {
+      "id": "openflux.ContinuationResult.curve_lambda",
+      "name": "curve_lambda",
+      "signature": "curve_lambda: np.ndarray",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Loading parameter at every curve point, from 0 to ",
+         {
+          "code": "lambda_max"
+         },
+         "."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ContinuationResult.curve_load_mw",
+      "name": "curve_load_mw",
+      "signature": "curve_load_mw: np.ndarray",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Total load at every curve point."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ContinuationResult.curve_vm_pu",
+      "name": "curve_vm_pu",
+      "signature": "curve_vm_pu: np.ndarray",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Voltage magnitudes, one row per curve point, one column per bus."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ContinuationResult.base",
+      "name": "base",
+      "signature": "base: PowerFlowResult",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Power flow at the base loading."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ContinuationResult.nose",
+      "name": "nose",
+      "signature": "nose: PowerFlowResult",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Power flow at the maximum loading."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.BatchResult",
+    "name": "BatchResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Many power flows of one network, one row per scenario or outage."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "status"
+       },
+       " holds the status of every row and ",
+       {
+        "code": "converged"
+       },
+       " where it is ",
+       {
+        "code": "\"converged\""
+       },
+       ". The requested outputs are attributes: arrays with one column per bus, branch or generator in network order. Rows without a solution are NaN, and so are loadings of branches without a rating and the voltages of buses without supply. After ",
+       {
+        "code": "solve_outages",
+        "to": "openflux.solve_outages"
+       },
+       ", ",
+       {
+        "code": "outages"
+       },
+       " has the branches of every row and ",
+       {
+        "code": "lost_load_mw"
+       },
+       " the load that they cut off."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.BatchResult.max_loading_percent",
+      "name": "max_loading_percent",
+      "signature": "max_loading_percent: np.ndarray",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Highest branch loading of every row; NaN without a solution."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.ScenarioScreening",
+    "name": "ScenarioScreening",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "The same outages in many scenarios, from ",
+       {
+        "code": "screen_scenarios",
+        "to": "openflux.screen_scenarios"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "status"
+       },
+       " and ",
+       {
+        "code": "converged"
+       },
+       " have one entry per scenario, for its base case. These arrays have a row per scenario and a column per outage; ",
+       {
+        "code": "outages"
+       },
+       " has the branches and generators of every column:"
+      ]
+     },
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "code": "secure"
+        },
+        ": as for ",
+        {
+         "code": "screen",
+         "to": "openflux.screen"
+        },
+        ", so compared with the base case of the same scenario"
+       ],
+       [
+        {
+         "code": "solved"
+        },
+        ": whether the power flow has a solution"
+       ],
+       [
+        {
+         "code": "violations"
+        },
+        ": new and worse overloads and new voltage violations together"
+       ],
+       [
+        {
+         "code": "max_loading_percent"
+        },
+        " and ",
+        {
+         "code": "max_loading_branch"
+        },
+        ": the highest loading, and where"
+       ],
+       [
+        {
+         "code": "vm_min_pu"
+        },
+        " and ",
+        {
+         "code": "vm_max_pu"
+        }
+       ],
+       [
+        {
+         "code": "lost_load_mw"
+        },
+        " and ",
+        {
+         "code": "missing_generation_mw"
+        }
+       ]
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "These have a column per branch of the network:"
+      ]
+     },
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "code": "worst_loading_percent"
+        },
+        ": its highest loading in the base case and after all outages"
+       ],
+       [
+        {
+         "code": "worst_outage"
+        },
+        ": the column of the outage that gives it, or -1 for the base case"
+       ]
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "base_max_loading_percent"
+       },
+       " and ",
+       {
+        "code": "base_violations"
+       },
+       " are the highest loading and the number of overloads and voltage violations with everything in service. Scenarios whose base case has no solution are NaN, -1 and False."
+      ]
+     }
+    ],
+    "members": []
+   },
+   {
+    "id": "openflux.ScenarioCapacity",
+    "name": "ScenarioCapacity",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "The power that can be connected in many scenarios, from ",
+       {
+        "code": "capacity_scenarios",
+        "to": "openflux.capacity_scenarios"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "status"
+       },
+       " and ",
+       {
+        "code": "converged"
+       },
+       " have one entry per scenario, for the network without an addition. These arrays have a row per scenario and a column per bus; ",
+       {
+        "code": "buses"
+       },
+       " has the numbers of the buses:"
+      ]
+     },
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "code": "max_mw"
+        },
+        ": the largest power without a new violation; NaN if the scenario has no solution"
+       ],
+       [
+        {
+         "code": "limit"
+        },
+        ": what a little more would violate, as in ",
+        {
+         "code": "CapacityResult.buses",
+         "to": "openflux.CapacityResult.buses"
+        },
+        ": ",
+        {
+         "code": "\"loading\""
+        },
+        " of ",
+        {
+         "code": "branch"
+        },
+        ", ",
+        {
+         "code": "\"voltage\""
+        },
+        " at ",
+        {
+         "code": "limit_bus"
+        },
+        ", ",
+        {
+         "code": "\"generation\""
+        },
+        ", ",
+        {
+         "code": "\"no_solution\""
+        },
+        " or ",
+        {
+         "code": "\"\""
+        }
+       ],
+       [
+        {
+         "code": "outage"
+        },
+        ": the position in ",
+        {
+         "code": "outages"
+        },
+        " of the outage in which that happens, or -1 with everything in service"
+       ]
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Branches count from 0, with -1 where there is none."
+      ]
+     }
+    ],
+    "members": []
+   }
+  ]
+ },
+ {
+  "id": "openflux.pandapower",
+  "doc": [
+   {
+    "kind": "text",
+    "text": [
+     "Exchange networks with pandapower (",
+     {
+      "code": "pip install \"openflux-engine[pandapower]\""
+     },
+     ")."
+    ]
+   },
+   {
+    "kind": "code",
+    "text": ">>> from openflux.pandapower import from_pandapower, runpp, to_pandapower\n>>> result = runpp(net)              # solve a pandapower net with OpenFlux\n>>> result.res_bus.vm_pu             # same index and column names as net.res_bus\n>>> case = from_pandapower(net)      # or keep the converted network\n>>> year = run_timeseries(net, profiles)     # a power flow for every row of the profiles\n>>> n_1 = screen_timeseries(net, profiles)   # and every outage in every row\n>>> room = capacity_timeseries(net, profiles, buses=[53])   # what can be connected at a bus in every row\n>>> run_contingency(net, {\"line\": {\"index\": net.line.index}})   # as pandapower.contingency\n>>> net2 = to_pandapower(openflux.load(\"case118.m\"))"
+   },
+   {
+    "kind": "text",
+    "text": [
+     "The import reads the bus and branch model that pandapower builds for its own Newton-Raphson solver, so transformer models, three-winding transformers, wards, open line switches and fused buses mean exactly what they mean in ",
+     {
+      "code": "pandapower.runpp",
+      "to": "openflux.pandapower.runpp"
+     },
+     ". What OpenFlux cannot represent raises ",
+     {
+      "code": "UnsupportedElementsError",
+      "to": "openflux.pandapower.UnsupportedElementsError"
+     },
+     "; what it represents differently is listed in ",
+     {
+      "code": "PandapowerCase.notes",
+      "to": "openflux.pandapower.PandapowerCase.notes"
+     },
+     ". The pandapower net is never modified."
+    ]
+   }
+  ],
+  "functions": [
+   {
+    "id": "openflux.pandapower.runpp",
+    "name": "runpp",
+    "signature": "runpp(net: Any, *, ignore_unsupported: bool = False, **options: Any) -> PandapowerResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Solve a pandapower net with OpenFlux; the net itself is not modified."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "trafo_model"
+       },
+       ", ",
+       {
+        "code": "calculate_voltage_angles"
+       },
+       " and ",
+       {
+        "code": "enforce_q_lims"
+       },
+       " mean what they mean in ",
+       {
+        "code": "pandapower.runpp",
+        "to": "openflux.pandapower.runpp"
+       },
+       ", and so do the ones stored with ",
+       {
+        "code": "pandapower.set_user_pf_options"
+       },
+       "; other options are those of ",
+       {
+        "code": "openflux.solve",
+        "to": "openflux.solve"
+       },
+       "."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.pandapower.run_contingency",
+    "name": "run_contingency",
+    "signature": "run_contingency(\n    net: Any,\n    nminus1_cases: Mapping[str, Mapping[str, Iterable[int]]],\n    *,\n    write_to_net: bool = True,\n    raise_errors: bool = False,\n    trafo_model: str | None = None,\n    calculate_voltage_angles: bool | str | None = None,\n    enforce_q_lims: bool | None = None,\n    ignore_unsupported: bool = False,\n    threads: int = 0,\n) -> dict[str, dict[str, np.ndarray]]",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Take elements out one at a time; takes the place of ",
+       {
+        "code": "pandapower.contingency.run_contingency"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "nminus1_cases"
+       },
+       " has the outages as there: ",
+       {
+        "code": "{\"line\": {\"index\": [1, 2]}, \"trafo\": {\"index\": [0]}}"
+       },
+       ", also with ",
+       {
+        "code": "\"trafo3w\""
+       },
+       ". So does the result, with arrays in the order of the tables of the net: ",
+       {
+        "code": "vm_pu"
+       },
+       " or ",
+       {
+        "code": "loading_percent"
+       },
+       " with everything in service, ",
+       {
+        "code": "max_vm_pu"
+       },
+       ", ",
+       {
+        "code": "min_vm_pu"
+       },
+       ", ",
+       {
+        "code": "max_loading_percent"
+       },
+       " and ",
+       {
+        "code": "min_loading_percent"
+       },
+       " over the outages, ",
+       {
+        "code": "cause_element"
+       },
+       " and ",
+       {
+        "code": "cause_index"
+       },
+       " of the highest loading, and ",
+       {
+        "code": "causes_overloading"
+       },
+       ": whether the outage of this element loads another above its ",
+       {
+        "code": "max_loading_percent_nminus1"
+       },
+       ", or else its ",
+       {
+        "code": "max_loading_percent"
+       },
+       ". Elements without a cause have ",
+       {
+        "code": "None"
+       },
+       " and -1."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "With ",
+       {
+        "code": "write_to_net"
+       },
+       " the net gets the results of ",
+       {
+        "code": "pandapower.runpp",
+        "to": "openflux.pandapower.runpp"
+       },
+       " and the same new columns in its ",
+       {
+        "code": "res_"
+       },
+       " tables. An outage without a solution is left out with a warning, or raises ",
+       {
+        "code": "openflux.NotConvergedError",
+        "to": "openflux.NotConvergedError"
+       },
+       " with ",
+       {
+        "code": "raise_errors=True"
+       },
+       ". As in pandapower, a part without an external grid or slack generator has no supply."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.pandapower.run_timeseries",
+    "name": "run_timeseries",
+    "signature": "run_timeseries(\n    net: Any,\n    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,\n    time_steps: Iterable[Any] | None = None,\n    *,\n    log_variables: Iterable[tuple[str, str]] = ((\"res_bus\", \"vm_pu\"), (\"res_line\", \"loading_percent\"), (\"res_trafo\", \"loading_percent\")),\n    trafo_model: str | None = None,\n    calculate_voltage_angles: bool | str | None = None,\n    ignore_unsupported: bool = False,\n    **options: Any,\n) -> TimeseriesResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "A power flow for every time step, in parallel; the net itself is not modified."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "profiles"
+       },
+       " maps ",
+       {
+        "code": "(element, column)"
+       },
+       " to a table with a row per time step and a column per element, such as ",
+       {
+        "code": "{(\"load\", \"p_mw\"): df}"
+       },
+       ". That is what SimBench's ",
+       {
+        "code": "get_absolute_values"
+       },
+       " returns. Without ",
+       {
+        "code": "profiles"
+       },
+       " the ",
+       {
+        "code": "ConstControl"
+       },
+       " controllers of the net are used, as in ",
+       {
+        "code": "pandapower.timeseries.run_timeseries"
+       },
+       ". ",
+       {
+        "code": "p_mw"
+       },
+       " and ",
+       {
+        "code": "q_mvar"
+       },
+       " of loads, static generators and storage units can change, and ",
+       {
+        "code": "p_mw"
+       },
+       " of generators. Whatever has no profile keeps its value, and ",
+       {
+        "code": "scaling"
+       },
+       " applies as always."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "time_steps"
+       },
+       " picks rows by their label (default: all). ",
+       {
+        "code": "log_variables"
+       },
+       " are the results to keep, as for pandapower's ",
+       {
+        "code": "OutputWriter"
+       },
+       ". The other options are those of ",
+       {
+        "code": "from_pandapower",
+        "to": "openflux.pandapower.from_pandapower"
+       },
+       " and ",
+       {
+        "code": "openflux.solve_scenarios",
+        "to": "openflux.solve_scenarios"
+       },
+       "; every step starts from the solution for the mean of the profiles."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.pandapower.capacity_timeseries",
+    "name": "capacity_timeseries",
+    "signature": "capacity_timeseries(\n    net: Any,\n    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,\n    time_steps: Iterable[Any] | None = None,\n    buses: Iterable[int] | None = None,\n    direction: str = \"generation\",\n    *,\n    outages: Any = None,\n    max_mw: float | None = None,\n    trafo_model: str | None = None,\n    calculate_voltage_angles: bool | str | None = None,\n    ignore_unsupported: bool = False,\n    **options: Any,\n) -> TimeseriesCapacity",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "How much generation or ",
+       {
+        "code": "\"load\""
+       },
+       " can be connected at a bus in every time step, in parallel."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "profiles"
+       },
+       " and ",
+       {
+        "code": "time_steps"
+       },
+       " are those of ",
+       {
+        "code": "run_timeseries",
+        "to": "openflux.pandapower.run_timeseries"
+       },
+       ". The rest is as for ",
+       {
+        "code": "PandapowerCase.capacity",
+        "to": "openflux.pandapower.PandapowerCase.capacity"
+       },
+       ": ",
+       {
+        "code": "buses"
+       },
+       " are indices of ",
+       {
+        "code": "net.bus"
+       },
+       " (default: all), and ",
+       {
+        "code": "outages=\"branches\""
+       },
+       " asks that every step also survives each outage (N-1). Powers up to ",
+       {
+        "code": "max_mw"
+       },
+       " are tried, by default the load of the net for the mean of the profiles. The other options are those of ",
+       {
+        "code": "openflux.capacity_scenarios",
+        "to": "openflux.capacity_scenarios"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The smallest value over the year is a firm connection. A plant that may be larger and curtails in the other hours has a flexible, or non-firm, one."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.pandapower.screen_timeseries",
+    "name": "screen_timeseries",
+    "signature": "screen_timeseries(\n    net: Any,\n    profiles: Mapping[tuple[str, str], pd.DataFrame] | None = None,\n    time_steps: Iterable[Any] | None = None,\n    outages: Any = \"branches\",\n    *,\n    trafo_model: str | None = None,\n    calculate_voltage_angles: bool | str | None = None,\n    ignore_unsupported: bool = False,\n    **options: Any,\n) -> TimeseriesScreening",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Every outage in every time step (N-1 for a year), in parallel."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "profiles"
+       },
+       " and ",
+       {
+        "code": "time_steps"
+       },
+       " are those of ",
+       {
+        "code": "run_timeseries",
+        "to": "openflux.pandapower.run_timeseries"
+       },
+       ", ",
+       {
+        "code": "outages"
+       },
+       " those of ",
+       {
+        "code": "PandapowerCase.screen",
+        "to": "openflux.pandapower.PandapowerCase.screen"
+       },
+       ": ",
+       {
+        "code": "\"branches\""
+       },
+       " for every line and transformer in turn, or a list such as ",
+       {
+        "code": "[(\"line\", 7), [(\"line\", 1), (\"trafo\", 0)]]"
+       },
+       ". The other options are those of ",
+       {
+        "code": "openflux.screen_scenarios",
+        "to": "openflux.screen_scenarios"
+       },
+       ". An outage is secure as ",
+       {
+        "code": "openflux.screen",
+        "to": "openflux.screen"
+       },
+       " has it: the loads stay supplied and there is no new violation of a limit compared with the same time step without the outage. Static generators with a profile cannot be an outage. Loadings are those of the current, as in pandapower's result tables, unless ",
+       {
+        "code": "loading=\"power\""
+       },
+       "."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.pandapower.from_pandapower",
+    "name": "from_pandapower",
+    "signature": "from_pandapower(\n    net: Any,\n    *,\n    trafo_model: str | None = None,\n    calculate_voltage_angles: bool | str | None = None,\n    ignore_unsupported: bool = False,\n) -> PandapowerCase",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Convert a pandapower net. See the module documentation."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "trafo_model"
+       },
+       " and ",
+       {
+        "code": "calculate_voltage_angles"
+       },
+       " default to what the net has stored with ",
+       {
+        "code": "pandapower.set_user_pf_options"
+       },
+       ", else to ",
+       {
+        "code": "\"t\""
+       },
+       " and ",
+       {
+        "code": "True"
+       },
+       "."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.pandapower.to_pandapower",
+    "name": "to_pandapower",
+    "signature": "to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Convert a network to a pandapower net with the same power flow."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Bus indices are the bus numbers. Branches become lines, or transformers where they have a tap, a phase shift or two voltage levels. Transformer charging becomes bus shunts. Solve the result with ",
+       {
+        "code": "pandapower.runpp(net, calculate_voltage_angles=True)"
+       },
+       "."
+      ]
+     }
+    ]
+   }
+  ],
+  "classes": [
+   {
+    "id": "openflux.pandapower.UnsupportedElementsError",
+    "name": "UnsupportedElementsError",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "The net has elements that OpenFlux cannot represent. ",
+       {
+        "code": "elements"
+       },
+       " counts them."
+      ]
+     }
+    ],
+    "members": []
+   },
+   {
+    "id": "openflux.pandapower.PandapowerCase",
+    "name": "PandapowerCase",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "A pandapower net as an OpenFlux network, with the way back."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "network.to_dict()[\"loads\"]"
+       },
+       " starts with the rows of ",
+       {
+        "code": "net.load"
+       },
+       ", in order. ",
+       {
+        "code": "buses"
+       },
+       " gives the OpenFlux bus number of every pandapower bus: buses joined by a closed bus-bus switch share one. ",
+       {
+        "code": "branches"
+       },
+       " and ",
+       {
+        "code": "generators"
+       },
+       " say which element each branch and generator of ",
+       {
+        "code": "network"
+       },
+       " is, as ",
+       {
+        "code": "(\"line\", 7)"
+       },
+       ": the table of the net and the index in it."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.pandapower.PandapowerCase.network",
+      "name": "network",
+      "signature": "network: Network",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerCase.buses",
+      "name": "buses",
+      "signature": "buses: pd.Series",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerCase.notes",
+      "name": "notes",
+      "signature": "notes: list[str]",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerCase.branches",
+      "name": "branches",
+      "signature": "branches: list[tuple[str, int]]",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerCase.generators",
+      "name": "generators",
+      "signature": "generators: list[tuple[str, int]]",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerCase.solve",
+      "name": "solve",
+      "signature": "solve(**options: Any) -> PandapowerResult",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "AC power flow; ",
+         {
+          "code": "options"
+         },
+         " as for ",
+         {
+          "code": "openflux.solve",
+          "to": "openflux.solve"
+         },
+         "."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.pandapower.PandapowerCase.screen",
+      "name": "screen",
+      "signature": "screen(outages: Any = \"branches\", **options: Any) -> pd.DataFrame",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "N-1 screening as a table that names the elements of the net."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "outages"
+         },
+         " and ",
+         {
+          "code": "options"
+         },
+         " as for ",
+         {
+          "code": "openflux.screen",
+          "to": "openflux.screen"
+         },
+         "; an entry of a list can also be an element, as in ",
+         {
+          "code": "[(\"line\", 7), (\"trafo\", 0)]"
+         },
+         ", or a list of elements that fail together: ",
+         {
+          "code": "[[(\"line\", 7), (\"gen\", 1)]]"
+         },
+         ". ",
+         {
+          "code": "\"branches\""
+         },
+         " are the lines, transformers and impedances of the net, so a three-winding transformer is one outage. One row per outage, in their order. ",
+         {
+          "code": "overloads"
+         },
+         " lists the elements with a new or worse overload, highest loading first, and buses have their index in ",
+         {
+          "code": "net.bus"
+         },
+         ". ",
+         {
+          "code": "attrs[\"result\"]"
+         },
+         " has the ",
+         {
+          "code": "openflux.ScreeningResult",
+          "to": "openflux.ScreeningResult"
+         },
+         ". Loadings are those of the current, as in pandapower's result tables, unless ",
+         {
+          "code": "loading=\"power\""
+         },
+         "."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.pandapower.PandapowerCase.capacity",
+      "name": "capacity",
+      "signature": "capacity(\n    direction: str = \"generation\",\n    *,\n    outages: Any = None,\n    **options: Any,\n) -> pd.DataFrame",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "How much generation or ",
+         {
+          "code": "\"load\""
+         },
+         " can be connected at every bus of the net."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "A table with the index of ",
+         {
+          "code": "net.bus"
+         },
+         ": ",
+         {
+          "code": "max_mw"
+         },
+         ", the ",
+         {
+          "code": "limit"
+         },
+         " that a little more would violate, such as ",
+         {
+          "code": "line 7 (North)"
+         },
+         " or ",
+         {
+          "code": "voltage at bus 3"
+         },
+         ", and the ",
+         {
+          "code": "outage"
+         },
+         " in which that happens. ",
+         {
+          "code": "options"
+         },
+         " are those of ",
+         {
+          "code": "openflux.connection_capacity",
+          "to": "openflux.connection_capacity"
+         },
+         ", with ",
+         {
+          "code": "buses"
+         },
+         " as indices of ",
+         {
+          "code": "net.bus"
+         },
+         ", and ",
+         {
+          "code": "outages"
+         },
+         " are those of ",
+         {
+          "code": "screen",
+          "to": "openflux.pandapower.PandapowerCase.screen"
+         },
+         ": ",
+         {
+          "code": "\"branches\""
+         },
+         " for N-1. Buses that are out of service or without supply are left out. ",
+         {
+          "code": "attrs[\"result\"]"
+         },
+         " has the ",
+         {
+          "code": "openflux.CapacityResult",
+          "to": "openflux.CapacityResult"
+         },
+         ". Loadings are those of the current unless ",
+         {
+          "code": "loading=\"power\""
+         },
+         "."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "The iron losses of a transformer are at its bus here and not part of its loading, which pandapower does count. That is about 0.1 % of its rating, so where a transformer sets the limit, ",
+         {
+          "code": "max_mw"
+         },
+         " can be a few tenths of a percent higher than with ",
+         {
+          "code": "pandapower.runpp",
+          "to": "openflux.pandapower.runpp"
+         },
+         "."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.pandapower.PandapowerCase.results",
+      "name": "results",
+      "signature": "results(result: PowerFlowResult) -> PandapowerResult",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Express an AC result of this network in the tables of pandapower."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "Raises ",
+         {
+          "code": "openflux.NotConvergedError",
+          "to": "openflux.NotConvergedError"
+         },
+         " if there is no solution."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.pandapower.PandapowerResult",
+    "name": "PandapowerResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "A solution in pandapower's terms: tables indexed like the net's own."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Columns have pandapower's names; ",
+       {
+        "code": "res_bus"
+       },
+       " has the voltages only. Units that share a bus may divide its reactive power differently than in pandapower."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.pandapower.PandapowerResult.res_bus",
+      "name": "res_bus",
+      "signature": "res_bus: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerResult.res_line",
+      "name": "res_line",
+      "signature": "res_line: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerResult.res_trafo",
+      "name": "res_trafo",
+      "signature": "res_trafo: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerResult.res_trafo3w",
+      "name": "res_trafo3w",
+      "signature": "res_trafo3w: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerResult.res_ext_grid",
+      "name": "res_ext_grid",
+      "signature": "res_ext_grid: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerResult.res_gen",
+      "name": "res_gen",
+      "signature": "res_gen: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerResult.result",
+      "name": "result",
+      "signature": "result: PowerFlowResult",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerResult.case",
+      "name": "case",
+      "signature": "case: PandapowerCase",
+      "doc": []
+     }
+    ]
+   },
+   {
+    "id": "openflux.pandapower.TimeseriesResult",
+    "name": "TimeseriesResult",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Results of ",
+       {
+        "code": "run_timeseries",
+        "to": "openflux.pandapower.run_timeseries"
+       },
+       ": ",
+       {
+        "code": "result[\"res_bus.vm_pu\"]"
+       },
+       " is a table with a row per time step and a column per element, as pandapower's ",
+       {
+        "code": "OutputWriter"
+       },
+       " has it."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Steps without a solution are NaN, and False in ",
+       {
+        "code": "converged"
+       },
+       ". ",
+       {
+        "code": "case"
+       },
+       " is the network from which every step starts: its loads and generation are the mean of the profiles, not those of a step. ",
+       {
+        "code": "reproducibility"
+       },
+       " has the versions, options, and hashes of the network and the profiles."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.pandapower.TimeseriesResult.tables",
+      "name": "tables",
+      "signature": "tables: dict[str, pd.DataFrame]",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesResult.converged",
+      "name": "converged",
+      "signature": "converged: pd.Series",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesResult.case",
+      "name": "case",
+      "signature": "case: PandapowerCase",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesResult.reproducibility",
+      "name": "reproducibility",
+      "signature": "reproducibility: dict[str, Any]",
+      "doc": []
+     }
+    ]
+   },
+   {
+    "id": "openflux.pandapower.TimeseriesCapacity",
+    "name": "TimeseriesCapacity",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Results of ",
+       {
+        "code": "capacity_timeseries",
+        "to": "openflux.pandapower.capacity_timeseries"
+       },
+       ": tables with a row per time step and a column per bus of the net."
+      ]
+     },
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "code": "max_mw"
+        },
+        ": the largest power without a new violation"
+       ],
+       [
+        {
+         "code": "limit"
+        },
+        ": what a little more would violate, such as ",
+        {
+         "code": "line 7 (North)"
+        }
+       ],
+       [
+        {
+         "code": "outage"
+        },
+        ": the outage in which that happens, empty with everything in service"
+       ]
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "converged"
+       },
+       ", ",
+       {
+        "code": "case"
+       },
+       " and ",
+       {
+        "code": "reproducibility"
+       },
+       " are as in ",
+       {
+        "code": "TimeseriesResult",
+        "to": "openflux.pandapower.TimeseriesResult"
+       },
+       ". Steps without a solution are NaN and empty."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.pandapower.TimeseriesCapacity.max_mw",
+      "name": "max_mw",
+      "signature": "max_mw: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesCapacity.limit",
+      "name": "limit",
+      "signature": "limit: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesCapacity.outage",
+      "name": "outage",
+      "signature": "outage: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesCapacity.converged",
+      "name": "converged",
+      "signature": "converged: pd.Series",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesCapacity.case",
+      "name": "case",
+      "signature": "case: PandapowerCase",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesCapacity.reproducibility",
+      "name": "reproducibility",
+      "signature": "reproducibility: dict[str, Any]",
+      "doc": []
+     }
+    ]
+   },
+   {
+    "id": "openflux.pandapower.TimeseriesScreening",
+    "name": "TimeseriesScreening",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Results of ",
+       {
+        "code": "screen_timeseries",
+        "to": "openflux.pandapower.screen_timeseries"
+       },
+       ", as tables with a row per time step."
+      ]
+     },
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "code": "steps"
+        },
+        ": the base case (",
+        {
+         "code": "converged"
+        },
+        ", ",
+        {
+         "code": "base_max_loading_percent"
+        },
+        ", ",
+        {
+         "code": "base_violations"
+        },
+        "), the number of outages that are not secure and of those with violations (",
+        {
+         "code": "not_secure"
+        },
+        " also counts lost load), and the highest loading after any outage with the element and the outage"
+       ],
+       [
+        {
+         "code": "secure"
+        },
+        ", ",
+        {
+         "code": "violations"
+        },
+        " and ",
+        {
+         "code": "loading_percent"
+        },
+        ": per outage, whether it is secure, the number of new or worse overloads and voltage violations, and the highest loading"
+       ],
+       [
+        {
+         "code": "worst_loading_percent"
+        },
+        " and ",
+        {
+         "code": "worst_outage"
+        },
+        ": per line and transformer, its highest loading over all outages and which outage gives it (empty for the base case)"
+       ]
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "summary"
+       },
+       " has a row per line and transformer. ",
+       {
+        "code": "case"
+       },
+       " and ",
+       {
+        "code": "reproducibility"
+       },
+       " are as in ",
+       {
+        "code": "TimeseriesResult",
+        "to": "openflux.pandapower.TimeseriesResult"
+       },
+       "."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.steps",
+      "name": "steps",
+      "signature": "steps: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.secure",
+      "name": "secure",
+      "signature": "secure: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.violations",
+      "name": "violations",
+      "signature": "violations: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.loading_percent",
+      "name": "loading_percent",
+      "signature": "loading_percent: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.worst_loading_percent",
+      "name": "worst_loading_percent",
+      "signature": "worst_loading_percent: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.worst_outage",
+      "name": "worst_outage",
+      "signature": "worst_outage: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.case",
+      "name": "case",
+      "signature": "case: PandapowerCase",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.reproducibility",
+      "name": "reproducibility",
+      "signature": "reproducibility: dict[str, Any]",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.overload_percent",
+      "name": "overload_percent",
+      "signature": "overload_percent: float",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.summary",
+      "name": "summary",
+      "signature": "summary: pd.DataFrame",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "For every line and transformer, the number of time steps in which it is overloaded after at least one outage, its highest loading, when, and the outage."
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "openflux.pypsa",
+  "doc": [
+   {
+    "kind": "text",
+    "text": [
+     "Power flows of PyPSA networks (",
+     {
+      "code": "pip install \"openflux-engine[pypsa]\""
+     },
+     ")."
+    ]
+   },
+   {
+    "kind": "code",
+    "text": ">>> from openflux.pypsa import from_pypsa, pf\n>>> info = pf(n)                      # instead of n.pf(): all snapshots at once\n>>> n.buses_t.v_mag_pu                # the same tables, filled in place\n>>> screen(n).outages                 # AC N-1 of every snapshot, as a DataFrame\n>>> case = from_pypsa(n, n.snapshots[0])\n>>> openflux.maximum_loading(case.network)   # any other study, for one snapshot"
+   },
+   {
+    "kind": "text",
+    "text": [
+     "Line and transformer types, the T model, tap sides, links, bus controls and sub-networks mean what they mean in ",
+     {
+      "code": "n.pf"
+     },
+     ": PyPSA's own methods prepare them."
+    ]
+   }
+  ],
+  "functions": [
+   {
+    "id": "openflux.pypsa.pf",
+    "name": "pf",
+    "signature": "pf(\n    n: Any,\n    snapshots: Any = None,\n    *,\n    x_tol: float = 1e-06,\n    distribute_slack: bool = False,\n    slack_weights: str = \"p_set\",\n    max_iterations: int = 30,\n    threads: int = 0,\n) -> dict[str, pd.DataFrame]",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Solve the AC power flow of all snapshots and write the results into ",
+       {
+        "code": "n"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Takes the place of ",
+       {
+        "code": "n.pf()"
+       },
+       ": the same inputs (",
+       {
+        "code": "p_set"
+       },
+       ", ",
+       {
+        "code": "q_set"
+       },
+       ", ",
+       {
+        "code": "v_mag_pu_set"
+       },
+       ", controls), the same output tables, and a dictionary with ",
+       {
+        "code": "n_iter"
+       },
+       " and ",
+       {
+        "code": "converged"
+       },
+       " per snapshot and sub-network. Snapshots are solved in parallel (",
+       {
+        "code": "threads=0"
+       },
+       ": all processors)."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Differences: snapshots without a solution are NaN instead of the last iterate, set points that are not given count as zero, inactive generators take no part in a distributed slack, and ",
+       {
+        "code": "slack_weights"
+       },
+       " is ",
+       {
+        "code": "\"p_set\""
+       },
+       ", ",
+       {
+        "code": "\"p_nom\""
+       },
+       " or ",
+       {
+        "code": "\"p_nom_opt\""
+       },
+       ", not a table of weights."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.pypsa.from_pypsa",
+    "name": "from_pypsa",
+    "signature": "from_pypsa(\n    n: Any,\n    snapshot: Any = None,\n    *,\n    distribute_slack: bool = False,\n    slack_weights: str = \"p_set\",\n) -> PypsaCase",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Convert one snapshot (default: the first) of a PyPSA network."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "For outage screening, maximum loading and the other studies of ",
+       {
+        "code": "openflux",
+        "to": "openflux"
+       },
+       ". Generators, storage units and stores become generators with their limits, and links become loads at their buses. Buses without a line or transformer are left out. Branch ratings are ",
+       {
+        "code": "s_nom"
+       },
+       ", without ",
+       {
+        "code": "s_max_pu"
+       },
+       "; extendable components use their optimised size."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The slack generators supply the losses, which ",
+       {
+        "code": "openflux",
+        "to": "openflux"
+       },
+       " leaves to the power flow. With ",
+       {
+        "code": "distribute_slack=True"
+       },
+       " the generators get the output that ",
+       {
+        "code": "pf",
+        "to": "openflux.pypsa.pf"
+       },
+       " finds with this option, so that little is left for the slack."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.pypsa.screen",
+    "name": "screen",
+    "signature": "screen(\n    n: Any,\n    snapshots: Any = None,\n    outages: Iterable[Any] | None = None,\n    *,\n    distribute_slack: bool = False,\n    slack_weights: str = \"p_set\",\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    method: str = \"ac\",\n    threads: int = 0,\n) -> PypsaScreening",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Screen the outage of lines and transformers in all snapshots with AC power flows (N-1)."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The set points are those of ",
+       {
+        "code": "pf",
+        "to": "openflux.pypsa.pf"
+       },
+       ", for example after ",
+       {
+        "code": "n.optimize.fix_optimal_dispatch()"
+       },
+       ". ",
+       {
+        "code": "outages"
+       },
+       " are names of lines, or pairs such as ",
+       {
+        "code": "(\"Transformer\", \"T1\")"
+       },
+       "; the default is every line and transformer in service. ",
+       {
+        "code": "n"
+       },
+       " keeps its results."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "With ",
+       {
+        "code": "distribute_slack=True"
+       },
+       " the generators share the losses before the outage, as in ",
+       {
+        "code": "pf",
+        "to": "openflux.pypsa.pf"
+       },
+       ". The slack generator covers what an outage changes. A branch is overloaded above ",
+       {
+        "code": "overload_percent"
+       },
+       " of ",
+       {
+        "code": "s_nom"
+       },
+       "; ",
+       {
+        "code": "s_max_pu"
+       },
+       " has no influence. The conductance ",
+       {
+        "code": "g"
+       },
+       " of a branch, which is small, stays at its buses in an outage and is not part of its loading. ",
+       {
+        "code": "openflux.screen",
+        "to": "openflux.screen"
+       },
+       " explains when an outage is secure, and the other options."
+      ]
+     }
+    ]
+   }
+  ],
+  "classes": [
+   {
+    "id": "openflux.pypsa.PypsaCase",
+    "name": "PypsaCase",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "One snapshot of a PyPSA network as an OpenFlux network."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "buses"
+       },
+       " gives the OpenFlux bus number of every bus name. ",
+       {
+        "code": "branches"
+       },
+       " has the component and the name of every branch, in the order of the rows of ",
+       {
+        "code": "result.branches"
+       },
+       "."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.pypsa.PypsaCase.network",
+      "name": "network",
+      "signature": "network: Network",
+      "doc": []
+     },
+     {
+      "id": "openflux.pypsa.PypsaCase.buses",
+      "name": "buses",
+      "signature": "buses: pd.Series",
+      "doc": []
+     },
+     {
+      "id": "openflux.pypsa.PypsaCase.branches",
+      "name": "branches",
+      "signature": "branches: pd.MultiIndex",
+      "doc": []
+     },
+     {
+      "id": "openflux.pypsa.PypsaCase.notes",
+      "name": "notes",
+      "signature": "notes: list[str]",
+      "doc": []
+     }
+    ]
+   },
+   {
+    "id": "openflux.pypsa.PypsaScreening",
+    "name": "PypsaScreening",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Outages in every snapshot of a PyPSA network, from ",
+       {
+        "code": "screen",
+        "to": "openflux.pypsa.screen"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "snapshots"
+       },
+       " has a row per snapshot: ",
+       {
+        "code": "status"
+       },
+       ", the highest loading and the lowest and highest voltage with everything in service, and how many of the ",
+       {
+        "code": "outages"
+       },
+       " are ",
+       {
+        "code": "secure"
+       },
+       " or not, by reason. ",
+       {
+        "code": "outages"
+       },
+       " has a row per snapshot and outage, with the component and name of the branch in its index. Its columns are those of ",
+       {
+        "code": "openflux.ScreeningResult.outages",
+        "to": "openflux.ScreeningResult.outages"
+       },
+       ", with the names of PyPSA: a branch is a pair such as ",
+       {
+        "code": "(\"Line\", \"12\")"
+       },
+       ". It has no rows for a snapshot without a solution."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.pypsa.PypsaScreening.snapshots",
+      "name": "snapshots",
+      "signature": "snapshots: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pypsa.PypsaScreening.outages",
+      "name": "outages",
+      "signature": "outages: pd.DataFrame",
+      "doc": []
+     },
+     {
+      "id": "openflux.pypsa.PypsaScreening.notes",
+      "name": "notes",
+      "signature": "notes: list[str]",
+      "doc": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "openflux.matrices",
+  "doc": [
+   {
+    "kind": "text",
+    "text": [
+     "Matrices and linear sensitivity factors of a network."
+    ]
+   },
+   {
+    "kind": "code",
+    "text": ">>> import openflux\n>>> net = openflux.load(\"case118.m\")\n>>> openflux.matrices.ptdf(net)               # 186 branches x 118 buses\n>>> openflux.matrices.lodf(net)               # 186 branches x 186 outages\n>>> openflux.matrices.admittance(net).bus     # Ybus, a SciPy sparse matrix\n>>> openflux.matrices.jacobian(net).matrix    # at the solution of the power flow"
+   },
+   {
+    "kind": "text",
+    "text": [
+     "Rows and columns follow the network order, counted from 0, like the tables of a result. The factors are plain NumPy arrays; the sparse matrices need SciPy. The equations are in ",
+     {
+      "code": "spec/power-flow.md"
+     },
+     " of the repository."
+    ]
+   }
+  ],
+  "functions": [
+   {
+    "id": "openflux.matrices.ptdf",
+    "name": "ptdf",
+    "signature": "ptdf(\n    network: Network,\n    branches: Iterable[int] | None = None,\n    *,\n    slack: Any = None,\n    threads: int = 0,\n) -> np.ndarray",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Power transfer distribution factors (DC): one row per branch, one column per bus."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "ptdf[k, i]"
+       },
+       " is the change of the flow into branch ",
+       {
+        "code": "k"
+       },
+       " at its from end, in MW, when 1 MW more enters at bus ",
+       {
+        "code": "i"
+       },
+       " and leaves at the slack bus of its island. For a transfer from bus ",
+       {
+        "code": "i"
+       },
+       " to bus ",
+       {
+        "code": "j"
+       },
+       " use ",
+       {
+        "code": "ptdf[:, i] - ptdf[:, j]"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "branches"
+       },
+       " selects rows (default: all). ",
+       {
+        "code": "slack"
+       },
+       " spreads the withdrawal over buses instead: one weight per bus, scaled to a sum of 1. That needs a network with one slack bus."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.matrices.lodf",
+    "name": "lodf",
+    "signature": "lodf(\n    network: Network,\n    outages: Iterable[int] | None = None,\n    *,\n    threads: int = 0,\n) -> np.ndarray",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Line outage distribution factors (DC): one row per branch, one column per outage."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "lodf[k, o]"
+       },
+       " is the share of the flow on branch ",
+       {
+        "code": "o"
+       },
+       " that moves to branch ",
+       {
+        "code": "k"
+       },
+       " when ",
+       {
+        "code": "o"
+       },
+       " is taken out of service: the flows after it are ",
+       {
+        "code": "flow + lodf[:, o] * flow[o]"
+       },
+       ". ",
+       {
+        "code": "outages"
+       },
+       " selects columns (default: every branch)."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "A column is NaN if the outage cuts buses off from the slack bus, also if they have a generator of their own, and 0 if the branch is out of service already."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.matrices.admittance",
+    "name": "admittance",
+    "signature": "admittance(network: Network) -> Admittance",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "The bus and branch admittance matrices (Ybus, Yf, Yt) as SciPy CSR arrays."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Taps, phase shifts, line charging and shunts are included; elements out of service are not."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "openflux.matrices.jacobian",
+    "name": "jacobian",
+    "signature": "jacobian(network: Network, result: PowerFlowResult | None = None) -> Jacobian",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "The Jacobian of the AC power flow at a solution, as a SciPy CSC array."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "result"
+       },
+       " gives the voltages; without it the power flow is solved here. Which buses hold their voltage follows from the network, also if ",
+       {
+        "code": "result"
+       },
+       " was solved with ",
+       {
+        "code": "enforce_q_limits"
+       },
+       ". Raises ",
+       {
+        "code": "NotConvergedError"
+       },
+       " without a solution."
+      ]
+     }
+    ]
+   }
+  ],
+  "classes": [
+   {
+    "id": "openflux.matrices.Admittance",
+    "name": "Admittance",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Admittance matrices in per unit, for complex bus voltages ",
+       {
+        "code": "v"
+       },
+       "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "bus @ v"
+       },
+       " are the currents that enter the network at the buses, and ",
+       {
+        "code": "from_end @ v"
+       },
+       " and ",
+       {
+        "code": "to_end @ v"
+       },
+       " those that enter the branches at their ends."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.matrices.Admittance.bus",
+      "name": "bus",
+      "signature": "bus: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.Admittance.from_end",
+      "name": "from_end",
+      "signature": "from_end: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.Admittance.to_end",
+      "name": "to_end",
+      "signature": "to_end: Any",
+      "doc": []
+     }
+    ]
+   },
+   {
+    "id": "openflux.matrices.Jacobian",
+    "name": "Jacobian",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Jacobian of the power flow, a sparse matrix in per unit (angles in radians)."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Rows: active power at ",
+       {
+        "code": "angle_buses"
+       },
+       ", then reactive power at ",
+       {
+        "code": "magnitude_buses"
+       },
+       ". Columns: angles at ",
+       {
+        "code": "angle_buses"
+       },
+       ", then voltage magnitudes at ",
+       {
+        "code": "magnitude_buses"
+       },
+       "."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.matrices.Jacobian.matrix",
+      "name": "matrix",
+      "signature": "matrix: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.Jacobian.angle_buses",
+      "name": "angle_buses",
+      "signature": "angle_buses: np.ndarray",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.Jacobian.magnitude_buses",
+      "name": "magnitude_buses",
+      "signature": "magnitude_buses: np.ndarray",
+      "doc": []
+     }
+    ]
+   }
+  ]
+ }
+]

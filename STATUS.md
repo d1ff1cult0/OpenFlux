@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.9.0.
 
 ## Log
 
+- 2026-12-23: Python reference at `/engineer/python`, made from the source by `crates/openflux-python/reference.py`; a test fails if it is out of date.
+
 - 2026-12-23: Version 0.9.0: the drop-in for pandapower's `run_contingency`. Rust 149 passed, validation 99/99 without regressions, Python 313 and PyPSA 22 passed, web 267 unit and 72 end-to-end tests passed.
 
 - 2026-12-23: `openflux.pandapower.run_contingency`, a drop-in for pandapower's function, compared with it on 5 networks in the tests and 11 by hand: the same numbers, and the same causes except where outages tie. `benchmarks/run_contingency.py`.

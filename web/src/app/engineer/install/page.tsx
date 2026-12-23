@@ -118,7 +118,7 @@ export default function Page() {
         <CopyCode label="Python example">{python}</CopyCode>
         <p>
           Thousands of load and generation scenarios, PV curves and outage tables: see the <a href={`${REPO_URL}/blob/main/examples/python-tour.ipynb`}>tour with results</a> and
-          the <a href={`${REPO_URL}/blob/main/crates/openflux-python/README.md`}>list of functions</a>.
+          the <Link href="/engineer/python">reference of all functions</Link>.
         </p>
         <p>
           For your own method, <code>openflux.matrices</code> gives the PTDF and LODF tables, the admittance matrices and the Jacobian. A second notebook shows{" "}

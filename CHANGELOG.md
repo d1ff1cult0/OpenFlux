@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Website: a [reference](https://openflux.eu/engineer/python) of every function and class of the Python package, made from its source.
+
 ## [0.9.0] - 2026-12-23
 
 ### Added

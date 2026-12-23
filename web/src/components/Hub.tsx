@@ -12,7 +12,7 @@ export function Hub({ pillar, intro, children }: { pillar: PillarId; intro: Reac
       <p>{intro}</p>
       <ul className="hub-list">
         {p.items
-          .filter((it) => it.href !== p.href)
+          .filter((it) => it.href !== p.href && !it.within)
           .map((it) => (
             <li key={it.href}>
               {/* A picture of the page behind the link, which the text describes. */}

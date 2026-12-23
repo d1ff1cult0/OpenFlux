@@ -106,7 +106,8 @@ export function Shell({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  const subnav = pillar && pillar.items.length > 1 ? pillar.items : null;
+  const subnav = pillar && pillar.items.length > 1 ? pillar.items.filter((it) => !it.within) : null;
+  const within = pillar?.items.find((it) => it.href === path)?.within;
   return (
     <div className={`shell${app ? " shell-app" : ""}`} data-pillar={pillar?.id ?? "home"}>
       <a href="#main" className="skip-link">
@@ -138,7 +139,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
           <div className="subnav-items">
             {subnav.map((it) => (
-              <Link key={it.href} href={it.href} aria-current={path === it.href ? "page" : undefined}>
+              <Link key={it.href} href={it.href} aria-current={path === it.href ? "page" : within === it.href ? "true" : undefined}>
                 {it.label}
               </Link>
             ))}
