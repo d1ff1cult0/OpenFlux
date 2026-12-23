@@ -60,6 +60,7 @@ print(Y)
 ```
 
 Without charging or shunts, every row adds up to zero. That is a quick check of a matrix made by hand.
+The [Y-bus calculator](/engineer/y-bus) makes the matrix of your own lines, and shows what every element is made of.
 
 ## 2. What is known and what is not
 

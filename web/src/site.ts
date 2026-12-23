@@ -72,6 +72,7 @@ export const PILLARS: Pillar[] = [
       { href: "/engineer/forecasting", search: "Electricity price and load forecasting", label: "Forecasting lab", summary: "Baseline price and load forecasts with rolling backtests and prediction intervals." },
       { href: "/engineer/convert", search: "PSS/E RAW to MATPOWER converter", label: "Convert files", summary: "PSS/E RAW files to MATPOWER cases, in your browser, with a list of what could not be converted exactly." },
       { href: "/engineer/per-unit", search: "Per-unit calculator for lines and transformers", label: "Per-unit calculator", summary: "Datasheet values of a line, cable or transformer in per unit, as a row for MATPOWER, and impedances from one base to another." },
+      { href: "/engineer/y-bus", search: "Y-bus calculator: bus admittance matrix online", label: "Y-bus calculator", summary: "The bus admittance matrix from line data, with what every element is made of, to copy into Python, MATLAB or LaTeX." },
       { href: "/engineer/api", search: "Power flow and European energy data API", label: "API", summary: "Open energy data, the case library and the power-flow engine over HTTP, with licences in every response." },
       { href: "/engineer/install", search: "Power flow in Rust, Python and Docker", label: "Run it yourself", summary: "The engine as a command, a Python package or tools for an AI assistant, with pandapower and PyPSA, or the whole platform with Docker." },
     ],

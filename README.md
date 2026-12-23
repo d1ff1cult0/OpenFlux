@@ -30,7 +30,8 @@ is [a 3-bus problem, solved step by step](https://openflux.eu/learn/guides/three
 
 Also on the website: a [course on power flow](https://openflux.eu/learn/power-flow-fundamentals)
 with figures that compute, a [per-unit calculator](https://openflux.eu/engineer/per-unit) for lines
-and transformers, [34 test networks](https://openflux.eu/engineer/networks) with their
+and transformers, a [Y-bus calculator](https://openflux.eu/engineer/y-bus) that shows what every
+element of the matrix is made of, [34 test networks](https://openflux.eu/engineer/networks) with their
 solutions, which can be embedded in your own pages, [European prices, generation and
 flows](https://openflux.eu/explore/overview), and an [HTTP API](https://openflux.eu/engineer/api).
 

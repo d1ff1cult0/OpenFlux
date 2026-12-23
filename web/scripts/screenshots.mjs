@@ -33,6 +33,7 @@ const SHOTS = [
   { ...TOOL, file: "tool-forecasting", path: "/engineer/forecasting", at: ".content" },
   { ...TOOL, file: "tool-convert", path: "/engineer/convert" },
   { ...TOOL, file: "tool-per-unit", path: "/engineer/per-unit" },
+  { ...TOOL, file: "tool-y-bus", path: "/engineer/y-bus" },
   { ...TOOL, file: "tool-api", path: "/engineer/api" },
   { ...TOOL, file: "tool-install", path: "/engineer/install" },
   { ...TOOL, file: "tool-overview", path: "/explore/overview", at: ".content" },

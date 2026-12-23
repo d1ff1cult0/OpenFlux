@@ -19,7 +19,7 @@ const EM_DASH = String.fromCodePoint(0x2014);
 const CASES = new Set(
   (JSON.parse(fs.readFileSync(path.join(__dirname, "../../../validation/corpus.json"), "utf8")) as { cases: { id: string }[] }).cases.map((c) => c.id),
 );
-const ROUTES = ["/learn", "/explore", "/explore/overview", "/explore/markets", "/engineer", "/engineer/grid", "/engineer/lab", "/engineer/forecasting", "/engineer/convert", "/engineer/per-unit", "/engineer/install", "/trust", "/trust/validation", "/trust/sources", "/about"];
+const ROUTES = ["/learn", "/explore", "/explore/overview", "/explore/markets", "/engineer", "/engineer/grid", "/engineer/lab", "/engineer/forecasting", "/engineer/convert", "/engineer/y-bus", "/engineer/per-unit", "/engineer/install", "/trust", "/trust/validation", "/trust/sources", "/about"];
 
 function walk(blocks: Block[], onBlock: (b: Block) => void, onInline: (i: Inline) => void) {
   const inl = (c: Inline[] | undefined) =>

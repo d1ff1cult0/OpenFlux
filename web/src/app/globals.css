@@ -2236,3 +2236,137 @@ table.data td.ok {
   background: none;
   padding: 0;
 }
+
+/* ───────────── admittance matrix ───────────── */
+
+.ybus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.ybus-in {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px 32px;
+  padding: 20px 24px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.ybus-in label,
+.ybus-code label {
+  font-weight: 600;
+}
+.ybus-in p {
+  margin: 4px 0 8px;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.ybus-in textarea {
+  width: 100%;
+  resize: vertical;
+  white-space: pre;
+  overflow-x: auto;
+}
+.ybus-in textarea[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.ybus-actions,
+.ybus-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.ybus-actions {
+  margin-top: 10px;
+}
+.per-unit-page .ybus-head h2 {
+  margin: 0;
+}
+.ybus-head .primary {
+  margin-left: auto;
+}
+.ybus-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.ybus-scroll table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.ybus-scroll th {
+  padding: 8px 14px;
+  color: var(--ink-2);
+  text-align: right;
+}
+.ybus-scroll tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+  border-right: 1px solid var(--rule);
+}
+.ybus-scroll td {
+  padding: 1px;
+  border-top: 1px solid var(--rule);
+}
+.ybus-scroll td button {
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 14px;
+  border-color: transparent;
+  background: none;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+.ybus-scroll td button:hover {
+  background: var(--sunken);
+}
+.ybus-scroll td button.zero {
+  color: var(--ink-3);
+}
+.ybus-scroll td button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--sunken);
+  color: var(--ink);
+  font-weight: 600;
+}
+.ybus-element h3 {
+  margin: 0 0 6px;
+}
+.ybus-element dl {
+  max-width: 640px;
+  margin: 0;
+}
+.ybus-element dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.ybus-element dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ybus-element .sum {
+  font-weight: 600;
+}
+.ybus-code select {
+  margin-left: 10px;
+}
+.ybus-in textarea {
+  padding: 8px 10px;
+}
+.ybus-code .copy-code {
+  margin-top: 10px;
+}
+.ybus-code pre {
+  white-space: pre;
+  overflow-x: auto;
+  max-height: 320px;
+}

@@ -163,7 +163,9 @@ Compare with the matrix in the figure below.
 The figure below computes $Y$ for this network. Take a branch out of
 service and watch the matrix change: two diagonal entries and one pair of
 off-diagonal entries are affected, nothing else. The same network is solved
-by the engine; its results are the subject of the next chapter.
+by the engine; its results are the subject of the next chapter. For the matrix of
+other lines, with the terms of every element, use the
+[Y-bus calculator](/engineer/y-bus).
 
 ::interactive[The bus admittance matrix of the three-bus network, recomputed as you edit it.]{component="power-flow" case="of_3bus_xfmr" show="ybus,results"}
 

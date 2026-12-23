@@ -23,6 +23,7 @@ import { current, DEFAULT_CASE, isChanged, keep, kept, LOAD_SCALE, MAX_LINK, ref
 import { layoutNetwork, type Layout } from "@/engine/layout";
 import { balanceGeneration, download, matpowerCase, NETWORK_FILES, readNetworkFile, solve, type EngineLocation } from "@/engine/client";
 import { latexTables } from "@/engine/latex";
+import { MAX_BUSES as MATRIX_BUSES } from "@/engine/ybus";
 import { branchNames, busNames, endNames } from "@/engine/names";
 import { applyOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
 import { packNetwork, packPlaces, placesIn, SHARED, unpackNetwork, unpackPlaces } from "@/engine/sharedNetwork";
@@ -968,6 +969,11 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     }
   };
 
+  const showMatrix = async () => {
+    const packed = await packNetwork(effective!).catch(() => null);
+    if (packed) router.push(`/engineer/y-bus#${packed}`);
+  };
+
   /** The outage screening of the Simulation lab, on the network as it is now. */
   const screen = () => {
     const ref = reference();
@@ -1421,6 +1427,11 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                   </>
                 )}
               </p>
+              {effective && effective.buses.length <= MATRIX_BUSES && (
+                <p>
+                  <button onClick={() => void showMatrix()} title="The bus admittance matrix, and what every element is made of">Admittance matrix</button>
+                </p>
+              )}
               <h3 style={{ marginTop: 12 }}>Reproducibility record</h3>
               <pre className="mono" style={{ fontSize: 11, whiteSpace: "pre-wrap", margin: 0, color: "var(--text-2)" }}>{JSON.stringify(result?.reproducibility ?? {}, null, 1)}</pre>
               {(result?.notices?.length ?? 0) > 0 && (
