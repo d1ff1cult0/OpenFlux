@@ -31,4 +31,5 @@ fn the_output_format_follows_the_extension_unless_it_is_given() {
     assert!(json.starts_with('{'));
     assert_eq!(convert(&[]), json);
     assert_eq!(convert(&["--to", "matpower"]), matpower);
+    assert!(convert(&["--to", "raw"]).starts_with("0, 100.0, 33, "));
 }

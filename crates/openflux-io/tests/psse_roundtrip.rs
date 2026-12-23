@@ -1,0 +1,154 @@
+//! A network written as a PSS/E RAW file and read again has the same power flow.
+
+use std::path::{Path, PathBuf};
+
+use openflux_core::{
+    Branch, BranchKind, Bus, BusKind, Generator, Load, Network, Shunt, VoltageShares,
+};
+use openflux_io::psse_writer::to_psse;
+use openflux_io::{import_text, load_network};
+use openflux_solver::{AcOptions, solve_ac};
+
+/// Writes and reads the network, and compares the solutions bus by bus.
+/// Returns the notes, and whether there was a solution to compare.
+fn check(net: &Network, name: &str) -> (Vec<String>, bool) {
+    let (text, notes) = to_psse(net, "").unwrap();
+    let back = import_text(&text, "x.raw").unwrap();
+    assert_eq!(back.notes, [""; 0], "{name}");
+    let back = back.network;
+    assert_eq!(net.buses().len(), back.buses().len(), "{name}");
+    assert_eq!(net.branches().len(), back.branches().len(), "{name}");
+    let solve = |net| solve_ac(net, &AcOptions::default());
+    let solved = match (solve(net), solve(&back)) {
+        (Ok(a), Ok(b)) => {
+            let largest = |a: &[f64], b: &[f64]| {
+                let pairs = a.iter().zip(b);
+                pairs.map(|(x, y)| (x - y).abs()).fold(0.0, f64::max)
+            };
+            assert!(largest(&a.vm_pu, &b.vm_pu) < 1e-9, "{name}");
+            assert!(largest(&a.va_rad, &b.va_rad) < 1e-9, "{name}");
+            true
+        }
+        (Err(_), Err(_)) => false,
+        (a, b) => panic!("{name}: {:?} and {:?}", a.err(), b.err()),
+    };
+    (notes, solved)
+}
+
+#[test]
+fn every_corpus_case_has_the_same_power_flow_after_a_psse_round_trip() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../validation");
+    let corpus: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(root.join("corpus.json")).unwrap()).unwrap();
+    let mut solved = 0;
+    for case in corpus["cases"].as_array().unwrap() {
+        let path = root.join(case["path"].as_str().unwrap());
+        let net = load_network(&path).unwrap();
+        let (notes, ok) = check(&net, &path.display().to_string());
+        println!("{} {ok} {notes:?}", path.display());
+        solved += usize::from(ok);
+    }
+    assert!(solved > 20, "{solved}");
+}
+
+#[test]
+fn a_psse_file_survives_its_own_format() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/powermodels");
+    let mut solved = 0;
+    for name in ["case24.raw", "case30.raw", "three_winding_test.raw"] {
+        let net = load_network(&data.join(name)).unwrap();
+        solved += usize::from(check(&net, name).1);
+    }
+    assert!(solved > 1);
+}
+
+#[test]
+fn everything_the_model_holds_is_written_or_reported() {
+    let mut net = Network::new("all kinds\nof things", 50.0);
+    let mut bus = |id, kind, name: &str| {
+        let bus = Bus {
+            name: Some(name.into()),
+            ..Bus::new(id, kind, 110.0)
+        };
+        net.add_bus(bus).unwrap()
+    };
+    let a = bus(0, BusKind::Slack, "O'Brien");
+    let b = bus(1, BusKind::Pq, "a name of more than twelve");
+    let c = bus(2_000_000, BusKind::Pv, "Gen");
+    net.add_branch(Branch::line(a, b, 0.01, 0.05, 0.02))
+        .unwrap();
+    net.add_branch(Branch {
+        tap_ratio: 0.95,
+        phase_shift_rad: 0.05,
+        rate_a_mva: Some(80.0),
+        ..Branch::line(b, a, 0.0, 0.08, 0.03)
+    })
+    .unwrap();
+    net.add_branch(Branch {
+        kind: BranchKind::Transformer,
+        ..Branch::line(b, c, 0.0, 0.1, 0.0)
+    })
+    .unwrap();
+    net.add_generator(Generator::new(a, 0.0, 1.02)).unwrap();
+    // One that cannot hold its voltage, and one at a bus where it should.
+    net.add_generator(Generator {
+        q_pu: 0.05,
+        ..Generator::new(b, 0.1, 1.0)
+    })
+    .unwrap();
+    net.add_generator(Generator::new(c, 0.3, 1.01)).unwrap();
+    net.add_load(Load {
+        voltage: VoltageShares {
+            z_p_percent: 40.0,
+            i_p_percent: 30.0,
+            z_q_percent: 100.0,
+            i_q_percent: 0.0,
+        },
+        ..Load::new(b, 0.8, 0.4)
+    })
+    .unwrap();
+    net.add_load(Load {
+        in_service: false,
+        ..Load::new(b, 9.0, 9.0)
+    })
+    .unwrap();
+    net.add_shunt(Shunt::new(b, 0.01, 0.2)).unwrap();
+
+    let (notes, solved) = check(&net, "all kinds");
+    assert!(solved);
+    assert_eq!(
+        notes,
+        [
+            "gave other numbers to buses, as PSS/E allows 1 to 999997: 0 is now 2, 2000000 is now 3",
+            "changed 2 bus names to at most 12 characters without accents and quotes",
+            "wrote 1 generator at buses that do not hold their voltage as negative loads",
+            "wrote the charging of 1 transformer as shunts at both buses, which stay when the transformer is taken out",
+            "wrote 8 infinite limits of generators as 9999 MW or Mvar, which PSS/E takes for no limit",
+        ]
+    );
+    let (text, _) = to_psse(&net, "Source: a test\nmore").unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[1..3], ["all kindsof things", "Source: a test"]);
+    // Parallel branches have identifiers of their own, also between a line and a transformer.
+    assert!(text.contains("\n2, 1, '1 ', 0.01, 0.05, 0.02, "));
+    assert!(text.contains("\n1, 2, 0, '2 ', 1, 1, 1, "));
+}
+
+#[test]
+fn many_elements_at_a_bus_have_different_identifiers() {
+    let mut net = Network::new("many", 100.0);
+    let a = net.add_bus(Bus::new(1, BusKind::Slack, 10.0)).unwrap();
+    for _ in 0..1035 {
+        net.add_load(Load::new(a, 0.1, 0.0)).unwrap();
+    }
+    let (text, _) = to_psse(&net, "").unwrap();
+    let ids: std::collections::HashSet<&str> = text
+        .lines()
+        .filter(|l| l.ends_with(", 1, 1, 0"))
+        .map(|l| l.split(", ").nth(1).unwrap())
+        .collect();
+    assert_eq!(ids.len(), 1035);
+    assert!(ids.contains("'99'") && ids.contains("'A0'") && ids.contains("'ZZ'"));
+    net.add_load(Load::new(a, 0.1, 0.0)).unwrap();
+    assert!(to_psse(&net, "").is_err());
+}

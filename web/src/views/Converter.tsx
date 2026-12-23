@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ImportNotes } from "@/components/ImportNotes";
-import { download, matpowerCase, NETWORK_FILES, readNetworkFile } from "@/engine/client";
+import { download, matpowerCase, NETWORK_FILES, psseCase, readNetworkFile } from "@/engine/client";
 import { keep } from "@/engine/current";
 import type { NetworkDoc } from "@/engine/types";
 
@@ -12,6 +12,8 @@ interface Converted {
   network: NetworkDoc;
   notes: string[];
   matpower: { name: string; text: string; notes: string[] };
+  /** The PSS/E file, or why there is none. */
+  psse: { text: string; notes: string[] } | string;
 }
 
 const COUNTS = [
@@ -37,12 +39,19 @@ export function ConverterView() {
     try {
       const { network, notes } = await readNetworkFile(file);
       const matpower = await matpowerCase(network, [`Converted from ${file.name}`, ...notes.map((n) => `Import: ${n}`)].join("\n"));
-      setDone({ file: file.name, network, notes, matpower });
+      const psse = await psseCase(network, `Converted from ${file.name}`).catch((e: Error) => e.message);
+      setDone({ file: file.name, network, notes, matpower, psse });
     } catch (e) {
       setError(`${file.name}: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
+  };
+
+  // What the file is not yet comes first.
+  const fromPsse = done !== null && /\.raw$/i.test(done.file);
+  const downloadPsse = () => {
+    if (done && typeof done.psse !== "string") download(`${done.matpower.name}.raw`, done.psse.text, "text/plain");
   };
 
   const openInWorkbench = () => {
@@ -117,9 +126,17 @@ export function ConverterView() {
               In the MATPOWER case: {done.matpower.notes.join("; ")}.
             </div>
           )}
+          {(typeof done.psse === "string" || done.psse.notes.length > 0) && (
+            <div className="notice" style={{ marginTop: 6 }}>
+              {typeof done.psse === "string" ? `No PSS/E file: ${done.psse}.` : `In the PSS/E file: ${done.psse.notes.join("; ")}.`}
+            </div>
+          )}
           <div className="converter-actions">
-            <button type="button" className="primary" onClick={() => download(`${done.matpower.name}.m`, done.matpower.text, "text/plain")}>
+            <button type="button" className={fromPsse ? "primary" : undefined} onClick={() => download(`${done.matpower.name}.m`, done.matpower.text, "text/plain")}>
               Download MATPOWER case
+            </button>
+            <button type="button" className={fromPsse ? undefined : "primary"} disabled={typeof done.psse === "string"} onClick={downloadPsse}>
+              Download PSS/E file
             </button>
             <button type="button" onClick={() => download(`${done.network.name || "network"}.json`, done.network)}>
               Download JSON

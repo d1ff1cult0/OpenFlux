@@ -12,7 +12,7 @@ const ready = import(`./openflux_wasm.js${search}`).then(async (engine) => {
 self.onmessage = async (e) => {
   const { id, op } = e.data;
   try {
-    const { solvePowerflow, solveContinuation, screenOutages, connectionCapacity, importNetwork, exportMatpower, balanceGeneration, solveSeries, seriesStep, engineVersion } = await ready;
+    const { solvePowerflow, solveContinuation, screenOutages, connectionCapacity, importNetwork, exportMatpower, exportPsse, balanceGeneration, solveSeries, seriesStep, engineVersion } = await ready;
     const t0 = performance.now();
     let result;
     if (op === "version") result = engineVersion();
@@ -25,6 +25,7 @@ self.onmessage = async (e) => {
     else if (op === "series-step") result = JSON.parse(seriesStep(JSON.stringify(e.data.request)));
     else if (op === "import") result = JSON.parse(importNetwork(e.data.text, e.data.fileName));
     else if (op === "matpower") result = JSON.parse(exportMatpower(JSON.stringify(e.data.network), e.data.comment));
+    else if (op === "psse") result = JSON.parse(exportPsse(JSON.stringify(e.data.network), e.data.comment));
     else throw new Error(`unknown op ${op}`);
     self.postMessage({ id, ok: true, result, ms: performance.now() - t0 });
   } catch (err) {

@@ -13,6 +13,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 - Guide: [ZIP loads in a power flow](https://openflux.eu/learn/guides/zip-load-model), with two lines for your own Newton-Raphson, voltage reduction and the loading limit on the 33-bus feeder.
 - Guide: [the Y-bus matrix in Python](https://openflux.eu/learn/guides/y-bus-python), as a loop and as a sparse matrix, with line outages and Kron reduction.
+- PSS/E RAW files can be written, in version 33: `openflux convert grid.m -o grid.raw`, `Network.save("grid.raw")` and `Network.to_psse()` in Python, and in the converter and the Grid workbench on the website. VeraGrid and ANDES read the files and find the same voltages; PSS/E itself was not available. With a [guide](https://openflux.eu/learn/guides/matpower-to-psse).
 
 ### Fixed
 

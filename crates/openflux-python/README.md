@@ -64,7 +64,7 @@ print(net.link())                            # https://openflux.eu/engineer/grid
 |---|---|
 | `load(path)` | `Network` from a MATPOWER `.m`, PSS/E `.raw` or `.json` file, or an example |
 | `Network.from_dict`, `from_json`, `from_matpower`, `from_psse` | `Network` from data in memory |
-| `net.save(path)`, `net.to_matpower()` | The network as a MATPOWER `.m` or `openflux.network` `.json` file, or as MATPOWER text |
+| `net.save(path)`, `net.to_matpower()`, `net.to_psse()` | The network as a MATPOWER `.m`, PSS/E `.raw` (version 33) or `openflux.network` `.json` file, or as text |
 | `net.link()` | A link that opens the network in the [Grid workbench](https://openflux.eu/engineer/grid); `load(link)` reads one |
 | `convert(source, target=None)` | The `openflux.network` document, optionally written to a file (a MATPOWER case if it ends in `.m`) |
 | `check(net)` | Validation findings (`openflux.check-report`) |

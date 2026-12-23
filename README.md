@@ -21,7 +21,7 @@ command, and a website that runs the same engine in your browser.
 | Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` | `openflux series` |
 | Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `openflux.maximum_loading` | `openflux cpf` |
 | Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators), for small networks | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | |
-| Convert PSS/E RAW to MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
+| Convert between PSS/E RAW and MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 
 **For teachers and students.** Build an exercise in the [Grid workbench](https://openflux.eu/engineer/grid)
 and press "Copy link": the whole network is in the link, and nothing is uploaded. The

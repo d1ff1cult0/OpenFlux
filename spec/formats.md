@@ -90,8 +90,7 @@ demand becomes one load per bus, and bus `GS`/`BS` one shunt per bus.
 `crates/openflux-io/src/psse.rs` reads PSS/E power-flow raw data files (`.raw`),
 versions 32 to 35. It is available as `openflux convert grid.raw`, for every
 other command that takes a case file, as `openflux.load("grid.raw")` in Python
-and with Import in the web app, which also has a page that converts files. There
-is no writer.
+and with Import in the web app, which also has a page that converts files.
 
 The import never drops equipment silently: it returns notes on everything that
 is approximated or left out. The CLI prints them on standard error, Python warns
@@ -137,6 +136,38 @@ devices are refused. PSS/E is a product of Siemens, which has no part in OpenFlu
 The reader is tested against PowerModels.jl: RAW and MATPOWER files of the same
 networks give the same voltages (within 1e-6 pu), and three-winding
 transformers give PowerModels' published solutions.
+
+## PSS/E RAW export
+
+`crates/openflux-io/src/psse_writer.rs` writes a network as a RAW file of version 33, the one most
+programs read: `openflux convert grid.m -o grid.raw` (or `--to raw`), `Network.save("grid.raw")` in
+Python, and Export in the Grid workbench.
+
+| In the network | In the file |
+|---|---|
+| Base, name | `SBASE`, first title line. Ratings are in MVA (`XFRRAT = NXFRAT = 1`). `BASFRQ = 60`, as the model has no frequency |
+| Bus | The same number if it is 1 to 999997, otherwise the lowest free one; note. Names have 12 ASCII characters; note if one changes |
+| Bus that holds its voltage, without a generator in service | `IDE = 1` |
+| Load `P0 (z V² + i V + p)` | `PL = p P0`, `IP = i P0`, `YP = z P0`; the same for `Q`, but `YQ = -z Q0` |
+| Generator | Holds its own bus, `MBASE = SBASE`, `ZX = 1`. An infinite limit is 9999; note |
+| Generator in service at a PQ bus | Load of `-P`, `-Q`; note |
+| Line | Branch |
+| Transformer, or line with a ratio or angle | Two windings, `CW = CZ = CM = 1`, `WINDV1 = tap`, `ANG1 = shift`, `WINDV2 = 1` |
+| Charging `b` of a transformer | Fixed shunts `b/(2 tap²)` at the first and `b/2` at the second bus; note |
+| Rating | `RATEA`; loading limits other than 100 % are left out; note |
+| Several elements at one place | Identifiers 1 to 99, then A0 to ZZ; more is an error |
+
+Tests write every case of the corpus, read it again and compare the solutions (1e-9 pu). Other
+programs were a manual check on 2026-12-23, not part of the test suite. The 27 networks of the corpus
+that have a solution, up to 2,853 buses, and one with voltage-dependent loads:
+
+- VeraGridEngine 7.0.5: within 1e-8 pu, except case2383wp_k (0.11 pu). It gives the 124 generators of
+  that case whose `QB` equals `QT` a fixed reactive power, while OpenFlux applies limits only on request.
+- ANDES 2.0.0 (without the voltage-dependent loads): within 2e-6 pu, except where it assumes something else. It turns loads below
+  0.8 pu into impedances (two heavily loaded cases, 0.002 pu; within 1e-5 pu without that) and takes 100 MVA as the base of line
+  impedances (ofd_long_feeder has 10 MVA; within 3e-7 pu with that base).
+
+PSS/E itself was not available.
 
 ## MATPOWER import
 

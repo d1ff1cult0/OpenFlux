@@ -120,4 +120,7 @@ To work with the network further, import the `.raw` file in the
 branch model with its tap ratio is explained in
 [Lines, transformers and the admittance matrix](/learn/power-flow-fundamentals/network-model).
 
+The other way round, from MATPOWER to PSS/E, is in
+[Convert a MATPOWER case to a PSS/E RAW file](/learn/guides/matpower-to-psse).
+
 PSS/E is a product of Siemens, which has no part in OpenFlux.

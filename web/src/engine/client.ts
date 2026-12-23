@@ -222,6 +222,16 @@ export async function matpowerCase(network: NetworkDoc, comment: string): Promis
   return { name: result.name, text: result.text, notes: result.notes ?? [] };
 }
 
+/**
+ * The network as a PSS/E RAW file of version 33. The first line of `comment` becomes its second
+ * title line, up to 60 characters; there is no other place for a comment.
+ */
+export async function psseCase(network: NetworkDoc, comment: string): Promise<{ text: string; notes: string[] }> {
+  const { result } = await call<{ ok: boolean; text?: string; notes?: string[]; error?: string }>({ op: "psse", network, comment });
+  if (!result.ok || !result.text) throw new Error(result.error ?? "export failed");
+  return { text: result.text, notes: result.notes ?? [] };
+}
+
 export async function engineVersion(): Promise<string> {
   return (await call<string>({ op: "version" })).result;
 }

@@ -100,6 +100,20 @@ pub fn export_matpower_json(network: &str, comment: &str) -> String {
     }
 }
 
+/// Writes an `openflux.network` document as a PSS/E RAW file of version 33. The first line
+/// of `comment` becomes its second title line. Returns what [`export_matpower_json`] does,
+/// without the name.
+pub fn export_psse_json(network: &str, comment: &str) -> String {
+    let written = openflux_io::json::from_json_str(network)
+        .and_then(|net| openflux_io::psse_writer::to_psse(&net, comment));
+    match written {
+        Ok((text, notes)) => {
+            serde_json::json!({ "ok": true, "text": text, "notes": notes }).to_string()
+        }
+        Err(e) => serde_json::json!({ "ok": false, "error": e.to_string() }).to_string(),
+    }
+}
+
 /// Version of the OpenFlux engine.
 pub fn engine_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
@@ -163,6 +177,12 @@ mod bindings {
         super::export_matpower_json(network, comment)
     }
 
+    /// JavaScript: `exportPsse(networkJson: string, comment: string): string`.
+    #[wasm_bindgen(js_name = exportPsse)]
+    pub fn export_psse(network: &str, comment: &str) -> String {
+        super::export_psse_json(network, comment)
+    }
+
     /// JavaScript: `engineVersion(): string`.
     #[wasm_bindgen(js_name = engineVersion)]
     pub fn engine_version() -> String {
@@ -183,6 +203,12 @@ mod tests {
         assert_eq!(doc["notes"].as_array().unwrap().len(), 1);
         assert!(doc["text"].as_str().unwrap().contains("% Source: a test"));
         assert!(super::export_matpower_json("{", "").contains("\"ok\":false"));
+
+        let doc: serde_json::Value =
+            serde_json::from_str(&super::export_psse_json(net, "Source: a test")).unwrap();
+        assert_eq!(doc["notes"], serde_json::json!([]));
+        assert!(doc["text"].as_str().unwrap().contains("\nSource: a test\n"));
+        assert!(super::export_psse_json("{", "").contains("\"ok\":false"));
     }
 
     #[test]

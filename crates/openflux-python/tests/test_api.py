@@ -173,14 +173,32 @@ def test_a_network_is_saved_as_a_matpower_case(tmp_path):
     assert openflux.solve(same).buses["vm_pu"] == pytest.approx(voltages, abs=1e-12)
     openflux.convert(tmp_path / "grid.json", tmp_path / "converted.m")
     assert (tmp_path / "converted.m").read_text() == (tmp_path / "grid.m").read_text()
-    with pytest.raises(ValueError, match="expected .m or .json"):
-        net.save(tmp_path / "grid.raw")
+    with pytest.raises(ValueError, match="expected .m, .raw or .json"):
+        net.save(tmp_path / "grid.txt")
 
     doc = net.to_dict()
     doc["loads"][0]["in_service"] = False
     with pytest.warns(UserWarning, match="left out 1 load that is out of service"):
         text = openflux.Network.from_dict(doc).to_matpower("Source: a test")
     assert "\n% Source: a test\n" in text
+
+
+def test_a_network_is_saved_as_a_psse_file(tmp_path):
+    net = openflux.load("example:ieee118")
+    with pytest.warns(UserWarning, match="charging of 2 transformers as shunts"):
+        net.save(tmp_path / "grid.raw")
+    same = openflux.load(tmp_path / "grid.raw")
+    voltages = openflux.solve(net).buses["vm_pu"]
+    assert openflux.solve(same).buses["vm_pu"] == pytest.approx(voltages, abs=1e-12)
+
+    doc = openflux.load("example:ieee14").to_dict()
+    doc["loads"][0].update(const_z_p_percent=30, const_i_p_percent=20)
+    text = openflux.Network.from_dict(doc).to_psse("Source: a test")
+    assert text.startswith("0, 100.0, 33, ")
+    assert text.splitlines()[2] == "Source: a test"
+    p = doc["loads"][0]["p_mw"]
+    fields = next(l for l in text.split("BEGIN LOAD DATA")[1].splitlines() if l.startswith("2, ")).split(", ")
+    assert [float(fields[k]) for k in (5, 7, 9)] == pytest.approx([p * 0.5, p * 0.2, p * 0.3])
 
 
 def test_balance_makes_an_unsolvable_dispatch_solvable():

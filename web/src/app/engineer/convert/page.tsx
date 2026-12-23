@@ -12,12 +12,12 @@ export default function Page() {
     <>
       <PageHead
         title="Convert network files"
-        lead="Turn a PSS/E RAW file into a MATPOWER case. The conversion runs in your browser: the file is not uploaded."
+        lead="Turn a PSS/E RAW file into a MATPOWER case, or a MATPOWER case into a PSS/E RAW file. The conversion runs in your browser: the file is not uploaded."
       />
       <div className="content prose">
         <ConverterView />
 
-        <h2 id="converted">What is converted</h2>
+        <h2 id="converted">From PSS/E</h2>
         <p>
           PSS/E power-flow raw data of versions 32 to 35: buses, loads, fixed and switched shunts, generators, branches, and transformers with two or three windings.
           The result is a balanced single-phase network in per unit.
@@ -31,20 +31,35 @@ export default function Page() {
         </ul>
         <p>
           Whatever is approximated or left out in your file is listed after the conversion and in the comment at the top of the MATPOWER case. Costs and angle limits
-          are not in the network model, so the case is meant for power flow and not for optimal power flow. MATPOWER <code>.m</code> and OpenFlux <code>.json</code> files
-          can be opened here too.
+          are not in the network model, so the case is meant for power flow and not for optimal power flow.
+        </p>
+
+        <h2 id="to-psse">From MATPOWER to PSS/E</h2>
+        <p>
+          MATPOWER <code>.m</code> and OpenFlux <code>.json</code> files become a RAW file of version 33, the version that most other programs read as well. Buses, loads, shunts, generators, lines and two-winding transformers with their ratio and angle keep their values. Four things are written in another way:
+        </p>
+        <ul>
+          <li>MATPOWER transformers can have line charging, and those of PSS/E cannot: it becomes a shunt at each end.</li>
+          <li>A generator at a bus that does not hold its voltage becomes a negative load, because PSS/E takes a load bus to have no generation.</li>
+          <li>Buses with a number above 999,997 get another one, and names are cut at 12 characters.</li>
+          <li>The network model has no frequency or machine data. The file says 60 Hz and a source reactance of 1 pu, which a power flow does not use. Change them for anything else.</li>
+        </ul>
+        <p>
+          PSS/E can apply the reactive limits of generators and MATPOWER does not by default. If the voltages differ, look at that setting first.
         </p>
 
         <h2 id="checked">How it is checked</h2>
         <p>
           RAW and MATPOWER files of the same networks, published with PowerModels.jl, give the same voltages within 1e-6 per unit. Written cases were read by a separate
-          MATPOWER reader and solved with PYPOWER, with the same voltages as OpenFlux. PSS/E itself was not available for a comparison, so compare the voltages with
-          your own solved case. How each field is translated is in the{" "}
+          MATPOWER reader and solved with PYPOWER, with the same voltages as OpenFlux. In the other direction, VeraGrid and ANDES read the RAW files of 27 networks with up to
+          2,853 buses, made from MATPOWER cases, and find the same voltages wherever they make the same assumptions about loads, limits and the base power. PSS/E itself was not available for a
+          comparison, so compare the voltages with your own solved case. How each field is translated is in the{" "}
           <a href={`${REPO_URL}/blob/main/spec/formats.md#psse-raw-import`}>format description</a>.
         </p>
 
         <p>
-          More detail with an example: <Link href="/learn/guides/psse-raw">opening a RAW file without PSS/E</Link> and{" "}
+          More detail with an example: <Link href="/learn/guides/psse-raw">opening a RAW file without PSS/E</Link>,{" "}
+          <Link href="/learn/guides/matpower-to-psse">converting a MATPOWER case to PSS/E</Link> and{" "}
           <Link href="/learn/guides/matpower-without-matlab">running a MATPOWER case without MATLAB</Link>.
         </p>
 
@@ -52,10 +67,12 @@ export default function Page() {
         <p>
           The <Link href="/engineer/install">OpenFlux command and Python package</Link> do the same without a browser:
         </p>
-        <CopyCode label="convert with the command">openflux convert grid.raw -o grid.m</CopyCode>
+        <CopyCode label="convert with the command">{`openflux convert grid.raw -o grid.m
+openflux convert grid.m -o grid.raw`}</CopyCode>
         <CopyCode label="convert with Python">{`import openflux
 
-openflux.load("grid.raw").save("grid.m")`}</CopyCode>
+openflux.load("grid.raw").save("grid.m")
+openflux.load("grid.m").save("grid.raw")`}</CopyCode>
         <p>PSS/E is a product of Siemens and MATPOWER a project of its own; neither has a part in OpenFlux.</p>
       </div>
     </>

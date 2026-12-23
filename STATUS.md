@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.10.0.
 
 ## Log
 
+- PSS/E RAW writer (version 33) in the engine, the command, Python, the converter and the Grid workbench. The 27 solvable corpus cases give the same voltages when VeraGridEngine 7.0.5 and ANDES 2.0.0 read them; the deviations left are explained in `spec/formats.md`. PSS/E itself is untested, so issue 5 stays open for that. New guides: Y-bus in Python, MATPOWER to PSS/E.
+
 - Release 0.10.0 published and deployed. New guides on ZIP loads in a power flow and on the Y-bus in Python. Python: Ctrl-C ends a long study within about a power flow (`openflux_solver::interrupt`); a study of 100 s that ignored it now stops at once. The first version could deadlock with a full result channel; a Rust test covers it. The mean of ZIP shares in pandapower is reported upstream by others (issue 3187).
 
 - **2026-12-23**: Speed of single solves in Python. `openflux.solve` takes 1.0 ms instead of 2.6 ms (118 buses) and 11 ms instead of 29 ms (1,354 buses); `openflux.pandapower.runpp`, which was up to three times slower than pandapower for one power flow, is now as fast (113 against 121 ms on 2,869 buses). Most of the time went to JSON documents and to the search for exact decimals in the network hash; the hash is the same (tested against the old search). Medians of 9 or 11 runs on the project server. Corpus results bit-identical to 0.9.0, Rust 164 passed, validation 99/99, Python 420 passed.

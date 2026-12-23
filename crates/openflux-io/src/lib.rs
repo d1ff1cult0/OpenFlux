@@ -6,6 +6,7 @@
 //!
 //! * [`matpower`]: MATPOWER case files (`.m`, case format version 2).
 //! * [`psse`]: PSS/E power-flow raw data files (`.raw`, versions 32 to 35).
+//! * [`matpower_writer`] and [`psse_writer`]: the same two, written.
 //! * [`json`]: the native OpenFlux network format (`openflux.network`, JSON).
 //! * [`results`]: machine-readable power-flow results (`openflux.powerflow-result`).
 //! * [`continuation`]: continuation power-flow requests and results
@@ -28,6 +29,7 @@ pub mod matpower;
 mod matpower_expr;
 pub mod matpower_writer;
 pub mod psse;
+pub mod psse_writer;
 pub mod results;
 pub mod screening;
 pub mod series;

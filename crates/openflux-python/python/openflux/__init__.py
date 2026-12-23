@@ -200,15 +200,28 @@ class Network:
             warnings.warn(f"{self.name}: {note}", stacklevel=2)
         return text
 
+    def to_psse(self, comment: str = "") -> str:
+        """The network as a PSS/E RAW file of version 33.
+
+        The first line of ``comment``, up to 60 characters, becomes the second title line.
+        Warns about what PSS/E holds in another way, such as the charging of a transformer.
+        """
+        text, notes = self._native.to_psse(comment)
+        for note in notes:
+            warnings.warn(f"{self.name}: {note}", stacklevel=2)
+        return text
+
     def save(self, path: str | os.PathLike[str]) -> None:
-        """Write a ``.m`` (MATPOWER) or ``.json`` (openflux.network) file."""
+        """Write a ``.m`` (MATPOWER), ``.raw`` (PSS/E) or ``.json`` (openflux.network) file."""
         extension = os.path.splitext(os.fspath(path))[1].lower()
         if extension == ".m":
             text = self.to_matpower()
+        elif extension == ".raw":
+            text = self.to_psse()
         elif extension == ".json":
             text = self.to_json() + "\n"
         else:
-            raise ValueError(f"cannot write {os.fspath(path)!r}: expected .m or .json")
+            raise ValueError(f"cannot write {os.fspath(path)!r}: expected .m, .raw or .json")
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
 

@@ -35,6 +35,22 @@ test("says what the MATPOWER case leaves out", async ({ page }) => {
   await expect(page.locator(".converter")).toContainText("In the MATPOWER case: left out 1 load that is out of service; added 1 load to another load at the same bus.");
 });
 
+test("converts a MATPOWER case to a PSS/E file that can be read again", async ({ page }) => {
+  await page.goto("/engineer/convert");
+  const input = page.getByLabel("Network file to convert");
+  await input.setInputFiles(path.join(ROOT, "validation/cases/pglib/pglib_opf_case118_ieee.m"));
+  await expect(page.locator(".converter")).toContainText("In the PSS/E file: wrote the charging of 2 transformers as shunts at both buses");
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PSS/E file" }).click();
+  const file = await waiting;
+  expect(file.suggestedFilename()).toBe("pglib_opf_case118_ieee.raw");
+  const text = await readFile(await file.path(), "utf8");
+  expect(text.split("\n")[2]).toBe("Converted from pglib_opf_case118_ieee.m");
+  await input.setInputFiles({ name: "again.raw", mimeType: "text/plain", buffer: Buffer.from(text) });
+  await expect(page.locator(".converter")).toContainText("again.raw is converted.");
+  await expect(page.locator(".converter-counts")).toContainText("Buses118Branches186");
+});
+
 test("says why a file cannot be converted", async ({ page }) => {
   await page.goto("/engineer/convert");
   await page.getByLabel("Network file to convert").setInputFiles({ name: "old.raw", mimeType: "text/plain", buffer: Buffer.from("0,100,30\n\n\n1,'A',400,3\n0\n") });

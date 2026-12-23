@@ -19,6 +19,7 @@ use openflux_core::{BranchId, BusId, BusKind, GenId, Network};
 use openflux_io::balance::run_balance;
 use openflux_io::capacity;
 use openflux_io::matpower_writer::to_matpower;
+use openflux_io::psse_writer::to_psse;
 use openflux_io::results::{BranchRow, BusRow, GeneratorRow};
 use openflux_io::screening::{
     Loading, LostGeneration, NamedOutage, OutageRow, OutageSet, Rules, ScenarioScreening,
@@ -588,6 +589,11 @@ impl NativeNetwork {
     /// MATPOWER case text, and what that format could not hold.
     fn to_matpower(&self, comment: &str) -> (String, Vec<String>) {
         to_matpower(&self.net, comment)
+    }
+
+    /// Text of a PSS/E RAW file of version 33, and what that format could not hold.
+    fn to_psse(&self, comment: &str) -> PyResult<(String, Vec<String>)> {
+        to_psse(&self.net, comment).map_err(to_py)
     }
 
     /// `openflux.check-report` document as JSON text.

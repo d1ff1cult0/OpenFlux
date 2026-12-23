@@ -95,8 +95,36 @@ fn per_bus(
     (sums, merged)
 }
 
-fn count(n: usize, one: &str, many: &str) -> String {
+pub(crate) fn count(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// Notes on ratings and loading limits that a file for `program` cannot hold.
+pub(crate) fn rating_notes(net: &Network, program: &str) -> Vec<String> {
+    let mut notes = Vec::new();
+    let limited = net
+        .branches()
+        .iter()
+        .filter(|b| b.max_loading_percent != 100.0)
+        .count();
+    if limited > 0 {
+        notes.push(format!(
+            "left out the loading limit of {}, which is not 100 % of the rating",
+            count(limited, "branch", "branches")
+        ));
+    }
+    let zero_rated = net
+        .branches()
+        .iter()
+        .filter(|b| b.rate_a_mva == Some(0.0))
+        .count();
+    if zero_rated > 0 {
+        notes.push(format!(
+            "{} with a rating of 0 MVA, which {program} reads as unlimited",
+            count(zero_rated, "branch", "branches")
+        ));
+    }
+    notes
 }
 
 /// Writes a network as a MATPOWER case. Every line of `comment` becomes a
@@ -126,17 +154,6 @@ pub fn to_matpower(net: &Network, comment: &str) -> (String, Vec<String>) {
             "left out {} that {} out of service",
             count(off, "load", "loads"),
             if off == 1 { "is" } else { "are" }
-        ));
-    }
-    let limited = net
-        .branches()
-        .iter()
-        .filter(|b| b.max_loading_percent != 100.0)
-        .count();
-    if limited > 0 {
-        notes.push(format!(
-            "left out the loading limit of {}, which is not 100 % of the rating",
-            count(limited, "branch", "branches")
         ));
     }
     let dependent = net.loads().iter();
@@ -170,17 +187,7 @@ pub fn to_matpower(net: &Network, comment: &str) -> (String, Vec<String>) {
             count(merged_shunts, "shunt", "shunts")
         ));
     }
-    let zero_rated = net
-        .branches()
-        .iter()
-        .filter(|b| b.rate_a_mva == Some(0.0))
-        .count();
-    if zero_rated > 0 {
-        notes.push(format!(
-            "{} with a rating of 0 MVA, which MATPOWER reads as unlimited",
-            count(zero_rated, "branch", "branches")
-        ));
-    }
+    notes.extend(rating_notes(net, "MATPOWER"));
 
     let mut out = format!("function mpc = {}\n", function_name(&net.name));
     let _ = writeln!(
