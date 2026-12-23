@@ -128,7 +128,7 @@ struct Record {
     fields: Vec<String>,
 }
 
-/// Splits a record at commas or blanks. Text in single quotes keeps both, and
+/// Splits a record at commas or blanks. Text in single or double quotes keeps both, and
 /// `/` outside quotes starts a comment.
 fn split_fields(text: &str) -> Vec<String> {
     let mut fields = Vec::new();
@@ -136,19 +136,19 @@ fn split_fields(text: &str) -> Vec<String> {
     // Whether `current` holds a field that has begun, and whether the last
     // separator was a comma (then a further comma means an empty field).
     let (mut begun, mut after_comma) = (false, true);
-    let mut quoted = false;
+    let mut quote = None;
     for c in text.chars() {
-        if quoted {
-            if c == '\'' {
-                quoted = false;
+        if let Some(q) = quote {
+            if c == q {
+                quote = None;
             } else {
                 current.push(c);
             }
             continue;
         }
         match c {
-            '\'' => {
-                quoted = true;
+            '\'' | '"' => {
+                quote = Some(c);
                 begun = true;
             }
             '/' => break,
@@ -243,6 +243,8 @@ impl Record {
 pub struct RawCase {
     version: u32,
     base_mva: f64,
+    /// Whether transformers and other branches are rated on current.
+    on_current: [bool; 2],
     sections: BTreeMap<Section, Vec<Record>>,
     /// The section in which the file stops, if equipment should still follow.
     stops_in: Option<Section>,
@@ -291,6 +293,10 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
             ));
         }
     };
+    let on_current = [
+        id.number(3, "XFRRAT", 0.0)? > 0.0,
+        id.number(4, "NXFRAT", 0.0)? > 0.0,
+    ];
     // Two title lines, which may hold anything.
     lines.next();
     lines.next();
@@ -353,6 +359,7 @@ pub fn parse(text: &str) -> Result<RawCase, IoError> {
     Ok(RawCase {
         version,
         base_mva,
+        on_current,
         stops_in: current.filter(|s| *s <= Section::SwitchedShunt || sections.contains_key(s)),
         sections,
     })
@@ -443,6 +450,22 @@ impl RawCase {
         self.add_transformers(&mut net, &mut notes)?;
         self.add_dc_lines(&mut net, &mut notes)?;
         self.note_missing(&mut notes)?;
+        let rated = |kind| {
+            let mut branches = net.branches().iter();
+            branches.any(|b| b.kind == kind && b.rate_a_mva.is_some())
+        };
+        let kinds = [
+            (BranchKind::Transformer, "transformers"),
+            (BranchKind::Line, "lines"),
+        ];
+        for ((kind, name), on_current) in kinds.into_iter().zip(self.on_current) {
+            if on_current && rated(kind) {
+                notes.add(
+                    "the file has ratings of current, expressed as MVA; compute the loading from the current for the same percentages",
+                    name.into(),
+                );
+            }
+        }
         Ok(Import {
             network: net,
             notes: notes.finish(),
@@ -500,14 +523,18 @@ impl RawCase {
                     ..Shunt::new(bus, self.pu(yp), self.pu(yq))
                 })?;
             }
-            if self.version >= 34
-                && r.integer(16, "DGENF", 0)? != 0
-                && (value(14, "DGENP")? != 0.0 || value(15, "DGENQ")? != 0.0)
-            {
-                notes.add(
-                    "distributed generation of loads is left out",
-                    format!("bus {number}"),
-                );
+            if self.version >= 34 && r.integer(16, "DGENF", 0)? != 0 {
+                let (p, q) = (value(14, "DGENP")?, value(15, "DGENQ")?);
+                if p != 0.0 || q != 0.0 {
+                    net.add_load(Load {
+                        in_service,
+                        ..Load::new(bus, self.pu(-p), self.pu(-q))
+                    })?;
+                    notes.add(
+                        "distributed generation of loads becomes a negative load",
+                        format!("bus {number}"),
+                    );
+                }
             }
             if p != 0.0 || q != 0.0 || [ip, iq, yp, yq] == [0.0; 4] {
                 net.add_load(Load {
@@ -568,7 +595,14 @@ impl RawCase {
         for r in self.records(Section::Generator) {
             let bus = self.bus(net, r, 0, "I")?;
             let number = net.bus(bus).external_id;
-            let in_service = r.integer(14 + shift, "STAT", 1)? != 0;
+            let mut in_service = r.integer(14 + shift, "STAT", 1)? != 0;
+            if in_service && net.bus(bus).kind == BusKind::Pq {
+                in_service = false;
+                notes.add(
+                    "generators at a load bus (type 1) are out of service, as in PSS/E",
+                    format!("bus {number}"),
+                );
+            }
             let value = |index, name, default| r.number(index, name, default).map(|v| self.pu(v));
             net.add_generator(Generator {
                 bus,
@@ -581,6 +615,13 @@ impl RawCase {
                 p_max_pu: value(16 + shift, "PT", 9999.0)?,
                 p_min_pu: value(17 + shift, "PB", -9999.0)?,
             })?;
+            let g = &net.generators()[net.generators().len() - 1];
+            if in_service && g.q_max_pu == g.q_min_pu && net.bus(bus).kind == BusKind::Pv {
+                notes.add(
+                    "generators with equal reactive limits have a fixed reactive power in PSS/E; here only if the limits are enforced",
+                    format!("bus {number}"),
+                );
+            }
             let regulated = r.integer(7, "IREG", 0)?.unsigned_abs();
             if in_service && regulated != 0 && regulated != number {
                 notes.add(
@@ -698,6 +739,7 @@ impl RawCase {
             (2, Some(kv)) => per_base(kv)?,
             (3, Some(v)) => v * nominal,
             (_, Some(v)) => v,
+            (3, None) => nominal,
             (_, None) => 1.0,
         };
         if ratio < 1e-6 {
@@ -797,6 +839,12 @@ impl RawCase {
                 let scale = a.nominal * a.nominal * self.base_mva / base;
                 Ok((resistance * scale, reactance * scale))
             };
+            if cz == 1 && windings.iter().any(|w| (w.nominal - 1.0).abs() > 1e-9) {
+                notes.add(
+                    "impedances of transformers with CZ = 1 are taken on the base voltage of the bus, not on the nominal voltage of the winding, which differs",
+                    item(net),
+                );
+            }
             let first = pair(0, ["R1-2", "X1-2", "SBASE1-2"], &windings[0])?;
 
             // STAT of three windings: 2, 3 and 4 take out winding 2, 3 and 1.
@@ -1333,6 +1381,68 @@ mod tests {
         assert!((q[0] - 34.37).abs() < 0.12, "{q:?}");
         assert!((q[1] - 40.25).abs() < 0.12, "{q:?}");
         assert!(import.notes[1].contains("reactive power at the voltage"));
+    }
+
+    #[test]
+    fn a_blank_winding_ratio_is_the_nominal_voltage() {
+        let tap = |winding: &str| {
+            let text = format!("{TWO_BUSES}1,2,0,'1',3,2,1\n0,0.12,100\n{winding}\n1.0,0\n0\n");
+            import(&text).network.branches()[0].tap_ratio
+        };
+        assert!((tap(",420") - 1.05).abs() < 1e-15);
+        assert_eq!(tap(",420"), tap("1.0,420"));
+    }
+
+    #[test]
+    fn names_may_have_double_quotes() {
+        assert_eq!(
+            split_fields("7,\"NORTH / 1'\" 'a \"b\"'"),
+            ["7", "NORTH / 1'", "a \"b\""]
+        );
+        let net = import(&case(33).replace("'NORTH'", "\"NORTH 1\"")).network;
+        assert_eq!(net.buses()[1].name.as_deref(), Some("NORTH 1"));
+    }
+
+    #[test]
+    fn a_generator_at_a_load_bus_is_out_of_service() {
+        let text = case(33).replace("30,,36.0,2,", "30,,36.0,1,");
+        let import = import(&text);
+        assert!(!import.network.generators()[1].in_service);
+        assert!(
+            import
+                .notes
+                .iter()
+                .any(|n| n.contains("load bus (type 1)") && n.contains("bus 30"))
+        );
+    }
+
+    #[test]
+    fn distributed_generation_is_a_negative_load() {
+        let text = case(34).replace("10.0,-4.0,1\n", "10.0,-4.0,1,1,0,10.0,2.0,1\n");
+        let import = import(&text);
+        let loads = import.network.loads();
+        assert_eq!((loads[0].p_pu, loads[0].q_pu), (-0.2, -0.04));
+        assert!(
+            import
+                .notes
+                .iter()
+                .any(|n| n.contains("negative load") && n.contains("bus 20"))
+        );
+    }
+
+    #[test]
+    fn ratings_of_current_are_noted_for_the_kind_that_has_them() {
+        let noted = |text: &str| {
+            import(text)
+                .notes
+                .iter()
+                .filter(|n| n.contains("ratings of current"))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let lines = noted(&case(33));
+        assert!(lines.len() == 1 && lines[0].ends_with("lines"), "{lines:?}");
+        assert!(noted(&case(33).replace("33, 0, 1, 50.0", "33, 0, 0, 50.0")).is_empty());
     }
 
     #[test]

@@ -25,7 +25,7 @@ import { balanceGeneration, download, matpowerCase, NETWORK_FILES, psseCase, rea
 import { latexTables } from "@/engine/latex";
 import { MAX_BUSES as STEPS_BUSES } from "@/engine/steps";
 import { MAX_BUSES as MATRIX_BUSES } from "@/engine/ybus";
-import { branchNames, busNames, endNames } from "@/engine/names";
+import { branchNames, busNames, endNames, withVoltages } from "@/engine/names";
 import { LOAD_MODELS, modelOf, setModel, SHARES, type LoadModel } from "@/engine/loads";
 import { applyOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
 import { packNetwork, packPlaces, placesIn, SHARED, unpackNetwork, unpackPlaces } from "@/engine/sharedNetwork";
@@ -1075,7 +1075,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     () =>
       (result?.buses ?? []).filter((b) => {
         const bus = limits.get(b.id);
-        return bus && ((bus.vm_min_pu != null && b.vm_pu < bus.vm_min_pu - 1e-9) || (bus.vm_max_pu != null && b.vm_pu > bus.vm_max_pu + 1e-9));
+        return bus && b.kind !== "isolated" && ((bus.vm_min_pu != null && b.vm_pu < bus.vm_min_pu - 1e-9) || (bus.vm_max_pu != null && b.vm_pu > bus.vm_max_pu + 1e-9));
       }),
     [result, limits],
   );
@@ -1110,22 +1110,24 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     if (format === "svg") download(`${name}.svg`, svg, "image/svg+xml");
     else download(`${name}.png`, await svgToPng(svg, figure.width, height), "image/png");
   };
+  // Other programs start from the voltages in the file, so the solved ones go in if there are any.
+  const solvedNetwork = effective && !busy && method === "ac" && result?.status === "converged" ? withVoltages(effective, result.buses ?? []) : effective;
   const exportMatpower = async () => {
-    if (!effective) return;
+    if (!solvedNetwork) return;
     const changes = [edits > 0 && `${edits} edit(s)`, loadScale !== 1 && `loads scaled to ${(loadScale * 100).toFixed(0)}%`].filter(Boolean);
     const comment = [info && `Source: ${info.source}`, info && `Licence: ${info.license}`, changes.length > 0 && `Changed in OpenFlux: ${changes.join(", ")}`, ...importNotes.map((n) => `Import: ${n}`)];
     try {
-      const { name, text } = await matpowerCase(effective, comment.filter(Boolean).join("\n"));
+      const { name, text } = await matpowerCase(solvedNetwork, comment.filter(Boolean).join("\n"));
       download(`${name}.m`, text, "text/plain");
     } catch (e) {
       setError(`export: ${(e as Error).message}`);
     }
   };
   const exportPsse = async () => {
-    if (!effective) return;
+    if (!solvedNetwork) return;
     try {
-      const { text } = await psseCase(effective, info ? `${info.source}, ${info.license}` : "");
-      download(`${effective.name || "network"}.raw`, text, "text/plain");
+      const { text } = await psseCase(solvedNetwork, info ? `${info.source}, ${info.license}` : "");
+      download(`${solvedNetwork.name || "network"}.raw`, text, "text/plain");
     } catch (e) {
       setError(`export: ${(e as Error).message}`);
     }
@@ -1251,8 +1253,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           <ExportMenu
             items={[
               { label: "Experiment (.json)", detail: "Network, settings and results in one reproducible file", run: exportExperiment, disabled: !result },
-              { label: "MATPOWER case (.m)", detail: "The network as shown, for MATPOWER, pandapower and others", run: () => void exportMatpower(), disabled: !effective },
-              { label: "PSS/E file (.raw)", detail: "The network as shown, as raw data of version 33", run: () => void exportPsse(), disabled: !effective },
+              { label: "MATPOWER case (.m)", detail: "The network as shown with its solved voltages, for MATPOWER, pandapower and others", run: () => void exportMatpower(), disabled: !effective },
+              { label: "PSS/E file (.raw)", detail: "The network as shown with its solved voltages, version 33", run: () => void exportPsse(), disabled: !effective },
               { label: "OpenFlux network (.json)", detail: "The network as shown, for the openflux command and Python", run: () => effective && download(`${effective.name || "network"}.json`, effective), disabled: !effective },
               {
                 label: "Results for LaTeX (.tex)",

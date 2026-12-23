@@ -104,21 +104,22 @@ and `n = NOMV/Vb` (1 if `NOMV` is 0):
 | Load `PL`, `QL` | Load |
 | Load `YP`, `YQ` | Shunt `g = YP`, `b = YQ` (exact) |
 | Load `IP`, `IQ` | One more load, of constant current |
+| Distributed generation of a load (`DGENP`, `DGENQ`, version 34 and later) | Negative load; note |
 | Fixed shunt | Shunt |
 | Switched shunt | Shunt at `BINIT`; note if it is not locked |
-| Generator | Generator that holds its own bus at `VS`; note if it regulates another bus |
+| Generator | Generator that holds its own bus at `VS`; note if it regulates another bus. At a bus of type 1 it is out of service, as in PSS/E; note. `QT = QB` fixes the reactive power only if the limits are enforced; note |
 | Branch `GI`, `BI`, `GJ`, `BJ` | Shunts at its two buses; note |
 | Branch with `R = X = 0` | `x = 1e-5` pu; note |
-| Winding ratio `t` | `CW` 1: `WINDV`; 2: `WINDV/Vb`; 3: `WINDV n` |
-| Impedance between two windings | `CZ` 1: as given; 2: times `n1² S/SBASE1-2`; 3: `r = 1e-6 R/SBASE1-2`, `x = sqrt(X² - r²)`, then as 2 |
+| Winding ratio `t` | `CW` 1: `WINDV`; 2: `WINDV/Vb`; 3: `WINDV n`. A blank `WINDV` is 1, or `n` with `CW` 3 |
+| Impedance between two windings | `CZ` 1: as given, also if `NOMV` differs from `Vb` (note); 2: times `n1² S/SBASE1-2`; 3: `r = 1e-6 R/SBASE1-2`, `x = sqrt(X² - r²)`, then as 2 |
 | Two-winding transformer | One branch with `tap = t1/t2`, `shift = ANG1` and the impedance times `t2²` |
 | Three-winding transformer | An added star bus, numbered above the highest bus number, and three branches with `z1 = (z12 + z31 - z23)/2` and so on; note |
 | Magnetizing admittance | Shunt at the bus of winding 1. `CM` 1: as given; 2: from no-load loss and exciting current; note |
-| Ratings | The first (A) is the limit of the branch; note if another one differs |
+| Ratings | The first (A) is the limit of the branch; note if another one differs. Note if `XFRRAT` or `NXFRAT` says that they are currents |
 | `COD`, `TAB` | Ratio and angle stay as in the file, impedance corrections are not applied; note |
 | Two-terminal DC line | Fixed loads at both ends (below); note |
 | Switching device (version 35) | Branch with its reactance, or `1e-5` pu if that is 0 |
-| VSC and multi-terminal DC, FACTS, GNE, induction machines, distributed generation of loads | Left out; note |
+| VSC and multi-terminal DC, FACTS, GNE, induction machines | Left out; note |
 
 A two-terminal DC line runs at its scheduled power or current. The inverter's DC
 voltage is `VSCHD - I RCOMP`, the rectifier's is higher by `I RDC`, and `I`
@@ -140,12 +141,12 @@ transformers give PowerModels' published solutions.
 ## PSS/E RAW export
 
 `crates/openflux-io/src/psse_writer.rs` writes a network as a RAW file of version 33, the one most
-programs read: `openflux convert grid.m -o grid.raw` (or `--to raw`), `Network.save("grid.raw")` in
+programs read, with the voltages of the network as the starting point: `openflux convert grid.m -o grid.raw` (or `--to raw`), `Network.save("grid.raw")` in
 Python, and Export in the Grid workbench.
 
 | In the network | In the file |
 |---|---|
-| Base, name | `SBASE`, first title line. Ratings are in MVA (`XFRRAT = NXFRAT = 1`). `BASFRQ = 60`, as the model has no frequency |
+| Base, name | `SBASE`, first title line. Ratings are in MVA (`XFRRAT = NXFRAT = 0`). `BASFRQ = 60`, as the model has no frequency |
 | Bus | The same number if it is 1 to 999997, otherwise the lowest free one; note. Names have 12 ASCII characters; note if one changes |
 | Bus that holds its voltage, without a generator in service | `IDE = 1` |
 | Load `P0 (z V² + i V + p)` | `PL = p P0`, `IP = i P0`, `YP = z P0`; the same for `Q`, but `YQ = -z Q0` |

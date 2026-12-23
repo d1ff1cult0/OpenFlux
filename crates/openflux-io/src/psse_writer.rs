@@ -137,9 +137,9 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
     };
     let written = format!("Written by OpenFlux {}", env!("CARGO_PKG_VERSION"));
     let second = comment.lines().next().filter(|l| !l.trim().is_empty());
-    // Ratings are in MVA (the two ones). The model has no frequency.
+    // Ratings are in MVA (the two zeros). The model has no frequency.
     let mut out = format!(
-        "0, {}, 33, 1, 1, 60.0 / {written}\n{}\n{}\n",
+        "0, {}, 33, 0, 0, 60.0 / {written}\n{}\n{}\n",
         number(base),
         title(&net.name),
         title(second.unwrap_or(&written)),

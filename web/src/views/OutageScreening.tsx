@@ -215,6 +215,7 @@ export function OutageScreening({ net, screened, method, overload, depth, elemen
                 { key: "ml", label: "Highest loading", align: "r", value: (r) => r.max_loading_percent, format: (v, r) => (v === null ? "–" : `${fmt(v as number, 0)} % on ${ends(r.max_loading_branch)}`), className: (r) => ((r.max_loading_percent ?? 0) > overload ? "bad" : undefined) },
                 { key: "nov", label: "Overloads", align: "r", title: "branches overloaded by the outage, and those that were and are now more than 5 percentage points worse", value: (r) => (r.status === "converged" ? r.new_overloads + r.worse_overloads : null), className: (r) => (r.new_overloads + r.worse_overloads ? "bad" : undefined) },
                 { key: "vm", label: "V min", align: "r", value: (r) => r.vm_min_pu, format: pu },
+                { key: "vx", label: "V max", align: "r", value: (r) => r.vm_max_pu, format: pu },
                 { key: "vv", label: "V viol.", title: "buses that the outage takes outside their voltage limits", align: "r", value: (r) => (r.status === "converged" ? r.new_voltage_violations : null), className: (r) => (r.new_voltage_violations ? "bad" : undefined) },
                 { key: "ll", label: "Lost MW", title: "load cut off from every generator", align: "r", value: (r) => r.lost_load_mw, format: (v) => (v === 0 ? "–" : fmt(v as number, 1)) },
                 ...(totals?.with_missing_generation ? [{ key: "mg", label: "Short MW", title: "what the remaining generators would have to produce beyond their limits", align: "r" as const, value: (r: OutageRow) => r.missing_generation_mw, format: (v: number | string | null) => (v === 0 ? "–" : fmt(v as number, 1)) }] : []),
@@ -244,6 +245,6 @@ function describe(r: OutageRow, ends: (k: number | null) => string | null): stri
   if (r.worse_overloads) parts.push(`makes ${plural(r.worse_overloads, "overload")} worse`);
   if (r.new_voltage_violations) parts.push(`adds ${plural(r.new_voltage_violations, "voltage violation")}`);
   if (r.max_loading_branch) parts.push(`highest loading ${fmt(r.max_loading_percent, 0)} % on ${ends(r.max_loading_branch)}`);
-  if (r.vm_min_pu !== null) parts.push(`lowest voltage ${pu(r.vm_min_pu)} pu at bus ${r.vm_min_bus}`);
+  if (r.vm_min_pu !== null) parts.push(`voltages from ${pu(r.vm_min_pu)} pu at bus ${r.vm_min_bus} to ${pu(r.vm_max_pu)} pu at bus ${r.vm_max_bus}`);
   return `${parts.join("; ")}.`;
 }

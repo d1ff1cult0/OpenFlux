@@ -72,8 +72,11 @@ which the import adds.
 | Switched shunt | Fixed at its initial value `BINIT`; note if it is not locked |
 | Line shunts, magnetizing admittance | Bus shunts, which stay if the branch is taken out; note |
 | Generator that regulates another bus | Holds its own bus; note |
+| Generator at a bus of type 1 | Out of service, as in PSS/E; note |
+| Generator with `QT` equal to `QB` | Holds its voltage unless the limits are enforced; note |
 | Tap and phase control, impedance correction tables | Ratio and angle stay as in the file; note |
 | Ratings A, B and C | Only A; note if they differ |
+| Ratings that are currents (`XFRRAT` or `NXFRAT` above 0) | The same number in MVA; note. Choose loading from the current for the same percentages |
 | Two-terminal DC line | Fixed loads at both ends, at the scheduled power; note |
 | VSC and multi-terminal DC, FACTS, induction machines | Left out; note |
 
@@ -90,7 +93,8 @@ for optimal power flow.
 ## Check the result
 
 A RAW file that was saved from a solved case holds the solved voltages. Compare them with your
-solution. A large difference points to an approximation in the notes. For a 24-bus file
+solution. A large difference has two usual causes. PSS/E applies the reactive limits of generators in most studies, and OpenFlux does so only with
+`openflux.solve(net, enforce_q_limits=True)`. The other cause is an approximation in the notes. For a 24-bus file
 from the same source:
 
 ```sh

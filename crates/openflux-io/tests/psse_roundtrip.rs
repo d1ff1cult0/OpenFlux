@@ -14,7 +14,13 @@ use openflux_solver::{AcOptions, solve_ac};
 fn check(net: &Network, name: &str) -> (Vec<String>, bool) {
     let (text, notes) = to_psse(net, "").unwrap();
     let back = import_text(&text, "x.raw").unwrap();
-    assert_eq!(back.notes, [""; 0], "{name}");
+    // Two equal reactive limits are worth a note, in a file from here as well.
+    let others: Vec<_> = back
+        .notes
+        .iter()
+        .filter(|n| !n.contains("equal reactive limits"))
+        .collect();
+    assert_eq!(others, [""; 0], "{name}");
     let back = back.network;
     assert_eq!(net.buses().len(), back.buses().len(), "{name}");
     assert_eq!(net.branches().len(), back.branches().len(), "{name}");
