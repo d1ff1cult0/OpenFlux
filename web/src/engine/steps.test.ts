@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { abs, argDeg } from "../learn/physics";
-import { flows, gaussSeidel, injections, latex, networkOf, newton, parseBuses, problem, suspicious, textOf } from "./steps";
+import { dcFlow, fastDecoupled, flows, gaussSeidel, injections, latex, networkOf, newton, parseBuses, problem, suspicious, textOf } from "./steps";
 import type { NetworkDoc } from "./types";
 import { parseLines, parseShunts } from "./ybus";
 
@@ -93,6 +93,67 @@ describe("Gauss-Seidel, sweep by sweep", () => {
     }
     expect(abs(steps[1].updates[0].v)).toBeCloseTo(1.02, 12);
     expect(abs(steps[1].updates[0].formula)).not.toBeCloseTo(1.02, 4);
+  });
+});
+
+describe("the fast decoupled method", () => {
+  // Table 2.30 of the notes of B. Das (NPTEL 108107028, module 2, lecture 10). The admittance matrix is printed there;
+  // the series admittances are its other elements, and the shunts what is left of the diagonal.
+  const Y: [number, number, number, number][] = [
+    [1, 2, 1.4006, -5.6022],
+    [1, 5, 1.8412, -7.4835],
+    [2, 3, 1.8412, -7.4835],
+    [3, 4, 1.2584, -7.1309],
+    [3, 5, 1.1298, -4.4768],
+    [4, 5, 0.9337, -3.7348],
+  ];
+  const diagonal = [-13.0138, -13.0138, -18.9271, -10.7227, -15.5521];
+  const shunts = diagonal.map((d, i) => `${i + 1} 0 ${d - Y.filter(([f, t]) => f === i + 1 || t === i + 1).reduce((sum, l) => sum + l[3], 0)}`).join("\n");
+  const lines = parseLines(Y.map((l) => l.join(" ")).join("\n"), { admittance: true });
+  const five = problem(lines, parseShunts(shunts), parseBuses("1 slack 1\n2 PV 0.5 1\n3 PV 1 1\n4 PQ -1.15 -0.6\n5 PQ -0.85 -0.4"));
+  const near = (values: number[], printed: number[], within: number) => printed.forEach((x, i) => expect(Math.abs(values[i] - x)).toBeLessThan(within));
+
+  it("has the matrices, the first iteration and the answer of published lecture notes", () => {
+    const { matrixP, matrixQ, steps, status, angles, sizes } = fastDecoupled(five);
+    expect([angles, sizes]).toEqual([[2, 3, 4, 5], [4, 5]]);
+    near(matrixP.flat(), [13.0138, -7.4835, 0, 0, -7.4835, 18.9271, -7.1309, -4.4768, 0, -7.1309, 10.7227, -3.7348, 0, -4.4768, -3.7348, 15.5521], 1e-9);
+    near(matrixQ.flat(), [10.7227, -3.7348, -3.7348, 15.5521], 1e-9);
+    near(steps[0].p!.mismatch, [0.5, 1, -1.15, -0.85], 1e-4);
+    near(steps[0].q!.mismatch, [-0.457, -0.257], 1.1e-4);
+    near(steps[0].p!.correction, [0.0306, -0.0136, -0.1492, -0.0944], 1e-4);
+    near(steps[0].q!.correction, [-0.0528, -0.0292], 1e-4);
+    near(steps[1].v.map(abs), [1, 1, 1, 0.9472, 0.9708], 1e-4);
+    near(steps[1].p!.mismatch, [-0.0045, -0.0488, 0.0225, 0.0475], 2e-4);
+    expect(status).toBe("converged");
+    near(steps.at(-1)!.v.map(abs), [1, 1, 1, 0.90594, 0.94397], 2e-5);
+    near(steps.at(-1)!.v.map(argDeg), [0, 1.65757, -0.91206, -8.35088, -5.02735], 1e-3);
+  });
+
+  it("finds the answer of Newton-Raphson, and in fewer iterations if Q follows P", () => {
+    const text = textOf(JSON.parse(file("web/public/cases/pglib_case14_ieee.json")) as NetworkDoc);
+    const p = make(text.buses, text.lines, text.shunts);
+    const exact = newton(p).steps.at(-1)!.v;
+    const both = [false, true].map((inTurn) => fastDecoupled(p, inTurn));
+    for (const { steps, status } of both) {
+      expect(status).toBe("converged");
+      steps.at(-1)!.v.forEach((v, i) => expect(Math.hypot(v.re - exact[i].re, v.im - exact[i].im)).toBeLessThan(1e-7));
+    }
+    expect(both[1].steps.length).toBeLessThan(both[0].steps.length);
+    expect(fastDecoupled(make("1 slack 1\n2 PV 0.5 1", "1 2 0.01 0.1")).status).toBe("converged");
+    expect(fastDecoupled(make("1 slack 1\n2 PQ -6 0", "1 2 0 0.1")).status).toBe("not converged");
+  });
+});
+
+describe("the DC power flow", () => {
+  it.each(["of_3bus_xfmr", "pglib_case14_ieee"])("has the angles and flows of PYPOWER for %s", (id) => {
+    const net = JSON.parse(file(`web/public/cases/${id}.json`)) as NetworkDoc;
+    const { bus, branch } = JSON.parse(file(`validation/references/${id}.json`)).dc;
+    const text = textOf(net);
+    const [buses, lines] = [parseBuses(text.buses), parseLines(text.lines)];
+    const result = dcFlow(lines, parseShunts(text.shunts), buses);
+    result.delta.forEach((d, i) => expect((d * 180) / Math.PI).toBeCloseTo(bus.va_deg[i], 8));
+    result.flows.forEach((f, k) => expect(f.p * net.base_mva).toBeCloseTo(branch.pf_mw[k], 7));
+    expect(result.injection.reduce((a, b) => a + b)).toBeCloseTo(0, 10);
   });
 });
 

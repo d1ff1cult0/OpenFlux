@@ -7,7 +7,7 @@ import { LineOptions } from "@/components/LineOptions";
 import { readNetworkFile } from "@/engine/client";
 import { packNetwork, SHARED, unpackNetwork } from "@/engine/sharedNetwork";
 import { toNumber } from "@/engine/table";
-import { flows, gaussSeidel, injections, latex, networkOf, newton, parseBuses, problem, suspicious, textOf, type BusSpec, type GaussStep, type Newton, type Problem, type Quantity, type Status } from "@/engine/steps";
+import { dcFlow, fastDecoupled, flows, gaussSeidel, injections, latex, networkOf, newton, parseBuses, problem, suspicious, textOf, type BusSpec, type Dc, type Decoupled, type Half, type GaussStep, type Newton, type Problem, type Quantity, type Status } from "@/engine/steps";
 import type { NetworkDoc } from "@/engine/types";
 import { parseLines, parseShunts, rectangular, type Line, type LineForm, type Shunt } from "@/engine/ybus";
 import { abs, argDeg, type C } from "@/learn/physics";
@@ -253,6 +253,162 @@ function GaussDetail({ step, buses, acceleration }: { step: GaussStep; buses: Bu
   );
 }
 
+/** A matrix with the buses of its rows and columns. */
+function BusMatrix({ label, name = label, buses, matrix }: { label: string; name?: string; buses: number[]; matrix: number[][] }) {
+  return (
+    <div className="ybus-scroll steps-table" tabIndex={0} role="region" aria-label={label}>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{name}</th>
+            {buses.map((b) => (
+              <th key={b} scope="col">
+                {b}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {matrix.map((row, i) => (
+            <tr key={buses[i]}>
+              <th scope="row">{buses[i]}</th>
+              {row.map((x, j) => (
+                <td key={j}>{number(x)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function DecoupledDetail({ result, k, buses }: { result: Decoupled; k: number; buses: BusSpec[] }) {
+  const { angles, sizes, matrixP, matrixQ, steps } = result;
+  const { p, q } = steps[k];
+  const at = (id: number) => buses.findIndex((b) => b.id === id);
+  const half = (of: "P" | "Q", ids: number[], { mismatch, divided, correction }: Half) => {
+    const unknown = of === "P" ? "angle" : "size";
+    return (
+      <div className="ybus-scroll steps-table" tabIndex={0} role="region" aria-label={`${of} and the ${of === "P" ? "angles" : "voltages"}`}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Bus</th>
+              <th scope="col">
+                Δ<i>{of}</i>
+              </th>
+              <th scope="col">
+                Δ<i>{of}</i>/<i>V</i>
+              </th>
+              <th scope="col">Correction</th>
+              <th scope="col">New</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ids.map((id, i) => {
+              const then = steps[k + 1].v[at(id)];
+              return (
+                <tr key={id}>
+                  <th scope="row">{id}</th>
+                  <td>{small(mismatch[i])}</td>
+                  <td>{small(divided[i])}</td>
+                  <td>
+                    <Name q={{ of: unknown, bus: id }} change />: {unknown === "angle" ? `${number(correction[i], 5)} rad = ${number((correction[i] * 180) / Math.PI)}°` : number(correction[i], 5)}
+                  </td>
+                  <td>{unknown === "angle" ? `${number(argDeg(then))}°` : number(abs(then), 5)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+  return (
+    <>
+      <h3>The matrices, the same in every iteration</h3>
+      <p>Minus the imaginary part of the Y-bus: B′ for every bus but the slack bus{sizes.length > 0 && ", and B″ for the PQ buses"}.</p>
+      <BusMatrix label="B′" buses={angles} matrix={matrixP} />
+      {sizes.length > 0 && <BusMatrix label="B″" buses={sizes} matrix={matrixQ} />}
+      {p && steps[k + 1] ? (
+        <>
+          <h3>
+            1. B′ Δ<i>δ</i> = Δ<i>P</i>/<i>V</i>
+          </h3>
+          {half("P", angles, p)}
+          {q && (
+            <>
+              <h3>
+                2. B″ Δ<i>V</i> = Δ<i>Q</i>/<i>V</i>
+              </h3>
+              {half("Q", sizes, q)}
+            </>
+          )}
+        </>
+      ) : (
+        <p>{result.status === "converged" ? "Every mismatch is below 0.00000001 pu, so this is the answer." : "The iteration was stopped here."}</p>
+      )}
+    </>
+  );
+}
+
+function DcDetail({ dc, buses }: { dc: Dc; buses: BusSpec[] }) {
+  return (
+    <>
+      <h2>One linear equation, without iterations</h2>
+      <p>Every voltage is 1 pu and resistances are left out, so only P and the angles remain. For real voltages, reactive power and losses use another method.</p>
+      <h3>1. The matrix: 1/x of the lines at each bus, and minus 1/x between two buses</h3>
+      <BusMatrix label="DC matrix" name="B" buses={dc.angles} matrix={dc.matrix} />
+      <h3>
+        2. Solve B <i>δ</i> = <i>P</i>
+      </h3>
+      <div className="ybus-scroll steps-table" tabIndex={0} role="region" aria-label="Angles">
+        <table>
+          <thead>
+            <tr>
+              {["Bus", "P in, pu", "Angle, rad", "Angle"].map((h) => (
+                <th key={h} scope="col">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {buses.map((b, i) => (
+              <tr key={b.id}>
+                <th scope="row">{b.id}</th>
+                <td>{number(b.kind === "slack" ? dc.injection[i] : b.p)}</td>
+                <td>{number(dc.delta[i], 5)}</td>
+                <td>{number((dc.delta[i] * 180) / Math.PI)}°</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3>3. Flows: the difference of the angles over x</h3>
+      <div className="ybus-scroll steps-table" tabIndex={0} role="region" aria-label="Flows">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Line</th>
+              <th scope="col">P, pu</th>
+            </tr>
+          </thead>
+          <tbody>
+            {dc.flows.map((f, k) => (
+              <tr key={k}>
+                <th scope="row">{f.name}</th>
+                <td>{number(f.p)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 function Answer({ p, lines, v }: { p: Problem; lines: Line[]; v: C[] }) {
   const s = injections(p.y, v);
   const all = flows(lines, p.buses, v);
@@ -315,6 +471,9 @@ function Answer({ p, lines, v }: { p: Problem; lines: Line[]; v: C[] }) {
   );
 }
 
+const METHODS = { newton: "Newton-Raphson", fast: "Fast decoupled", gauss: "Gauss-Seidel", dc: "DC" };
+type Method = keyof typeof METHODS;
+
 const ENDS: Record<Status, string> = {
   converged: "",
   "not converged": "This does not converge. Either the load is more than these lines can carry, or a value is wrong: check the signs (a load is negative) and the base.",
@@ -325,8 +484,9 @@ export function StepsTool() {
   const id = useId();
   const router = useRouter();
   const [text, setText] = useState(START);
-  const [method, setMethod] = useState<"newton" | "gauss">("newton");
+  const [method, setMethod] = useState<Method>("newton");
   const [relative, setRelative] = useState(false);
+  const [inTurn, setInTurn] = useState(false);
   const [alpha, setAlpha] = useState("1");
   const [chosen, setChosen] = useState(0);
   const [note, setNote] = useState("");
@@ -359,8 +519,17 @@ export function StepsTool() {
   const accelerated = acceleration > 0 && acceleration < 2;
   const nr = "p" in input && method === "newton" ? newton(input.p, relative) : null;
   const gs = "p" in input && method === "gauss" ? gaussSeidel(input.p, accelerated ? acceleration : 1) : null;
-  const steps = nr ? nr.steps.map((s) => ({ v: s.v, worst: Math.max(...s.mismatch.map(Math.abs)) })) : gs ? gs.steps.map((s) => ({ v: s.v, worst: s.mismatch })) : [];
-  const status = nr?.status ?? gs?.status;
+  const fd = "p" in input && method === "fast" ? fastDecoupled(input.p, inTurn) : null;
+  let dc: Dc | { error: string } | null = null;
+  if ("p" in input && method === "dc") {
+    try {
+      dc = dcFlow(input.lines, input.shunts, input.buses);
+    } catch (e) {
+      dc = { error: (e as Error).message };
+    }
+  }
+  const steps = nr ? nr.steps.map((s) => ({ v: s.v, worst: Math.max(...s.mismatch.map(Math.abs)) })) : ((gs ?? fd)?.steps.map((s) => ({ v: s.v, worst: s.mismatch })) ?? []);
+  const status = (nr ?? gs ?? fd)?.status;
   const k = Math.min(chosen, steps.length - 1);
 
   const low = "p" in input && steps.length ? suspicious(input.buses, steps[steps.length - 1].v) : undefined;
@@ -442,7 +611,7 @@ export function StepsTool() {
         <>
           <div className="ybus-head">
             <div className="segmented" role="group" aria-label="Method">
-              {(["newton", "gauss"] as const).map((m) => (
+              {(Object.keys(METHODS) as Method[]).map((m) => (
                 <button
                   key={m}
                   type="button"
@@ -452,11 +621,11 @@ export function StepsTool() {
                     setChosen(0);
                   }}
                 >
-                  {m === "newton" ? "Newton-Raphson" : "Gauss-Seidel"}
+                  {METHODS[m]}
                 </button>
               ))}
             </div>
-            {method === "newton" ? (
+            {method === "newton" && (
               <div className="segmented" role="group" aria-label="Unknown for the voltage" title="Books differ: some solve for the change of V, others for the change relative to V">
                 {[false, true].map((r) => (
                   <button key={String(r)} type="button" aria-pressed={relative === r} onClick={() => setRelative(r)}>
@@ -464,7 +633,17 @@ export function StepsTool() {
                   </button>
                 ))}
               </div>
-            ) : (
+            )}
+            {method === "fast" && (
+              <div className="segmented" role="group" aria-label="Voltages for Q" title="Books differ: some calculate P and Q with the same voltages, others calculate Q with the new angles">
+                {[false, true].map((t) => (
+                  <button key={String(t)} type="button" aria-pressed={inTurn === t} onClick={() => (setInTurn(t), setChosen(0))}>
+                    {t ? "P, then Q" : "P and Q at once"}
+                  </button>
+                ))}
+              </div>
+            )}
+            {method === "gauss" && (
               <span className="steps-alpha">
                 <label htmlFor={`${id}alpha`}>Acceleration α</label>
                 <input id={`${id}alpha`} inputMode="decimal" value={alpha} onChange={(e) => setAlpha(e.target.value)} aria-invalid={!accelerated} />
@@ -475,8 +654,11 @@ export function StepsTool() {
               Open in the workbench
             </button>
           </div>
+          {dc && ("error" in dc ? <p className="notice bad" role="alert">{dc.error}</p> : <section className="steps-detail" aria-label="DC power flow"><DcDetail dc={dc} buses={input.buses} /></section>)}
+          {steps.length > 0 && (
+            <>
           <section aria-labelledby={`${id}all`}>
-            <h2 id={`${id}all`}>{status === "converged" ? `Solved in ${steps.length - 1} ${method === "newton" ? "iterations" : "sweeps"}` : "No solution found"}</h2>
+            <h2 id={`${id}all`}>{status === "converged" ? `Solved in ${steps.length - 1} ${method === "gauss" ? "sweeps" : "iterations"}` : "No solution found"}</h2>
             {status !== "converged" && (
               <p className="notice bad" role="alert">
                 {gs && accelerated && acceleration > 1 ? `With α = ${acceleration} this does not converge. Try a smaller α: 1 first, and then up to about 1.6.` : ENDS[status!]}
@@ -487,13 +669,16 @@ export function StepsTool() {
                 Bus {low.id} is below 0.5 pu. The equations have a second solution at a low voltage, and this is probably that one: no network runs like this. Check that every value is in per unit.
               </p>
             )}
-            <Iterations buses={input.buses} steps={steps} chosen={k} choose={setChosen} word={method === "newton" ? "Iteration" : "Sweep"} />
+            <Iterations buses={input.buses} steps={steps} chosen={k} choose={setChosen} word={method === "gauss" ? "Sweep" : "Iteration"} />
           </section>
           <section aria-labelledby={`${id}one`} className="steps-detail">
-            <h2 id={`${id}one`}>{nr ? `From ${k === 0 ? "the start" : `iteration ${k}`}${nr.steps[k].correction ? ` to iteration ${k + 1}` : ""}` : k === 0 ? "The start" : `Sweep ${k}`}</h2>
+            <h2 id={`${id}one`}>{method !== "gauss" ? `From ${k === 0 ? "the start" : `iteration ${k}`}${k < steps.length - 1 ? ` to iteration ${k + 1}` : ""}` : k === 0 ? "The start" : `Sweep ${k}`}</h2>
             {nr && <NewtonDetail result={nr} k={k} buses={input.buses} relative={relative} />}
+            {fd && <DecoupledDetail result={fd} k={k} buses={input.buses} />}
             {gs && <GaussDetail step={gs.steps[k]} buses={input.buses} acceleration={accelerated ? acceleration : 1} />}
           </section>
+            </>
+          )}
           {status === "converged" && (
             <section aria-labelledby={`${id}answer`} className="steps-detail">
               <h2 id={`${id}answer`}>The answer</h2>

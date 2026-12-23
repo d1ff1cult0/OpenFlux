@@ -9,7 +9,7 @@ export const metadata = pageMetadata("/engineer/newton-raphson");
 export default function Page() {
   return (
     <>
-      <PageHead title="Load flow, step by step" lead="Newton-Raphson and Gauss-Seidel for your own exercise, with every mismatch, Jacobian and correction. For up to 14 buses." />
+      <PageHead title="Load flow, step by step" lead="Newton-Raphson, fast decoupled, Gauss-Seidel and DC load flow for your own exercise, with every matrix, mismatch and correction. For up to 14 buses." />
       <div className="content per-unit-page">
         <section aria-label="Calculator">
           <StepsTool />
@@ -31,7 +31,17 @@ export default function Page() {
           <p>
             A PV bus first calculates its <TeX math="Q" /> from the present voltages, and afterwards keeps only the new angle.
           </p>
-          <p>Both start with every unknown angle at 0 and every unknown voltage at 1 pu, and stop when every mismatch is below 0.00000001 pu. Reactive limits of generators are not enforced here.</p>
+          <p>
+            <b>Fast decoupled.</b> Newton-Raphson with two constant matrices from the Y-bus, which leave out how <TeX math="P" /> depends on voltages and <TeX math="Q" /> on angles:
+          </p>
+          <TeX display math={String.raw`B' \Delta\delta = \frac{\Delta P}{V}, \qquad B'' \Delta V = \frac{\Delta Q}{V}`} />
+          <p>
+            It takes more iterations, each with less work, to the same answer. Programs often leave the resistances out of <TeX math="B'" />; the matrices here are those of most books.
+          </p>
+          <p>
+            <b>DC.</b> With every voltage at 1 pu, no resistance and small angles, one linear equation <TeX math={String.raw`P = B\delta`} /> remains, with <TeX math="1/x" /> of each line.
+          </p>
+          <p>The others start with every unknown angle at 0 and every unknown voltage at 1 pu, and stop when every mismatch is below 0.00000001 pu. Reactive limits of generators are not enforced here.</p>
         </section>
         <section className="prose" aria-labelledby="different">
           <h2 id="different">If your numbers are different</h2>
@@ -70,7 +80,8 @@ export default function Page() {
             </li>
           </ul>
           <p>
-            The steps are those that the lesson and the 3-bus guide work out, and both methods find the voltages of PYPOWER for the IEEE 14-bus system; the{" "}
+            The steps are those that the lesson and the 3-bus guide work out, the fast decoupled ones those of a{" "}
+            <a href="https://archive.nptel.ac.in/content/storage2/courses/108107028/module2/lecture10/lecture10.pdf">5-bus example in the notes of NPTEL</a>. For the IEEE 14-bus system they find the voltages of PYPOWER, and DC its angles; the{" "}
             <a href={`${REPO_URL}/blob/main/web/src/engine/steps.test.ts`}>tests</a> have the numbers. Everything is calculated in your browser.
           </p>
         </section>

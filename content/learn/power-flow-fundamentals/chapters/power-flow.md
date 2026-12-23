@@ -246,7 +246,8 @@ $-29.3 + 10 = -19.3$ Mvar, given the 10 Mvar load there.
 
 For another exercise of this kind, with the code of every step and the iterations of
 Gauss-Seidel, see [A 3-bus load flow problem, solved step by step](/learn/guides/three-bus-load-flow).
-[Load flow, step by step](/engineer/newton-raphson) does the same for an exercise of your own.
+[Load flow, step by step](/engineer/newton-raphson) does the same for an exercise of your own, also with the
+fast decoupled and DC methods.
 
 The figure below solves the same network with the OpenFlux engine, compiled to
 WebAssembly and running in your browser. Switch to a flat start and it repeats

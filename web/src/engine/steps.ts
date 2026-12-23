@@ -200,6 +200,110 @@ export function gaussSeidel({ buses, y }: Problem, acceleration = 1, most = 2000
   return { steps, status: "converged" };
 }
 
+/** One half of an iteration: P with the angles, or Q with the magnitudes. */
+export interface Half {
+  /** Known minus calculated. */
+  mismatch: number[];
+  /** The same over the voltage of its bus. */
+  divided: number[];
+  /** In rad or pu. */
+  correction: number[];
+}
+export interface DecoupledStep {
+  v: C[];
+  /** Largest mismatch of P and Q. */
+  mismatch: number;
+  /** Both missing at the end; q also if every other bus holds its voltage. */
+  p?: Half;
+  q?: Half;
+}
+export interface Decoupled {
+  /** Buses with an unknown angle and with an unknown magnitude, in the order of the matrices. */
+  angles: number[];
+  sizes: number[];
+  /** B' and B'': minus the imaginary part of the admittance matrix. */
+  matrixP: number[][];
+  matrixQ: number[][];
+  steps: DecoupledStep[];
+  status: Status;
+}
+
+/** `inTurn` calculates Q with the new angles, as its inventors did; else both use the same voltages, as in many books. */
+export function fastDecoupled({ buses, y }: Problem, inTurn = false, most = 200): Decoupled {
+  const angles = buses.flatMap((b, i) => (b.kind === "slack" ? [] : [i]));
+  const sizes = buses.flatMap((b, i) => (b.kind === "pq" ? [i] : []));
+  const part = (at: number[]) => at.map((i) => at.map((k) => -y[i][k].im));
+  const base = { angles: angles.map((i) => buses[i].id), sizes: sizes.map((i) => buses[i].id), matrixP: part(angles), matrixQ: part(sizes) };
+  const steps: DecoupledStep[] = [];
+  const half = (at: number[], matrix: number[][], v: C[], of: "re" | "im"): Half | null => {
+    const s = injections(y, v);
+    const mismatch = at.map((i) => (of === "re" ? buses[i].p : buses[i].q) - s[i][of]);
+    const divided = mismatch.map((m, k) => m / abs(v[at[k]]));
+    const correction = solve(matrix, divided);
+    return correction && { mismatch, divided, correction };
+  };
+  let v = start(buses);
+  for (;;) {
+    const s = injections(y, v);
+    const mismatch = largest([...angles.map((i) => buses[i].p - s[i].re), ...sizes.map((i) => buses[i].q - s[i].im)]);
+    const step: DecoupledStep = { v, mismatch };
+    steps.push(step);
+    if (mismatch < TOLERANCE) return { ...base, steps, status: "converged" };
+    if (steps.length > most || !(mismatch < 1e6)) return { ...base, steps, status: "not converged" };
+    const p = half(angles, base.matrixP, v, "re");
+    if (!p) return { ...base, steps, status: "singular" };
+    const turned = v.map((old, i) => (angles.includes(i) ? polar(abs(old), argDeg(old) + (p.correction[angles.indexOf(i)] * 180) / Math.PI) : old));
+    step.p = p;
+    if (sizes.length) {
+      const q = half(sizes, base.matrixQ, inTurn ? turned : v, "im");
+      if (!q) return { ...base, steps, status: "singular" };
+      step.q = q;
+      v = turned.map((old, i) => (sizes.includes(i) ? polar(abs(old) + q.correction[sizes.indexOf(i)], argDeg(old)) : old));
+    } else v = turned;
+  }
+}
+
+export interface Dc {
+  /** Buses with an unknown angle, in the order of the matrix. */
+  angles: number[];
+  matrix: number[][];
+  /** Known power, less that of shunts, and with that of phase shifts. */
+  p: number[];
+  /** Angles of all buses, in rad. */
+  delta: number[];
+  /** Power into the network at all buses. */
+  injection: number[];
+  flows: { name: string; p: number }[];
+}
+
+/** The linear power flow: voltages of 1 pu, no resistance, and small angles. */
+export function dcFlow(lines: Line[], shunts: Shunt[], buses: BusSpec[]): Dc {
+  const none = lines.find((l) => l.x === 0);
+  if (none) throw new Error(`Line ${none.from}–${none.to} has x = 0, and the DC power flow uses only x.`);
+  const at = (id: number) => buses.findIndex((b) => b.id === id);
+  const free = buses.flatMap((b, i) => (b.kind === "slack" ? [] : [i]));
+  const full = buses.map(() => buses.map(() => 0));
+  const shifted = buses.map(() => 0);
+  for (const l of lines) {
+    const [f, t, b] = [at(l.from), at(l.to), 1 / (l.x * l.tap)];
+    full[f][f] += b;
+    full[t][t] += b;
+    full[f][t] -= b;
+    full[t][f] -= b;
+    const extra = (b * l.shift * Math.PI) / 180;
+    shifted[f] += extra;
+    shifted[t] -= extra;
+  }
+  const matrix = free.map((i) => free.map((k) => full[i][k]));
+  const p = free.map((i) => buses[i].p + shifted[i] - shunts.reduce((sum, s) => (s.bus === buses[i].id ? sum + s.g : sum), 0));
+  const x = solve(matrix, p);
+  if (!x) throw new Error("The matrix of the DC power flow has no inverse.");
+  const delta = buses.map((_, i) => (free.includes(i) ? x[free.indexOf(i)] : 0));
+  const flow = lines.map((l) => ({ name: `${l.from}–${l.to}`, p: (delta[at(l.from)] - delta[at(l.to)] - (l.shift * Math.PI) / 180) / (l.x * l.tap) }));
+  const injection = buses.map((b) => lines.reduce((sum, l, k) => sum + (l.from === b.id ? flow[k].p : l.to === b.id ? -flow[k].p : 0), 0));
+  return { angles: free.map((i) => buses[i].id), matrix, p, delta, injection, flows: flow };
+}
+
 export interface Flow {
   name: string;
   /** Power into the line at its first and at its second bus. */
