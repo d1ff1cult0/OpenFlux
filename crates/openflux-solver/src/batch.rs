@@ -46,6 +46,9 @@ pub struct Scenarios {
     pub load_q_pu: Option<Vec<f64>>,
     /// Active power of the generators.
     pub gen_p_pu: Option<Vec<f64>>,
+    /// Voltage set points of the generators. At a bus with several, the last one in
+    /// service counts, as in a network.
+    pub gen_vm_pu: Option<Vec<f64>>,
 }
 
 /// Number of threads for `count` tasks: `requested`, or all processors if 0.
@@ -233,6 +236,9 @@ impl Scenarios {
         for (k, &p) in row(&self.gen_p_pu, scenario, ng).iter().enumerate() {
             net.generator_mut(GenId::new(k)).p_pu = p;
         }
+        for (k, &vm) in row(&self.gen_vm_pu, scenario, ng).iter().enumerate() {
+            net.generator_mut(GenId::new(k)).vm_setpoint_pu = vm;
+        }
     }
 
     fn check(&self, net: &Network) {
@@ -241,6 +247,7 @@ impl Scenarios {
             (&self.load_p_pu, nl),
             (&self.load_q_pu, nl),
             (&self.gen_p_pu, ng),
+            (&self.gen_vm_pu, ng),
         ] {
             if let Some(t) = table {
                 assert_eq!(t.len(), self.count * width, "scenario table size");

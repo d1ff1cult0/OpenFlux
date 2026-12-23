@@ -1091,8 +1091,8 @@ def run_timeseries(
     element, such as ``{("load", "p_mw"): df}``. That is what SimBench's ``get_absolute_values``
     returns. Without ``profiles`` the ``ConstControl`` controllers of the net are used, as in
     ``pandapower.timeseries.run_timeseries``. ``p_mw`` and ``q_mvar`` of loads, static generators
-    and storage units can change, and ``p_mw`` of generators. Whatever has no profile
-    keeps its value, and ``scaling`` applies as always.
+    and storage units can change, ``p_mw`` and the voltage set point ``vm_pu`` of generators, and
+    ``vm_pu`` of external grids. Whatever has no profile keeps its value, and ``scaling`` applies as always.
 
     ``time_steps`` picks rows by their label (default: all). ``log_variables`` are the results
     to keep, as for pandapower's ``OutputWriter``. The other options are those of ``pandapower.runpp`` and
@@ -1216,6 +1216,7 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
     if not given or not len(next(iter(given.values()))):
         raise ValueError("there are no profiles, and the net has no ConstControl with a data source")
     allowed = {(e, c) for e in _VARIES for c in ("p_mw", "q_mvar")} | {("gen", "p_mw")}
+    allowed |= {("gen", "vm_pu"), ("ext_grid", "vm_pu")}
     for element, column in given:
         if (element, column) not in allowed:
             raise ValueError(f"a profile for {element}.{column} is not supported")
@@ -1250,6 +1251,11 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
                 f"the profile {element}.{column} is {values[step, k]} at time step {index[step]}, "
                 f"{element} {table.columns[k]}"
             )
+        if column == "vm_pu" and (values <= 0).any():
+            step, k = np.argwhere(values <= 0)[0]
+            raise ValueError(
+                f"{name} is {values[step, k]} at time step {index[step]}, {element} {table.columns[k]}; it must be above 0"
+            )
         given[element, column] = table
 
     # Every step starts from the solution for the mean of the profiles, or without them if that
@@ -1258,8 +1264,11 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
     for share in (1.0, 0.0):
         for (element, column), table in given.items():
             net[element][column] = net[element][column].astype(float)
-            net[element].loc[table.columns, column] = share * table.mean()
-        case = from_pandapower(net, **model)
+            net[element].loc[table.columns, column] = table.mean() * (1.0 if column == "vm_pu" else share)
+        try:
+            case = from_pandapower(net, **model)
+        except UserWarning as error:  # what pandapower raises for a net that contradicts itself
+            raise ValueError(f"with the mean of the profiles: {error}") from None
         if solve(case.network).converged:
             break
 
@@ -1278,6 +1287,7 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
     doc["loads"] = base_loads + [{"bus": bus, "p_mw": 0.0, "q_mvar": 0.0} for bus in changing] + others
     network = Network.from_dict(doc)
     generators = case._model["generators"].get("gen", {})
+    voltages = [(case._model["generators"].get(e, {}), t) for (e, c), t in given.items() if c == "vm_pu"]
     static = {i: k for k, (element, i) in enumerate(case.generators) if element == "sgen"}
 
     def set_points(rows: slice) -> dict[str, Any]:
@@ -1286,6 +1296,8 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
         power = {c: np.tile([load[c] for load in doc["loads"]], (count, 1)) for c in ("p_mw", "q_mvar")}
         generation = np.tile([g["p_mw"] for g in doc["generators"]], (count, 1))
         for (element, column), table in given.items():
+            if column == "vm_pu":
+                continue
             units = case._net[element].loc[table.columns]
             values = table.iloc[rows].to_numpy(float)
             if (element, column) in reactive:
@@ -1309,7 +1321,29 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
             "load_p_mw": power["p_mw"],
             "load_q_mvar": power["q_mvar"],
             "generator_p_mw": generation if generation.shape[1] else None,
+            "generator_vm_pu": voltage(rows, count) if voltages else None,
         }
+
+    def voltage(rows: slice, count: int) -> np.ndarray:
+        """The voltage set point of every generator of the network in these time steps."""
+        units = doc["generators"]
+        values = np.tile([g.get("vm_setpoint_pu", 1.0) for g in units], (count, 1))
+        changed = {}
+        for at, table in voltages:
+            for i in table.columns:
+                if i in at and units[at[i]]["in_service"]:
+                    values[:, at[i]] = table[i].iloc[rows].to_numpy(float)
+                    changed[units[at[i]]["bus"]] = at[i]
+        for k, unit in enumerate(units):
+            if unit["in_service"] and unit["bus"] in changed:
+                first = changed[unit["bus"]]
+                if len(steps := np.flatnonzero(np.abs(values[:, k] - values[:, first]) > 1e-9)):
+                    names = " and ".join("{} {}".format(*case.generators[j]) for j in sorted((k, first)))
+                    raise ValueError(
+                        f"{names} hold the voltage of the same bus, with different set points at time step "
+                        f"{index[rows][steps[0]]}"
+                    )
+        return values
 
     reactive = {}
     if case._model["options"]["enforce_q_lims"]:

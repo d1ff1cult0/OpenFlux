@@ -248,13 +248,14 @@ fn table(
     ))
 }
 
-/// Set points of `count` scenarios from tables in MW and MVAr.
+/// Set points of `count` scenarios from tables in MW, MVAr and per unit.
 fn scenarios(
     net: &Network,
     count: usize,
     load_p_mw: Option<&[u8]>,
     load_q_mvar: Option<&[u8]>,
     generator_p_mw: Option<&[u8]>,
+    generator_vm_pu: Option<&[u8]>,
 ) -> PyResult<Scenarios> {
     let base = net.base_mva();
     Ok(Scenarios {
@@ -262,6 +263,7 @@ fn scenarios(
         load_p_pu: table(load_p_mw, count, net.loads().len(), base)?,
         load_q_pu: table(load_q_mvar, count, net.loads().len(), base)?,
         gen_p_pu: table(generator_p_mw, count, net.generators().len(), base)?,
+        gen_vm_pu: table(generator_vm_pu, count, net.generators().len(), 1.0)?,
     })
 }
 
@@ -699,6 +701,7 @@ impl NativeNetwork {
         load_p_mw: Option<&[u8]>,
         load_q_mvar: Option<&[u8]>,
         generator_p_mw: Option<&[u8]>,
+        generator_vm_pu: Option<&[u8]>,
         outputs: Vec<String>,
         threads: usize,
         tolerance_pu: f64,
@@ -709,7 +712,14 @@ impl NativeNetwork {
     ) -> PyResult<BatchTables<'py>> {
         check_tolerance(tolerance_pu)?;
         let net = &self.net;
-        let scenarios = scenarios(net, count, load_p_mw, load_q_mvar, generator_p_mw)?;
+        let scenarios = scenarios(
+            net,
+            count,
+            load_p_mw,
+            load_q_mvar,
+            generator_p_mw,
+            generator_vm_pu,
+        )?;
         let options = AcOptions {
             tolerance_pu,
             max_iterations,
@@ -855,6 +865,7 @@ impl NativeNetwork {
         load_p_mw: Option<&[u8]>,
         load_q_mvar: Option<&[u8]>,
         generator_p_mw: Option<&[u8]>,
+        generator_vm_pu: Option<&[u8]>,
         direction: &str,
         buses: Option<Vec<u64>>,
         q_per_p: f64,
@@ -879,7 +890,14 @@ impl NativeNetwork {
             (outages, list),
             (overload_percent, loading, outage_rating),
         )?;
-        let scenarios = scenarios(net, count, load_p_mw, load_q_mvar, generator_p_mw)?;
+        let scenarios = scenarios(
+            net,
+            count,
+            load_p_mw,
+            load_q_mvar,
+            generator_p_mw,
+            generator_vm_pu,
+        )?;
         let options = AcOptions {
             tolerance_pu,
             max_iterations,
@@ -930,6 +948,7 @@ impl NativeNetwork {
         load_p_mw: Option<&[u8]>,
         load_q_mvar: Option<&[u8]>,
         generator_p_mw: Option<&[u8]>,
+        generator_vm_pu: Option<&[u8]>,
         outages: &str,
         list: Option<Vec<OutageEntry>>,
         lost_generation: &str,
@@ -949,7 +968,14 @@ impl NativeNetwork {
         let set = outage_set(net, outages, list)?;
         let rating = (loading, outage_rating);
         let rules = rules(net, overload_percent, rating, lost_generation)?;
-        let scenarios = scenarios(net, count, load_p_mw, load_q_mvar, generator_p_mw)?;
+        let scenarios = scenarios(
+            net,
+            count,
+            load_p_mw,
+            load_q_mvar,
+            generator_p_mw,
+            generator_vm_pu,
+        )?;
         let options = AcOptions {
             tolerance_pu,
             max_iterations,

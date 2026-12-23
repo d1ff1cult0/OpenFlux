@@ -656,6 +656,7 @@ pub fn solve_series(
             load_p_pu: Some(load_p),
             load_q_pu: Some(load_q),
             gen_p_pu: Some(gen_p),
+            gen_vm_pu: None,
         };
         solve_scenarios(
             net,

@@ -885,6 +885,7 @@ def solve_scenarios(
     load_p_mw: Any = None,
     load_q_mvar: Any = None,
     generator_p_mw: Any = None,
+    generator_vm_pu: Any = None,
     outputs: Sequence[str] = _OUTPUTS[:3],
     threads: int = 0,
     tolerance_pu: float = 1e-8,
@@ -901,6 +902,9 @@ def solve_scenarios(
     (``threads=0``: all processors), starting from the solution of the network
     itself. The result does not depend on the number of threads.
 
+    ``generator_vm_pu`` are voltage set points. Only those of generators that hold the voltage of
+    their bus matter, and where several do, that of the last one.
+
     ``outputs`` are the tables of the result: ``vm_pu`` and ``va_deg`` per bus;
     ``loading_percent``, ``p_from_mw``, ``q_from_mvar``, ``p_to_mw`` and ``q_to_mvar`` per
     branch; ``generator_p_mw`` and ``generator_q_mvar`` per generator. The first three are
@@ -908,7 +912,7 @@ def solve_scenarios(
     ``loading="current"`` the current, as in the result tables of pandapower.
     """
     native = _native(network)
-    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw)
+    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu)
     return BatchResult(
         *native.solve_scenarios(
             count,
@@ -925,7 +929,7 @@ def solve_scenarios(
 
 
 def _scenario_tables(
-    native: NativeNetwork, load_p_mw: Any, load_q_mvar: Any, generator_p_mw: Any
+    native: NativeNetwork, load_p_mw: Any, load_q_mvar: Any, generator_p_mw: Any, generator_vm_pu: Any
 ) -> tuple[int, list[bytes | None]]:
     """The number of scenarios and their set points as bytes."""
     _, _, generators, loads, _ = native.counts()
@@ -935,6 +939,7 @@ def _scenario_tables(
         ("load_p_mw", load_p_mw, loads),
         ("load_q_mvar", load_q_mvar, loads),
         ("generator_p_mw", generator_p_mw, generators),
+        ("generator_vm_pu", generator_vm_pu, generators),
     ):
         if values is None:
             tables.append(None)
@@ -950,10 +955,13 @@ def _scenario_tables(
                 f"{name} must have shape ({rows}, {width}), got {array.shape}: "
                 f'one column for each entry of network.to_dict()["{what}s"], in that order'
             )
+        if name == "generator_vm_pu" and (array <= 0).any():
+            row, column = np.argwhere(array <= 0)[0]
+            raise ValueError(f"{name} is {array[row, column]} in row {row}, column {column}; it must be above 0")
         count = len(array)
         tables.append(array.tobytes())
     if count is None:
-        raise ValueError("give at least one of load_p_mw, load_q_mvar and generator_p_mw")
+        raise ValueError("give at least one of load_p_mw, load_q_mvar, generator_p_mw and generator_vm_pu")
     return count, tables
 
 
@@ -1137,6 +1145,7 @@ def capacity_scenarios(
     load_p_mw: Any = None,
     load_q_mvar: Any = None,
     generator_p_mw: Any = None,
+    generator_vm_pu: Any = None,
     buses: Iterable[int] | None = None,
     q_per_p: float = 0.0,
     max_mw: float | None = None,
@@ -1159,7 +1168,7 @@ def capacity_scenarios(
     load of ``network`` are tried in all of them.
     """
     native = _native(network)
-    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw)
+    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu)
     return ScenarioCapacity(
         *native.capacity_scenarios(
             count,
@@ -1189,6 +1198,7 @@ def screen_scenarios(
     load_p_mw: Any = None,
     load_q_mvar: Any = None,
     generator_p_mw: Any = None,
+    generator_vm_pu: Any = None,
     lost_generation: str = "share",
     method: str = "ac",
     threads: int = 0,
@@ -1210,7 +1220,7 @@ def screen_scenarios(
     8,760 hours and 186 outages. Split longer series into pieces.
     """
     native = _native(network)
-    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw)
+    count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu)
     return ScenarioScreening(
         *native.screen_scenarios(
             count,

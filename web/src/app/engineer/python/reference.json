@@ -200,7 +200,7 @@
    {
     "id": "openflux.solve_scenarios",
     "name": "solve_scenarios",
-    "signature": "solve_scenarios(\n    network: Network,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    outputs: Sequence[str] = _OUTPUTS[:3],\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    loading: str = \"power\",\n) -> BatchResult",
+    "signature": "solve_scenarios(\n    network: Network,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    generator_vm_pu: Any = None,\n    outputs: Sequence[str] = _OUTPUTS[:3],\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    loading: str = \"power\",\n) -> BatchResult",
     "doc": [
      {
       "kind": "text",
@@ -220,6 +220,15 @@
         "code": "threads=0"
        },
        ": all processors), starting from the solution of the network itself. The result does not depend on the number of threads."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "generator_vm_pu"
+       },
+       " are voltage set points. Only those of generators that hold the voltage of their bus matter, and where several do, that of the last one."
       ]
      },
      {
@@ -562,7 +571,7 @@
    {
     "id": "openflux.capacity_scenarios",
     "name": "capacity_scenarios",
-    "signature": "capacity_scenarios(\n    network: Network,\n    direction: str = \"generation\",\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    buses: Iterable[int] | None = None,\n    q_per_p: float = 0.0,\n    max_mw: float | None = None,\n    balance: str = \"slack\",\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> ScenarioCapacity",
+    "signature": "capacity_scenarios(\n    network: Network,\n    direction: str = \"generation\",\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    generator_vm_pu: Any = None,\n    buses: Iterable[int] | None = None,\n    q_per_p: float = 0.0,\n    max_mw: float | None = None,\n    balance: str = \"slack\",\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> ScenarioCapacity",
     "doc": [
      {
       "kind": "text",
@@ -595,7 +604,7 @@
    {
     "id": "openflux.screen_scenarios",
     "name": "screen_scenarios",
-    "signature": "screen_scenarios(\n    network: Network,\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    lost_generation: str = \"share\",\n    method: str = \"ac\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n) -> ScenarioScreening",
+    "signature": "screen_scenarios(\n    network: Network,\n    outages: str | Iterable[int | Iterable[int] | Mapping[str, Any]] | None = None,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    generator_vm_pu: Any = None,\n    lost_generation: str = \"share\",\n    method: str = \"ac\",\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    overload_percent: float = 100.0,\n    loading: str = \"power\",\n    outage_rating: str = \"a\",\n) -> ScenarioScreening",
     "doc": [
      {
       "kind": "text",
@@ -2612,11 +2621,19 @@
        {
         "code": "q_mvar"
        },
-       " of loads, static generators and storage units can change, and ",
+       " of loads, static generators and storage units can change, ",
        {
         "code": "p_mw"
        },
-       " of generators. Whatever has no profile keeps its value, and ",
+       " and the voltage set point ",
+       {
+        "code": "vm_pu"
+       },
+       " of generators, and ",
+       {
+        "code": "vm_pu"
+       },
+       " of external grids. Whatever has no profile keeps its value, and ",
        {
         "code": "scaling"
        },

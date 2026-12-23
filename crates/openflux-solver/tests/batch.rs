@@ -123,7 +123,7 @@ fn scenarios_match_single_solves() {
         count: 12,
         load_p_pu: table(|l| l.p_pu),
         load_q_pu: table(|l| l.q_pu),
-        gen_p_pu: None,
+        ..Scenarios::default()
     };
     let mut seen = 0;
     solve_scenarios(&net, &scenarios, &options(), 3, |s, result| {
@@ -142,6 +142,41 @@ fn scenarios_match_single_solves() {
     })
     .unwrap();
     assert_eq!(seen, 12);
+}
+
+#[test]
+fn voltage_set_points_vary_per_scenario() {
+    let net = three_generators([1.0; 3]);
+    let ng = net.generators().len();
+    let set = |s: usize, k: usize| 0.98 + 0.01 * s as f64 + 0.005 * k as f64;
+    let scenarios = Scenarios {
+        count: 8,
+        gen_vm_pu: Some(
+            (0..8)
+                .flat_map(|s| (0..ng).map(move |k| set(s, k)))
+                .collect(),
+        ),
+        ..Scenarios::default()
+    };
+    for enforce_q_limits in [false, true] {
+        let options = AcOptions {
+            enforce_q_limits,
+            ..options()
+        };
+        solve_scenarios(&net, &scenarios, &options, 3, |s, result| {
+            let mut single = net.clone();
+            for k in 0..ng {
+                single.generator_mut(GenId::new(k)).vm_setpoint_pu = set(s, k);
+            }
+            let result = result.unwrap();
+            assert_close(&result, &solve_ac(&single, &options).unwrap());
+            if !enforce_q_limits {
+                let bus = net.generators()[0].bus.index();
+                assert!((result.voltages()[bus].norm() - set(s, 0)).abs() < 1e-12);
+            }
+        })
+        .unwrap();
+    }
 }
 
 /// The grid with two more generators; upper limits in per unit.

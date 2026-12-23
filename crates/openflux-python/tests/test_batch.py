@@ -96,6 +96,8 @@ def test_bad_input(net):
         openflux.solve_scenarios(net, load_p_mw=np.zeros((2, n)), load_q_mvar=np.zeros((3, n)))
     with pytest.raises(ValueError, match="at least one"):
         openflux.solve_scenarios(net)
+    with pytest.raises(ValueError, match="generator_vm_pu is 0.0 in row 0, column 0; it must be above 0"):
+        openflux.solve_scenarios(net, generator_vm_pu=np.zeros((1, len(net.to_dict()["generators"]))))
     with pytest.raises(ValueError, match="no branch 186"):
         openflux.solve_outages(net, [186])
     with pytest.raises(ValueError, match="counted from 0"):

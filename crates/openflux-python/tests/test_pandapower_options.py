@@ -590,3 +590,70 @@ def test_outages_of_several_elements_and_what_is_refused():
         run_outages(net, log_variables=[("res_gen", "p_mw")])
     with pytest.raises(KeyError, match="add it to log_variables"):
         whole["res_line.i_ka"]
+
+
+def set_points(net, steps=5):
+    """Voltage set points of the generators and external grids that move apart over the time steps."""
+    rng = np.random.default_rng(5)
+    return {
+        (e, "vm_pu"): pd.DataFrame(net[e].vm_pu.to_numpy() + rng.uniform(-0.02, 0.02, (steps, len(net[e]))), columns=net[e].index)
+        for e in ("gen", "ext_grid")
+        if len(net[e])
+    }
+
+
+@pytest.mark.parametrize("make", [nw.case39, nw.case118, nw.example_multivoltage])
+@pytest.mark.parametrize("limits", [False, True])
+def test_voltage_set_points_that_change_as_in_pandapower(make, limits):
+    net = make()
+    profiles = set_points(net) | {("load", "p_mw"): pd.DataFrame([net.load.p_mw * f for f in (0.8, 0.9, 1, 1.05, 1.1)], index=range(5))}
+    log = [("res_bus", "vm_pu"), ("res_gen", "q_mvar"), ("res_ext_grid", "p_mw")]
+    result = run_timeseries(net, profiles, log_variables=log, enforce_q_lims=limits)
+    assert result.converged.all()
+    for step in range(5):
+        one = copy.deepcopy(net)
+        for (element, column), table in profiles.items():
+            one[element][column] = table.loc[step]
+        pp.runpp(one, tolerance_mva=1e-9, enforce_q_lims=limits)
+        np.testing.assert_allclose(result["res_bus.vm_pu"].loc[step], one.res_bus.vm_pu, atol=1e-6)
+        np.testing.assert_allclose(result["res_gen.q_mvar"].loc[step], one.res_gen.q_mvar, atol=1e-2)
+        np.testing.assert_allclose(result["res_ext_grid.p_mw"].loc[step], one.res_ext_grid.p_mw, atol=1e-3)
+
+
+def test_voltage_set_points_from_a_controller_and_in_the_other_studies():
+    from pandapower.control import ConstControl
+    from pandapower.timeseries import DFData
+
+    net = nw.case39()
+    table = pd.DataFrame({"grid": [0.98, 1.0, 1.03]})
+    ConstControl(net, "ext_grid", "vm_pu", element_index=net.ext_grid.index, profile_name=["grid"], data_source=DFData(table))
+    result = run_timeseries(net)
+    np.testing.assert_allclose(result["res_bus.vm_pu"][net.ext_grid.bus[0]], table.grid, atol=1e-9)
+
+    # In every other study a step is the net with the set points of that step.
+    net = nw.case39()
+    profiles = {("gen", "vm_pu"): set_points(net)["gen", "vm_pu"][:2]}
+    outages = [("line", 3), ("gen", 2)]
+    screened = screen_timeseries(net, profiles, outages=outages)
+    room = capacity_timeseries(net, profiles, buses=[4])
+    for step in range(2):
+        one = copy.deepcopy(net)
+        one.gen["vm_pu"] = profiles["gen", "vm_pu"].loc[step]
+        case = from_pandapower(one)
+        alone = case.screen(outages).set_index("outage")
+        np.testing.assert_allclose(screened.loading_percent.loc[step, alone.index], alone.max_loading_percent, atol=1e-5)
+        np.testing.assert_allclose(room.max_mw.loc[step, 4], case.capacity(buses=[4]).max_mw.iloc[0], atol=1e-2)
+
+
+def test_voltage_set_points_that_cannot_be():
+    net = nw.case9()
+    pp.create_gen(net, net.gen.bus[0], 10.0, vm_pu=net.gen.vm_pu[0])
+    together = pd.DataFrame({0: [1.0, 1.02], 2: [1.0, 1.02]})
+    assert run_timeseries(net, {("gen", "vm_pu"): together}).converged.all()
+    crossed = pd.DataFrame({0: [1.0, 1.0, 1.02], 2: [1.0, 1.02, 1.0]})
+    with pytest.raises(ValueError, match="gen 0 and gen 2 hold the voltage of the same bus, with different set points at time step 1"):
+        run_timeseries(net, {("gen", "vm_pu"): crossed})
+    with pytest.raises(ValueError, match="with the mean of the profiles: .* different setpoints"):
+        run_timeseries(net, {("gen", "vm_pu"): together[[0]]})
+    with pytest.raises(ValueError, match="profile gen.vm_pu is 0.0 at time step 1, gen 0; it must be above 0"):
+        run_timeseries(net, {("gen", "vm_pu"): pd.DataFrame({0: [1.0, 0.0]})})

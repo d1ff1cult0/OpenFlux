@@ -219,6 +219,7 @@ factors = np.linspace(0.6, 1.1, 96)    # one per time step
 profiles = {("load", "p_mw"): pd.DataFrame(np.outer(factors, net.load.p_mw), columns=net.load.index)}
 year = run_timeseries(net, profiles)   # without profiles: the ConstControl controllers of the net
 year["res_bus.vm_pu"]                  # a row per time step, a column per bus
+# ("sgen", "p_mw"), ("gen", "vm_pu"), ("ext_grid", "vm_pu"), ... can have profiles too
 
 n_1 = screen_timeseries(net, profiles) # every line and transformer outage in every time step
 n_1.summary                            # in how many steps each line is overloaded, and by which outage
