@@ -3,11 +3,11 @@
 import copy
 
 import numpy as np
-import pandas as pd
 import pytest
 
 pp = pytest.importorskip("pandapower")
 import pandapower.networks as nw  # noqa: E402
+import pandas as pd  # noqa: E402
 from pandapower.auxiliary import ControllerNotConverged  # noqa: E402
 from pandapower.control import ConstControl, ContinuousTapControl, DiscreteTapControl, run_control  # noqa: E402
 from pandapower.timeseries import DFData, OutputWriter  # noqa: E402
