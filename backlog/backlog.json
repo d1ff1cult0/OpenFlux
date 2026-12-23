@@ -900,7 +900,7 @@
         "pip installs a wheel without a Rust toolchain",
         "openflux-engine on PyPI"
       ],
-      "notes": "The maintainer gave the go-ahead on 2026-12-22. PyPI needs its trusted publisher set up once by the owner of the account (values in .github/workflows/publish.yml); then run that workflow for the newest tag. 0.2.0 followed the same day, because 0.1.0 read 23 MATPOWER cases without their unit conversions. 0.3.0 fixes enforced reactive limits of pandapower nets and changes when an outage is secure."
+      "notes": "The maintainer gave the go-ahead on 2026-12-22. PyPI needs its trusted publisher set up once by the owner of the account (values in .github/workflows/publish.yml); then run that workflow for the newest tag. 0.2.0 followed the same day, because 0.1.0 read 23 MATPOWER cases without their unit conversions. 0.3.0 fixes enforced reactive limits of pandapower nets and changes when an outage is secure. Releases skip the upload until the repository variable PYPI_READY is \"true\": first add the pending publisher on PyPI, run `gh workflow run publish.yml -f tag=<newest tag>`, then `gh variable set PYPI_READY --body true`."
     },
     {
       "id": "teach-page",

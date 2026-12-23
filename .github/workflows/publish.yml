@@ -4,7 +4,9 @@ name: Publish to PyPI
 # the files a person checked in the draft. PyPI trusts this workflow by name
 # (https://docs.pypi.org/trusted-publishers/), so there is no token to keep:
 # project openflux-engine, owner d1ff1cult0, repository OpenFlux, workflow
-# publish.yml, environment pypi.
+# publish.yml, environment pypi. Until PyPI knows it, uploads fail, so releases are uploaded by
+# themselves only when the repository variable PYPI_READY is "true"
+# (gh variable set PYPI_READY --body true). Started by hand, it always runs.
 on:
   release:
     types: [published]
@@ -20,6 +22,7 @@ permissions:
 jobs:
   pypi:
     name: PyPI
+    if: github.event_name == 'workflow_dispatch' || vars.PYPI_READY == 'true'
     runs-on: ubuntu-latest
     environment:
       name: pypi
