@@ -471,7 +471,8 @@ def test_the_reactive_limits_stored_in_the_net_count_in_every_study():
     free = run_timeseries(net, profile, enforce_q_lims=False)["res_bus.vm_pu"].loc[7]
     assert abs(free.to_numpy() - expected).max() > 1e-3
     record = run_timeseries(net, profile).reproducibility
-    assert record["options"] == {"enforce_q_limits": True}
+    defaults = {"tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": False}
+    assert record["options"] == defaults | {"enforce_q_limits": True}
     other = {("load", "p_mw"): profile["load", "p_mw"] * 1.01}
     again = run_timeseries(net, other).reproducibility
     assert again["profile_hash"] != record["profile_hash"]
@@ -671,3 +672,54 @@ def test_run_contingency_without_a_solution_or_an_element():
         run_contingency(net, {"gen": {"index": [0]}})
     none = run_contingency(net, {}, write_to_net=False)
     assert np.isnan(none["bus"]["max_vm_pu"]).all() and (none["line"]["cause_index"] == -1).all()
+
+
+def test_voltage_sensitivities_have_the_buses_of_the_net():
+    pytest.importorskip("scipy")
+    net = nw.create_cigre_network_mv(with_der="pv_wind")
+    # Numbers that are not positions, and two buses that a switch joins.
+    pp.toolbox.reindex_buses(net, {int(b): 100 - 3 * int(b) for b in net.bus.index})
+    first, second = net.bus.index[4], net.bus.index[9]
+    extra = pp.create_bus(net, net.bus.vn_kv[first])
+    pp.create_switch(net, first, extra, et="b")
+    case = from_pandapower(net)
+    tables = case.voltage_sensitivities()
+    assert tables.vm_q.index.equals(net.bus.index) and tables.vm_q.columns.equals(net.bus.index)
+    assert tables.vm_q.at[second, extra] == tables.vm_q.at[second, first]
+    h = 0.01
+    for bus in (first, second):
+        for name, vm, va in (("p_mw", tables.vm_p, tables.va_p), ("q_mvar", tables.vm_q, tables.va_q)):
+            solved = []
+            for change in (h, -h):
+                changed = copy.deepcopy(net)
+                pp.create_sgen(changed, bus, **{"p_mw": 0.0, "q_mvar": 0.0, name: change})
+                pp.runpp(changed, tolerance_mva=1e-10, max_iteration=50)
+                solved.append(changed.res_bus)
+            slope = (solved[0] - solved[1]) / (2 * h)
+            np.testing.assert_allclose(vm[bus], slope.vm_pu, atol=1e-7)
+            np.testing.assert_allclose(va[bus], slope.va_degree, atol=1e-5)
+    some = case.voltage_sensitivities(buses=[second, first])
+    pd.testing.assert_frame_equal(some.vm_p, tables.vm_p[[second, first]])
+
+
+def test_outages_and_limiting_elements_can_be_looked_up_in_the_net():
+    net = nw.case_ieee30()
+    net.line["max_i_ka"] = 0.3
+    case = from_pandapower(net)
+    table = case.screen([("line", 7), [("line", 1), ("gen", 0)]])
+    assert list(table.outage_elements) == [(("line", 7),), (("line", 1), ("gen", 0))]
+    kind, index = table.max_loading_element[0]
+    lost = copy.deepcopy(net)
+    lost.line.loc[7, "in_service"] = False
+    pp.runpp(lost)
+    assert lost[f"res_{kind}"].loading_percent[index] == pytest.approx(table.max_loading_percent[0], abs=0.05)
+
+    steps = pd.DataFrame([net.load.p_mw * f for f in (0.8, 1.0)], index=["low", "high"])
+    result = screen_timeseries(net, {("load", "p_mw"): steps}, outages=[("line", 7), ("line", 1)])
+    assert result.outages == [(("line", 7),), (("line", 1),)]
+    assert result.elements[0] == ("line", 0) and len(result.elements) == result.worst_loading_percent.shape[1]
+    assert result.loading_at.shape == (2, 2)
+    assert result.loading_at.iloc[1, 0] == case._label(table.max_loading_element[0])
+    record = result.reproducibility
+    assert record["options"]["tolerance_pu"] == 1e-8 and record["options"]["max_iterations"] == 10
+    assert record["network_options"]["trafo_model"] == "t"

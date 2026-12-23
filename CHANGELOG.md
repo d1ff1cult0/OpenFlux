@@ -13,6 +13,9 @@ Numerical-behaviour changes must state before/after validation numbers
 
 - [Formula sheet](https://openflux.eu/learn/power-flow-fundamentals/formulas) in the course: per unit, the pi model, Y-bus, Newton-Raphson with its Jacobian, Gauss-Seidel, fast decoupled, DC power flow, PTDF and LODF, PV curves and yearly losses. Lessons and guides print without menus.
 - Grid workbench: a generator can run at a fixed reactive power, as wind and solar plants often do, instead of holding the voltage of its bus.
+- Python: `openflux.matrices.voltage_sensitivities` gives dV/dP, dV/dQ and those of the angles; `case.voltage_sensitivities()` has them as tables with the buses of a pandapower net, and `case.positions` the place of each of these buses in results and matrices.
+- Python: `loading="current"` in `solve_scenarios` and `solve_outages`, for loadings as in the result tables of pandapower.
+- Python: outages and limiting elements of a pandapower net also as `("line", 7)`, to join with the tables of the net: `outage_elements` and `max_loading_element` in `case.screen`, `outages`, `elements` and `loading_at` in `screen_timeseries`. Records of studies over time have all options, also those left at their default.
 - Guide: fast decoupled load flow in Python, with both schemes (XB and BX), its number of iterations and when it fails.
 - Areas, zones, the frequency and the identifiers of loads, generators and circuits stay as they are when a PSS/E file is read, changed and written again (`area`, `zone`, `frequency_hz` and `id` in the network format; MATPOWER files keep areas and zones). Parallel circuits are named by their identifier on the website.
 - PSS/E files of versions 29, 30 and 31 can be read, also if the version is only in the comment of the first line, and so can files that give buses by name and voltage ("extended bus names") and files of version 34 with switching devices. A section that ends with "end of area transaction cards" is no longer refused.
@@ -20,7 +23,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
-- Grid workbench: on a slow connection it stayed empty if a network was chosen while the last one of the tab was still on its way.
+- Python: `openflux.matrices.jacobian` left out loads that depend on the voltage (`const_z_p_percent` and the like), so sensitivities from its inverse were wrong for such networks: 15 % too high in a two-bus example with a load of constant impedance. Power flow results were not affected.
+- Website: on a slow connection, a network that was chosen while the last one of the tab was still on its way was ignored. The Grid workbench stayed empty, and the Simulation lab ran the experiment on the last network.
 
 ## [0.12.0] - 2026-12-23
 

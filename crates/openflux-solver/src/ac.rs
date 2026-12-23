@@ -258,18 +258,29 @@ impl AcPowerFlow {
         (&self.partition.pvpq, &self.partition.pq)
     }
 
-    /// The Jacobian of the power injections at the bus voltages `v`, as
+    /// The Jacobian of the power flow equations at the bus voltages `v`, as
     /// `(row, column)` pairs, sorted by column, with their values in per unit
     /// (per radian for angles).
     ///
+    /// It is the matrix of Newton's method: the derivatives of the power that
+    /// flows into the network, less those of the set points of `net`, which
+    /// are not zero for loads that depend on the voltage.
+    ///
     /// # Panics
     /// If `v` does not have one entry per bus.
-    pub fn jacobian(&self, v: &[Complex64]) -> (&[(usize, usize)], Vec<f64>) {
+    #[allow(clippy::type_complexity)]
+    pub fn jacobian(
+        &self,
+        net: &Network,
+        v: &[Complex64],
+    ) -> Result<(&[(usize, usize)], Vec<f64>), PowerFlowError> {
         assert_eq!(v.len(), self.partition.kinds.len(), "one voltage per bus");
         let vm: Vec<f64> = v.iter().map(|v| v.norm()).collect();
         let mut values = vec![0.0; self.jac.nnz];
         self.fill_jacobian(v, &vm, &self.ybus.currents(v), &mut values);
-        (&self.jac_coords, values)
+        let s_spec = Injections::new(net, &self.partition.kinds)?;
+        self.add_load_slopes(s_spec.slopes(&vm), &mut values);
+        Ok((&self.jac_coords, values))
     }
 
     /// Solves the power flow for the current set points of `net`, which must

@@ -609,7 +609,8 @@ class BatchResult:
     ``"converged"``. The requested outputs are attributes: arrays with one
     column per bus, branch or generator in network order. Rows without a
     solution are NaN, and so are loadings of branches without a rating and the
-    voltages of buses without supply. After :func:`solve_outages`, ``outages`` has the
+    voltages of buses without supply. Loadings are those of the apparent power, unless
+    the study was asked for ``loading="current"``. After :func:`solve_outages`, ``outages`` has the
     branches of every row and ``lost_load_mw`` the load that they cut off.
     """
 
@@ -890,6 +891,7 @@ def solve_scenarios(
     max_iterations: int = 10,
     flat_start: bool = False,
     enforce_q_limits: bool = False,
+    loading: str = "power",
 ) -> BatchResult:
     """Solve the AC power flow for many sets of loads and generation at once.
 
@@ -898,6 +900,12 @@ def solve_scenarios(
     keep the values of the network. Scenarios are solved in parallel
     (``threads=0``: all processors), starting from the solution of the network
     itself. The result does not depend on the number of threads.
+
+    ``outputs`` are the tables of the result: ``vm_pu`` and ``va_deg`` per bus;
+    ``loading_percent``, ``p_from_mw``, ``q_from_mvar``, ``p_to_mw`` and ``q_to_mvar`` per
+    branch; ``generator_p_mw`` and ``generator_q_mvar`` per generator. The first three are
+    the default. ``loading_percent`` is the apparent power in percent of the rating, or with
+    ``loading="current"`` the current, as in the result tables of pandapower.
     """
     native = _native(network)
     count, tables = _scenario_tables(native, load_p_mw, load_q_mvar, generator_p_mw)
@@ -911,6 +919,7 @@ def solve_scenarios(
             max_iterations,
             flat_start,
             enforce_q_limits,
+            loading,
         )
     )
 
@@ -958,6 +967,7 @@ def solve_outages(
     max_iterations: int = 10,
     flat_start: bool = False,
     enforce_q_limits: bool = False,
+    loading: str = "power",
 ) -> BatchResult:
     """Solve the AC power flow with branches out of service (N-1 screening).
 
@@ -969,6 +979,8 @@ def solve_outages(
     Where an outage cuts a part of the network off from every source, the rest is
     solved, the voltages in that part are NaN and ``lost_load_mw`` has its load. A part
     that keeps a generator with voltage control is solved with its bus as the slack.
+
+    ``outputs`` and ``loading`` are those of :func:`solve_scenarios`.
     """
     native = _native(network)
     if outages is None:
@@ -983,6 +995,7 @@ def solve_outages(
         max_iterations,
         flat_start,
         enforce_q_limits,
+        loading,
     )
     return BatchResult(*tables, outages=sets, lost_load_mw=lost)
 

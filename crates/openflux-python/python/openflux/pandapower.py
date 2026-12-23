@@ -60,6 +60,7 @@ from . import (
     solve_outages,
     solve_scenarios,
 )
+from .matrices import VoltageSensitivities, voltage_sensitivities
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -160,7 +161,9 @@ class PandapowerCase:
     ``buses`` gives the OpenFlux bus number of every pandapower bus:
     buses joined by a closed bus-bus switch share one. ``branches`` and
     ``generators`` say which element each branch and generator of ``network`` is, as
-    ``("line", 7)``: the table of the net and the index in it.
+    ``("line", 7)``: the table of the net and the index in it. ``positions`` gives the place of
+    every pandapower bus among the buses of ``network``, counted from 0, which is its row and
+    column in :mod:`openflux.matrices`.
     """
 
     network: Network
@@ -179,6 +182,34 @@ class PandapowerCase:
     @cached_property
     def _document(self) -> dict[str, Any]:
         return self.network.to_dict()
+
+    @cached_property
+    def positions(self) -> pd.Series:
+        """The position of every bus of the net in results and matrices of ``network``."""
+        at = {b["id"]: k for k, b in enumerate(self._document["buses"])}
+        return self.buses.map(at).rename("position")
+
+    def voltage_sensitivities(
+        self, result: PowerFlowResult | None = None, *, buses: Iterable[int] | None = None
+    ) -> VoltageSensitivities:
+        """dV/dP, dV/dQ and those of the angles, as tables with the buses of the net.
+
+        ``case.voltage_sensitivities().vm_q.loc[7, 3]`` is the change of the voltage at bus 7, in
+        pu, per Mvar that enters more at bus 3, for example from a static generator; more load is a
+        change of the other sign. The rest is as in
+        :func:`openflux.matrices.voltage_sensitivities`, with ``buses`` as indices of ``net.bus``.
+        """
+        import pandas as pd
+
+        chosen = self.positions if buses is None else self.positions.loc[list(buses)]
+        columns, of = np.unique(chosen.to_numpy(), return_inverse=True)
+        if result is None:
+            result = solve(self.network, "ac", **self._options({}))
+        tables = voltage_sensitivities(self.network, result, buses=columns)
+        rows = self.positions.to_numpy()
+        return VoltageSensitivities(
+            *(pd.DataFrame(t[np.ix_(rows, of)], index=self.positions.index, columns=chosen.index) for t in tables)
+        )
 
     def solve(self, **options: Any) -> PandapowerResult:
         """AC power flow; ``options`` as for :func:`openflux.solve`."""
@@ -212,7 +243,8 @@ class PandapowerCase:
         elements that fail together: ``[[("line", 7), ("gen", 1)]]``. The form of pandapower,
         ``{"line": {"index": [1, 2]}}``, works too. ``"branches"`` are the
         lines, transformers and impedances of the net, so a three-winding transformer is one
-        outage. One row per outage, in their order. ``overloads`` lists the elements with a new or worse
+        outage. One row per outage, in their order. ``outage_elements`` and ``max_loading_element``
+        have the elements themselves, as ``("line", 7)``, to look them up in the net. ``overloads`` lists the elements with a new or worse
         overload, highest loading first, and buses have their index in ``net.bus``. A line or
         transformer is overloaded above its ``max_loading_percent`` (100 without one).
         ``attrs["result"]`` has the :class:`openflux.ScreeningResult`. Loadings are those of the
@@ -241,6 +273,8 @@ class PandapowerCase:
             "new_voltage_violations": t["new_voltage_violations"],
             "lost_load_mw": t["lost_load_mw"],
             "missing_generation_mw": t["missing_generation_mw"],
+            "outage_elements": [self._elements(b, g) for b, g in zip(t["branches"], t["generators"], strict=True)],
+            "max_loading_element": [self.branches[k] if k >= 0 else None for k in worst],
         }
         frame = pd.DataFrame(columns)
         frame.attrs["result"] = result
@@ -304,10 +338,14 @@ class PandapowerCase:
         name = None if names is None else names.get(index)
         return f"{table} {index} ({name})" if isinstance(name, str) and name else f"{table} {index}"
 
+    def _elements(self, branches: Iterable[int], generators: Iterable[int]) -> tuple[tuple[str, int], ...]:
+        """The elements of an outage, such as ``(("line", 7), ("gen", 1))``."""
+        elements = [self.branches[k] for k in branches] + [self.generators[k] for k in generators]
+        return tuple(dict.fromkeys(elements))
+
     def _name(self, branches: Iterable[int], generators: Iterable[int]) -> str:
         """The elements of an outage, such as ``line 7 (North) + gen 1``."""
-        elements = [self.branches[k] for k in branches] + [self.generators[k] for k in generators]
-        return " + ".join(self._label(e) for e in dict.fromkeys(elements))
+        return " + ".join(self._label(e) for e in self._elements(branches, generators))
 
     def _outages(self, outages: Any) -> Any:
         """Outages as :func:`openflux.screen` takes them, by element of the net."""
@@ -934,7 +972,8 @@ class _Series:
             "engine_version": __version__,
             "pandapower_version": pandapower.__version__,
             "study": study,
-            "options": options,
+            "options": {"tolerance_pu": 1e-8, "max_iterations": 10, "flat_start": False} | options,
+            "network_options": self.case._model["options"],
             "time_steps": len(self.index),
             "network_hash": base.get("network_hash"),
             "profile_hash": self.profile_hash,
@@ -1190,8 +1229,13 @@ class TimeseriesScreening:
       counts lost load), and the highest loading after any outage with the element and the outage
     * ``secure``, ``violations`` and ``loading_percent``: per outage, whether it is secure, the
       number of new or worse overloads and voltage violations, and the highest loading
+    * ``loading_at``: per outage, the element with that highest loading (empty without one)
     * ``worst_loading_percent`` and ``worst_outage``: per line and transformer, its highest loading
       over all outages and which outage gives it (empty for the base case)
+
+    ``outages`` has the elements of every outage, in the order of the columns, such as
+    ``(("line", 7), ("gen", 1))``, and ``elements`` the line or transformer of every column of
+    ``worst_loading_percent``, such as ``("line", 7)``: the table of the net and the index in it.
 
     ``summary`` has a row per line and transformer. ``case`` and ``reproducibility`` are as in
     :class:`TimeseriesResult`.
@@ -1208,6 +1252,9 @@ class TimeseriesScreening:
     overload_percent: float = 100.0
     #: ``max_loading_percent`` of every line and transformer.
     limit_percent: pd.Series | None = field(default=None, repr=False)
+    loading_at: pd.DataFrame | None = field(default=None, repr=False)
+    outages: list[tuple[tuple[str, int], ...]] = field(default_factory=list, repr=False)
+    elements: list[tuple[str, int]] = field(default_factory=list, repr=False)
 
     @property
     def summary(self) -> pd.DataFrame:
@@ -1271,9 +1318,11 @@ def screen_timeseries(
             groups.setdefault(element, []).append(k)
     parts: dict[str, list[np.ndarray]] = {}
     names: list[str] = []
-    for set_points in series.pieces(numbers=9 * len(outages) + 2 * len(case.branches)):
+    lost: list[tuple[tuple[str, int], ...]] = []
+    for set_points in series.pieces(numbers=10 * len(outages) + 2 * len(case.branches)):
         batch = screen_scenarios(series.network, outages, **set_points, **options)
         names = [case._name(o["branches"], o["generators"]) for o in batch.outages]
+        lost = [case._elements(o["branches"], o["generators"]) for o in batch.outages]
         known = np.where(np.isnan(batch.max_loading_percent), -np.inf, batch.max_loading_percent)
         worst = known.argmax(axis=1) if names else np.zeros(len(batch), dtype=int)
         rows = np.arange(len(batch))
@@ -1294,6 +1343,7 @@ def screen_timeseries(
             ("secure", batch.secure),
             ("violations", batch.violations),
             ("loading", batch.max_loading_percent),
+            ("loading_at", batch.max_loading_branch),
             ("worst_loading", batch.worst_loading_percent[chosen]),
             ("worst_outage", batch.worst_outage[chosen]),
         ):
@@ -1326,6 +1376,9 @@ def screen_timeseries(
             index=elements,
             dtype=float,
         ),
+        loading_at=pd.DataFrame(label[whole["loading_at"]], index=index, columns=names),
+        outages=lost,
+        elements=list(groups),
     )
 
 

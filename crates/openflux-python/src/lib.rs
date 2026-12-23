@@ -283,6 +283,8 @@ struct Collector {
     iterations: Vec<usize>,
     /// Name, width and values of the requested tables.
     tables: Vec<(String, usize, Vec<f64>)>,
+    /// What `loading_percent` is measured by.
+    loading: Loading,
 }
 
 /// What a batch keeps of one variant.
@@ -295,7 +297,7 @@ struct Row {
 }
 
 impl Collector {
-    fn new(net: &Network, count: usize, outputs: Vec<String>) -> PyResult<Self> {
+    fn new(net: &Network, count: usize, outputs: Vec<String>, loading: &str) -> PyResult<Self> {
         let tables = outputs
             .into_iter()
             .map(|name| {
@@ -305,7 +307,13 @@ impl Collector {
                     "loading_percent" | "p_from_mw" | "q_from_mvar" | "p_to_mw" | "q_to_mvar" => {
                         net.branches().len()
                     }
-                    _ => return Err(PyValueError::new_err(format!("unknown output {name:?}"))),
+                    _ => {
+                        return Err(PyValueError::new_err(format!(
+                            "unknown output {name:?}; choose from vm_pu, va_deg, loading_percent, \
+                             p_from_mw, q_from_mvar, p_to_mw, q_to_mvar, generator_p_mw and \
+                             generator_q_mvar"
+                        )));
+                    }
                 };
                 Ok((name, width, vec![f64::NAN; count * width]))
             })
@@ -314,6 +322,7 @@ impl Collector {
             statuses: vec![""; count],
             iterations: vec![0; count],
             tables,
+            loading: Loading::from_name(loading).map_err(PyValueError::new_err)?,
         })
     }
 
@@ -350,7 +359,11 @@ impl Collector {
                     "q_from_mvar" => sol.branch_flows[k].q_from_pu * base,
                     "p_to_mw" => sol.branch_flows[k].p_to_pu * base,
                     "q_to_mvar" => sol.branch_flows[k].q_to_pu * base,
-                    _ => results::branch_loading_percent(net, &sol, k).unwrap_or(f64::NAN),
+                    _ => match self.loading {
+                        Loading::Power => results::branch_loading_percent(net, &sol, k),
+                        Loading::Current => results::branch_current_percent(net, &sol, k),
+                    }
+                    .unwrap_or(f64::NAN),
                 })
                 .collect()
         };
@@ -692,6 +705,7 @@ impl NativeNetwork {
         max_iterations: usize,
         flat_start: bool,
         enforce_q_limits: bool,
+        loading: &str,
     ) -> PyResult<BatchTables<'py>> {
         check_tolerance(tolerance_pu)?;
         let net = &self.net;
@@ -702,7 +716,7 @@ impl NativeNetwork {
             initialization: initialization(flat_start),
             enforce_q_limits,
         };
-        let mut out = Collector::new(net, count, outputs)?;
+        let mut out = Collector::new(net, count, outputs, loading)?;
         watched(py, || {
             solve_scenarios(net, &scenarios, &options, threads, |i, r| {
                 out.put(i, out.row(net, r))
@@ -725,6 +739,7 @@ impl NativeNetwork {
         max_iterations: usize,
         flat_start: bool,
         enforce_q_limits: bool,
+        loading: &str,
     ) -> PyResult<(BatchTables<'py>, Vec<f64>)> {
         check_tolerance(tolerance_pu)?;
         let net = &self.net;
@@ -738,7 +753,7 @@ impl NativeNetwork {
             initialization: initialization(flat_start),
             enforce_q_limits,
         };
-        let mut out = Collector::new(net, outages.len(), outputs)?;
+        let mut out = Collector::new(net, outages.len(), outputs, loading)?;
         let rows = watched(py, || {
             let method = Method::AcNewtonRaphson;
             screen_outages(net, &outages, None, method, &options, threads, |case| {
@@ -1112,7 +1127,7 @@ impl NativeNetwork {
             .map(|(m, a)| Complex64::from_polar(*m, *a))
             .collect();
         let ac = AcPowerFlow::new(&self.net).map_err(solver_error)?;
-        let (coordinates, values) = ac.jacobian(&v);
+        let (coordinates, values) = ac.jacobian(&self.net, &v).map_err(solver_error)?;
         let (rows, columns) = coordinates.iter().copied().unzip();
         let (angle, magnitude) = ac.unknowns();
         Ok((

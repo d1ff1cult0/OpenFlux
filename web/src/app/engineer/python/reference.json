@@ -200,7 +200,7 @@
    {
     "id": "openflux.solve_scenarios",
     "name": "solve_scenarios",
-    "signature": "solve_scenarios(\n    network: Network,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    outputs: Sequence[str] = _OUTPUTS[:3],\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> BatchResult",
+    "signature": "solve_scenarios(\n    network: Network,\n    *,\n    load_p_mw: Any = None,\n    load_q_mvar: Any = None,\n    generator_p_mw: Any = None,\n    outputs: Sequence[str] = _OUTPUTS[:3],\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    loading: str = \"power\",\n) -> BatchResult",
     "doc": [
      {
       "kind": "text",
@@ -221,13 +221,66 @@
        },
        ": all processors), starting from the solution of the network itself. The result does not depend on the number of threads."
       ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "outputs"
+       },
+       " are the tables of the result: ",
+       {
+        "code": "vm_pu"
+       },
+       " and ",
+       {
+        "code": "va_deg"
+       },
+       " per bus; ",
+       {
+        "code": "loading_percent"
+       },
+       ", ",
+       {
+        "code": "p_from_mw"
+       },
+       ", ",
+       {
+        "code": "q_from_mvar"
+       },
+       ", ",
+       {
+        "code": "p_to_mw"
+       },
+       " and ",
+       {
+        "code": "q_to_mvar"
+       },
+       " per branch; ",
+       {
+        "code": "generator_p_mw"
+       },
+       " and ",
+       {
+        "code": "generator_q_mvar"
+       },
+       " per generator. The first three are the default. ",
+       {
+        "code": "loading_percent"
+       },
+       " is the apparent power in percent of the rating, or with ",
+       {
+        "code": "loading=\"current\""
+       },
+       " the current, as in the result tables of pandapower."
+      ]
      }
     ]
    },
    {
     "id": "openflux.solve_outages",
     "name": "solve_outages",
-    "signature": "solve_outages(\n    network: Network,\n    outages: Iterable[int | Iterable[int]] | None = None,\n    *,\n    outputs: Sequence[str] = _OUTPUTS[:3],\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> BatchResult",
+    "signature": "solve_outages(\n    network: Network,\n    outages: Iterable[int | Iterable[int]] | None = None,\n    *,\n    outputs: Sequence[str] = _OUTPUTS[:3],\n    threads: int = 0,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n    loading: str = \"power\",\n) -> BatchResult",
     "doc": [
      {
       "kind": "text",
@@ -256,6 +309,24 @@
         "code": "lost_load_mw"
        },
        " has its load. A part that keeps a generator with voltage control is solved with its bus as the slack."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "outputs"
+       },
+       " and ",
+       {
+        "code": "loading"
+       },
+       " are those of ",
+       {
+        "code": "solve_scenarios",
+        "to": "openflux.solve_scenarios"
+       },
+       "."
       ]
      }
     ]
@@ -1799,7 +1870,11 @@
        {
         "code": "\"converged\""
        },
-       ". The requested outputs are attributes: arrays with one column per bus, branch or generator in network order. Rows without a solution are NaN, and so are loadings of branches without a rating and the voltages of buses without supply. After ",
+       ". The requested outputs are attributes: arrays with one column per bus, branch or generator in network order. Rows without a solution are NaN, and so are loadings of branches without a rating and the voltages of buses without supply. Loadings are those of the apparent power, unless the study was asked for ",
+       {
+        "code": "loading=\"current\""
+       },
+       ". After ",
        {
         "code": "solve_outages",
         "to": "openflux.solve_outages"
@@ -2751,7 +2826,20 @@
        {
         "code": "(\"line\", 7)"
        },
-       ": the table of the net and the index in it."
+       ": the table of the net and the index in it. ",
+       {
+        "code": "positions"
+       },
+       " gives the place of every pandapower bus among the buses of ",
+       {
+        "code": "network"
+       },
+       ", counted from 0, which is its row and column in ",
+       {
+        "code": "openflux.matrices",
+        "to": "openflux.matrices"
+       },
+       "."
       ]
      }
     ],
@@ -2785,6 +2873,58 @@
       "name": "generators",
       "signature": "generators: list[tuple[str, int]]",
       "doc": []
+     },
+     {
+      "id": "openflux.pandapower.PandapowerCase.positions",
+      "name": "positions",
+      "signature": "positions: pd.Series",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The position of every bus of the net in results and matrices of ",
+         {
+          "code": "network"
+         },
+         "."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.pandapower.PandapowerCase.voltage_sensitivities",
+      "name": "voltage_sensitivities",
+      "signature": "voltage_sensitivities(\n    result: PowerFlowResult | None = None,\n    *,\n    buses: Iterable[int] | None = None,\n) -> VoltageSensitivities",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "dV/dP, dV/dQ and those of the angles, as tables with the buses of the net."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "case.voltage_sensitivities().vm_q.loc[7, 3]"
+         },
+         " is the change of the voltage at bus 7, in pu, per Mvar that enters more at bus 3, for example from a static generator; more load is a change of the other sign. The rest is as in ",
+         {
+          "code": "openflux.matrices.voltage_sensitivities",
+          "to": "openflux.matrices.voltage_sensitivities"
+         },
+         ", with ",
+         {
+          "code": "buses"
+         },
+         " as indices of ",
+         {
+          "code": "net.bus"
+         },
+         "."
+        ]
+       }
+      ]
      },
      {
       "id": "openflux.pandapower.PandapowerCase.solve",
@@ -2851,6 +2991,18 @@
           "code": "\"branches\""
          },
          " are the lines, transformers and impedances of the net, so a three-winding transformer is one outage. One row per outage, in their order. ",
+         {
+          "code": "outage_elements"
+         },
+         " and ",
+         {
+          "code": "max_loading_element"
+         },
+         " have the elements themselves, as ",
+         {
+          "code": "(\"line\", 7)"
+         },
+         ", to look them up in the net. ",
          {
           "code": "overloads"
          },
@@ -3371,6 +3523,12 @@
        ],
        [
         {
+         "code": "loading_at"
+        },
+        ": per outage, the element with that highest loading (empty without one)"
+       ],
+       [
+        {
          "code": "worst_loading_percent"
         },
         " and ",
@@ -3379,6 +3537,31 @@
         },
         ": per line and transformer, its highest loading over all outages and which outage gives it (empty for the base case)"
        ]
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "outages"
+       },
+       " has the elements of every outage, in the order of the columns, such as ",
+       {
+        "code": "((\"line\", 7), (\"gen\", 1))"
+       },
+       ", and ",
+       {
+        "code": "elements"
+       },
+       " the line or transformer of every column of ",
+       {
+        "code": "worst_loading_percent"
+       },
+       ", such as ",
+       {
+        "code": "(\"line\", 7)"
+       },
+       ": the table of the net and the index in it."
       ]
      },
      {
@@ -3463,6 +3646,24 @@
       "id": "openflux.pandapower.TimeseriesScreening.limit_percent",
       "name": "limit_percent",
       "signature": "limit_percent: pd.Series | None",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.loading_at",
+      "name": "loading_at",
+      "signature": "loading_at: pd.DataFrame | None",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.outages",
+      "name": "outages",
+      "signature": "outages: list[tuple[tuple[str, int], ...]]",
+      "doc": []
+     },
+     {
+      "id": "openflux.pandapower.TimeseriesScreening.elements",
+      "name": "elements",
+      "signature": "elements: list[tuple[str, int]]",
       "doc": []
      },
      {
@@ -3853,12 +4054,28 @@
    },
    {
     "kind": "code",
-    "text": ">>> import openflux\n>>> net = openflux.load(\"case118.m\")\n>>> openflux.matrices.ptdf(net)               # 186 branches x 118 buses\n>>> openflux.matrices.lodf(net)               # 186 branches x 186 outages\n>>> openflux.matrices.admittance(net).bus     # Ybus, a SciPy sparse matrix\n>>> openflux.matrices.jacobian(net).matrix    # at the solution of the power flow"
+    "text": ">>> import openflux\n>>> net = openflux.load(\"case118.m\")\n>>> openflux.matrices.ptdf(net)               # 186 branches x 118 buses\n>>> openflux.matrices.lodf(net)               # 186 branches x 186 outages\n>>> openflux.matrices.admittance(net).bus     # Ybus, a SciPy sparse matrix\n>>> openflux.matrices.jacobian(net).matrix    # at the solution of the power flow\n>>> openflux.matrices.voltage_sensitivities(net).vm_q    # dV/dQ in pu per MVAr"
    },
    {
     "kind": "text",
     "text": [
-     "Rows and columns follow the network order, counted from 0, like the tables of a result. The factors are plain NumPy arrays; the sparse matrices need SciPy. The equations are in ",
+     "Rows and columns follow the network order, counted from 0, like the tables of a result: they are positions, not the numbers of the buses. ",
+     {
+      "code": "solve(net).buses[\"id\"]"
+     },
+     " has the number at every position. With a pandapower net, ",
+     {
+      "code": "case.positions"
+     },
+     " has the position of every bus of ",
+     {
+      "code": "net.bus"
+     },
+     ", and ",
+     {
+      "code": "case.branches"
+     },
+     " says which element every branch is. Power counts as it enters the network, so a load is negative. The factors are plain NumPy arrays; the sparse matrices need SciPy. The equations are in ",
      {
       "code": "spec/power-flow.md"
      },
@@ -4022,6 +4239,60 @@
       ]
      }
     ]
+   },
+   {
+    "id": "openflux.matrices.voltage_sensitivities",
+    "name": "voltage_sensitivities",
+    "signature": "voltage_sensitivities(\n    network: Network,\n    result: PowerFlowResult | None = None,\n    *,\n    buses: Iterable[int] | None = None,\n) -> VoltageSensitivities",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "The change of every voltage for 1 MW or 1 MVAr more at a bus, at a solution (AC)."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "vm_q[i, k]"
+       },
+       " is dV/dQ: the change of the voltage at bus ",
+       {
+        "code": "i"
+       },
+       ", in pu, per MVAr that enters more at bus ",
+       {
+        "code": "k"
+       },
+       ". They are the inverse of ",
+       {
+        "code": "jacobian",
+        "to": "openflux.matrices.jacobian"
+       },
+       ", so they hold for small changes, the slack bus covers the difference, and loads that depend on the voltage respond. More load is a change of the other sign."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "A bus with voltage control has zeros: its generator takes up the reactive power. A bus without supply has NaN. ",
+       {
+        "code": "buses"
+       },
+       " selects columns by position, counted from 0 (default: all, which takes four tables of buses x buses). ",
+       {
+        "code": "result"
+       },
+       " is as for ",
+       {
+        "code": "jacobian",
+        "to": "openflux.matrices.jacobian"
+       },
+       "."
+      ]
+     }
+    ]
    }
   ],
   "classes": [
@@ -4091,6 +4362,12 @@
      {
       "kind": "text",
       "text": [
+       "It is the matrix of Newton's method, so its inverse gives the change of the voltages for a change of the power that enters at the buses. Loads that depend on the voltage are in it."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
        "Rows: active power at ",
        {
         "code": "angle_buses"
@@ -4107,7 +4384,11 @@
        {
         "code": "magnitude_buses"
        },
-       "."
+       ". Both are positions in ",
+       {
+        "code": "result.buses"
+       },
+       ", counted from 0."
       ]
      }
     ],
@@ -4128,6 +4409,65 @@
       "id": "openflux.matrices.Jacobian.magnitude_buses",
       "name": "magnitude_buses",
       "signature": "magnitude_buses: np.ndarray",
+      "doc": []
+     }
+    ]
+   },
+   {
+    "id": "openflux.matrices.VoltageSensitivities",
+    "name": "VoltageSensitivities",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "How the voltages change with the power that enters: a row per bus, a column per bus with the power."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "vm_p"
+       },
+       " and ",
+       {
+        "code": "vm_q"
+       },
+       " are changes of the magnitude in pu per MW and per MVAr, ",
+       {
+        "code": "va_p"
+       },
+       " and ",
+       {
+        "code": "va_q"
+       },
+       " those of the angle in degrees per MW and per MVAr."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.matrices.VoltageSensitivities.vm_p",
+      "name": "vm_p",
+      "signature": "vm_p: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.VoltageSensitivities.vm_q",
+      "name": "vm_q",
+      "signature": "vm_q: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.VoltageSensitivities.va_p",
+      "name": "va_p",
+      "signature": "va_p: Any",
+      "doc": []
+     },
+     {
+      "id": "openflux.matrices.VoltageSensitivities.va_q",
+      "name": "va_q",
+      "signature": "va_q: Any",
       "doc": []
      }
     ]

@@ -50,6 +50,7 @@ class NativeNetwork:
         max_iterations: int,
         flat_start: bool,
         enforce_q_limits: bool,
+        loading: str,
     ) -> tuple[list[str], list[int], dict[str, tuple[int, bytearray]]]: ...
     def solve_outages(
         self,
@@ -60,6 +61,7 @@ class NativeNetwork:
         max_iterations: int,
         flat_start: bool,
         enforce_q_limits: bool,
+        loading: str,
     ) -> tuple[list[str], list[int], dict[str, tuple[int, bytearray]]]: ...
     def screen(
         self,

@@ -365,3 +365,23 @@ def test_ctrl_c_stops_a_long_study(threads):
             openflux.solve_scenarios(network, load_p_mw=loads, threads=threads)
     assert time.monotonic() - started < 5
     np.testing.assert_array_equal(openflux.solve_scenarios(network, load_p_mw=loads[:3]).vm_pu, before)
+
+
+def test_the_loading_of_a_batch_can_be_that_of_the_current():
+    net = openflux.load("example:ieee14")
+    document = net.to_dict()
+    for branch in document["branches"]:
+        branch["rate_a_mva"] = 100.0
+    net = openflux.Network.from_dict(document)
+    names = ["loading_percent", "p_from_mw", "q_from_mvar", "p_to_mw", "q_to_mvar", "vm_pu"]
+    power, current = (openflux.solve_outages(net, [[], [2]], outputs=names, loading=by) for by in ("power", "current"))
+    at = {bus["id"]: k for k, bus in enumerate(document["buses"])}
+    ends = [[at[b[end]] for b in document["branches"]] for end in ("from", "to")]
+    s = [np.hypot(power.p_from_mw, power.q_from_mvar), np.hypot(power.p_to_mw, power.q_to_mvar)]
+    np.testing.assert_allclose(np.nan_to_num(power.loading_percent), np.maximum(*s), atol=1e-9)
+    amps = [flow / power.vm_pu[:, end] for flow, end in zip(s, ends, strict=True)]
+    np.testing.assert_allclose(np.nan_to_num(current.loading_percent), np.maximum(*amps), atol=1e-9)
+    with pytest.raises(ValueError, match='unknown loading "amps"'):
+        openflux.solve_outages(net, [0], loading="amps")
+    with pytest.raises(ValueError, match='unknown output "loading"; choose from vm_pu, va_deg, loading_percent'):
+        openflux.solve_outages(net, [0], outputs=["loading"])

@@ -157,7 +157,7 @@ Measure it on your own machine with
 For your own method, take the matrices the solver itself uses:
 
 ```python
-from openflux.matrices import admittance, jacobian, lodf, ptdf
+from openflux.matrices import admittance, jacobian, lodf, ptdf, voltage_sensitivities
 
 factors = ptdf(net)                          # DC: MW on each branch per MW at each bus
 transfer = factors[:, 9] - factors[:, 58]    # MW per MW sent from the 10th to the 59th bus
@@ -171,6 +171,7 @@ v = result.buses["vm_pu"] * np.exp(1j * np.radians(result.buses["va_deg"]))
 injected = v * np.conj(y.bus @ v) * net.base_mva
 
 j = jacobian(net, result)                    # j.matrix, j.angle_buses, j.magnitude_buses
+dv = voltage_sensitivities(net, result)      # dv.vm_q[4, 9]: pu at the 5th bus per MVAr at the 10th
 ```
 
 - Rows and columns are in network order and count from 0. `ptdf(net, [3, 7])` and
@@ -178,6 +179,10 @@ j = jacobian(net, result)                    # j.matrix, j.angle_buses, j.magnit
 - `ptdf(net, slack=weights)` spreads the slack over buses.
 - A column of `lodf` is NaN where the outage cuts buses off: no factor exists there.
 - `admittance` and `jacobian` give SciPy sparse arrays (`pip install scipy`).
+- Positions are not bus numbers: `result.buses["id"]` has the number at each position. For a
+  pandapower net, `case.positions` maps `net.bus` to them, and
+  `case.voltage_sensitivities().vm_q.loc[7, 3]` uses the numbers of the net.
+- Loads that depend on the voltage are in `jacobian` and `voltage_sensitivities`.
 
 How far the linear factors can be trusted is the subject of a notebook,
 [`examples/linear-factors.ipynb`](https://github.com/d1ff1cult0/OpenFlux/blob/main/examples/linear-factors.ipynb).

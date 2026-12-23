@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import openflux
 import pytest
-from openflux.matrices import admittance, jacobian, lodf, ptdf
+from openflux.matrices import admittance, jacobian, lodf, ptdf, voltage_sensitivities
 
 CASES = Path(__file__).resolve().parents[3] / "validation" / "cases"
 # Phase shifters, parallel lines, radial branches, taps and shunts.
@@ -132,6 +132,52 @@ def test_jacobian_is_the_derivative_of_the_injections(net):
     difference = injections(vm + h * dvm, va + h * dva) - injections(vm - h * dvm, va - h * dva)
     expected = difference / (2 * h)
     np.testing.assert_allclose(matrix @ direction, expected, atol=1e-6 * abs(expected).max())
+
+
+@pytest.mark.parametrize(
+    "model",
+    [{}, {"const_z_p_percent": 60, "const_z_q_percent": 30, "const_i_p_percent": 20, "const_i_q_percent": 70}],
+)
+def test_voltage_sensitivities_are_the_change_of_the_solution(model):
+    """Against the power flow itself, also where the loads depend on the voltage."""
+    pytest.importorskip("scipy")
+    document = openflux.load("example:ieee14").to_dict()
+    document["loads"] = [load | model for load in document["loads"]]
+
+    def solved(k=None, **extra):
+        loads = document["loads"]
+        if k is not None:
+            loads = [*loads, {"bus": document["buses"][k]["id"], "p_mw": 0.0, "q_mvar": 0.0, "in_service": True} | extra]
+        r = openflux.solve(openflux.Network.from_dict(document | {"loads": loads}), tolerance_pu=1e-12)
+        return r.buses["vm_pu"], r.buses["va_deg"]
+
+    tables = voltage_sensitivities(openflux.Network.from_dict(document))
+    h = 0.01
+    for k in range(len(document["buses"])):
+        for name, vm, va in (("p_mw", tables.vm_p, tables.va_p), ("q_mvar", tables.vm_q, tables.va_q)):
+            # More load is less power that enters.
+            less, more = solved(k, **{name: h}), solved(k, **{name: -h})
+            np.testing.assert_allclose(vm[:, k], (more[0] - less[0]) / (2 * h), atol=2e-8)
+            np.testing.assert_allclose(va[:, k], (more[1] - less[1]) / (2 * h), atol=2e-6)
+
+
+def test_voltage_sensitivities_of_some_buses_and_without_supply():
+    pytest.importorskip("scipy")
+    document = openflux.load("example:ieee14").to_dict()
+    whole = voltage_sensitivities(openflux.Network.from_dict(document))
+    some = voltage_sensitivities(openflux.Network.from_dict(document), buses=[13, 0, 4])
+    for all_of_them, chosen in zip(whole, some, strict=True):
+        np.testing.assert_allclose(chosen, all_of_them[:, [13, 0, 4]], atol=1e-12)
+    # The slack bus takes everything, and bus 2 holds its voltage.
+    assert not whole.vm_q[:, 0].any() and not whole.vm_q[1].any() and not whole.vm_q[:, 1].any()
+    with pytest.raises(ValueError, match="no bus 14: the network has 14"):
+        voltage_sensitivities(openflux.Network.from_dict(document), buses=[14])
+    document["buses"][13]["kind"] = "isolated"
+    document["loads"] = [load for load in document["loads"] if load["bus"] != 14]
+    document["branches"] = [b for b in document["branches"] if 14 not in (b["from"], b["to"])]
+    dead = voltage_sensitivities(openflux.Network.from_dict(document))
+    assert np.isnan(dead.vm_q[13]).all() and np.isnan(dead.vm_q[:, 13]).all()
+    assert np.isfinite(dead.vm_q[:13, :13]).all()
 
 
 def test_an_invalid_network_is_an_error():

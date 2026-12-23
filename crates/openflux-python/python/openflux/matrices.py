@@ -6,9 +6,13 @@
 >>> openflux.matrices.lodf(net)               # 186 branches x 186 outages
 >>> openflux.matrices.admittance(net).bus     # Ybus, a SciPy sparse matrix
 >>> openflux.matrices.jacobian(net).matrix    # at the solution of the power flow
+>>> openflux.matrices.voltage_sensitivities(net).vm_q    # dV/dQ in pu per MVAr
 
 Rows and columns follow the network order, counted from 0, like the tables of a
-result. The factors are plain NumPy arrays; the sparse matrices need SciPy. The
+result: they are positions, not the numbers of the buses. ``solve(net).buses["id"]``
+has the number at every position. With a pandapower net,
+``case.positions`` has the position of every bus of ``net.bus``, and ``case.branches`` says which
+element every branch is. Power counts as it enters the network, so a load is negative. The factors are plain NumPy arrays; the sparse matrices need SciPy. The
 equations are in ``spec/power-flow.md`` of the repository.
 """
 
@@ -21,7 +25,16 @@ import numpy as np
 
 from . import Network, PowerFlowResult, _native, solve
 
-__all__ = ["Admittance", "Jacobian", "admittance", "jacobian", "lodf", "ptdf"]
+__all__ = [
+    "Admittance",
+    "Jacobian",
+    "VoltageSensitivities",
+    "admittance",
+    "jacobian",
+    "lodf",
+    "ptdf",
+    "voltage_sensitivities",
+]
 
 
 class Admittance(NamedTuple):
@@ -39,14 +52,30 @@ class Admittance(NamedTuple):
 class Jacobian(NamedTuple):
     """Jacobian of the power flow, a sparse matrix in per unit (angles in radians).
 
+    It is the matrix of Newton's method, so its inverse gives the change of the voltages for a
+    change of the power that enters at the buses. Loads that depend on the voltage are in it.
+
     Rows: active power at ``angle_buses``, then reactive power at
     ``magnitude_buses``. Columns: angles at ``angle_buses``, then voltage
-    magnitudes at ``magnitude_buses``.
+    magnitudes at ``magnitude_buses``. Both are positions in ``result.buses``, counted from 0.
     """
 
     matrix: Any
     angle_buses: np.ndarray
     magnitude_buses: np.ndarray
+
+
+class VoltageSensitivities(NamedTuple):
+    """How the voltages change with the power that enters: a row per bus, a column per bus with the power.
+
+    ``vm_p`` and ``vm_q`` are changes of the magnitude in pu per MW and per MVAr, ``va_p`` and
+    ``va_q`` those of the angle in degrees per MW and per MVAr.
+    """
+
+    vm_p: Any
+    vm_q: Any
+    va_p: Any
+    va_q: Any
 
 
 def ptdf(
@@ -157,14 +186,56 @@ def jacobian(network: Network, result: PowerFlowResult | None = None) -> Jacobia
     )
 
 
+def voltage_sensitivities(
+    network: Network, result: PowerFlowResult | None = None, *, buses: Iterable[int] | None = None
+) -> VoltageSensitivities:
+    """The change of every voltage for 1 MW or 1 MVAr more at a bus, at a solution (AC).
+
+    ``vm_q[i, k]`` is dV/dQ: the change of the voltage at bus ``i``, in pu, per MVAr that enters
+    more at bus ``k``. They are the inverse of :func:`jacobian`, so they hold for small changes, the
+    slack bus covers the difference, and loads that depend on the voltage respond. More load is a
+    change of the other sign.
+
+    A bus with voltage control has zeros: its generator takes up the reactive power. A bus without
+    supply has NaN. ``buses`` selects columns by position, counted from 0 (default: all, which takes
+    four tables of buses x buses). ``result`` is as for :func:`jacobian`.
+    """
+    _scipy()
+    from scipy.sparse.linalg import splu
+
+    native = _native(network)
+    count = native.counts()[0]
+    columns = np.arange(count) if buses is None else np.array(_positions(buses, "buses"), dtype=np.int64)
+    if len(columns) and columns.max() >= count:
+        raise ValueError(f"there is no bus {columns.max()}: the network has {count} buses, counted from 0")
+    matrix, angle, magnitude = jacobian(network, result)
+    size = matrix.shape[0]
+    tables = np.zeros((4, count, len(columns)))
+    if size and len(columns):
+        factors = splu(matrix)
+        for table, rows, offset in ((0, angle, 0), (1, magnitude, len(angle))):
+            row_of = np.full(count, -1)
+            row_of[rows] = offset + np.arange(len(rows))
+            at = np.flatnonzero(row_of[columns] >= 0)
+            change = np.zeros((size, len(at)))
+            change[row_of[columns[at]], np.arange(len(at))] = 1.0 / network.base_mva
+            solved = factors.solve(change)
+            tables[np.ix_([table], magnitude, at)] = solved[len(angle) :]
+            tables[np.ix_([table + 2], angle, at)] = np.degrees(solved[: len(angle)])
+    isolated = np.asarray(native.bus_roles()[2], dtype=np.int64)
+    tables[:, isolated, :] = np.nan
+    tables[:, :, np.isin(columns, isolated)] = np.nan
+    return VoltageSensitivities(*tables)
+
+
 def _table(data: bytearray, rows: int, columns: int) -> np.ndarray:
     return np.frombuffer(data, dtype=np.float64).reshape(rows, columns)
 
 
-def _positions(branches: Iterable[int]) -> list[int]:
-    positions = [int(k) for k in branches]
+def _positions(entries: Iterable[int], what: str = "branches") -> list[int]:
+    positions = [int(k) for k in entries]
     if any(k < 0 for k in positions):
-        raise ValueError("branches are counted from 0")
+        raise ValueError(f"{what} are counted from 0")
     return positions
 
 
