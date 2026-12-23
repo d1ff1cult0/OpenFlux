@@ -23,7 +23,8 @@ export default function Page() {
             For a transposed line, the geometric mean distance (GMD) of the phases and the geometric mean radius (GMR) of the conductor are enough. With{" "}
             <TeX math="D" /> in metres and <TeX math="f" /> in hertz:
           </p>
-          <TeX display math={String.raw`\text{GMD} = \sqrt[3]{D_{ab} D_{bc} D_{ca}}, \qquad X' = 2\pi f \cdot 0.2 \ln\frac{\text{GMD}}{\text{GMR}}\ \text{m}\Omega/\text{km}, \qquad C' = \frac{55.63}{\ln(\text{GMD}/r)}\ \text{nF/km}`} />
+          <TeX display math={String.raw`\text{GMD} = \sqrt[3]{D_{ab} D_{bc} D_{ca}}`} />
+          <TeX display math={String.raw`X' = 2\pi f \cdot 0.2 \ln\frac{\text{GMD}}{\text{GMR}}\ \text{m}\Omega/\text{km}, \qquad C' = \frac{55.63}{\ln(\text{GMD}/r)}\ \text{nF/km}`} />
           <p>
             A bundle of <TeX math="n" /> conductors, evenly spread on a circle with radius <TeX math="A" />, acts as one conductor with
           </p>
@@ -39,9 +40,10 @@ export default function Page() {
             It keeps every conductor apart and takes the ground as the return path, with the first terms of Carson&apos;s series (the &quot;modified Carson&apos;s equations&quot;). In ohm per
             kilometre, for conductors <TeX math="i" /> and <TeX math="j" />:
           </p>
-          <TeX display math={String.raw`z_{ii} = R_i + \frac{\pi^2 f}{10^4} + j\,2\pi f \cdot 2\cdot 10^{-4} \ln\frac{D_e}{\text{GMR}_i}, \qquad z_{ij} = \frac{\pi^2 f}{10^4} + j\,2\pi f \cdot 2\cdot 10^{-4} \ln\frac{D_e}{D_{ij}}, \qquad D_e = 658.87 \sqrt{\rho/f}`} />
+          <TeX display math={String.raw`z_{ii} = R_i + \frac{\pi^2 f}{10^4} + j\,2\pi f \cdot 2\cdot 10^{-4} \ln\frac{D_e}{\text{GMR}_i}`} />
+          <TeX display math={String.raw`z_{ij} = \frac{\pi^2 f}{10^4} + j\,2\pi f \cdot 2\cdot 10^{-4} \ln\frac{D_e}{D_{ij}}`} />
           <p>
-            Here <TeX math="D_e" /> is in metres and <TeX math={String.raw`\rho`} /> is the resistivity of the ground in ohm metre. The earth wires are at zero voltage, so they can be eliminated (Kron reduction):
+            Here <TeX math={String.raw`D_e = 658.87 \sqrt{\rho/f}`} /> is in metres and <TeX math={String.raw`\rho`} /> is the resistivity of the ground in ohm metre. The earth wires are at zero voltage, so they can be eliminated (Kron reduction):
           </p>
           <TeX display math={String.raw`Z_{abc} = Z_{pp} - Z_{pe}\,Z_{ee}^{-1}\,Z_{ep}`} />
           <p>
