@@ -161,7 +161,8 @@ bus has to supply. A common way of working is to let the factors point out the o
 that matter, and to solve the full equations for those. If the whole AC screening takes
 less than a second, as it does here, the first step can be left out.
 
-In Python, `openflux.matrices.lodf(net)` and `ptdf(net)` give the complete tables.
+The [PTDF and LODF calculator](/engineer/ptdf-lodf) makes both tables from line data; this network is one of its
+examples. In Python, `openflux.matrices.lodf(net)` and `ptdf(net)` give them for networks of any size.
 
 :::note[What follows after an outage]
 An overloaded line heats up over minutes, so there is some time to act: move

@@ -34,6 +34,7 @@ const SHOTS = [
   { ...TOOL, file: "tool-convert", path: "/engineer/convert" },
   { ...TOOL, file: "tool-per-unit", path: "/engineer/per-unit" },
   { ...TOOL, file: "tool-y-bus", path: "/engineer/y-bus" },
+  { ...TOOL, file: "tool-ptdf-lodf", path: "/engineer/ptdf-lodf" },
   { ...TOOL, file: "tool-transmission-line", path: "/engineer/transmission-line" },
   { ...TOOL, file: "tool-api", path: "/engineer/api" },
   { ...TOOL, file: "tool-install", path: "/engineer/install" },

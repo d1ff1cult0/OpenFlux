@@ -969,9 +969,9 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     }
   };
 
-  const showMatrix = async () => {
+  const showMatrix = async (page: "y-bus" | "ptdf-lodf") => {
     const packed = await packNetwork(effective!).catch(() => null);
-    if (packed) router.push(`/engineer/y-bus#${packed}`);
+    if (packed) router.push(`/engineer/${page}#${packed}`);
   };
 
   /** The outage screening of the Simulation lab, on the network as it is now. */
@@ -1429,7 +1429,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
               </p>
               {effective && effective.buses.length <= MATRIX_BUSES && (
                 <p>
-                  <button onClick={() => void showMatrix()} title="The bus admittance matrix, and what every element is made of">Admittance matrix</button>
+                  <button onClick={() => void showMatrix("y-bus")} title="The bus admittance matrix, and what every element is made of">Admittance matrix</button>{" "}
+                  <button onClick={() => void showMatrix("ptdf-lodf")} title="How transfers and outages divide over the lines, from the linear power flow">PTDF and LODF</button>
                 </p>
               )}
               <h3 style={{ marginTop: 12 }}>Reproducibility record</h3>

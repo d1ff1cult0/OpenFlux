@@ -2518,3 +2518,42 @@ table.data td.ok {
     border-top: 1px solid var(--rule);
   }
 }
+
+/* ───────────── PTDF and LODF ───────────── */
+
+.factors-explain {
+  max-width: 75ch;
+  margin: 0;
+}
+.factors-transfer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 14px;
+}
+.factors-transfer label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--fs-sm);
+}
+.factors-transfer input {
+  width: 100px;
+  text-align: right;
+}
+.factors-transfer select {
+  min-width: 90px;
+}
+.factors-flows {
+  width: fit-content;
+  max-width: 100%;
+}
+.factors-flows td {
+  padding: 7px 14px;
+  text-align: right;
+}
+.ybus-in select + .ybus-actions {
+  margin-top: 16px;
+}
+.ybus-scroll thead th {
+  white-space: nowrap;
+}

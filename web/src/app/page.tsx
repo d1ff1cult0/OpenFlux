@@ -90,6 +90,7 @@ const AUDIENCES = [
       { href: "/engineer/per-unit", label: "Per-unit calculator" },
       { href: "/engineer/y-bus", label: "Y-bus calculator" },
       { href: "/engineer/transmission-line", label: "Transmission line calculator" },
+      { href: "/engineer/ptdf-lodf", label: "PTDF and LODF calculator" },
     ],
   },
   {
