@@ -74,6 +74,8 @@ Last updated: 2026-12-23. Version: 0.9.0.
 
 ## Log
 
+- 2026-12-23: *Copy link* in the load flow, Y-bus and PTDF calculators: the exercise is in the link and never goes to the server.
+
 - 2026-12-23: The step-by-step load flow also has the fast decoupled method (tested against the 5-bus example of the NPTEL notes and PYPOWER) and the DC power flow (tested against PYPOWER).
 
 - 2026-12-23: Guide on load flow in MATLAB or Octave, with the functions in `examples/matlab` (run in Octave 9.4; voltages as OpenFlux for 14 and 118 buses). A test keeps the guide and the files the same.
@@ -733,7 +735,7 @@ Last updated: 2026-12-23. Version: 0.9.0.
   squashed by long tables. Scripted keyboard-only walkthrough: 20/20 steps pass.
 - Open: table alternatives for 13 charts, manual screen-reader check.
   Details in COMPLIANCE.md.
-- Verification: `npm run typecheck` clean; `npm test` 80 passed; `npm run lint`
+- Verification: `npm run typecheck` clean; `npm test` 81 passed; `npm run lint`
   0 errors, 2 warnings (generated wasm glue); `npm run build` succeeded.
 
 ### 2026-12-09: platform unit tests (`vitest-platform`), `branch-protection` blocked
@@ -749,7 +751,7 @@ Last updated: 2026-12-23. Version: 0.9.0.
 - `branch-protection` marked blocked: main is not protected and private
   vulnerability reporting is off (checked read-only via the GitHub API);
   enabling them needs the maintainer.
-- Verification: `npm test` 80 passed (6 files); `npm run typecheck` clean;
+- Verification: `npm test` 81 passed (6 files); `npm run typecheck` clean;
   `npm run lint` 0 errors, 2 warnings (generated wasm glue); `npm run build`
   succeeded.
 

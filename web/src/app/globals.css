@@ -2629,3 +2629,10 @@ table.data td.ok {
   align-items: start;
   font-weight: 400;
 }
+.copy-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}

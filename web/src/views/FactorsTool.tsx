@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { CopyCode } from "@/components/CopyCode";
-import { readNetworkFile } from "@/engine/client";
+import { CopyLink, useSharedNetwork } from "@/components/ShareNetwork";
 import { factor, factors, tableCode, transferFlows, type Factors, type Language } from "@/engine/factors";
-import { SHARED, unpackNetwork } from "@/engine/sharedNetwork";
+import { networkOf } from "@/engine/steps";
 import { toNumber } from "@/engine/table";
 import type { NetworkDoc } from "@/engine/types";
 import { linesOf, parseLines, type Line } from "@/engine/ybus";
@@ -124,14 +124,11 @@ export function FactorsTool() {
     setSlack(String(net.buses.find((b) => b.kind === "slack")?.id ?? ""));
     setNote("");
   };
-  // The workbench hands over its network after "#".
-  useEffect(() => {
-    if (!window.location.hash.startsWith(SHARED)) return;
-    unpackNetwork(window.location.hash)
-      .then((json) => readNetworkFile(new File([json!], "network.json")))
-      .then(({ network }) => open(network))
-      .catch(() => setNote("The network in this link cannot be read."));
-  }, []);
+  useSharedNetwork((network, settings) => {
+    if (!network) return setNote("The network in this link cannot be read.");
+    open(network);
+    if (settings.get("slack") === "all") setSlack("all");
+  });
   const example = async (caseId: string) => {
     try {
       const r = await fetch(`/cases/${caseId}.json`);
@@ -214,6 +211,10 @@ export function FactorsTool() {
                   </button>
                 ))}
               </div>
+              <CopyLink
+                network={() => networkOf(result.lines, [], table.buses.map((id, i) => ({ id, kind: (result.slack === "all" ? i === 0 : String(id) === result.slack) ? "slack" : "pq", p: 0, q: 0, v: 1 })))}
+                settings={result.slack === "all" ? { slack: "all" } : {}}
+              />
             </div>
             <div className="ybus-scroll" tabIndex={0} role="region" aria-label={`${kind} table`}>
               <table>

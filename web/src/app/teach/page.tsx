@@ -63,7 +63,7 @@ export default async function TeachPage() {
           <p>They take the numbers of any exercise, and show the steps or formulas next to the answer.</p>
           <ul>
             <li>
-              <Link href="/engineer/newton-raphson">Load flow, step by step</Link>: every mismatch, Jacobian and correction of Newton-Raphson, and every sweep of Gauss-Seidel.
+              <Link href="/engineer/newton-raphson">Load flow, step by step</Link>: every matrix, mismatch and correction of Newton-Raphson, fast decoupled, Gauss-Seidel and DC. <i>Copy link</i> puts your own exercise in a link for the class.
             </li>
             <li>
               <Link href="/engineer/per-unit">Per unit</Link>: lines, cables, transformers and changes of base.

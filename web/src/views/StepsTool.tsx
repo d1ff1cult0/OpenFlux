@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { CopyCode } from "@/components/CopyCode";
 import { LineOptions } from "@/components/LineOptions";
-import { readNetworkFile } from "@/engine/client";
-import { packNetwork, SHARED, unpackNetwork } from "@/engine/sharedNetwork";
+import { CopyLink, useSharedNetwork } from "@/components/ShareNetwork";
+import { packNetwork } from "@/engine/sharedNetwork";
 import { toNumber } from "@/engine/table";
 import { dcFlow, fastDecoupled, flows, gaussSeidel, injections, latex, networkOf, newton, parseBuses, problem, suspicious, textOf, type BusSpec, type Dc, type Decoupled, type Half, type GaussStep, type Newton, type Problem, type Quantity, type Status } from "@/engine/steps";
 import type { NetworkDoc } from "@/engine/types";
@@ -496,14 +496,12 @@ export function StepsTool() {
     setChosen(0);
     setNote("");
   };
-  // The workbench hands over its network after "#".
-  useEffect(() => {
-    if (!window.location.hash.startsWith(SHARED)) return;
-    unpackNetwork(window.location.hash)
-      .then((json) => readNetworkFile(new File([json!], "network.json")))
-      .then(({ network }) => open(textOf(network)))
-      .catch(() => setNote("The network in this link cannot be read."));
-  }, []);
+  useSharedNetwork((network, settings) => {
+    if (!network) return setNote("The network in this link cannot be read.");
+    open(textOf(network));
+    const asked = settings.get("method");
+    if (asked && asked in METHODS) setMethod(asked as Method);
+  });
   const example = async (caseId: string) => {
     try {
       const r = await fetch(`/cases/${caseId}.json`);
@@ -650,6 +648,7 @@ export function StepsTool() {
                 {!accelerated && <span role="alert">between 0 and 2</span>}
               </span>
             )}
+            <CopyLink network={() => networkOf(input.lines, input.shunts, input.buses)} settings={{ method }} />
             <button type="button" className="primary" onClick={() => void solve()} title="The same network in the Grid workbench, on 100 MVA">
               Open in the workbench
             </button>

@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { CopyCode } from "@/components/CopyCode";
 import { LineOptions } from "@/components/LineOptions";
-import { readNetworkFile } from "@/engine/client";
-import { packNetwork, SHARED, unpackNetwork } from "@/engine/sharedNetwork";
+import { CopyLink, useSharedNetwork } from "@/components/ShareNetwork";
+import { packNetwork } from "@/engine/sharedNetwork";
 import type { NetworkDoc } from "@/engine/types";
 import { code, linesOf, parseLines, parseShunts, polar, rectangular, ybus, type Language, type Line, type LineForm, type Shunt, type Ybus } from "@/engine/ybus";
 
@@ -45,14 +45,7 @@ export function YbusTool() {
   const [chosen, setChosen] = useState<[row: number, column: number]>([0, 0]);
   const [note, setNote] = useState("");
 
-  // The workbench hands over its network after "#".
-  useEffect(() => {
-    if (!window.location.hash.startsWith(SHARED)) return;
-    unpackNetwork(window.location.hash)
-      .then((json) => readNetworkFile(new File([json!], "network.json")))
-      .then(({ network }) => setText(linesOf(network)))
-      .catch(() => setNote("The network in this link cannot be read."));
-  }, []);
+  useSharedNetwork((network) => (network ? setText(linesOf(network)) : setNote("The network in this link cannot be read.")));
 
   const example = async (caseId: string) => {
     try {
@@ -125,6 +118,7 @@ export function YbusTool() {
                   </button>
                 ))}
               </div>
+              {"network" in result && <CopyLink network={() => result.network} />}
               <button type="button" className="primary" onClick={() => void solve()} title="Opens the Grid workbench with these values in per unit on 100 MVA; you add the generators and loads there">
                 Use these lines in a load flow
               </button>
