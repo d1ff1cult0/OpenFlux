@@ -1279,7 +1279,7 @@ table.data td.ok {
 .hub-list li:hover img {
   border-color: var(--rule-strong);
 }
-.hub-list h2 {
+.hub-list :is(h2, h3) {
   font-stretch: 94%;
   letter-spacing: 0;
   margin: 14px 0 4px;
@@ -1287,7 +1287,7 @@ table.data td.ok {
   font-weight: 600;
 }
 /* The picture opens the page too. */
-.hub-list h2 a::after {
+.hub-list :is(h2, h3) a::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -2795,6 +2795,15 @@ table.data td.ok {
 .quantity sub {
   line-height: 0;
 }
+.calculator-group + .calculator-group {
+  margin-top: 48px;
+}
+.calculator-group > h2 {
+  margin: 0;
+}
+.calculator-group .hub-list {
+  margin-top: 16px;
+}
 .calculators-more {
   margin-top: 40px;
 }
@@ -2934,7 +2943,7 @@ table.data td.ok {
     object-fit: cover;
     object-position: left top;
   }
-  .hub-list h2 {
+  .hub-list :is(h2, h3) {
     margin-top: 0;
     font-size: var(--fs-md);
   }

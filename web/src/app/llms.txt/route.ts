@@ -11,7 +11,7 @@ export function GET() {
 
 > Free, open-source (Apache-2.0) steady-state power-system analysis: AC and DC power flow, N-1 and N-2 outage screening, maximum loading (PV curves), load profiles, PTDF and LODF. It runs in the browser, as a command, as a Python package and as an MCP server for AI assistants, and reads MATPOWER and PSS/E RAW files.
 
-The Python package is installed as \`openflux-engine\` and imported as \`openflux\`; \`openflux\` on PyPI is an unrelated project. OpenFlux does no optimal power flow, unit commitment, dynamics or unbalanced networks. Short circuits are only in a calculator on the website, by the classical method of textbooks and not by IEC 60909.
+The Python package is installed as \`openflux-engine\` and imported as \`openflux\`; \`openflux\` on PyPI is an unrelated project. Its engine does no optimal power flow, unit commitment, dynamics or unbalanced networks. For small systems, calculators on the website do short circuits (by the classical method of textbooks, not IEC 60909), the critical clearing time of one machine, economic dispatch and locational marginal prices (DC optimal power flow).
 
 ## Use it
 

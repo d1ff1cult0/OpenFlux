@@ -4,15 +4,16 @@ import type { ReactNode } from "react";
 import { PILLARS, type Destination, type PillarId } from "@/site";
 
 /** Pages with a picture of each, which the text describes. */
-export function HubList({ items }: { items: Destination[] }) {
+export function HubList({ items, under = false }: { items: Destination[]; /** Under a heading of their own. */ under?: boolean }) {
+  const Heading = under ? "h3" : "h2";
   return (
     <ul className="hub-list">
       {items.map((it) => (
         <li key={it.href}>
           <Image src={`/screens/tool-${it.href.split("/").pop()}.webp`} alt="" width={800} height={450} />
-          <h2>
+          <Heading>
             <Link href={it.href}>{it.label}</Link>
-          </h2>
+          </Heading>
           <p>{it.summary}</p>
         </li>
       ))}

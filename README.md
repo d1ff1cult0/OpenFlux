@@ -179,8 +179,8 @@ also if everything was fine.
   ([guide](https://openflux.eu/learn/guides/tap-changer-python)); elsewhere they stay where the file puts them,
   and so do phase shifters. There is no model of HVDC lines: a two-terminal DC line in a PSS/E file becomes a fixed load at both ends.
 - Balanced networks and steady state only: no unbalanced phases, no dynamics and no optimal
-  power flow. Short circuits are only in a [calculator on the website](https://openflux.eu/engineer/short-circuit),
-  by the method of textbooks and not by IEC 60909.
+  power flow in the engine. Short circuits, the stability of one machine and prices with line limits are only in
+  [calculators on the website](https://openflux.eu/engineer/calculators), for small systems and by the methods of textbooks.
 - LU fill-in grows quickly on large 2-D synthetic meshes: the 30 000-bus
   synthetic grid takes about 0.83 s end to end with a peak heap of about
   281 MB on the baseline machine (see [benchmarks/README.md](benchmarks/README.md)).

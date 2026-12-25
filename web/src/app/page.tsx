@@ -245,7 +245,7 @@ export default async function Home() {
           ))}
         </ul>
         <p className="scope">
-          OpenFlux computes steady-state power flows of balanced networks. It has no optimal power flow, dynamics or unbalanced phases.{" "}
+          The engine computes steady-state power flows of balanced networks. Unbalanced faults, stability and optimal dispatch are only in the <Link href="/engineer/calculators">calculators</Link>, for small systems.{" "}
           <Link href="/engineer/install#limits">When to use another tool</Link>
         </p>
       </section>

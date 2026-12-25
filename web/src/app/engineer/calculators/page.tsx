@@ -6,16 +6,31 @@ import { pageMetadata, PILLARS } from "@/site";
 
 export const metadata = pageMetadata("/engineer/calculators");
 
+const GROUPS: [title: string, pages: string[]][] = [
+  ["Load flow", ["newton-raphson", "y-bus", "ptdf-lodf"]],
+  ["Lines and transformers", ["per-unit", "transmission-line", "line-parameters"]],
+  ["Faults and stability", ["short-circuit", "transient-stability"]],
+  ["Dispatch and prices", ["economic-dispatch", "locational-prices"]],
+];
+
 export default function Page() {
   const items = PILLARS.flatMap((p) => p.items).filter((it) => it.within === "/engineer/calculators");
+  const groups = GROUPS.map(([title, pages]) => ({ title, items: pages.map((page) => items.find((it) => it.href === `/engineer/${page}`)!) }));
+  const lost = items.find((it) => !groups.some((g) => g.items.includes(it)));
+  if (lost) throw new Error(`${lost.href} is in no group of calculators`);
   return (
     <>
       <PageData href="/engineer/calculators" />
       <PageHead title="Calculators" lead="For exercises and quick checks. Each shows how its answer comes about, and calculates in your browser." />
       <div className="content">
-        <HubList items={items} />
+        {groups.map((g) => (
+          <section key={g.title} className="calculator-group">
+            <h2>{g.title}</h2>
+            <HubList items={g.items} under />
+          </section>
+        ))}
         <p className="calculators-more">
-          For a whole network, use the <Link href="/engineer/grid">Grid workbench</Link>.
+          For a whole network, use the <Link href="/engineer/grid">Grid workbench</Link>. To practise, there are <Link href="/learn/practice">problems with new numbers</Link> every time.
         </p>
       </div>
     </>

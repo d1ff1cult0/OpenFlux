@@ -25,6 +25,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Website: the calculators are in four groups, with pictures of their results.
 - Prices: while Energy-Charts does not answer, day-ahead prices come from SMARD.de, where Energy-Charts has them from. Source and licence of the answer say so, and the terms of SMARD.de are checked every day.
 - Website: the guides are in the menu under Learn, and lists of tools are compact on a phone.
 - Website: titles of tools that fit in a search result, facts about the calculators, practice problems and teaching page for search engines, and links from every test network to those of a similar size.
