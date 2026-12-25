@@ -35,8 +35,9 @@ exercise by Newton-Raphson, fast decoupled, Gauss-Seidel and DC, and
 [a 3-bus problem](https://openflux.eu/learn/guides/three-bus-load-flow) explains them.
 
 Also on the website: a [course on power flow](https://openflux.eu/learn/power-flow-fundamentals)
-with figures that compute; calculators for [per-unit values](https://openflux.eu/engineer/per-unit),
+with figures that compute; [practice problems](https://openflux.eu/learn/practice) with new numbers every time; calculators for [per-unit values](https://openflux.eu/engineer/per-unit),
 [transmission lines](https://openflux.eu/engineer/transmission-line),
+[short circuits](https://openflux.eu/engineer/short-circuit) with symmetrical components,
 [R, X and C from the tower geometry](https://openflux.eu/engineer/line-parameters), the
 [Y-bus matrix](https://openflux.eu/engineer/y-bus) and
 [PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf);
@@ -171,8 +172,9 @@ also if everything was fine.
 - Tap changers are controlled for pandapower nets only
   ([guide](https://openflux.eu/learn/guides/tap-changer-python)); elsewhere they stay where the file puts them,
   and so do phase shifters. There is no model of HVDC lines: a two-terminal DC line in a PSS/E file becomes a fixed load at both ends.
-- Balanced networks and steady state only: no unbalanced phases, no short circuits, no
-  dynamics and no optimal power flow.
+- Balanced networks and steady state only: no unbalanced phases, no dynamics and no optimal
+  power flow. Short circuits are only in a [calculator on the website](https://openflux.eu/engineer/short-circuit),
+  by the method of textbooks and not by IEC 60909.
 - LU fill-in grows quickly on large 2-D synthetic meshes: the 30 000-bus
   synthetic grid takes about 0.83 s end to end with a peak heap of about
   281 MB on the baseline machine (see [benchmarks/README.md](benchmarks/README.md)).

@@ -81,7 +81,7 @@ const AUDIENCES = [
       { href: "/learn/practice", label: "Practice problems with new numbers" },
       { href: "/learn/guides/three-bus-load-flow", label: "A 3-bus problem, step by step" },
       { href: "/engineer/newton-raphson", label: "Your own load flow, every step" },
-      { href: "/engineer/calculators", label: "Calculators: per unit, Y-bus, lines" },
+      { href: "/engineer/calculators", label: "Calculators: faults, per unit, Y-bus, lines" },
     ],
   },
   {

@@ -2841,3 +2841,50 @@ table.data td.ok {
   margin: 4px 0 0;
   padding: 0;
 }
+
+/* ───────────── short circuits ───────────── */
+
+.fault-numbers {
+  display: grid;
+  gap: 8px;
+}
+.ybus-in .fault-numbers label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-weight: 400;
+}
+.fault-numbers span {
+  flex: none;
+  width: 130px;
+}
+.fault-numbers input {
+  width: 80px;
+  text-align: right;
+}
+.faults section > h3 {
+  margin: 4px 0 8px;
+}
+.fault-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  max-width: 900px;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+}
+.fault-steps li + li {
+  margin-top: 6px;
+}
+.fault-power {
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.faults details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.faults details section {
+  margin-top: 14px;
+}

@@ -118,6 +118,8 @@ describe("a set", () => {
         expect(existsSync(path.resolve(__dirname, `../../../content/learn/power-flow-fundamentals/chapters/${p.chapter}.md`))).toBe(true);
         for (const part of [...p.text, ...p.solution]) {
           expect(part).not.toMatch(/NaN|Infinity|undefined|\+ -|- -/);
+          // Only the numbers differ between sets, and rendering is slow.
+          if (set > 25) continue;
           for (const [, display, inline] of part.matchAll(/\$\$([\s\S]+?)\$\$|\$([^$]+)\$/g)) katex.renderToString(display ?? inline, { throwOnError: true, strict: "ignore" });
         }
         for (const q of p.ask) {

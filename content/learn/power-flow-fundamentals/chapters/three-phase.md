@@ -136,7 +136,8 @@ week in most low- and medium-voltage networks. The zero-sequence component is
 what drives current through a neutral or through earth.
 
 Symmetrical components are the tool for short-circuit and protection studies,
-which are outside this course. For now, try the presets in the figure above:
+which are outside this course; the
+[short-circuit calculator](/engineer/short-circuit) shows how the three sequences give a fault current. For now, try the presets in the figure above:
 a dip on one phase, a lost phase and a reversed sequence each produce a
 distinct mix of components.
 
