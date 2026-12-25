@@ -28,10 +28,11 @@ const NAMES: [RegExp, string][] = [
   [/\btransient stability\b|\bswing (?:equation|curve)s?\b|\bequal[ -]areas?\b|\b(?:critical )?clearing times?\b/g, "transientstability"],
   [/\bpv[ -]curves?\b|\bvoltage (?:collapse|stability)\b|\bmaximum loading\b|\bnose curves?\b/g, "pvcurve"],
   [/\bnewton(?:[ -]raphson)?\b/g, "newtonraphson"],
+  [/\b(?:(?:day[ -]ahead|spot) )?(?:electricity|power|energy) prices?\b|\b(?:day[ -]ahead|spot) prices?\b/g, "electricityprice"],
   [/\bpss[ /®-]?e\b/g, "psse"],
 ];
 /** Where somebody goes who asks for only this: the tool that does it, before all pages about it. */
-const MAIN: Record<string, string> = { powerflow: "/engineer/grid", n1: "/engineer/lab", n2: "/engineer/lab", pvcurve: "/engineer/lab", psse: "/engineer/convert" };
+const MAIN: Record<string, string> = { powerflow: "/engineer/grid", n1: "/engineer/lab", n2: "/engineer/lab", pvcurve: "/engineer/lab", psse: "/engineer/convert", electricityprice: "/explore/prices" };
 const FILLER = new Set(["a", "an", "and", "at", "by", "for", "how", "in", "is", "of", "on", "the", "to", "what", "with", "calculate", "calculation"]);
 
 const plain = (text: string) =>

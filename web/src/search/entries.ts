@@ -23,6 +23,6 @@ export async function entries(): Promise<Entry[]> {
     );
   const networks = (await caseIndex()).map((c): Entry => ({ href: `/engineer/networks/${c.id}`, title: caseTitle(c), kind: "Network", text: `${c.buses} buses, ${c.branches} branches. Data, solution and download for MATPOWER and PSS/E.` }));
   const practice = TOPICS.map((t): Entry => ({ href: topicPath(t.id), title: `Practice: ${t.title}`, kind: "Practice", also: t.search, text: t.summary }));
-  const prices = OPEN_PRICE_ZONES.map((z): Entry => ({ href: pricePath(z), title: `Electricity price ${z.name}`, kind: "Data", also: `${z.code} today tomorrow`, text: "Every hour of today and tomorrow, the cheapest hours to come, and month by month." }));
+  const prices = OPEN_PRICE_ZONES.map((z): Entry => ({ href: pricePath(z), title: `Electricity price ${z.name}`, kind: "Data", also: z.code, text: "Every hour of today and tomorrow, the cheapest hours to come, and month by month." }));
   return [...tools, ...lessons, ...practice, ...prices, ...networks, { href: "/about", title: "About OpenFlux", kind: "Page", text: "Who makes it, and how to contribute." }];
 }

@@ -23,7 +23,8 @@ describe("the search of the site", () => {
       ["ieee 14 bus", "/engineer/networks/pglib_case14_ieee"],
       ["per unit", "/engineer/per-unit"],
       ["gauss seidel", "/learn/guides/gauss-seidel-python"],
-      ["electricity prices", "/explore/overview"],
+      ["electricity price tomorrow", "/explore/prices"],
+      ["home assistant", "/learn/guides/home-assistant-electricity-prices"],
       ["exercises", "/learn/power-flow-fundamentals/exercises"],
       ["practice", "/learn/practice"],
       ["api", "/engineer/api"],
@@ -38,7 +39,8 @@ describe("the search of the site", () => {
     expect(first("n-1")).toEqual(["/engineer/lab"]);
     expect(first("short circuit")).toEqual(["/engineer/short-circuit"]);
     expect(first("pss/e")).toEqual(["/engineer/convert"]);
-    expect(first("day-ahead prices")[0]).toMatch(/^\/(explore|learn\/guides\/day-ahead)/);
+    for (const query of ["electricity prices", "day-ahead prices", "spot price"]) expect(first(query)).toEqual(["/explore/prices"]);
+    expect(first("electricity price belgium")).toEqual(["/explore/prices/be"]);
     expect(first("ieee 14-bus", 2).sort()).toEqual(["/engineer/networks/pglib_case14_ieee", "/learn/guides/ieee-14-bus"]);
     expect(first("calculators")).toEqual(["/engineer/calculators"]);
   });

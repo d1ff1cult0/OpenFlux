@@ -230,6 +230,9 @@ export default async function ZonePricesPage({ params }: Props) {
             With a dynamic tariff you pay this price plus a margin, grid costs and taxes, so your own price is higher, but the cheapest hours are usually the same. With a fixed tariff these prices change nothing on your bill today. A price below zero means that producers pay to deliver.
           </p>
           <p>
+            To let devices follow the price, there are <Link href="/learn/guides/home-assistant-electricity-prices">sensors for Home Assistant</Link>.
+          </p>
+          <p>
             Read on: <Link href="/learn/guides/day-ahead-prices-python">a year of prices in Python, and what a battery could earn</Link>, or <Link href="/learn/guides/price-forecast-python">how to forecast them</Link>. Compare zones in the <Link href={`/explore/markets?zones=${zone.code}`}>Market explorer</Link>.
           </p>
         </section>
