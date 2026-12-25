@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
+import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { YbusTool } from "@/views/YbusTool";
 
@@ -43,6 +44,9 @@ export default function Page() {
         <section className="prose" aria-labelledby="next">
           <h2 id="next">Then what?</h2>
           <ul>
+            <li>
+              <PracticeFor href="/engineer/y-bus" />
+            </li>
             <li>
               Solve a load flow with it: <Link href="/learn/guides/three-bus-load-flow">a 3-bus problem, step by step</Link>, starts with the matrix that is on this page when it
               opens.

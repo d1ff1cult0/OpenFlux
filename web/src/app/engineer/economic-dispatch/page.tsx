@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
+import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { DispatchTool } from "@/views/DispatchTool";
 
@@ -48,6 +49,9 @@ export default function Page() {
           </p>
           <p>
             <a href={`${REPO_URL}/blob/main/web/src/engine/economic.test.ts`}>The tests</a> shift output between every pair of plants in 800 random systems, which never makes a dispatch of this page cheaper. Everything is calculated in your browser.
+          </p>
+          <p>
+            <PracticeFor href="/engineer/economic-dispatch" />
           </p>
         </section>
       </div>

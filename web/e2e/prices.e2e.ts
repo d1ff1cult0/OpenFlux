@@ -54,3 +54,11 @@ test("the list leads to a zone, and says when prices are missing", async ({ page
 test("a zone without open prices has no page", async ({ request }) => {
   expect((await request.get("/explore/prices/xx")).status()).toBe(404);
 });
+
+test("a shared link to a zone shows its prices", async ({ page, request }) => {
+  await page.goto("/explore/prices/pl");
+  const image = new URL((await page.locator('meta[property="og:image"]').getAttribute("content"))!);
+  expect(image.pathname).toMatch(/^\/explore\/prices\/pl\/opengraph-image/);
+  for (const path of [image.pathname, image.pathname.replace("/pl/", "/at/")]) expect((await request.get(path)).headers()["content-type"]).toBe("image/png");
+  expect((await request.get(image.pathname.replace("/pl/", "/xx/"))).status()).toBe(404);
+});

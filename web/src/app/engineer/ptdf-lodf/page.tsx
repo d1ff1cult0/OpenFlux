@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
+import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { FactorsTool } from "@/views/FactorsTool";
 
@@ -60,6 +61,9 @@ export default function Page() {
         <section className="prose" aria-labelledby="next">
           <h2 id="next">Then what?</h2>
           <ul>
+            <li>
+              <PracticeFor href="/engineer/ptdf-lodf" />
+            </li>
             <li>
               Larger networks: <Link href="/learn/guides/ptdf-lodf-python">PTDF and LODF matrices in Python</Link>, without a limit on the number of buses.
             </li>

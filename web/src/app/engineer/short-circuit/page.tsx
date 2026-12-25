@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
+import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { FaultTool } from "@/views/FaultTool";
 
@@ -59,6 +60,9 @@ export default function Page() {
         <section className="prose" aria-labelledby="next">
           <h2 id="next">Then what?</h2>
           <ul>
+            <li>
+              <PracticeFor href="/engineer/short-circuit" />
+            </li>
             <li>
               The same in Python, and by IEC 60909 with pandapower: <Link href="/learn/guides/short-circuit-python">a guide with a notebook</Link>.
             </li>

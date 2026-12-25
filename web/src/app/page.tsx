@@ -324,6 +324,7 @@ export default async function Home() {
               and how complete it is.
             </p>
             <p className="link-row">
+              <Link href="/explore/prices">Prices today and tomorrow</Link>
               <Link href="/explore/overview">Energy overview</Link>
               <Link href="/explore/markets">Market explorer</Link>
               <Link href="/learn/guides/day-ahead-prices-python">A year of prices in Python</Link>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
+import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { TransmissionTool } from "@/views/TransmissionTool";
 
@@ -106,6 +107,9 @@ export default function Page() {
         <section className="prose" aria-labelledby="next">
           <h2 id="next">Then what?</h2>
           <ul>
+            <li>
+              <PracticeFor href="/engineer/transmission-line" />
+            </li>
             <li>
               The same line in per unit, for a network file: <Link href="/engineer/per-unit">the per-unit calculator</Link>.
             </li>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
+import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { LmpTool } from "@/views/LmpTool";
 
@@ -56,6 +57,9 @@ export default function Page() {
           </p>
           <p>
             <a href={`${REPO_URL}/blob/main/web/src/engine/lmp.test.ts`}>The tests</a> check the conditions of an optimum in 400 random networks, and the 5-bus system has the prices that pandapower finds. Everything is calculated in your browser.
+          </p>
+          <p>
+            <PracticeFor href="/engineer/locational-prices" />
           </p>
         </section>
       </div>

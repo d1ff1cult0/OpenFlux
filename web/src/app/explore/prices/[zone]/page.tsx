@@ -6,7 +6,7 @@ import { OutdatedNotice, SourceLine, WithheldNotice } from "@/components/Figure"
 import { breadcrumbs } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { StructuredData } from "@/components/StructuredData";
-import { OPEN_PRICE_ZONES, pricePath, type Zone } from "@/platform/catalog";
+import { OPEN_PRICE_ZONES, pricePath, zoneOfPath, type Zone } from "@/platform/catalog";
 import { addDays, cheapestWindow, clock, dayOf, type DaySummary, type MonthSummary } from "@/platform/dayPrices";
 import { HOUR } from "@/platform/time";
 import { dayPrices, priceMonths } from "@/platform/zonePrices";
@@ -14,8 +14,6 @@ import { pageTitle, TITLE_LENGTH } from "@/site";
 import { cents, dayName, euro, monthName } from "../format";
 
 type Props = { params: Promise<{ zone: string }> };
-
-const zoneOfPath = (name: string) => OPEN_PRICE_ZONES.find((z) => pricePath(z) === `/explore/prices/${name}`);
 
 const titleOf = (zone: Zone) => {
   const title = `Electricity price ${zone.name}: today and tomorrow`;

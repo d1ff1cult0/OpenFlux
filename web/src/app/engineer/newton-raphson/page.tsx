@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
+import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { StepsTool } from "@/views/StepsTool";
 
@@ -70,6 +71,9 @@ export default function Page() {
         <section className="prose" aria-labelledby="next">
           <h2 id="next">Then what?</h2>
           <ul>
+            <li>
+              <PracticeFor href="/engineer/newton-raphson" />
+            </li>
             <li>
               The same with explanation: <Link href="/learn/guides/three-bus-load-flow">a 3-bus load flow problem, solved step by step</Link>, and{" "}
               <Link href="/learn/power-flow-fundamentals/power-flow">the lesson on the power-flow problem</Link>.

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
+import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { SwingTool } from "@/views/SwingTool";
 
@@ -51,6 +52,9 @@ export default function Page() {
           <p>
             <a href={`${REPO_URL}/blob/main/web/src/engine/swing.test.ts`}>The tests</a> simulate 150 random machines with another method: cleared 2 % before the critical time all come back, and 2 % after it none does. Everything is
             calculated in your browser.
+          </p>
+          <p>
+            <PracticeFor href="/engineer/transient-stability" />
           </p>
         </section>
       </div>
