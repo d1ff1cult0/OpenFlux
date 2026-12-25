@@ -28,6 +28,9 @@ export default async function LearnPage() {
           Courses on how energy systems work. Worked examples show every step, and the figures compute: the phasors follow the sliders, and the networks are solved by
           the same engine as the grid workbench.
         </p>
+        <p>
+          Exam coming up? The <Link href="/learn/practice">practice problems</Link> have new numbers every time, and worked solutions.
+        </p>
       </header>
 
       <Bookmarks catalogue={catalogue} />

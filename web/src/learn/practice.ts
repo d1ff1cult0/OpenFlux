@@ -1,0 +1,323 @@
+/**
+ * Practice problems with other numbers in every set. A set number gives the same
+ * problems to everybody, so a class can share one. The answers are calculated from
+ * the numbers as printed; practice.test.ts compares them with the calculators of the
+ * website, which do not use these formulas.
+ */
+import { randomFrom } from "../engine/assignment";
+
+export interface Ask {
+  label: string;
+  unit: string;
+  value: number;
+  /** Decimals in the solution. */
+  digits: number;
+  /** Largest relative error that still counts as right; 1 % if absent. */
+  tolerance?: number;
+  /** Answers that follow from a common mistake. */
+  traps?: { value: number; hint: string }[];
+}
+
+export interface Problem {
+  id: string;
+  title: string;
+  /** Chapter of the course that explains it. */
+  chapter: string;
+  /** Paragraphs; formulas between $, or a whole paragraph between $$. */
+  text: string[];
+  ask: Ask[];
+  solution: string[];
+}
+
+export const LAST_SET = 9999;
+const tex = String.raw;
+const DEG = 180 / Math.PI;
+
+type Draw = ReturnType<typeof drawer>;
+
+function drawer(seed: string) {
+  const random = randomFrom(seed);
+  return {
+    /** A multiple of `step` from `low` to `high`, without the noise of binary fractions. */
+    from: (low: number, high: number, step: number) => Number((low + step * Math.floor(random() * (Math.round((high - low) / step) + 1))).toFixed(4)),
+    of: <T>(items: readonly T[]) => items[Math.floor(random() * items.length)],
+  };
+}
+
+const f = (value: number, digits: number) => (Number(value.toFixed(digits)) === 0 ? 0 : value).toFixed(digits);
+/** With its sign, for in a sum. */
+const plus = (value: number, digits: number) => `${value < 0 ? "-" : "+"} ${f(Math.abs(value), digits)}`;
+
+function lineInPerUnit({ from, of }: Draw): Omit<Problem, "id"> {
+  const v = of([70, 110, 150, 220, 380]);
+  const s = 100;
+  const km = from(20, 90, 5);
+  const r = from(0.03, 0.12, 0.01);
+  const x = from(0.28, 0.42, 0.01);
+  const z = (v * v) / s;
+  return {
+    title: "A line in per unit",
+    chapter: "per-unit",
+    text: [tex`A ${v} kV line is ${km} km long and has $R' = ${r}\ \Omega$/km and $X' = ${x}\ \Omega$/km. The base power is ${s} MVA and the base voltage ${v} kV. What are the base impedance and the series impedance of the line in per unit?`],
+    ask: [
+      { label: "Base impedance", unit: "Ω", value: z, digits: 1, traps: [{ value: z / Math.sqrt(3), hint: "With the line voltage and the three-phase power there is no √3 in the base impedance." }] },
+      { label: "Resistance r", unit: "pu", value: (r * km) / z, digits: 5 },
+      { label: "Reactance x", unit: "pu", value: (x * km) / z, digits: 5, traps: [{ value: x * km, hint: "This is the reactance in ohm: divide it by the base impedance." }] },
+    ],
+    solution: [
+      tex`$$Z_\text{base} = \frac{V_\text{base}^2}{S_\text{base}} = \frac{${v}^2}{${s}} = ${f(z, 1)}\ \Omega$$`,
+      tex`$$r = \frac{${r} \cdot ${km}}{${f(z, 1)}} = ${f((r * km) / z, 5)}\ \text{pu}$$ $$x = \frac{${x} \cdot ${km}}{${f(z, 1)}} = ${f((x * km) / z, 5)}\ \text{pu}$$`,
+    ],
+  };
+}
+
+function transformer({ from, of }: Draw): Omit<Problem, "id"> {
+  const sn = of([25, 40, 50, 63, 80, 125]);
+  const uk = from(8, 16, 0.5);
+  const [v1, v2] = of([[150, 36], [110, 20], [220, 110], [150, 70]] as const);
+  const s = 100;
+  const own = uk / 100;
+  const x = (own * s) / sn;
+  const ohm = (own * v1 * v1) / sn;
+  return {
+    title: "A transformer on another base",
+    chapter: "per-unit",
+    text: [tex`A transformer of ${sn} MVA, ${v1}/${v2} kV, has a short-circuit voltage of ${uk} %. Neglect its resistance. The network uses a base power of ${s} MVA and the rated voltages of the transformer as base voltages.`],
+    ask: [
+      { label: "Reactance on the base of the network", unit: "pu", value: x, digits: 4, traps: [{ value: (own * sn) / s, hint: "The ratio of the powers is upside down: on a larger base power the same ohms are a larger per-unit value." }, { value: own, hint: "This is the value on the transformer's own rating. Move it to 100 MVA." }] },
+      { label: `Reactance seen from the ${v1} kV side`, unit: "Ω", value: ohm, digits: 2, traps: [{ value: (own * v2 * v2) / sn, hint: `This is the value seen from the ${v2} kV side.` }] },
+    ],
+    solution: [
+      tex`The short-circuit voltage is the reactance in per unit on the transformer's own rating: $x = ${f(own, 3)}$ pu. The base voltages are the same, so only the power changes:`,
+      tex`$$x_\text{new} = ${f(own, 3)} \cdot \frac{${s}}{${sn}} = ${f(x, 4)}\ \text{pu}$$`,
+      tex`In ohm, either base gives the same: $$X = ${f(own, 3)} \cdot \frac{${v1}^2}{${sn}} = ${f(ohm, 2)}\ \Omega$$`,
+    ],
+  };
+}
+
+function current({ from, of }: Draw): Omit<Problem, "id"> {
+  const v = of([10, 15, 20, 36]);
+  const p = from(2, 9, 0.5);
+  const pf = from(0.8, 0.96, 0.02);
+  const r = from(0.2, 1.2, 0.1);
+  const i = (p * 1000) / (Math.sqrt(3) * v * pf);
+  const q = p * Math.tan(Math.acos(pf));
+  const loss = (3 * i * i * r) / 1000;
+  const lossDigits = loss < 10 ? 3 : loss < 100 ? 2 : 1;
+  return {
+    title: "Current, reactive power and losses",
+    chapter: "three-phase",
+    text: [tex`A balanced three-phase load takes ${p} MW at ${v} kV (line voltage) with a power factor of ${pf} lagging. The cable to it has a resistance of ${r} $\Omega$ per phase.`],
+    ask: [
+      { label: "Line current", unit: "A", value: i, digits: 1, traps: [{ value: i * Math.sqrt(3), hint: "The power of three phases is √3 V I cos φ with the line voltage; the √3 is missing." }, { value: i * pf, hint: "Divide by the power factor as well: the current carries the apparent power." }] },
+      { label: "Reactive power of the load", unit: "Mvar", value: q, digits: 3 },
+      { label: "Losses in the cable", unit: "kW", value: loss, digits: lossDigits, traps: [{ value: loss / 3, hint: "This is the loss in one phase; there are three." }] },
+    ],
+    solution: [
+      tex`$$I = \frac{P}{\sqrt{3}\,V \cos\varphi} = \frac{${p} \cdot 10^6}{\sqrt{3} \cdot ${v} \cdot 10^3 \cdot ${pf}} = ${f(i, 1)}\ \text{A}$$`,
+      tex`$$Q = P \tan\varphi = ${p} \cdot \tan(\arccos ${pf}) = ${f(q, 3)}\ \text{Mvar}$$`,
+      tex`$$P_\text{loss} = 3 R I^2 = 3 \cdot ${r} \cdot ${f(i, 1)}^2 = ${f(loss, lossDigits)}\ \text{kW}$$`,
+    ],
+  };
+}
+
+function compensation({ from }: Draw): Omit<Problem, "id"> {
+  const p = from(5, 40, 1);
+  const before = from(0.7, 0.85, 0.01);
+  const after = from(0.93, 0.98, 0.01);
+  const [t1, t2] = [before, after].map((c) => Math.tan(Math.acos(c)));
+  const q = p * (t1 - t2);
+  const less = 100 * (1 - (before / after) ** 2);
+  return {
+    title: "Compensation of reactive power",
+    chapter: "three-phase",
+    text: [tex`A factory takes ${p} MW with a power factor of ${before} lagging. A capacitor bank at its connection raises the power factor to ${after} lagging. The voltage does not change.`],
+    ask: [
+      { label: "Reactive power of the capacitors", unit: "Mvar", value: q, digits: 2, traps: [{ value: p / before - p / after, hint: "This is the difference in apparent power. Capacitors change Q, and P stays the same." }, { value: p * t1, hint: "This removes all reactive power. The power factor only has to rise to the value given." }] },
+      { label: "Decrease of the losses in the line to the factory", unit: "%", value: less, digits: 1, traps: [{ value: 100 * (1 - before / after), hint: "This is the decrease of the current; the losses go with its square." }] },
+    ],
+    solution: [
+      tex`$$Q_c = P(\tan\varphi_1 - \tan\varphi_2) = ${p} \cdot (${f(t1, 4)} - ${f(t2, 4)}) = ${f(q, 2)}\ \text{Mvar}$$`,
+      tex`For the same power and voltage, the current is proportional to $1/\cos\varphi$, and the losses to its square:`,
+      tex`$$1 - \left(\frac{${before}}{${after}}\right)^2 = ${f(less, 1)}\ \%$$`,
+    ],
+  };
+}
+
+function voltageDrop({ from, of }: Draw): Omit<Problem, "id"> {
+  const v = of([70, 110, 150]);
+  const p = from(0.3, 0.7, 0.02) * (v * v) / 200;
+  const mw = Math.round(p);
+  const pf = from(0.86, 0.98, 0.02);
+  const r = from(3, 8, 0.5);
+  const x = from(14, 30, 1);
+  const q = mw * Math.tan(Math.acos(pf));
+  const along = (r * mw + x * q) / v;
+  const across = (x * mw - r * q) / v;
+  const v1 = Math.hypot(v + along, across);
+  const angle = Math.atan2(across, v + along) * DEG;
+  return {
+    title: "Voltage at the start of a line",
+    chapter: "per-unit",
+    text: [tex`A line with $R = ${r}\ \Omega$ and $X = ${x}\ \Omega$ per phase feeds a load of ${mw} MW with a power factor of ${pf} lagging. The voltage at the load is ${v} kV (line voltage). Neglect the capacitance of the line.`],
+    ask: [
+      { label: "Voltage at the start", unit: "kV", value: v1, digits: 2, tolerance: 0.002, traps: [{ value: v + (r * mw) / v, hint: "The reactive power causes a voltage drop in the reactance as well: X Q / V." }, { value: v + along, hint: "Close, but the part at right angles, (X P − R Q)/V, is missing." }, { value: v - along, hint: "The voltage at the start is higher than at the load here." }] },
+      { label: "Angle by which it leads", unit: "degrees", value: angle, digits: 2, tolerance: 0.015 },
+    ],
+    solution: [
+      tex`The load takes $Q = ${mw} \tan(\arccos ${pf}) = ${f(q, 2)}$ Mvar. With the voltage at the load as reference, in kV with MW and Mvar:`,
+      tex`$$V_1 = V_2 + \frac{RP + XQ}{V_2} + j\,\frac{XP - RQ}{V_2} = ${v} + ${f(along, 3)} ${plus(across, 3)}j$$`,
+      tex`$$|V_1| = ${f(v1, 2)}\ \text{kV}$$ $$\delta = \arctan\frac{${f(across, 3)}}{${f(v + along, 3)}} = ${f(angle, 2)}^\circ$$`,
+    ],
+  };
+}
+
+function admittance({ from }: Draw): Omit<Problem, "id"> {
+  const [x12, x13, x23] = [from(0.05, 0.25, 0.01), from(0.05, 0.25, 0.01), from(0.05, 0.25, 0.01)];
+  const [b12, b23] = [from(0.02, 0.1, 0.02), from(0.02, 0.1, 0.02)];
+  const own = -1 / x12 - 1 / x23 + b12 / 2 + b23 / 2;
+  return {
+    title: "Elements of the Y-bus matrix",
+    chapter: "network-model",
+    text: [tex`Three buses are connected by lines without resistance: 1-2 with $x = ${x12}$ and total charging $b = ${b12}$, 1-3 with $x = ${x13}$ and no charging, and 2-3 with $x = ${x23}$ and $b = ${b23}$, all in per unit. All elements of the admittance matrix are imaginary, $Y_{ik} = jB_{ik}$.`],
+    ask: [
+      { label: "B22", unit: "pu", value: own, digits: 3, tolerance: 0.0005, traps: [{ value: -own, hint: "Check the sign: 1/(jx) is −j/x." }, { value: -1 / x12 - 1 / x23 + b12 + b23, hint: "Half of the charging of a line is at each of its ends." }, { value: -1 / x12 - 1 / x23, hint: "The charging of the lines is missing: half of b at each end." }] },
+      { label: "B23", unit: "pu", value: 1 / x23, digits: 3, traps: [{ value: -1 / x23, hint: "An element off the diagonal is minus the admittance of the line, and that admittance is −j/x." }] },
+    ],
+    solution: [
+      tex`On the diagonal is the sum of everything that is connected to bus 2: both lines, and half of the charging of each.`,
+      tex`$$Y_{22} = \frac{1}{j${x12}} + \frac{1}{j${x23}} + j\frac{${b12}}{2} + j\frac{${b23}}{2} = ${f(own, 3)}j$$`,
+      tex`Off the diagonal is minus the series admittance; the charging does not count: $$Y_{23} = -\frac{1}{j${x23}} = ${f(1 / x23, 3)}j$$`,
+    ],
+  };
+}
+
+function dcPowerFlow({ from }: Draw): Omit<Problem, "id"> {
+  const [x12, x13, x23] = [from(0.05, 0.2, 0.05), from(0.05, 0.25, 0.05), from(0.1, 0.25, 0.05)];
+  const [p2, p3] = [from(40, 120, 10), from(40, 160, 10)];
+  const [b12, b13, b23] = [1 / x12, 1 / x13, 1 / x23];
+  const [a, d] = [b12 + b23, b13 + b23];
+  const det = a * d - b23 * b23;
+  const t2 = (-d * p2 - b23 * p3) / 100 / det;
+  const t3 = (-a * p3 - b23 * p2) / 100 / det;
+  const flow = -100 * b12 * t2;
+  return {
+    title: "DC power flow with three buses",
+    chapter: "power-flow",
+    text: [tex`Bus 1 is the slack bus with angle 0. Bus 2 has a load of ${p2} MW and bus 3 one of ${p3} MW. The lines have the reactances $x_{12} = ${x12}$, $x_{13} = ${x13}$ and $x_{23} = ${x23}$ pu on 100 MVA. Use the DC power flow.`],
+    ask: [
+      { label: "Angle of bus 2", unit: "degrees", value: t2 * DEG, digits: 3, traps: [{ value: t2, hint: "This is in radians; the question asks for degrees." }, { value: -t2 * DEG, hint: "A bus with only a load lies behind the slack bus: the angle is negative." }] },
+      { label: "Angle of bus 3", unit: "degrees", value: t3 * DEG, digits: 3, traps: [{ value: t3, hint: "This is in radians; the question asks for degrees." }, { value: -t3 * DEG, hint: "A bus with only a load lies behind the slack bus: the angle is negative." }] },
+      { label: "Flow on the line from bus 1 to bus 2", unit: "MW", value: flow, digits: 2, traps: [{ value: -flow, hint: "Asked is the flow from bus 1 to bus 2, so (θ1 − θ2)/x." }] },
+    ],
+    solution: [
+      tex`The loads are negative injections. Without the row and column of the slack bus, $P = B\theta$ is`,
+      tex`$$\begin{bmatrix} ${f(-p2 / 100, 2)} \\ ${f(-p3 / 100, 2)} \end{bmatrix} = \begin{bmatrix} ${f(a, 3)} & ${f(-b23, 3)} \\ ${f(-b23, 3)} & ${f(d, 3)} \end{bmatrix} \begin{bmatrix} \theta_2 \\ \theta_3 \end{bmatrix}$$`,
+      tex`$$\theta_2 = ${f(t2, 5)}\ \text{rad} = ${f(t2 * DEG, 3)}^\circ$$ $$\theta_3 = ${f(t3, 5)}\ \text{rad} = ${f(t3 * DEG, 3)}^\circ$$`,
+      tex`$$P_{12} = 100 \cdot \frac{\theta_1 - \theta_2}{x_{12}} = 100 \cdot \frac{${f(-t2, 5)}}{${x12}} = ${f(flow, 2)}\ \text{MW}$$`,
+    ],
+  };
+}
+
+function newton({ from }: Draw): Omit<Problem, "id"> {
+  const x = from(0.1, 0.3, 0.02);
+  const p = from(0.4, 1, 0.05);
+  const q = from(0.1, 0.4, 0.05);
+  const angle = -p * x * DEG;
+  const v = 1 - q * x;
+  return {
+    title: "One iteration of Newton-Raphson",
+    chapter: "power-flow",
+    text: [tex`Bus 1 is the slack bus with $V_1 = 1\angle 0^\circ$. A line with $x = ${x}$ pu and no resistance or charging connects it to bus 2, where a load takes $P = ${p}$ and $Q = ${q}$ pu. Start from $V_2 = 1$ and $\theta_2 = 0$, and do one iteration.`],
+    ask: [
+      { label: "Angle of bus 2 after one iteration", unit: "degrees", value: angle, digits: 3, traps: [{ value: angle / DEG, hint: "This is in radians; the question asks for degrees." }, { value: -angle, hint: "A load is a negative injection, so the mismatch of P is negative." }] },
+      { label: "Voltage of bus 2 after one iteration", unit: "pu", value: v, digits: 4, tolerance: 0.0005, traps: [{ value: 1 + q * x, hint: "A load is a negative injection, so the mismatch of Q is negative." }] },
+    ],
+    solution: [
+      tex`With $B = 1/x = ${f(1 / x, 4)}$, the injections at bus 2 are $P_2 = V_2 V_1 B \sin\theta_2$ and $Q_2 = V_2^2 B - V_2 V_1 B \cos\theta_2$. At the start both are 0, so the mismatches are $\Delta P = ${f(-p, 2)}$ and $\Delta Q = ${f(-q, 2)}$.`,
+      tex`$$J = \begin{bmatrix} V_1 V_2 B \cos\theta_2 & V_1 B \sin\theta_2 \\ V_1 V_2 B \sin\theta_2 & 2 V_2 B - V_1 B \cos\theta_2 \end{bmatrix} = \begin{bmatrix} ${f(1 / x, 4)} & 0 \\ 0 & ${f(1 / x, 4)} \end{bmatrix}$$`,
+      tex`$$\Delta\theta_2 = ${f(-p, 2)} \cdot ${x} = ${f(-p * x, 4)}\ \text{rad} = ${f(angle, 3)}^\circ$$ $$V_2 = 1 ${plus(-q, 2)} \cdot ${x} = ${f(v, 4)}\ \text{pu}$$`,
+    ],
+  };
+}
+
+function parallelLines({ from }: Draw): Omit<Problem, "id"> {
+  const x1 = from(0.05, 0.12, 0.01);
+  const x2 = Number((x1 + from(0.02, 0.12, 0.02)).toFixed(4));
+  const r1 = from(150, 300, 10);
+  const r2 = from(120, 300, 10);
+  const share = x2 / (x1 + x2);
+  const [most1, most2] = [r1 / share, r2 / (1 - share)];
+  const most = Math.min(most1, most2);
+  const secure = Math.min(most, r1, r2);
+  return {
+    title: "Two parallel lines and N-1",
+    chapter: "security",
+    text: [tex`Two parallel lines carry power from a power plant to a city. Line A has $x = ${x1}$ pu and a rating of ${r1} MW, line B $x = ${x2}$ pu and ${r2} MW. Use the DC power flow.`],
+    ask: [
+      { label: "Share of the power on line A", unit: "%", value: 100 * share, digits: 1, traps: [{ value: 100 * (1 - share), hint: "This is the share of line B. The line with the smaller reactance carries more." }] },
+      { label: "Largest transport with both lines", unit: "MW", value: most, digits: 1, traps: [{ value: r1 + r2, hint: "The ratings do not simply add up: the reactances decide the division, so one line is full before the other." }, { value: Math.max(most1, most2), hint: "At this transport the other line is overloaded already." }] },
+      { label: "Largest transport that is N-1 secure", unit: "MW", value: secure, digits: 1, traps: [{ value: Math.max(r1, r2), hint: "Any of the two lines can fail, also the stronger one." }] },
+    ],
+    solution: [
+      tex`The angle over both lines is the same, so the flows are inversely proportional to the reactances: $$\frac{P_A}{P} = \frac{x_B}{x_A + x_B} = \frac{${x2}}{${f(x1 + x2, 2)}} = ${f(100 * share, 1)}\ \%$$`,
+      tex`Line A is full at $${r1}/${f(share, 4)} = ${f(most1, 1)}$ MW, line B at $${r2}/${f(1 - share, 4)} = ${f(most2, 1)}$ MW. The smaller of the two counts: ${f(most, 1)} MW.`,
+      tex`After an outage the other line carries everything. That has to fit on either line, and the limit with both lines still holds: $$\min(${r1},\ ${r2},\ ${f(most, 1)}) = ${f(secure, 1)}\ \text{MW}$$`,
+    ],
+  };
+}
+
+function collapse({ from }: Draw): Omit<Problem, "id"> {
+  const x = from(0.1, 0.4, 0.02);
+  const pf = from(0.85, 0.99, 0.01);
+  const sin = Math.sqrt(1 - pf * pf);
+  const p = pf / (2 * x * (1 + sin));
+  const v = 1 / Math.sqrt(2 * (1 + sin));
+  return {
+    title: "The largest load",
+    chapter: "security",
+    text: [tex`A source of 1 pu feeds a load through a reactance of $x = ${x}$ pu on 100 MVA. The load grows with a constant power factor of ${pf} lagging until there is no solution any more.`],
+    ask: [
+      { label: "Largest load", unit: "MW", value: 100 * p, digits: 1, traps: [{ value: 50 / x, hint: "This is the largest load with a power factor of 1. Reactive power lowers it." }, { value: 100 / x, hint: "This would need the voltage at the load to stay at 1 pu." }] },
+      { label: "Voltage at that load", unit: "pu", value: v, digits: 4, traps: [{ value: Math.SQRT1_2, hint: "This is the voltage for a power factor of 1." }] },
+    ],
+    solution: [
+      tex`With $Q = P\tan\varphi$, the voltage follows from $V^4 + (2xP\tan\varphi - 1)V^2 + x^2P^2(1 + \tan^2\varphi) = 0$. At the nose of the PV curve the two solutions for $V^2$ are equal, which gives`,
+      tex`$$P_\text{max} = \frac{\cos\varphi}{2x(1 + \sin\varphi)} = \frac{${pf}}{2 \cdot ${x} \cdot (1 + ${f(sin, 4)})} = ${f(p, 4)}\ \text{pu} = ${f(100 * p, 1)}\ \text{MW}$$`,
+      tex`$$V = \frac{1}{\sqrt{2(1 + \sin\varphi)}} = ${f(v, 4)}\ \text{pu}$$`,
+    ],
+  };
+}
+
+const KINDS = {
+  "per-unit": lineInPerUnit,
+  transformer,
+  current,
+  compensation,
+  "voltage-drop": voltageDrop,
+  "y-bus": admittance,
+  "dc-power-flow": dcPowerFlow,
+  "newton-raphson": newton,
+  "n-1": parallelLines,
+  collapse,
+};
+
+export type Kind = keyof typeof KINDS;
+
+export function practiceSet(set: number): Problem[] {
+  return Object.entries(KINDS).map(([id, make]) => ({ id, ...make(drawer(`practice ${set} ${id}`)) }));
+}
+
+/** The set in an address; the first if there is none. */
+export function setOf(value: unknown): number {
+  const n = typeof value === "string" && /^\d{1,4}$/.test(value) ? Number(value) : 1;
+  return Math.max(1, n);
+}
+
+export type Verdict = { right: true } | { right: false; hint: string | null };
+
+export function judge(answer: number, { value, tolerance = 0.01, traps = [] }: Pick<Ask, "value" | "tolerance" | "traps">): Verdict {
+  const near = (to: number) => Math.abs(answer - to) <= tolerance * Math.abs(to);
+  if (near(value)) return { right: true };
+  return { right: false, hint: traps.find((t) => near(t.value))?.hint ?? (near(-value) ? "The size is right; check the sign." : null) };
+}

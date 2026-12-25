@@ -1,0 +1,136 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import katex from "katex";
+import { describe, expect, it } from "vitest";
+import { factors, transferFlows } from "../engine/factors";
+import { lineData, transformerData } from "../engine/parameters";
+import { dcFlow, newton, parseBuses, problem } from "../engine/steps";
+import { degrees, loadOf, sendingEnd, size } from "../engine/transmission";
+import { parseLines, ybus } from "../engine/ybus";
+import { abs, argDeg, pvVoltages } from "./physics";
+import { judge, practiceSet, setOf, type Kind } from "./practice";
+
+const SETS = Array.from({ length: 300 }, (_, i) => i + 1);
+/** The numbers in the text of a problem, and its answers: the solver gets only what a student reads. */
+const read = (set: number, kind: Kind) => {
+  const p = practiceSet(set).find((x) => x.id === kind)!;
+  const text = p.text.join(" ").replace(/_\{\d+\}|V_1|V_2|\\theta_2|\^\\circ/g, "");
+  return { n: [...text.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0])), a: p.ask.map((x) => x.value) };
+};
+const close = (got: number, want: number) => expect(Math.abs(got - want)).toBeLessThan(1e-7 * Math.max(1, Math.abs(want)));
+
+describe("practice problems, solved again by the calculators", () => {
+  it("lines and transformers", () => {
+    for (const set of SETS) {
+      const { n, a } = read(set, "per-unit");
+      const [v, km, r, x, s] = n;
+      const line = lineData({ sbase: s, v, km, r, x, c: 0, amps: 1, circuits: 1, hz: 50 });
+      close(line.r, a[1]);
+      close(line.x, a[2]);
+      close(line.xOhm / line.x, a[0]);
+
+      const t = read(set, "transformer");
+      const [sn, v1, v2, uk, sbase] = t.n;
+      const trafo = transformerData({ sbase, sn, vn1: v1, vn2: v2, vb1: v1, vb2: v2, uk, pk: 0, p0: 0, i0: 0, tapPos: 0, tapStep: 0 });
+      close(trafo.x, t.a[0]);
+      close(trafo.z1Ohm, t.a[1]);
+    }
+  });
+
+  it("three-phase loads and lines", () => {
+    for (const set of SETS) {
+      const { n: [mw, kv, pf, r], a } = read(set, "current");
+      const load = { v: kv, mw, pf, leading: false, km: 1, r, x: 0, b: 0 };
+      close(size(loadOf(load).i), a[0]);
+      close(Math.abs(loadOf(load).mvar), a[1]);
+      const { n: [p, before, after], a: c } = read(set, "compensation");
+      const [i1, i2] = [before, after].map((x) => loadOf({ ...load, v: 100, mw: p, pf: x }));
+      close(Math.abs(i1.mvar) - Math.abs(i2.mvar), c[0]);
+      close(100 * (1 - (size(i2.i) / size(i1.i)) ** 2), c[1]);
+
+      const d = read(set, "voltage-drop");
+      const [dr, dx, dmw, dpf, dv] = d.n;
+      const start = sendingEnd({ v: dv, mw: dmw, pf: dpf, leading: false, km: 1, r: dr, x: dx, b: 0 }, "short");
+      close(size(start.v), d.a[0]);
+      close(degrees(start.v), d.a[1]);
+      // The losses of the cable, from the power at both ends.
+      const cable = sendingEnd(load, "short");
+      close((1000 * mw * (100 / cable.efficiency! - 1)), a[2]);
+    }
+  });
+
+  it("matrices and power flows", () => {
+    for (const set of SETS) {
+      const p = practiceSet(set);
+      const value = (tex: string, of: string) => Number(new RegExp(`${of} = ([\\d.]+)`).exec(tex)![1]);
+      const y = p.find((x) => x.id === "y-bus")!;
+      const [x12, b12, x13, x23, b23] = [...y.text[0].matchAll(/[xb] = ([\d.]+)/g)].map((m) => Number(m[1]));
+      const { matrix } = ybus(parseLines(`1 2 0 ${x12} ${b12}\n1 3 0 ${x13}\n2 3 0 ${x23} ${b23}`));
+      close(matrix[1][1].im, y.ask[0].value);
+      close(matrix[1][2].im, y.ask[1].value);
+
+      const dc = p.find((x) => x.id === "dc-power-flow")!;
+      const [p2, p3] = [...dc.text[0].matchAll(/([\d.]+) MW/g)].map((m) => Number(m[1]));
+      const lines = parseLines(["12", "13", "23"].map((k) => `${k[0]} ${k[1]} 0 ${value(dc.text[0], `x_\\{${k}\\}`)}`).join("\n"));
+      const flow = dcFlow(lines, [], parseBuses(`1 slack 1\n2 PQ ${-p2 / 100} 0\n3 PQ ${-p3 / 100} 0`));
+      [(180 / Math.PI) * flow.delta[1], (180 / Math.PI) * flow.delta[2], 100 * flow.flows[0].p].forEach((got, i) => close(got, dc.ask[i].value));
+
+      const nr = p.find((x) => x.id === "newton-raphson")!;
+      const step = newton(problem(parseLines(`1 2 0 ${value(nr.text[0], "x")}`), [], parseBuses(`1 slack 1\n2 PQ ${-value(nr.text[0], "P")} ${-value(nr.text[0], "Q")}`))).steps[1];
+      close(argDeg(step.v[1]), nr.ask[0].value);
+      close(abs(step.v[1]), nr.ask[1].value);
+    }
+  });
+
+  it("security: the limits hold, and a little more breaks one", () => {
+    for (const set of SETS) {
+      const p = practiceSet(set);
+      const n = p.find((x) => x.id === "n-1")!;
+      const [xa, xb] = [...n.text[0].matchAll(/x = ([\d.]+)/g)].map((m) => Number(m[1]));
+      const ratings = [...n.text[0].matchAll(/([\d.]+) MW/g)].map((m) => Number(m[1]));
+      const lines = factors(parseLines(`1 2 0 ${xa}\n1 2 0 ${xb}`), 2);
+      const worst = (mw: number, outages: number[]) =>
+        Math.max(...outages.flatMap((out) => transferFlows(lines, { from: 1, to: 2, mw, out: out < 0 ? null : out }).map((v, k) => (k === out ? 0 : Math.abs(v!) / ratings[k]))));
+      close(100 * Math.abs(transferFlows(lines, { from: 1, to: 2, mw: 1, out: null })[0]!), n.ask[0].value);
+      close(worst(n.ask[1].value, [-1]), 1);
+      close(worst(n.ask[2].value, [-1, 0, 1]), 1);
+
+      const c = p.find((x) => x.id === "collapse")!;
+      const x = Number(/x = ([\d.]+)/.exec(c.text[0])![1]);
+      const tan = Math.tan(Math.acos(Number(/power factor of ([\d.]+)/.exec(c.text[0])![1])));
+      const [load, v] = [c.ask[0].value / 100, c.ask[1].value];
+      expect(pvVoltages(load * 1.000001, x, tan)).toBeNull();
+      pvVoltages(load * 0.999999, x, tan)!.forEach((u) => expect(Math.abs(u - v)).toBeLessThan(0.002));
+    }
+  });
+});
+
+describe("a set", () => {
+  it("is the same for everybody and differs from the next", () => {
+    expect(practiceSet(7)).toEqual(practiceSet(7));
+    practiceSet(7).forEach((p, i) => expect(p.text).not.toEqual(practiceSet(8)[i].text));
+    expect([undefined, "0", "12", "-3", "99999", ["4"]].map(setOf)).toEqual([1, 1, 12, 1, 1, 1]);
+  });
+
+  it("has formulas that parse, chapters that exist, and hints that never meet a right answer", () => {
+    for (const set of SETS)
+      for (const p of practiceSet(set)) {
+        expect(existsSync(path.resolve(__dirname, `../../../content/learn/power-flow-fundamentals/chapters/${p.chapter}.md`))).toBe(true);
+        for (const part of [...p.text, ...p.solution]) {
+          expect(part).not.toMatch(/NaN|Infinity|undefined|\+ -|- -/);
+          for (const [, display, inline] of part.matchAll(/\$\$([\s\S]+?)\$\$|\$([^$]+)\$/g)) katex.renderToString(display ?? inline, { throwOnError: true, strict: "ignore" });
+        }
+        for (const q of p.ask) {
+          // The rounded value in the solution counts as right.
+          expect(judge(Number(q.value.toFixed(q.digits)), q), `${set} ${p.id} ${q.label}`).toEqual({ right: true });
+        }
+      }
+  });
+
+  it("names a common mistake", () => {
+    const [line] = practiceSet(1);
+    expect(judge(line.ask[0].value / Math.sqrt(3), line.ask[0])).toMatchObject({ right: false, hint: expect.stringContaining("√3") });
+    expect(judge(-5, { value: 5 })).toMatchObject({ hint: expect.stringContaining("sign") });
+    expect(judge(7, { value: 5 })).toEqual({ right: false, hint: null });
+  });
+});

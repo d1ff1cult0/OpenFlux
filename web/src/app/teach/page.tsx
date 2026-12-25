@@ -5,6 +5,7 @@ import { ASSIGNMENT_CASES } from "@/engine/assignment";
 import { labQuery } from "@/engine/lab";
 import { PLAY_BUSES } from "@/engine/placing";
 import { caseIndex, caseTitle } from "@/platform/caseLibrary";
+import { LAST_SET } from "@/learn/practice";
 import { pageMetadata, REPO_URL, SITE_URL } from "@/site";
 import { AssignmentMaker, EmbedMaker } from "@/views/Teach";
 
@@ -134,6 +135,8 @@ export default async function TeachPage() {
           <p>
             What students can do after each chapter, with a suggestion for the hours of study, reading and exercises together. <Link href="/learn/power-flow-fundamentals/exercises">Fourteen
             exercises</Link> with worked solutions go with the chapters; a test computes their results again.
+            For drill, the <Link href="/learn/practice">practice problems</Link> come in {LAST_SET.toLocaleString("en")} sets with other numbers, and a link such as <Link href="/learn/practice?set=12" rel="nofollow">set 12</Link> gives
+            the whole class the same one.
           </p>
           <div className="table-wrap">
             <table className="data">

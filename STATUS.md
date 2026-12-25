@@ -74,6 +74,8 @@ Last updated: 2026-12-25. Version: 0.16.0.
 
 ## Log
 
+Practice problems (`/learn/practice`, `web/src/learn/practice.ts`): ten kinds of problems with other numbers per set, rendered on the server. A test solves 300 sets of every kind again with the calculators of the website, which use other formulas or a general solver, from the numbers in the text.
+
 Guide: a day-ahead price forecast in Python (ridge, 275 daily refits, Belgium, MAE 16 % below the best naive forecast; look-ahead tested by replacing later prices). Dashboards: one source line per figure. The API answers 503 instead of 502 when a source is down, because Cloudflare replaces the body of a 502. Checks on 2026-12-25: `npm test` 370 passed, 6 skipped; typecheck and lint clean; browser tests 97 passed.
 
 Version 0.16.0: PTDF and LODF as CSV from the command, CSV in the data API, a guide on day-ahead prices, dashboards that show stored data at once when a source is down, and a website that fits a phone.

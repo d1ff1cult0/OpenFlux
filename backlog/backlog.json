@@ -1163,6 +1163,20 @@
         "the same transformer solved in PSS/E"
       ],
       "notes": "Needs somebody with PSS/E. The manual's words can mean the winding voltage base; MATPOWER's converter and OpenFlux take the impedance as it is. The import gives a note."
+    },
+    {
+      "id": "practice-problems",
+      "title": "Practice problems with new numbers in every set",
+      "area": "content",
+      "priority": 2,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "a set number gives everybody the same problems",
+        "every kind of problem is solved again by a calculator that does not share its formulas",
+        "answers are checked, common mistakes get a hint, and every problem has a worked solution"
+      ],
+      "notes": "Done 2026-12-25: `/learn/practice`, `web/src/learn/practice.ts`."
     }
   ]
 }
