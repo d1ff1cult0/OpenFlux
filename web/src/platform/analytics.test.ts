@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { latestDeliveryDay } from "./analytics";
+import { DAY, HOUR, parseDay } from "./time";
+
+describe("latestDeliveryDay", () => {
+  /** Hourly prices in a period, each the number of the hour since its start. */
+  const hourly = (from: string, to: string) => {
+    const start = Date.parse(from);
+    const timestamps = Array.from({ length: (Date.parse(to) - start) / HOUR }, (_, i) => start + i * HOUR);
+    return { timestamps, values: timestamps.map((_, i) => i) };
+  };
+  const days = (last: string) => [0, 1, 2].map((i) => parseDay(last) - i * DAY);
+
+  it("runs from midnight to midnight in Brussels", () => {
+    const { timestamps, values } = hourly("2026-12-25T00:00Z", "2026-12-26T23:00Z");
+    // 26 December begins at 23:00 UTC on the 25th.
+    expect(latestDeliveryDay(timestamps, values, HOUR, days("2026-12-26"))).toEqual({ day: "2026-12-26", mean: 34.5, min: 23, max: 46 });
+  });
+
+  it("passes over a day without its prices", () => {
+    const { timestamps, values } = hourly("2026-12-24T23:00Z", "2026-12-26T10:00Z");
+    expect(latestDeliveryDay(timestamps, values, HOUR, days("2026-12-26"))).toMatchObject({ day: "2026-12-25", min: 0, max: 23 });
+    expect(latestDeliveryDay(timestamps, values.map(() => null), HOUR, days("2026-12-26"))).toBeNull();
+  });
+
+  it("has 25 or 23 hours when the clock changes", () => {
+    const autumn = hourly("2026-10-24T22:00Z", "2026-10-26T23:00Z");
+    expect(latestDeliveryDay(autumn.timestamps, autumn.values, HOUR, days("2026-10-25"))).toMatchObject({ day: "2026-10-25", min: 0, max: 24 });
+    const spring = hourly("2026-03-28T23:00Z", "2026-03-30T22:00Z");
+    expect(latestDeliveryDay(spring.timestamps, spring.values, HOUR, days("2026-03-29"))).toMatchObject({ day: "2026-03-29", min: 0, max: 22 });
+  });
+});

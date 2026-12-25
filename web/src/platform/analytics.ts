@@ -5,6 +5,7 @@
  */
 
 import { PRODUCTION_TYPES, PUBLIC_POWER_SPECIAL, productionType } from "./catalog";
+import { DAY, deliveryDayStart, formatDay } from "./time";
 import type { Frame } from "./types";
 
 export interface Summary {
@@ -258,4 +259,15 @@ export function carbonIntensity(frame: Frame): { values: (number | null)[]; cove
 
 export function seriesByKey(frame: Frame, key: string) {
   return frame.series.find((s) => s.key === key);
+}
+
+/** Mean, minimum and maximum of the latest delivery day (midnight to midnight in Brussels) of `days` with at least 90 % of its prices. */
+export function latestDeliveryDay(timestamps: number[], values: (number | null)[], stepMs: number, days: number[]): { day: string; mean: number; min: number; max: number } | null {
+  for (const d of [...days].sort((a, b) => b - a)) {
+    const start = deliveryDayStart(d);
+    const end = deliveryDayStart(d + DAY); // 23 or 25 hours later when the clock changes
+    const vals = finite(values.filter((_, i) => timestamps[i] >= start && timestamps[i] < end));
+    if (vals.length >= ((end - start) / stepMs) * 0.9) return { day: formatDay(d), mean: vals.reduce((a, b) => a + b, 0) / vals.length, min: Math.min(...vals), max: Math.max(...vals) };
+  }
+  return null;
 }

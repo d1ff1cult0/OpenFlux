@@ -13,7 +13,7 @@
  */
 
 import { cachedFetch } from "../cache";
-import { archiveTtl, DAY, HOUR, MINUTE, type Range } from "../time";
+import { archiveTtl, DAY, deliveryDayStart, HOUR, MINUTE, type Range } from "../time";
 
 const HOST = "https://www.smard.de";
 export const TERMS_URL = `${HOST}/en/datennutzung`;
@@ -46,17 +46,14 @@ async function licence(): Promise<string> {
   return "CC BY 4.0 (creativecommons.org/licenses/by/4.0) from Bundesnetzagentur | SMARD.de";
 }
 
-const BERLIN_HOUR = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23" });
-
 /** The weeks, from Monday 0:00 in Berlin, that overlap a range. */
 export function weeks(range: Range): Range[] {
-  const midnight = (day: number) => [day - 2 * HOUR, day - HOUR].find((t) => BERLIN_HOUR.format(t) === "00")!;
   const d = new Date(range.start);
   // The Monday on or before the start; one week more, as Monday begins in Berlin before it does in UTC.
   let monday = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7)) - 7 * DAY;
   const found: Range[] = [];
-  for (; midnight(monday) < range.end; monday += 7 * DAY) {
-    const week = { start: midnight(monday), end: midnight(monday + 7 * DAY) };
+  for (; deliveryDayStart(monday) < range.end; monday += 7 * DAY) {
+    const week = { start: deliveryDayStart(monday), end: deliveryDayStart(monday + 7 * DAY) };
     if (week.end > range.start) found.push(week);
   }
   return found;

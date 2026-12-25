@@ -25,6 +25,13 @@ export function startOfDayUtc(ms: number): number {
   return Math.floor(ms / DAY) * DAY;
 }
 
+const CET_HOUR = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Brussels", hour: "2-digit", hourCycle: "h23" });
+
+/** Midnight in Brussels (and Berlin) at the start of a calendar day, given as that day's midnight in UTC: when a delivery day of the market begins. */
+export function deliveryDayStart(day: number): number {
+  return [day - 2 * HOUR, day - HOUR].find((t) => CET_HOUR.format(t) === "00")!;
+}
+
 /**
  * The full calendar months (UTC) that overlap a range. Upstream data is
  * fetched and stored per whole month, so a month is downloaded once and every

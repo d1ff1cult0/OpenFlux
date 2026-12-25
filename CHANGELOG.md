@@ -31,6 +31,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Energy overview: the daily mean on the map is that of the delivery day, from midnight to midnight in Brussels. It was cut at midnight UTC, so that one or two hours were of the wrong day or missing.
 - Energy overview: generation and flows say so themselves when their source does not answer.
 - API: when a data source does not answer, the status is 503 instead of 502, so that the message of the API arrives; the network in front of the website replaced it.
 
