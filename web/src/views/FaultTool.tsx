@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { CopyValues, useLinkedValues } from "@/components/ShareValues";
 import { fault, faultNetwork, FAULTS, parseFaultLines, parseMachines, parseTransformers, sequenceNetworks, type FaultKind, type FaultNetwork, type FaultResult, type Matrices, type Phases } from "@/engine/faults";
 import { toNumber } from "@/engine/table";
 import { polar, rectangular as full } from "@/engine/ybus";
 import { abs, c, iBaseKA, type C } from "@/learn/physics";
 
-const FIELDS = ["machines", "transformers", "lines", "bus", "kind", "rf", "xf", "before", "mva", "kv"] as const;
-type Input = Record<(typeof FIELDS)[number], string>;
+type Input = Record<"machines" | "transformers" | "lines" | "bus" | "kind" | "rf" | "xf" | "before" | "mva" | "kv", string>;
 
 const START: Input = {
   machines: "1  0.15  0.15  0.05\n5  0.20  0.20  0.08  0.02",
@@ -24,7 +24,6 @@ const START: Input = {
 /** A grid with a transformer and a feeder: the substation of a distribution network. */
 const FEEDER: Input = { ...START, machines: "1  0.05  0.05  0.08", transformers: "1  2  0.40  YNd1\n2  3  2.5  Dyn11", lines: "", bus: "3", kv: "0.4" };
 
-const HASH = "#fault=";
 const small = (x: C) => abs(x) < 1e-9;
 const show = (x: C) => (small(x) ? "0" : polar(x));
 const size = (x: C, digits = 4) => (small(x) ? "0" : abs(x).toFixed(digits));
@@ -164,33 +163,7 @@ function Steps({ kind, r, zf, before }: { kind: FaultKind; r: FaultResult; zf: C
 
 export function FaultTool() {
   const id = useId();
-  const [text, setText] = useState(START);
-  const [note, setNote] = useState("");
-  const set = (part: Partial<Input>) => (setText({ ...text, ...part }), setNote(""));
-
-  const read = useEffectEvent(() => {
-    if (!window.location.hash.startsWith(HASH)) return;
-    const values = new URLSearchParams(window.location.hash.slice(HASH.length));
-    setText(Object.fromEntries(FIELDS.map((f) => [f, values.get(f) ?? START[f]])) as Input);
-  });
-  useEffect(() => {
-    const changed = () => read();
-    // After the first paint, which the server made without the address.
-    const first = setTimeout(changed);
-    window.addEventListener("hashchange", changed);
-    return () => {
-      clearTimeout(first);
-      window.removeEventListener("hashchange", changed);
-    };
-  }, []);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}${HASH}${new URLSearchParams(text)}`);
-      setNote("Link copied");
-    } catch {
-      setNote("Your browser blocks copying");
-    }
-  };
+  const [text, set] = useLinkedValues("fault", START);
 
   const s = solve(text);
   const area = (field: "machines" | "transformers" | "lines", label: string, rows: number, help: ReactNode) => (
@@ -255,12 +228,7 @@ export function FaultTool() {
                 </button>
               ))}
             </div>
-            <span className="copy-link">
-              <button type="button" onClick={() => void copy()} title="A link to this page with these values in it. They are not sent to this website; whoever has the link can open it.">
-                Copy link
-              </button>
-              <span role="status">{note}</span>
-            </span>
+            <CopyValues name="fault" values={text} />
           </div>
 
           <section>

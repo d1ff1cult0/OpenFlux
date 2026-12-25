@@ -38,6 +38,7 @@ const SHOTS = [
   { ...TOOL, file: "tool-per-unit", path: "/engineer/per-unit" },
   { ...TOOL, file: "tool-y-bus", path: "/engineer/y-bus" },
   { ...TOOL, file: "tool-short-circuit", path: "/engineer/short-circuit", at: ".faults .ybus-head", margin: 20, width: 760 },
+  { ...TOOL, file: "tool-economic-dispatch", path: "/engineer/economic-dispatch", at: ".faults .ybus-head", margin: 20, width: 760 },
   { ...TOOL, file: "tool-ptdf-lodf", path: "/engineer/ptdf-lodf" },
   { ...TOOL, file: "tool-line-parameters", path: "/engineer/line-parameters" },
   { ...TOOL, file: "tool-transmission-line", path: "/engineer/transmission-line" },
@@ -50,7 +51,7 @@ const SHOTS = [
   // Link previews: the top of the page as somebody sees it who opens the link.
   { ...SHARE, file: "share-grid", path: "/engineer/grid?case=pglib_case118_ieee", window: 630 },
   { ...SHARE, file: "share-lab", path: `${LAB}load-profile&case=pglib_case39_epri&balance=1`, at: ".content" },
-  ...["networks", "forecasting", "convert", "calculators", "newton-raphson", "per-unit", "y-bus", "short-circuit", "ptdf-lodf", "line-parameters", "transmission-line", "api", "install", "python"].map((page) => ({ ...SHARE, file: `share-${page}`, path: `/engineer/${page}` })),
+  ...["networks", "forecasting", "convert", "calculators", "newton-raphson", "per-unit", "y-bus", "short-circuit", "economic-dispatch", "ptdf-lodf", "line-parameters", "transmission-line", "api", "install", "python"].map((page) => ({ ...SHARE, file: `share-${page}`, path: `/engineer/${page}` })),
 ].filter((s) => s.file.includes(process.argv[3] ?? ""));
 
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));

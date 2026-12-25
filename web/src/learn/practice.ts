@@ -21,7 +21,7 @@ export interface Ask {
 export interface Problem {
   id: string;
   title: string;
-  /** Chapter that explains it, of the course or of the guides. */
+  /** Chapter that explains it, of the course or of the guides, or the address of another page. */
   chapter: string;
   /** Paragraphs; formulas between $, or a whole paragraph between $$. */
   text: string[];
@@ -30,8 +30,11 @@ export interface Problem {
 }
 
 const GUIDES = ["short-circuit-python"];
-/** Course and chapter, as in the address and in the folders of content/learn. */
-export const lessonOf = (chapter: string) => ({ course: GUIDES.includes(chapter) ? "guides" : "power-flow-fundamentals", chapter });
+/** Where a problem is explained: the address, and what kind of page that is. */
+export function lessonOf(chapter: string): { href: string; kind: "page" | "guide" | "chapter" } {
+  if (chapter.startsWith("/")) return { href: chapter, kind: "page" };
+  return GUIDES.includes(chapter) ? { href: `/learn/guides/${chapter}`, kind: "guide" } : { href: `/learn/power-flow-fundamentals/${chapter}`, kind: "chapter" };
+}
 
 export const LAST_SET = 9999;
 const tex = String.raw;
@@ -343,6 +346,30 @@ function groundFault({ from }: Draw): Omit<Problem, "id"> {
   };
 }
 
+function cheapest({ from }: Draw): Omit<Problem, "id"> {
+  const [b1, c1] = [from(8, 14, 0.5), from(0.01, 0.03, 0.005)];
+  const [b2, c2] = [from(8, 14, 0.5), from(0.01, 0.03, 0.005)];
+  const demand = from(300, 600, 20);
+  const lambda = (demand + b1 / (2 * c1) + b2 / (2 * c2)) / (1 / (2 * c1) + 1 / (2 * c2));
+  const [p1, p2] = [(lambda - b1) / (2 * c1), (lambda - b2) / (2 * c2)];
+  const cost = (p: number, q: number) => b1 * p + c1 * p * p + b2 * q + c2 * q * q;
+  return {
+    title: "Economic dispatch of two units",
+    chapter: "/engineer/economic-dispatch",
+    text: [tex`Two units have the costs $C_1 = ${b1} P_1 + ${c1} P_1^2$ and $C_2 = ${b2} P_2 + ${c2} P_2^2$, in € per hour with $P$ in MW. Together they serve ${demand} MW. Neglect limits and losses.`],
+    ask: [
+      { label: "Marginal cost of the system", unit: "€/MWh", value: lambda, digits: 3, tolerance: 0.002, traps: [{ value: cost(p1, p2) / demand, hint: "This is the average cost. The marginal cost is that of the next MWh: the derivative." }, { value: (demand + b1 / c1 + b2 / c2) / (1 / c1 + 1 / c2), hint: "The derivative of cP² is 2cP: the factor 2 is missing." }] },
+      { label: "Output of unit 1", unit: "MW", value: p1, digits: 1, traps: [{ value: p2, hint: "This is the output of unit 2." }] },
+      { label: "Output of unit 2", unit: "MW", value: p2, digits: 1, traps: [{ value: p1, hint: "This is the output of unit 1." }] },
+    ],
+    solution: [
+      tex`At the cheapest dispatch the marginal costs are equal: $${b1} + ${f(2 * c1, 2)} P_1 = ${b2} + ${f(2 * c2, 2)} P_2 = \lambda$. With $P_1 + P_2 = ${demand}$:`,
+      tex`$$\lambda = \frac{${demand} + ${b1}/${f(2 * c1, 2)} + ${b2}/${f(2 * c2, 2)}}{1/${f(2 * c1, 2)} + 1/${f(2 * c2, 2)}} = ${f(lambda, 3)}\ \text{€/MWh}$$`,
+      tex`$$P_1 = \frac{${f(lambda, 3)} - ${b1}}{${f(2 * c1, 2)}} = ${f(p1, 1)}\ \text{MW}$$ $$P_2 = \frac{${f(lambda, 3)} - ${b2}}{${f(2 * c2, 2)}} = ${f(p2, 1)}\ \text{MW}$$`,
+    ],
+  };
+}
+
 const KINDS = {
   "per-unit": lineInPerUnit,
   transformer,
@@ -356,6 +383,7 @@ const KINDS = {
   collapse,
   "short-circuit": gridFault,
   "ground-fault": groundFault,
+  dispatch: cheapest,
 };
 
 export type Kind = keyof typeof KINDS;

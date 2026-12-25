@@ -39,6 +39,7 @@ Also on the website: a [course on power flow](https://openflux.eu/learn/power-fl
 with figures that compute; [practice problems](https://openflux.eu/learn/practice) with new numbers every time; calculators for [per-unit values](https://openflux.eu/engineer/per-unit),
 [transmission lines](https://openflux.eu/engineer/transmission-line),
 [short circuits](https://openflux.eu/engineer/short-circuit) with symmetrical components,
+[economic dispatch](https://openflux.eu/engineer/economic-dispatch),
 [R, X and C from the tower geometry](https://openflux.eu/engineer/line-parameters), the
 [Y-bus matrix](https://openflux.eu/engineer/y-bus) and
 [PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf);

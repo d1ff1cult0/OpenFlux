@@ -2922,3 +2922,78 @@ table.data td.ok {
   margin: 0 0 6px;
   font-size: var(--fs-sm);
 }
+
+/* ───────────── economic dispatch ───────────── */
+
+.dispatch-demand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.dispatch-demand input[type="text"] {
+  width: 96px;
+  text-align: right;
+}
+.dispatch-demand input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+.dispatch-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+}
+.dispatch-panels figure {
+  margin: 0;
+  padding: 10px 12px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.dispatch-panels figcaption {
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.dispatch-panels svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.dispatch-panels text {
+  fill: var(--ink-3);
+  font-size: 11px;
+}
+.dispatch-panels .axis {
+  stroke: var(--rule-strong);
+}
+.dispatch-panels .price {
+  stroke: var(--ink-2);
+  stroke-dasharray: 4 3;
+}
+.dispatch-panels .curve {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.dispatch-panels .point {
+  fill: var(--accent);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+.dispatch-panels .point.held {
+  fill: var(--paper);
+  stroke: var(--accent);
+}
+@media (max-width: 640px) {
+  .dispatch-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .dispatch-panels figure {
+    padding: 8px 6px 4px;
+  }
+  .dispatch-panels text {
+    font-size: 15px;
+  }
+}

@@ -70,6 +70,9 @@ export default async function TeachPage() {
               <Link href="/engineer/short-circuit">Short circuits</Link>: the four kinds of faults with symmetrical components, vector groups and every step.
             </li>
             <li>
+              <Link href="/engineer/economic-dispatch">Economic dispatch</Link>: equal incremental cost with limits, losses and merit order.
+            </li>
+            <li>
               <Link href="/engineer/per-unit">Per unit</Link>: lines, cables, transformers and changes of base.
             </li>
             <li>

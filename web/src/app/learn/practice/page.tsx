@@ -27,7 +27,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
     <>
       <PageHead
         title="Practice problems"
-        lead="Twelve problems with other numbers in every set, from per unit and power flow to voltage collapse and short circuits. Check your answers, and open the worked solution when you are stuck."
+        lead="Thirteen problems with other numbers in every set, from per unit and power flow to short circuits and economic dispatch. Check your answers, and open the worked solution when you are stuck."
       />
       <div className="content practice">
         <div className="practice-set">
@@ -64,7 +64,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
                   <Text key={t}>{t}</Text>
                 ))}
                 <p>
-                  <Link href={`/learn/${lessonOf(p.chapter).course}/${p.chapter}`}>The {lessonOf(p.chapter).course === "guides" ? "guide" : "chapter"} that explains this</Link>
+                  <Link href={lessonOf(p.chapter).href}>The {lessonOf(p.chapter).kind} that explains this</Link>
                 </p>
               </details>
             </li>

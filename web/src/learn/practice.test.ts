@@ -3,6 +3,7 @@ import path from "node:path";
 import katex from "katex";
 import { describe, expect, it } from "vitest";
 import { factors, transferFlows } from "../engine/factors";
+import { dispatch, parseUnits } from "../engine/economic";
 import { fault, faultNetwork, parseMachines, parseTransformers } from "../engine/faults";
 import { lineData, transformerData } from "../engine/parameters";
 import { dcFlow, newton, parseBuses, problem } from "../engine/steps";
@@ -103,6 +104,18 @@ describe("practice problems, solved again by the calculators", () => {
     }
   });
 
+  it("economic dispatch", () => {
+    for (const set of SETS) {
+      const { text, ask } = practiceSet(set).find((x) => x.id === "dispatch")!;
+      const cost = [...text[0].matchAll(/= ([\d.]+) P_\d \+ ([\d.]+) P/g)].map((m) => `0 ${m[1]} ${m[2]} 0 5000`);
+      const r = dispatch(parseUnits(cost.join("\n")), Number(/serve (\d+) MW/.exec(text[0])![1]));
+      expect(r.shares.every((s) => s.p > 10)).toBe(true);
+      close(r.lambda, ask[0].value);
+      close(r.shares[0].p, ask[1].value);
+      close(r.shares[1].p, ask[2].value);
+    }
+  });
+
   it("security: the limits hold, and a little more breaks one", () => {
     for (const set of SETS) {
       const p = practiceSet(set);
@@ -136,7 +149,9 @@ describe("a set", () => {
   it("has formulas that parse, chapters that exist, and hints that never meet a right answer", () => {
     for (const set of SETS)
       for (const p of practiceSet(set)) {
-        expect(existsSync(path.resolve(__dirname, `../../../content/learn/${lessonOf(p.chapter).course}/chapters/${p.chapter}.md`))).toBe(true);
+        const { href, kind } = lessonOf(p.chapter);
+        const file = kind === "page" ? `../app${href}/page.tsx` : `../../../content${href.replace(/\/([^/]+)$/, "/chapters/$1.md")}`;
+        expect(existsSync(path.resolve(__dirname, file)), file).toBe(true);
         for (const part of [...p.text, ...p.solution]) {
           expect(part).not.toMatch(/NaN|Infinity|undefined|\+ -|- -/);
           // Only the numbers differ between sets, and rendering is slow.
