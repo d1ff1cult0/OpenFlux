@@ -2997,3 +2997,121 @@ table.data td.ok {
     font-size: 15px;
   }
 }
+
+/* ───────────── transient stability ───────────── */
+
+.swing-in {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px 16px;
+}
+.swing-in label,
+.swing-clear > label {
+  display: block;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+.swing-in input {
+  width: 100%;
+  margin: 4px 0 2px;
+}
+.swing-in span {
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+.swing-clear {
+  margin-top: 16px;
+  max-width: 560px;
+}
+.swing-clear .ybus-actions {
+  margin-top: 10px;
+}
+.swing-verdict {
+  margin: 0 0 12px;
+  padding-left: 10px;
+  border-left: 3px solid var(--ok);
+}
+.swing-verdict.lost {
+  border-left-color: var(--bad);
+}
+.swing-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 12px;
+}
+.swing-charts figure {
+  margin: 0;
+  padding: 10px 12px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.swing-charts figcaption {
+  font-size: var(--fs-sm);
+}
+.swing-charts svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.swing-charts text {
+  fill: var(--ink-2);
+  font-size: 12px;
+}
+.swing-charts .axis {
+  stroke: var(--rule-strong);
+}
+.swing-charts .grid {
+  stroke: var(--rule);
+}
+.swing-charts .level {
+  stroke: var(--ink-2);
+  stroke-dasharray: 4 3;
+}
+.swing-charts .moment {
+  stroke: var(--ink-3);
+}
+.swing-charts .curve {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.swing-charts .curve.before {
+  stroke: var(--rule-strong);
+}
+.swing-charts .curve.during {
+  stroke: var(--warn);
+}
+.swing-charts .curve.lost {
+  stroke: var(--bad);
+}
+.swing-charts .gain,
+.swing-key.gain {
+  fill: color-mix(in srgb, var(--warn) 28%, transparent);
+  background: color-mix(in srgb, var(--warn) 28%, transparent);
+}
+.swing-charts .brake,
+.swing-key.brake {
+  fill: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.swing-key {
+  display: inline-block;
+  width: 14px;
+  height: 11px;
+  margin: 0 3px 0 10px;
+  border-radius: 2px;
+}
+.swing-key:first-child {
+  margin-left: 0;
+}
+.swing-step input {
+  width: 80px;
+  margin-left: 6px;
+}
+@media (max-width: 640px) {
+  .swing-charts text {
+    font-size: 16px;
+  }
+}

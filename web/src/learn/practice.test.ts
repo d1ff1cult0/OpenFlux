@@ -7,6 +7,7 @@ import { dispatch, parseUnits } from "../engine/economic";
 import { fault, faultNetwork, parseMachines, parseTransformers } from "../engine/faults";
 import { lineData, transformerData } from "../engine/parameters";
 import { dcFlow, newton, parseBuses, problem } from "../engine/steps";
+import { study } from "../engine/swing";
 import { degrees, loadOf, sendingEnd, size } from "../engine/transmission";
 import { parseLines, ybus } from "../engine/ybus";
 import { abs, argDeg, iBaseKA, pvVoltages } from "./physics";
@@ -101,6 +102,18 @@ describe("practice problems, solved again by the calculators", () => {
       close(abs(one.sequence.pos), g.ask[0].value);
       close(abs(one.current[0]), g.ask[1].value);
       close(abs(fault(machine, 1, "3ph").current[0]), g.ask[2].value);
+    }
+  });
+
+  it("transient stability", () => {
+    for (const set of SETS) {
+      const { text, ask } = practiceSet(set).find((x) => x.id === "clearing-time")!;
+      const [h, pm, pmax] = ["H", "P_m", "P_\\text{max}"].map((k) => Number(text[0].split(`$${k} = `)[1].split("$")[0]));
+      const { start, critical } = study({ h, hz: Number(/(\d+) Hz/.exec(text[0])![1]), pm, before: pmax, during: 0, after: pmax });
+      if (critical.kind !== "time") throw new Error(`set ${set}: ${critical.kind}`);
+      close((start * 180) / Math.PI, ask[0].value);
+      close((critical.angle * 180) / Math.PI, ask[1].value);
+      close(critical.time, ask[2].value);
     }
   });
 

@@ -40,6 +40,7 @@ with figures that compute; [practice problems](https://openflux.eu/learn/practic
 [transmission lines](https://openflux.eu/engineer/transmission-line),
 [short circuits](https://openflux.eu/engineer/short-circuit) with symmetrical components,
 [economic dispatch](https://openflux.eu/engineer/economic-dispatch),
+[critical clearing time](https://openflux.eu/engineer/transient-stability),
 [R, X and C from the tower geometry](https://openflux.eu/engineer/line-parameters), the
 [Y-bus matrix](https://openflux.eu/engineer/y-bus) and
 [PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf);

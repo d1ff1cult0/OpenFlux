@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Website: critical clearing time calculator at `/engineer/transient-stability`: equal-area criterion, swing curve, the steps, and the point-by-point table by hand. Practice problems have a fourteenth kind about it.
 - Guide with a notebook: a day-ahead price forecast in Python, tested without look-ahead against the naive forecasts.
 - Website: links to the parts of the list of guides.
 - Guide with a notebook: short circuits in Python with symmetrical components, and IEC 60909 by hand with the result of pandapower.

@@ -370,6 +370,35 @@ function cheapest({ from }: Draw): Omit<Problem, "id"> {
   };
 }
 
+function clearing({ from, of }: Draw): Omit<Problem, "id"> {
+  const h = from(3, 8, 0.5);
+  const hz = of([50, 60]);
+  const pm = from(0.6, 1, 0.05);
+  const pmax = Number((pm * from(1.7, 2.6, 0.1)).toFixed(2));
+  const start = Math.asin(pm / pmax);
+  const limit = Math.PI - start;
+  const cos = (pm / pmax) * (limit - start) + Math.cos(limit);
+  const angle = Math.acos(cos);
+  const time = Math.sqrt((2 * h * (angle - start)) / (Math.PI * hz * pm));
+  return {
+    title: "Critical clearing time",
+    chapter: "/engineer/transient-stability",
+    text: [tex`A generator with $H = ${h}$ s feeds $P_m = ${pm}$ pu into a strong ${hz} Hz grid. The largest power that can be transferred is $P_\text{max} = ${pmax}$ pu. At a three-phase fault at its terminals no power leaves the machine. After the fault is cleared the network is as before. Neglect damping.`],
+    ask: [
+      { label: "Angle before the fault", unit: "°", value: start * DEG, digits: 2, traps: [{ value: Math.acos(pm / pmax) * DEG, hint: "The power is Pmax sin δ, with a sine." }] },
+      { label: "Critical clearing angle", unit: "°", value: angle * DEG, digits: 2, traps: [{ value: limit * DEG, hint: "This is the largest angle of the swing. The fault must be cleared before it, so that the rotor has room to brake." }] },
+      { label: "Critical clearing time", unit: "s", value: time, digits: 3, traps: [{ value: time * Math.sqrt(DEG), hint: "Use the angles in radians." }, { value: Math.sqrt((2 * h * angle) / (Math.PI * hz * pm)), hint: "The rotor starts from the angle before the fault, not from zero." }] },
+    ],
+    solution: [
+      tex`$$\delta_0 = \arcsin\frac{${pm}}{${pmax}} = ${f(start * DEG, 2)}^\circ = ${f(start, 4)}\ \text{rad}, \qquad \delta_\text{max} = 180^\circ - \delta_0 = ${f(limit, 4)}\ \text{rad}$$`,
+      tex`The area in which the rotor speeds up, $P_m(\delta_c - \delta_0)$, must be equal to the one in which it brakes, up to $\delta_\text{max}$:`,
+      tex`$$\cos\delta_c = \frac{P_m}{P_\text{max}}(\delta_\text{max} - \delta_0) + \cos\delta_\text{max} = ${f(pm / pmax, 4)} \cdot ${f(limit - start, 4)} ${plus(Math.cos(limit), 4)} = ${f(cos, 4)}$$ $$\delta_c = ${f(angle * DEG, 2)}^\circ = ${f(angle, 4)}\ \text{rad}$$`,
+      tex`During the fault the acceleration is constant, $\pi f P_m / H$, so`,
+      tex`$$t_c = \sqrt{\frac{2H(\delta_c - \delta_0)}{\pi f P_m}} = \sqrt{\frac{2 \cdot ${h} \cdot ${f(angle - start, 4)}}{\pi \cdot ${hz} \cdot ${pm}}} = ${f(time, 3)}\ \text{s}$$`,
+    ],
+  };
+}
+
 const KINDS = {
   "per-unit": lineInPerUnit,
   transformer,
@@ -383,6 +412,7 @@ const KINDS = {
   collapse,
   "short-circuit": gridFault,
   "ground-fault": groundFault,
+  "clearing-time": clearing,
   dispatch: cheapest,
 };
 

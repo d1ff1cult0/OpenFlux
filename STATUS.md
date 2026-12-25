@@ -78,7 +78,9 @@ Economic dispatch calculator (`/engineer/economic-dispatch`, `web/src/engine/eco
 
 Short-circuit calculator (`/engineer/short-circuit`, `web/src/engine/faults.ts`): classical method with symmetrical components, not IEC 60909. `faults.test.ts` compares all voltages, for four faults with and without fault impedance at all buses of two networks (star-delta transformers, reactors, parts without ground), with a nodal solution in phases within 2e-6 pu. The difference falls with the small admittance to ground that the phase model needs, as it should.
 
-Practice problems (`/learn/practice`, `web/src/learn/practice.ts`): thirteen kinds of problems with other numbers per set, rendered on the server. A test solves 300 sets of every kind again with the calculators of the website, which use other formulas or a general solver, from the numbers in the text.
+Critical clearing time (`/engineer/transient-stability`, `web/src/engine/swing.ts`): classical model of one machine and an infinite bus, no damping. `swing.test.ts` simulates 150 random machines with another integration method: 2 % before the critical time all come back, 2 % after it none does.
+
+Practice problems (`/learn/practice`, `web/src/learn/practice.ts`): fourteen kinds of problems with other numbers per set, rendered on the server. A test solves 300 sets of every kind again with the calculators of the website, which use other formulas or a general solver, from the numbers in the text.
 
 Guide: a day-ahead price forecast in Python (ridge, 275 daily refits, Belgium, MAE 16 % below the best naive forecast; look-ahead tested by replacing later prices). Dashboards: one source line per figure. The API answers 503 instead of 502 when a source is down, because Cloudflare replaces the body of a 502. Checks on 2026-12-25: `npm test` 370 passed, 6 skipped; typecheck and lint clean; browser tests 97 passed.
 
@@ -261,7 +263,7 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 - A web search for the site by name did not return it. Crawlers get a 200, and `robots.txt`, the sitemap and canonical addresses are in order, so nothing seen on the site blocks them. Registering it at Google Search Console and Bing Webmaster Tools is up to the owner.
 - Titles leave out the name of the site when it does not fit in 60 characters (`pageTitle` in `web/src/site.ts`); a browser test keeps the titles of tools within that. Calculators, practice problems, the converter and the teaching page describe themselves in JSON-LD (`PageData`). Every test network links to those of a similar size.
 - The browser test of a generator with fixed reactive power read its reference before the changes in a link were made. It waits for them now.
-- Verification: `npm test` 391 passed, 6 skipped; typecheck and lint clean; browser tests 101 passed. In one of two full runs the test of the load-flow fractal failed once; 80 repeats under load passed, and the cause is not known.
+- Verification: `npm test` 391 passed, 6 skipped; typecheck and lint clean; browser tests 101 passed. The test of the load-flow fractal sometimes moved a slider before the script of the page was there; it tries again now.
 
 ### 2026-12-25: `openflux factors` (issue 3), sources that do not answer
 

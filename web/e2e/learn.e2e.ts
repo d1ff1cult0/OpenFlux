@@ -38,7 +38,12 @@ test("the load-flow fractal shows where a start ends, and zooms", async ({ page 
   await page.goto("/learn/guides/load-flow-fractal");
   const map = page.locator("figure.interactive");
   await expect(map.getByText("0.885 pu at -12.7° in 4 iterations, the high solution")).toBeVisible();
-  await map.getByRole("slider", { name: "Start angle" }).fill("-60");
+  // As above: a slider moved before the script is there is not heard.
+  await expect(async () => {
+    await map.getByRole("slider", { name: "Start angle" }).fill("-55");
+    await map.getByRole("slider", { name: "Start angle" }).fill("-60");
+    await expect(map.getByText("-60°", { exact: true })).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
   await map.getByRole("slider", { name: "Start magnitude" }).fill("0.4");
   await expect(map.getByText("0.237 pu at -54.9° in 5 iterations, the low solution")).toBeVisible();
 
