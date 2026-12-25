@@ -53,7 +53,7 @@ const STATES = {
   "/engineer/grid": [
     ["IEEE 14 solved, Buses tab", async (p) => {
       await p.selectOption("#case", "pglib_case14_ieee");
-      await p.waitForFunction(() => /case14_ieee[\s\S]*converged/i.test(document.querySelector(".inspector")?.innerText ?? ""));
+      await p.waitForFunction(() => /14[- ]bus[\s\S]*converged/i.test(document.querySelector(".inspector")?.innerText ?? ""));
       await p.click("#inspector-tab-buses");
     }],
     ["bus 9 selected, Selection tab", async (p) => {

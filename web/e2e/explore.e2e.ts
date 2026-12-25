@@ -2,7 +2,7 @@ import { expect, test, type Page } from "playwright/test";
 
 const DAY = 86_400_000;
 const provenance = (retrievedAt: string) => [
-  { source: "Energy-Charts (Fraunhofer ISE)", dataset: "test", endpoint: "https://example.invalid", retrievedAt, status: "delayed", license: { text: "CC BY 4.0", class: "open", attribution: "Test data (CC BY 4.0)" } },
+  { source: "Energy-Charts (Fraunhofer ISE)", dataset: "test", endpoint: "https://example.invalid", retrievedAt: "2026-01-01T00:00:00Z", latestRetrievedAt: retrievedAt, status: "delayed", license: { text: "CC BY 4.0", class: "open", attribution: "Test data (CC BY 4.0)" } },
 ];
 
 /** Answers the price request with a made-up day of prices per zone, `age` ms old. */
@@ -41,4 +41,14 @@ test("old data is shown with its age when the source does not answer", async ({ 
   await page.goto("/explore/markets");
   await expect(page.getByText("is not answering at the moment")).toBeVisible();
   await expect(page.locator("table.data").first()).toContainText("DE-LU");
+});
+
+test("a link to the forecasting lab opens its settings", async ({ page }) => {
+  await page.route("**/api/forecast/backtest?*", (route) => route.fulfill({ status: 503, json: { error: "not in this test" } }));
+  const asked = page.waitForRequest(/\/api\/forecast\/backtest\?target=load&zone=NL&.*train_days=56/);
+  await page.goto("/engineer/forecasting?target=load&zone=NL&days=30&train=56");
+  await asked;
+  await expect(page.getByRole("button", { name: "30 d" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Price", exact: true }).click();
+  await expect(page).toHaveURL(/\/engineer\/forecasting\?zone=NL&days=30&train=56$/);
 });

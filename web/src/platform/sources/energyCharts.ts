@@ -58,6 +58,7 @@ function isoDay(ms: number): string {
 async function fetchChunks(endpoint: string, params: Record<string, string>, range: Range): Promise<{
   envelopes: V2Envelope[];
   oldestFetch: number;
+  latestFetch: number;
 }> {
   const chunks = calendarMonths(range);
   const results = await Promise.all(
@@ -75,6 +76,8 @@ async function fetchChunks(endpoint: string, params: Record<string, string>, ran
   return {
     envelopes: results.map((r) => r.env),
     oldestFetch: Math.min(...results.map((r) => r.fetchedAt)),
+    // The last month: closed months are kept, and their age says nothing about the source.
+    latestFetch: results.at(-1)?.fetchedAt ?? Date.now(),
   };
 }
 
@@ -136,31 +139,33 @@ function toFrame(
 
 /** Day-ahead prices (EUR/MWh) for a bidding zone. */
 export async function dayAheadPrice(zone: string, range: Range): Promise<Frame> {
-  const { envelopes, oldestFetch } = await fetchChunks("price", { bzn: zone }, range);
+  const { envelopes, oldestFetch, latestFetch } = await fetchChunks("price", { bzn: zone }, range);
   return toFrame(envelopes, range, [{ id: "day_ahead_price", key: zone, label: `Day-ahead price ${zone}`, unit: "EUR/MWh" }], {
     source: SOURCE,
     dataset: `Day-ahead price, ${zone}`,
     endpoint: `${BASE}/price?bzn=${zone}`,
     retrievedAt: new Date(oldestFetch).toISOString(),
+    latestRetrievedAt: new Date(latestFetch).toISOString(),
     status: statusFor(range, oldestFetch),
   });
 }
 
 /** Public net generation by production type, load and renewable shares (MW / %). */
 export async function publicPower(country: string, range: Range): Promise<Frame> {
-  const { envelopes, oldestFetch } = await fetchChunks("public_power", { country }, range);
+  const { envelopes, oldestFetch, latestFetch } = await fetchChunks("public_power", { country }, range);
   return toFrame(envelopes, range, null, {
     source: SOURCE,
     dataset: `Public net electricity generation and load, ${country.toUpperCase()}`,
     endpoint: `${BASE}/public_power?country=${country}`,
     retrievedAt: new Date(oldestFetch).toISOString(),
+    latestRetrievedAt: new Date(latestFetch).toISOString(),
     status: statusFor(range, oldestFetch),
   });
 }
 
 /** Cross-border physical flows (MW; positive = import). */
 export async function crossBorderFlows(country: string, range: Range): Promise<Frame> {
-  const { envelopes, oldestFetch } = await fetchChunks("cbpf", { country }, range);
+  const { envelopes, oldestFetch, latestFetch } = await fetchChunks("cbpf", { country }, range);
   const ids = new Map<string, string>();
   for (const e of envelopes) for (const s of e.series) ids.set(s.id, s.name);
   const pick = [...ids.entries()].map(([id, name]) => ({
@@ -175,6 +180,7 @@ export async function crossBorderFlows(country: string, range: Range): Promise<F
     dataset: `Cross-border physical flows, ${country.toUpperCase()}`,
     endpoint: `${BASE}/cbpf?country=${country}`,
     retrievedAt: new Date(oldestFetch).toISOString(),
+    latestRetrievedAt: new Date(latestFetch).toISOString(),
     status: statusFor(range, oldestFetch),
     note: "Positive values are imports, negative values exports.",
   });

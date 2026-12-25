@@ -61,9 +61,10 @@ const OUTDATED_MS = 3 * 3_600_000;
 /** Says so when the figures of a current period rest on data that could not be renewed. */
 export function OutdatedNotice({ provenance, end }: { provenance: Provenance[]; end: string }) {
   const [now] = useState(() => Date.now());
-  const oldest = provenance.reduce<Provenance | null>((a, p) => (a && a.retrievedAt <= p.retrievedAt ? a : p), null);
-  if (!oldest || Date.parse(`${end}T23:59:59Z`) < now || now - Date.parse(oldest.retrievedAt) < OUTDATED_MS) return null;
-  const at = new Date(oldest.retrievedAt).toLocaleString("en-GB", { timeZone: "Europe/Brussels", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  const age = (p: Provenance) => Date.parse(p.latestRetrievedAt ?? p.retrievedAt);
+  const oldest = provenance.reduce<Provenance | null>((a, p) => (a && age(a) <= age(p) ? a : p), null);
+  if (!oldest || Date.parse(`${end}T23:59:59Z`) < now || now - age(oldest) < OUTDATED_MS) return null;
+  const at = new Date(age(oldest)).toLocaleString("en-GB", { timeZone: "Europe/Brussels", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
   return (
     <div className="notice" role="status">
       {oldest.source} is not answering at the moment. These are the data of {at} (Brussels), the last that OpenFlux received. New data appear here by themselves once the source is back.

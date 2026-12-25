@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { CopyCode } from "@/components/CopyCode";
+import { READ_CSV } from "@/platform/examples";
 import { PageHead } from "@/components/Shell";
 import { pageMetadata } from "@/site";
 import { DATASETS, ENDPOINTS } from "@/platform/apiCatalog";
@@ -30,6 +31,14 @@ const EXAMPLE = `{
   "quality": { "expected_points": 672, "present_points": 672, "missing_points": 0, "notes": [] }
 }`;
 
+const csvExample = (base: string) => `import pandas as pd
+
+${READ_CSV}
+
+year = read("${base}/api/v1/prices/day-ahead?zone=BE&start=2025-12-01&end=2026-11-30&format=csv")["BE"]
+print(year.resample("MS").mean())             # EUR/MWh per month
+print((year < 0).sum() / 4, "hours below 0")`;
+
 const powerflowExample = (base: string) => `BASE=${base}
 curl -X POST $BASE/api/v1/powerflow \\
   -H 'Content-Type: application/json' \\
@@ -40,17 +49,20 @@ from urllib.request import Request, urlopen
 
 BASE = "${base}"
 
-with urlopen(f"{BASE}/api/v1/cases/pglib_case118_ieee") as r:
-    network = json.load(r)["network"]
+HEADERS = {"Content-Type": "application/json", "User-Agent": "my-script"}
+
+
+def call(what, **body):
+    data = json.dumps(body).encode() if body else None
+    with urlopen(Request(f"{BASE}/api/v1/{what}", data, HEADERS)) as r:
+        return json.load(r)
 
 
 def engine(what, **body):
-    data = json.dumps(body).encode()
-    headers = {"Content-Type": "application/json"}
-    with urlopen(Request(f"{BASE}/api/v1/{what}", data, headers)) as r:
-        return json.load(r)["result"]
+    return call(what, **body)["result"]
 
 
+network = call("cases/pglib_case118_ieee")["network"]
 balanced = engine("balance", network=network)
 result = engine("powerflow", network=balanced["network"], method="ac")
 print(result["status"], result["summary"]["branch_losses_mw"], "MW of losses")`;
@@ -131,6 +143,12 @@ export default async function Page() {
           attribution from the response itself: it reflects the licence the provider stated for exactly the data you received.
         </p>
 
+        <h2>In Python</h2>
+        <p>
+          With <code>format=csv</code> the prices, generation, flows and weather come as a table that pandas reads directly. No key and no account are needed. Python&apos;s
+          own name for its requests is refused by the network in front of this website, so give another one.
+        </p>
+        <CopyCode label="a year of prices with pandas">{csvExample(`${proto}://${host}`)}</CopyCode>
         <h2>Example</h2>
         <p>
           <code>GET /api/v1/prices/day-ahead?zone=BE&amp;start=2026-11-01&amp;end=2026-11-07</code>

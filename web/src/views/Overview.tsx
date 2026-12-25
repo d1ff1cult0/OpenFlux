@@ -8,6 +8,7 @@ import { PageHead } from "@/components/Shell";
 import { RangeControl, lastDays, rangeForLink, rangeFromLink, type DayRange, type Query } from "@/components/RangeControl";
 import { useApi } from "@/components/useApi";
 import { UseData } from "@/components/UseData";
+import { READ_CSV } from "@/platform/examples";
 import { useQueryInAddress } from "@/components/useQuery";
 import { TZ_NOTE, pairs, timeTooltip } from "@/components/series";
 import { LUXEMBOURG_ISO, MIX_COUNTRIES, OPEN_PRICE_ZONES, PRODUCTION_TYPES, PUBLIC_POWER_SPECIAL, productionType } from "@/platform/catalog";
@@ -635,8 +636,9 @@ export function OverviewView({ query }: { query: Query }) {
           ]}
           python={(url) => `import pandas as pd
 
-url = "${url(`/api/v1/generation?country=${country}&start=${range.start}&end=${range.end}`)}"
-mix = pd.read_csv(url, comment="#", index_col="timestamp_utc", parse_dates=True)  # MW
+${READ_CSV}
+
+mix = read("${url(`/api/v1/generation?country=${country}&start=${range.start}&end=${range.end}`)}")  # MW
 mix["Load"].plot()`}
         />
       </div>

@@ -35,6 +35,8 @@ export interface Provenance {
   dataset: string; // e.g. "Day-ahead price, BE"
   endpoint: string; // URL without secrets
   retrievedAt: string; // ISO time of the oldest cached response used
+  /** ISO time at which the latest part was retrieved, if the data consists of parts of different age. */
+  latestRetrievedAt?: string;
   status: DataStatus;
   license: License;
   note?: string;

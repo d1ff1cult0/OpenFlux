@@ -7,7 +7,11 @@ import { DataTable, fmt, type Column } from "@/components/DataTable";
 import { Figure, Placeholder, SourceLine, StatusTag, WithheldNotice } from "@/components/Figure";
 import { PageHead } from "@/components/Shell";
 import { TZ_NOTE, fmtTime } from "@/components/series";
+import type { Query } from "@/components/RangeControl";
 import { useApi } from "@/components/useApi";
+import { useQueryInAddress } from "@/components/useQuery";
+import { UseData } from "@/components/UseData";
+import { READ_CSV } from "@/platform/examples";
 import { download } from "@/engine/client";
 import { MIX_COUNTRIES, OPEN_PRICE_ZONES } from "@/platform/catalog";
 import type { Provenance, QualityReport, Withheld } from "@/platform/types";
@@ -338,13 +342,17 @@ function horizonOption(d: BacktestResponse) {
 
 // ───────────────────────────── view ─────────────────────────────
 
-export function ForecastingView() {
-  const [target, setTarget] = useState<"price" | "load">("price");
-  const [zone, setZone] = useState("BE");
-  const [days, setDays] = useState(60);
-  const [trainDays, setTrainDays] = useState(28);
-  const [weather, setWeather] = useState(true);
-  const [model, setModel] = useState("ridge");
+/** The number in a link, if it is one of the choices. */
+const choice = (v: Query[string], choices: number[], other: number) => choices.find((c) => String(c) === v) ?? other;
+
+export function ForecastingView({ query }: { query: Query }) {
+  const [target, setTarget] = useState<"price" | "load">(query.target === "load" ? "load" : "price");
+  const [zone, setZone] = useState(() => (query.target === "load" ? LOAD_ZONES : OPEN_PRICE_ZONES).find((z) => z.code === query.zone)?.code ?? "BE");
+  const [days, setDays] = useState(() => choice(query.days, PERIODS, 60));
+  const [trainDays, setTrainDays] = useState(() => choice(query.train, TRAIN_WINDOWS, 28));
+  const [weather, setWeather] = useState(query.weather !== "0");
+  // Until one is chosen: the model with the smallest error.
+  const [model, setModel] = useState<string | null>(typeof query.model === "string" ? query.model : null);
   const [covMode, setCovMode] = useState<"intervals" | "quantiles">("intervals");
 
   const range = useMemo(() => period(days), [days]);
@@ -354,17 +362,29 @@ export function ForecastingView() {
   const d = res.data && !res.data.withheld ? res.data : null;
   const withheld = res.data?.withheld;
   const zones = target === "price" ? OPEN_PRICE_ZONES.map((z) => ({ code: z.code, name: z.name })) : LOAD_ZONES;
-  const selectedModel = d?.models.some((m) => m.name === model) ? model : (d?.models.find((m) => m.name === "ridge")?.name ?? d?.models[0]?.name ?? model);
-  const selectedLabel = d?.models.find((m) => m.name === selectedModel)?.label ?? selectedModel;
+  const best = d?.models.reduce((a, b) => ((b.metrics.mae ?? Infinity) < (a.metrics.mae ?? Infinity) ? b : a));
+  const shown = d?.models.find((m) => m.name === model) ?? best;
+  const selectedModel = shown?.name ?? "";
+  const selectedLabel = shown?.label ?? "";
+  useQueryInAddress({
+    target: target === "load" ? target : null,
+    zone: zone === "BE" ? null : zone,
+    days: days === 60 ? null : String(days),
+    train: trainDays === 28 ? null : String(trainDays),
+    weather: weather ? null : "0",
+    model,
+  });
 
   const fan = useMemo(() => (d ? fanOption(d, selectedModel) : null), [d, selectedModel]);
   const cov = useMemo(() => (d ? coverageOption(d, covMode) : null), [d, covMode]);
   const hor = useMemo(() => (d ? horizonOption(d) : null), [d]);
 
+  // From the first training day on.
+  const pricePath = d ? `/api/v1/prices/day-ahead?zone=${encodeURIComponent(zone)}&start=${isoDay(Date.parse(d.period.start) - d.trainDays * 86_400_000)}&end=${d.period.end}` : "";
   const provenance = d ? [d.provenance.model, ...d.provenance.inputs] : [];
   const foot = d ? <SourceLine provenance={provenance} /> : undefined;
   const what = target === "price" ? "day-ahead price" : "load";
-  const loadingNote = "Running backtest… The first run fetches several months of data from rate-limited upstream APIs and can take up to a minute.";
+  const loadingNote = "Running the backtest…";
 
   const switchTarget = (t: "price" | "load") => {
     setTarget(t);
@@ -470,7 +490,7 @@ export function ForecastingView() {
         </Figure>
 
         <Figure
-          title={`Actual vs forecast: ${selectedLabel}`}
+          title={selectedLabel ? `Actual vs forecast: ${selectedLabel}` : "Actual vs forecast"}
           sub={d ? `last ${d.forecasts[0]?.days.length ?? 0} issue days · bands 25–75 % and 10–90 % · ${TZ_NOTE}` : undefined}
           loading={res.loading}
           actions={
@@ -511,6 +531,20 @@ export function ForecastingView() {
           </Figure>
         </div>
 
+        {target === "price" && d && (
+          <UseData
+            links={[{ label: `Prices of ${zone} in this period, with the training days before it`, path: pricePath }]}
+            python={(url) => `import pandas as pd
+
+${READ_CSV}
+
+price = read("${url(pricePath)}")["${zone}"].resample("1h").mean()
+
+issued = price["${d.period.start}":"${d.period.end}"]
+naive = price.shift(24).reindex(issued.index)      # the forecast to beat
+print("MAE of naive 24 h:", (issued - naive).abs().mean().round(1), "EUR/MWh")`}
+          />
+        )}
         <section className="prose">
           <h2>Method and assumptions</h2>
           <p>
@@ -545,12 +579,14 @@ export function ForecastingView() {
           </p>
           {d && (
             <>
-              <h2>Assumptions reported by this run</h2>
-              <ul>
-                {d.assumptions.map((a, i) => (
-                  <li key={i}>{a}</li>
-                ))}
-              </ul>
+              <details>
+                <summary>Assumptions as they are in the exported file</summary>
+                <ul>
+                  {d.assumptions.map((a, i) => (
+                    <li key={i}>{a}</li>
+                  ))}
+                </ul>
+              </details>
               <h2>Licence</h2>
               <p>
                 Forecasts are derived data and inherit the most restrictive licence of their inputs: {d.provenance.model.license.text}. Attribution:{" "}

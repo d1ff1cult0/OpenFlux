@@ -4,6 +4,6 @@ import { ForecastingView } from "@/views/Forecasting";
 
 export const metadata: Metadata = pageMetadata("/engineer/forecasting");
 
-export default function Page() {
-  return <ForecastingView />;
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return <ForecastingView query={await searchParams} />;
 }

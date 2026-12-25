@@ -9,6 +9,7 @@ import { PageHead } from "@/components/Shell";
 import { download } from "@/engine/client";
 import { useApi } from "@/components/useApi";
 import { UseData } from "@/components/UseData";
+import { READ_CSV } from "@/platform/examples";
 import { useQueryInAddress } from "@/components/useQuery";
 import { timeTooltip } from "@/components/series";
 import { OPEN_PRICE_ZONES } from "@/platform/catalog";
@@ -253,12 +254,10 @@ export function MarketsView({ query }: { query: Query }) {
             links={zones.map((z) => ({ label: z, path: `/api/v1/prices/day-ahead?zone=${z}&start=${range.start}&end=${range.end}` }))}
             python={(url) => `import pandas as pd
 
-url = "${url("/api/v1/prices/day-ahead?zone={}")}&start=${range.start}&end=${range.end}"
-prices = pd.concat(
-    [pd.read_csv(url.format(zone), comment="#", index_col="timestamp_utc", parse_dates=True)
-     for zone in ${JSON.stringify(zones)}],
-    axis=1,
-)  # EUR/MWh
+${READ_CSV}
+
+url = "${url(`/api/v1/prices/day-ahead?zone={}&start=${range.start}&end=${range.end}`)}"
+prices = pd.concat([read(url.format(zone)) for zone in ${JSON.stringify(zones).replaceAll(",", ", ")}], axis=1)  # EUR/MWh
 prices.resample("1h").mean().plot()`}
           />
         )}

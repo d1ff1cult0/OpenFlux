@@ -11,7 +11,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
-- API: `format=csv` for prices, generation, flows and weather, with source, licence and units in lines that start with `#`, so that `pd.read_csv(url, comment="#")` reads it. One request for prices can cover 366 days.
+- The settings of the Forecasting lab are in its address too, and it shows the model with the smallest error until another one is chosen.
+- API: `format=csv` for prices, generation, flows and weather, with source, licence and units in lines that start with `#`, so that pandas reads it with `comment="#"` (and a `User-Agent` of your own: the network in front of the website refuses that of Python itself). One request for prices can cover 366 days.
 - Website: the Energy overview and the Market explorer keep their country, zones and period in the address, and have the data on the page as CSV files and as Python code.
 
 ### Changed
