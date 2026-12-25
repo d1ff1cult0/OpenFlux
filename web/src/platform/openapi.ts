@@ -44,6 +44,23 @@ const DATA_SCHEMA = {
   },
 };
 
+const HOUR_SCHEMA = { type: "object", properties: { start: { type: "string", format: "date-time" }, end: { type: "string", format: "date-time" }, price: { type: "number" } } };
+const DAY_SCHEMA = { type: ["object", "null"], properties: { date: { type: "string", format: "date" }, mean: { type: "number" }, lowest: HOUR_SCHEMA, highest: HOUR_SCHEMA, hours: { type: "array", items: HOUR_SCHEMA } } };
+const { api, dataset, request, licence, provenance } = DATA_SCHEMA.properties;
+const TODAY_SCHEMA = {
+  type: "object",
+  properties: {
+    ...{ api, dataset, request, licence, provenance },
+    unit: { const: "EUR/MWh" },
+    time_zone: { const: "Europe/Brussels" },
+    time: { type: "string", format: "date-time" },
+    now: { type: ["object", "null"], properties: { ...HOUR_SCHEMA.properties, rank_of_hour_today: { type: ["integer", "null"], description: "1 when this is the cheapest hour of today." } } },
+    today: DAY_SCHEMA,
+    tomorrow: DAY_SCHEMA,
+    cheapest: { type: "array", items: { type: "object", properties: { hours: { type: "integer" }, start: { type: "string", format: "date-time" }, end: { type: "string", format: "date-time" }, mean: { type: "number" } } } },
+  },
+};
+
 const ERROR = { description: "Error", content: { "application/json": { schema: { type: "object", properties: { api: { type: "string" }, error: { type: "object" } } } } } };
 
 export function openApiDocument() {
@@ -59,7 +76,7 @@ export function openApiDocument() {
         schema: p.values ? { type: "string", enum: p.values } : { type: "string", ...(p.name === "start" || p.name === "end" ? { format: "date" } : {}) },
       })),
       responses: {
-        "200": { description: "OK", content: { "application/json": { schema: e.dataset ? DATA_SCHEMA : { type: "object" } }, ...(e.dataset ? { "text/csv": { schema: { type: "string" } } } : {}) } },
+        "200": { description: "OK", content: { "application/json": { schema: e.own ? TODAY_SCHEMA : e.dataset ? DATA_SCHEMA : { type: "object" } }, ...(e.dataset && !e.own ? { "text/csv": { schema: { type: "string" } } } : {}) } },
         "400": ERROR,
         "429": ERROR,
         ...(e.dataset ? { "451": { ...ERROR, description: "Not licensed for public redistribution" }, "503": ERROR } : {}),

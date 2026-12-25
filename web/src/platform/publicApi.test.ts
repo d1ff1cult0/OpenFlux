@@ -1,3 +1,4 @@
+import { todayResponse } from "./todayApi";
 import { describe, expect, it } from "vitest";
 import { ENDPOINTS } from "./apiCatalog";
 import { openApiDocument } from "./openapi";
@@ -108,6 +109,28 @@ describe("public API", () => {
     expect(k).not.toContain("1.2.3.4");
     // the last X-Forwarded-For entry is the one the proxy appended
     expect(clientKey(new Request("http://x", { headers: { "x-forwarded-for": "9.9.9.9, 1.2.3.4" } }))).toBe(k);
+  });
+
+  it("has the price of this moment, both days and the cheapest hours in one answer", async () => {
+    const day = Date.parse("2026-11-01T23:00Z"); // 2 November in Brussels
+    const hours = (start: number, price: (i: number) => number | null): Frame => ({ ...frame(OPEN), timestamps: Array.from({ length: 24 }, (_, i) => start + i * 3_600_000), series: [{ key: "BE", label: "", unit: "EUR/MWh", values: Array.from({ length: 24 }, (_, i) => price(i)) }] });
+    const now = day + 14.5 * 3_600_000;
+    const res = todayResponse(hours(day, (i) => 100 + i), hours(day + 24 * 3_600_000, (i) => 50 + i), info, "BE", now);
+    // 30 minutes are left of the hour, but a cache keeps it for a minute at most.
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=60");
+    const body = await res.json();
+    expect(body.licence.attribution).toEqual([OPEN.attribution]);
+    expect(body.now).toEqual({ start: "2026-11-02T13:00:00Z", end: "2026-11-02T14:00:00Z", price: 114, rank_of_hour_today: 15 });
+    expect(body.today).toMatchObject({ date: "2026-11-02", mean: 111.5, highest: { price: 123 } });
+    expect(body.today.hours).toHaveLength(24);
+    expect(body.tomorrow.lowest).toEqual({ start: "2026-11-02T23:00:00Z", end: "2026-11-03T00:00:00Z", price: 50 });
+    expect(body.cheapest[1]).toEqual({ hours: 2, start: "2026-11-02T23:00:00Z", end: "2026-11-03T01:00:00Z", mean: 50.5 });
+    const morning = await todayResponse(hours(day, (i) => i), hours(day + 24 * 3_600_000, () => null), info, "BE", now).json();
+    expect(morning.tomorrow).toBeNull();
+    expect((await todayResponse(hours(day, (i) => i), null, info, "BE", now).json()).tomorrow).toBeNull();
+    const closed = todayResponse({ ...hours(day, () => 90.5), provenance: frame(RESTRICTED).provenance }, null, info, "BE", now);
+    expect(closed.status).toBe(451);
+    expect(await closed.text()).not.toContain("90.5");
   });
 
   it("turns errors into JSON with the right status", async () => {

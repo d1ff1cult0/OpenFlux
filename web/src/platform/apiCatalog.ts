@@ -16,6 +16,8 @@ export interface ApiEndpoint {
   summary: string;
   /** Query parameters (GET) with allowed values where they are a closed list. */
   params?: { name: string; description: string; values?: string[]; required?: boolean }[];
+  /** Whether the answer has a form of its own, and not that of a series. */
+  own?: boolean;
   dataset?: DatasetInfo & { source: string; licence: string; attribution: string };
   example?: string;
   /** What a POST request carries: a format of spec/formats.md. */
@@ -79,6 +81,16 @@ export const ENDPOINTS: ApiEndpoint[] = [
     params: [{ name: "zone", description: "Bidding zone.", values: ZONE_CODES, required: true }, ...PRICE_RANGE_PARAMS],
     dataset: DATASETS.price,
     example: "/api/v1/prices/day-ahead?zone=BE&start=2026-11-01&end=2026-11-07",
+  },
+  {
+    method: "GET",
+    path: "/api/v1/prices/today",
+    summary:
+      "The day-ahead price of one bidding zone at this moment, every hour of today and tomorrow, and the cheapest 1, 2, 3, 4, 6 and 8 hours in a row to come (EUR/MWh, days in Brussels time). Tomorrow is null until its prices are published, at about 13:00.",
+    params: [{ name: "zone", description: "Bidding zone.", values: ZONE_CODES, required: true }],
+    dataset: DATASETS.price,
+    own: true,
+    example: "/api/v1/prices/today?zone=BE",
   },
   {
     method: "GET",

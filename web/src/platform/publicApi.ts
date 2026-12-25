@@ -163,6 +163,31 @@ export function frameCsv(frame: Frame, info: DatasetInfo): string {
   return `${comment.map((c) => `# ${c.replaceAll("\n", " ")}`).join("\n")}\n${["timestamp_utc", ...frame.series.map((s) => cell(s.key))].join(",")}\n${rows.join("\n")}\n`;
 }
 
+/** What every answer with data says of it: the request, the licence and where it is from. */
+export function envelope(frame: Frame, info: DatasetInfo, request: Record<string, string>) {
+  return {
+    dataset: info.id,
+    request,
+    licence: {
+      name: "CC BY 4.0",
+      url: frame.provenance.find((p) => p.license.url)?.license.url ?? "https://creativecommons.org/licenses/by/4.0/",
+      attribution: [...new Set(frame.provenance.map((p) => p.license.attribution))],
+      ...(info.attributionUrl ? { attribution_url: info.attributionUrl } : {}),
+      changes: info.changes,
+      notice: NOTICE,
+    },
+    provenance: frame.provenance.map((p) => ({
+      source: p.source,
+      dataset: p.dataset,
+      endpoint: p.endpoint,
+      retrieved_at: p.retrievedAt,
+      status: p.status,
+      licence_statement: p.license.text,
+      ...(p.note ? { note: p.note } : {}),
+    })),
+  };
+}
+
 /** The envelope of a data response, or CSV; HTTP 451 when the frame is not openly licensed. */
 export function frameResponse(frame: Frame, info: DatasetInfo, request: Record<string, string>, range: Range, format: ApiFormat = "json", maxAge?: number): Response {
   if (!frameIsOpen(frame)) {
@@ -194,25 +219,7 @@ export function frameResponse(frame: Frame, info: DatasetInfo, request: Record<s
   return apiJson(
     {
       api: API_VERSION,
-      dataset: info.id,
-      request,
-      licence: {
-        name: "CC BY 4.0",
-        url: licences[0] ?? "https://creativecommons.org/licenses/by/4.0/",
-        attribution: [...new Set(frame.provenance.map((p) => p.license.attribution))],
-        ...(info.attributionUrl ? { attribution_url: info.attributionUrl } : {}),
-        changes: info.changes,
-        notice: NOTICE,
-      },
-      provenance: frame.provenance.map((p) => ({
-        source: p.source,
-        dataset: p.dataset,
-        endpoint: p.endpoint,
-        retrieved_at: p.retrievedAt,
-        status: p.status,
-        licence_statement: p.license.text,
-        ...(p.note ? { note: p.note } : {}),
-      })),
+      ...envelope(frame, info, request),
       resolution_minutes: frame.resolutionMinutes,
       timestamps: frame.timestamps.map((t) => new Date(t).toISOString().replace(".000Z", "Z")),
       series: frame.series.map((s) => ({ key: s.key, label: s.label, unit: s.unit, values: s.values })),

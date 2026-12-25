@@ -12,6 +12,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Website: the electricity price of today and tomorrow for each of 15 zones, such as `/explore/prices/be`: every hour, the cheapest hours to come, and two years month by month. A shared link shows the prices of the day as a picture.
+- API: `/api/v1/prices/today` has the price of this moment, every hour of today and tomorrow, and the cheapest hours in a row to come, in one answer.
 - The prices of a zone for another website or a screen on the wall: `/embed/prices/be`, with the code to paste on the page of the zone.
 - Practice problems have a sixteenth kind: reactance and capacitance of a line from its geometry, at `/learn/practice/line-geometry`.
 - Website: every calculator leads to its practice problems.
