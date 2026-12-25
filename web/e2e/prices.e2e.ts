@@ -46,7 +46,8 @@ test("a zone has the prices of today and tomorrow, and its cheapest hours", asyn
 test("the list leads to a zone, and says when prices are missing", async ({ page }) => {
   await page.goto("/explore/prices");
   await expect(page.getByRole("row", { name: "Poland" })).toContainText("03:00 (−5.00)");
-  await page.getByRole("link", { name: "Austria" }).click();
+  await page.getByRole("link", { name: "Norway South-West (NO2)" }).click();
+  await expect(page).toHaveTitle("Electricity price Norway NO2: today and tomorrow");
   await expect(page.getByText("The prices of today are not available at the moment")).toBeVisible();
 });
 

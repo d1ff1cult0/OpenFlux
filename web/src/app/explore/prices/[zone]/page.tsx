@@ -19,7 +19,7 @@ const zoneOfPath = (name: string) => OPEN_PRICE_ZONES.find((z) => pricePath(z) =
 
 const titleOf = (zone: Zone) => {
   const title = `Electricity price ${zone.name}: today and tomorrow`;
-  return title.length > TITLE_LENGTH ? `Electricity price ${zone.code}: today and tomorrow` : title;
+  return title.length > TITLE_LENGTH ? `Electricity price ${zone.name.split(" ")[0]} ${zone.code}: today and tomorrow` : title;
 };
 const describe = (zone: Zone) => `Day-ahead electricity prices in ${zone.name} for every hour of today and tomorrow, the cheapest hours to come, and the average of every month of the last two years.`;
 
