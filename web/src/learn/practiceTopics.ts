@@ -64,6 +64,20 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: "line-geometry",
+    title: "Line reactance and capacitance",
+    search: "GMD and GMR practice problems: line inductance, capacitance",
+    summary: "Geometric mean distance, reactance and capacitance per kilometre of a transposed overhead line with bundled conductors.",
+    method: [
+      tex`Take the geometric mean of the three distances between the phases, and of every distance within a bundle. For a bundle of two conductors at a distance $d$:`,
+      tex`$$\text{GMD} = \sqrt[3]{D_{ab} D_{bc} D_{ca}}$$ $$\text{GMR}_\text{b} = \sqrt{\text{GMR} \cdot d}, \quad r_\text{b} = \sqrt{r \cdot d}$$`,
+      tex`Then, per kilometre:`,
+      tex`$$X' = 2\pi f \cdot 2 \cdot 10^{-4} \ln\frac{\text{GMD}}{\text{GMR}_\text{b}}\ \Omega$$ $$C' = \frac{55.63}{\ln(\text{GMD}/r_\text{b})}\ \text{nF}$$`,
+      "The GMR is smaller than the radius because there is a magnetic field inside the conductor too. Charge sits on the surface, so the capacitance takes the radius itself.",
+    ],
+    tool: { href: "/engineer/line-parameters", label: "Line parameters from geometry" },
+  },
+  {
     id: "voltage-drop",
     title: "Voltage along a line",
     search: "Transmission line voltage drop: practice problems",

@@ -12,6 +12,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Website: the electricity price of today and tomorrow for each of 15 zones, such as `/explore/prices/be`: every hour, the cheapest hours to come, and two years month by month. A shared link shows the prices of the day as a picture.
+- Practice problems have a sixteenth kind: reactance and capacitance of a line from its geometry, at `/learn/practice/line-geometry`.
 - Website: every calculator leads to its practice problems.
 - `OPENFLUX_OFFLINE=1`: a server that sends no request to any data source and shows what it has stored.
 - Website: a page for every kind of practice problem, with the method, a worked example and four problems, such as `/learn/practice/y-bus`.

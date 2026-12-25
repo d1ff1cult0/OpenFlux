@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
+import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { LineGeometryTool } from "@/views/LineGeometryTool";
 
@@ -76,6 +77,9 @@ export default function Page() {
         <section className="prose" aria-labelledby="next">
           <h2 id="next">Then what?</h2>
           <ul>
+            <li>
+              <PracticeFor href="/engineer/line-parameters" />
+            </li>
             <li>
               The same calculation in Python: <Link href="/learn/guides/line-parameters-python">Carson&apos;s equations and Kron reduction</Link>.
             </li>

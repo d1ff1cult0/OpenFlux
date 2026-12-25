@@ -7,6 +7,7 @@ import { prices } from "../engine/lmp";
 import { TOPICS } from "./practiceTopics";
 import { dispatch, parseUnits } from "../engine/economic";
 import { fault, faultNetwork, parseMachines, parseTransformers } from "../engine/faults";
+import { lineParameters, type LineGeometry } from "../engine/lineGeometry";
 import { lineData, transformerData } from "../engine/parameters";
 import { dcFlow, newton, parseBuses, problem } from "../engine/steps";
 import { study } from "../engine/swing";
@@ -39,6 +40,21 @@ describe("practice problems, solved again by the calculators", () => {
       const trafo = transformerData({ sbase, sn, vn1: v1, vn2: v2, vb1: v1, vb2: v2, uk, pk: 0, p0: 0, i0: 0, tapPos: 0, tapStep: 0 });
       close(trafo.x, t.a[0]);
       close(trafo.z1Ohm, t.a[1]);
+    }
+  });
+
+  it("lines from their geometry", () => {
+    for (const set of SETS) {
+      const { n: [hz, d, cm, radius, gmr], a } = read(set, "line-geometry");
+      const wire = { diameter: 2 * radius, gmr, r: 0 };
+      const line = (phases: LineGeometry["phases"]) => lineParameters({ phases, conductor: wire, bundle: 2, spacing: 10 * cm, earthWires: [], earthConductor: wire, hz, soil: 100 });
+      const flat = line([{ x: -d, h: 20 }, { x: 0, h: 20 }, { x: d, h: 20 }]);
+      close(flat.gmd, a[0]);
+      // From Carson's equations with the ground, which cancels in the positive sequence.
+      close(flat.z1.im, a[1]);
+      // The capacitance of a triangle with the same GMD, far above the ground, from the inverted potential coefficients.
+      const h = 1e6;
+      close(line([{ x: 0, h }, { x: a[0], h }, { x: a[0] / 2, h: h + (a[0] * Math.sqrt(3)) / 2 }]).c1, a[2]);
     }
   });
 

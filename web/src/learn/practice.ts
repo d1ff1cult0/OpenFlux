@@ -5,6 +5,7 @@
  * website, which do not use these formulas.
  */
 import { randomFrom } from "../engine/assignment";
+import { EPSILON } from "../engine/lineGeometry";
 
 export interface Ask {
   label: string;
@@ -428,11 +429,43 @@ function congestion({ from }: Draw): Omit<Problem, "id"> {
   };
 }
 
+/** The phases next to each other, with bundles of two. */
+function lineGeometry({ from, of }: Draw): Omit<Problem, "id"> {
+  const d = from(6, 12, 0.5);
+  const cm = from(30, 50, 5);
+  const radius = from(10, 17, 0.1);
+  const gmr = Number((0.81 * radius).toFixed(1));
+  const hz = of([50, 60]);
+  const gmd = Math.cbrt(2) * d;
+  const bundle = (mm: number) => Math.sqrt((mm / 1000) * (cm / 100));
+  const k = 2 * Math.PI * hz * 2e-4;
+  const x = (mm: number) => k * Math.log(gmd / bundle(mm));
+  const nf = (mm: number) => (2 * Math.PI * EPSILON * 1e12) / Math.log(gmd / bundle(mm));
+  return {
+    title: "Reactance and capacitance of a line",
+    chapter: "/engineer/line-parameters",
+    text: [tex`The three phases of a transposed ${hz} Hz line hang next to each other at the same height, ${d} m apart. Each phase is a bundle of two conductors, ${cm} cm apart. A conductor has a radius of ${radius} mm and a geometric mean radius (GMR) of ${gmr} mm. Neglect the ground.`],
+    ask: [
+      { label: "Geometric mean distance", unit: "m", value: gmd, digits: 3, tolerance: 0.005, traps: [{ value: d, hint: "The outer phases are twice as far apart: take the cube root of the three distances." }, { value: (4 * d) / 3, hint: "This is the ordinary average. The geometric mean is the cube root of the product." }] },
+      { label: "Reactance per phase", unit: "Ω/km", value: x(gmr), digits: 4, tolerance: 0.005, traps: [{ value: k * Math.log((1000 * gmd) / gmr), hint: "This is a line without bundles. The GMR of the bundle is √(GMR · distance)." }, { value: x(radius), hint: "Take the GMR for the reactance; the radius is for the capacitance." }] },
+      { label: "Capacitance per phase", unit: "nF/km", value: nf(radius), digits: 3, tolerance: 0.005, traps: [{ value: nf(gmr), hint: "Take the radius for the capacitance: the charge sits on the surface. The GMR is for the reactance." }, { value: nf(radius) / 2, hint: "This is half of it: between a phase and neutral it is 2π ε₀ / ln(GMD/r)." }] },
+    ],
+    solution: [
+      tex`$$\text{GMD} = \sqrt[3]{${d} \cdot ${d} \cdot ${2 * d}} = ${f(gmd, 3)}\ \text{m}$$`,
+      tex`Two conductors act as one with the geometric mean of the GMR and their distance. For the capacitance it is the same with the radius:`,
+      tex`$$\text{GMR}_\text{b} = \sqrt{${f(gmr / 1000, 4)} \cdot ${f(cm / 100, 2)}} = ${f(bundle(gmr), 5)}\ \text{m}$$ $$r_\text{b} = \sqrt{${f(radius / 1000, 4)} \cdot ${f(cm / 100, 2)}} = ${f(bundle(radius), 5)}\ \text{m}$$`,
+      tex`$$X' = 2\pi \cdot ${hz} \cdot 2 \cdot 10^{-4} \cdot \ln\frac{${f(gmd, 3)}}{${f(bundle(gmr), 5)}} = ${f(x(gmr), 4)}\ \Omega/\text{km}$$`,
+      tex`$$C' = \frac{55.63}{\ln(${f(gmd, 3)}/${f(bundle(radius), 5)})} = ${f(nf(radius), 3)}\ \text{nF/km}$$`,
+    ],
+  };
+}
+
 const KINDS = {
   "per-unit": lineInPerUnit,
   transformer,
   current,
   compensation,
+  "line-geometry": lineGeometry,
   "voltage-drop": voltageDrop,
   "y-bus": admittance,
   "dc-power-flow": dcPowerFlow,
