@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
 import { pageMetadata, REPO_URL } from "@/site";
@@ -9,6 +10,7 @@ export const metadata = pageMetadata("/engineer/per-unit");
 export default function Page() {
   return (
     <>
+      <PageData href="/engineer/per-unit" />
       <PageHead
         title="Per-unit calculator"
         lead="From the datasheet of a line or transformer to the values of a network file, with a row for MATPOWER to copy."

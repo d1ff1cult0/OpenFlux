@@ -22,6 +22,7 @@ test("every page of the sitemap exists and describes itself", async ({ request, 
   expect(urls).toContain(`${baseURL}/learn/power-flow-fundamentals/power-flow`);
   const descriptions = new Set<string>();
   const pictures = new Set<string>();
+  const titles = new Set<string>();
   for (const url of urls) {
     const res = await request.get(url);
     expect(res.status(), url).toBe(200);
@@ -29,6 +30,10 @@ test("every page of the sitemap exists and describes itself", async ({ request, 
     const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1];
     expect(description, url).toBeTruthy();
     descriptions.add(description!);
+    // The name of the site may be cut off in search results, the title of a tool may not.
+    const title = html.match(/<title>(.*?)<\/title>/)![1].replaceAll("&amp;", "&");
+    titles.add(title);
+    if (/\/(engineer|explore|trust|teach)(\/(?!networks\/)|$)/.test(url)) expect(title.length, `${url}: ${title}`).toBeLessThanOrEqual(60);
     // Links with a case or an experiment in them count for the page itself.
     expect(html.match(/<link rel="canonical" href="([^"]+)"/)?.[1].replace(/^https:\/\/[^/]+/, ""), url).toBe(url.slice(baseURL!.length).replace(/^\/$/, ""));
     for (const [, json] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)) expect(JSON.parse(json)["@context"], url).toBe("https://schema.org");
@@ -38,6 +43,7 @@ test("every page of the sitemap exists and describes itself", async ({ request, 
     pictures.add(picture!.replaceAll("&amp;", "&"));
   }
   expect(descriptions.size, "no two pages share a description").toBe(urls.length);
+  expect(titles.size, "no two pages share a title").toBe(urls.length);
   for (const picture of [...pictures].filter((p) => p.includes("/share-"))) {
     const res = await request.get(picture);
     expect(res.headers()["content-type"], picture).toBe("image/jpeg");

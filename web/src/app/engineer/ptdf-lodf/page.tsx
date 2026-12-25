@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
 import { pageMetadata, REPO_URL } from "@/site";
@@ -9,6 +10,7 @@ export const metadata = pageMetadata("/engineer/ptdf-lodf");
 export default function Page() {
   return (
     <>
+      <PageData href="/engineer/ptdf-lodf" />
       <PageHead title="PTDF and LODF calculator" lead="How a transfer of power divides over the lines of your network, and where the flow of a line goes when it trips." />
       <div className="content per-unit-page">
         <section aria-label="Calculator">

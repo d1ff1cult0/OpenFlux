@@ -256,6 +256,13 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 
 - **2026-12-22**: Titles and descriptions in the words people search with, one canonical address per page, schema.org data for the site, course, lessons and networks, and a preview picture for each network (`networks/[id]/opengraph-image.tsx`). Course chapter 4 has the Jacobian elements and a worked Newton-Raphson iteration, recomputed independently. Stored energy data up to six hours past its time is shown at once and renewed behind the answer.
 
+### 2026-12-25: found in search
+
+- A web search for the site by name did not return it. Crawlers get a 200, and `robots.txt`, the sitemap and canonical addresses are in order, so nothing seen on the site blocks them. Registering it at Google Search Console and Bing Webmaster Tools is up to the owner.
+- Titles leave out the name of the site when it does not fit in 60 characters (`pageTitle` in `web/src/site.ts`); a browser test keeps the titles of tools within that. Calculators, practice problems, the converter and the teaching page describe themselves in JSON-LD (`PageData`). Every test network links to those of a similar size.
+- The browser test of a generator with fixed reactive power read its reference before the changes in a link were made. It waits for them now.
+- Verification: `npm test` 391 passed, 6 skipped; typecheck and lint clean; browser tests 101 passed. In one of two full runs the test of the load-flow fractal failed once; 80 repeats under load passed, and the cause is not known.
+
 ### 2026-12-25: `openflux factors` (issue 3), sources that do not answer
 
 - PTDF and LODF as CSV from the command. Checked by hand on a triangle with a radial line, and equal to `openflux.matrices` on IEEE 118.

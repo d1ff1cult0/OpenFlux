@@ -562,8 +562,9 @@ test("a generator can have a fixed reactive power instead of holding its voltage
   // The same as a negative load.
   await page.goto("/engineer/grid?case=pglib_case14_ieee&add=l9&set=l12p:-50,l12q:15");
   await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+  // The case itself is solved first, as the baseline, and then the changes in the link.
+  await expect.poll(async () => (await voltages())[1]).toBe("0.9800");
   const expected = await voltages();
-  expect(expected[1]).toMatch(/^[01]\.\d{4}$/);
 
   await page.goto("/engineer/grid?case=pglib_case14_ieee&add=g9");
   await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
@@ -577,8 +578,8 @@ test("a generator can have a fixed reactive power instead of holding its voltage
   await expect(panel).toContainText("-15.00 MVAr");
   // Against the network without it: what the plant does to its bus.
   const [now, before] = [Number(expected[1]), 0.98486];
-  const change = Number(/ΔV vs baseline\s*([+-][\d.]+)/.exec((await panel.textContent())!)![1]);
-  expect(change).toBeCloseTo(now - before, 3);
+  const change = async () => Number(/ΔV vs baseline\s*([+-][\d.]+)/.exec((await panel.textContent())!)?.[1]);
+  await expect.poll(change).toBeCloseTo(now - before, 3);
   await expect.poll(voltages).toEqual(expected);
   // The address has the setting.
   await expect(page).toHaveURL(/n9k:1/);

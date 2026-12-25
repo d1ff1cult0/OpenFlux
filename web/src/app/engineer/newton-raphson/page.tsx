@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
 import { pageMetadata, REPO_URL } from "@/site";
@@ -9,6 +10,7 @@ export const metadata = pageMetadata("/engineer/newton-raphson");
 export default function Page() {
   return (
     <>
+      <PageData href="/engineer/newton-raphson" />
       <PageHead title="Load flow, step by step" lead="Newton-Raphson, fast decoupled, Gauss-Seidel and DC load flow for your own exercise, with every matrix, mismatch and correction. For up to 14 buses." />
       <div className="content per-unit-page">
         <section aria-label="Calculator">

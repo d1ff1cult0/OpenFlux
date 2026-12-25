@@ -11,7 +11,8 @@ import { PLAY_BUSES, placeNetwork } from "@/engine/placing";
 import type { NetworkDoc } from "@/engine/types";
 import { caseIndex, caseLicence, caseNetwork, caseSolution, caseTitle, type CaseMeta } from "@/platform/caseLibrary";
 import { NETWORK_NOTES, PGLIB_PAPER } from "@/platform/networkNotes";
-import { SITE_URL } from "@/site";
+import { breadcrumbs } from "@/components/PageData";
+import { pageTitle, SITE_URL } from "@/site";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -49,7 +50,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const net = await caseNetwork(id);
   if (!meta || !net) return { title: "Network not found" };
   return {
-    title: `${caseTitle(meta)}: data and power flow`,
+    title: pageTitle(`${caseTitle(meta)}: data and power flow`),
     description: `${caseTitle(meta)}: ${sentence(net)} Bus and branch data, solved AC power flow, and downloads as MATPOWER, PSS/E RAW, JSON and CSV.`,
     alternates: { canonical: `/engineer/networks/${id}` },
   };
@@ -102,13 +103,18 @@ export default async function NetworkPage({ params }: Params) {
     return sums;
   };
   const loads = at(net.loads);
+  // The neighbours in a list by size, so every network is linked from others.
+  const bySize = cases.toSorted((a, b) => a.buses - b.buses || a.id.localeCompare(b.id));
+  const place = bySize.findIndex((x) => x.id === id);
+  const first = Math.max(0, Math.min(place - 2, bySize.length - 5));
+  const similar = bySize.slice(first, first + 5).filter((x) => x.id !== id);
   const reactive = at(net.loads.map((l) => ({ ...l, p_mw: l.q_mvar })));
   const generators = at(net.generators);
   const voltages = new Map(solution?.buses?.map((b) => [b.id, b]));
 
   return (
     <>
-      <StructuredData data={dataset(c, net, about, cite)} />
+      <StructuredData data={{ "@graph": [breadcrumbs({ name: "Engineer", path: "/engineer" }, { name: "Test networks", path: "/engineer/networks" }, { name: caseTitle(c), path: `/engineer/networks/${id}` }), dataset(c, net, about, cite)] }} />
       <PageHead title={caseTitle(c)} lead={sentence(net)}>
         <Link className="btn primary" href={link("grid")}>
           Open in the workbench
@@ -293,6 +299,17 @@ export default async function NetworkPage({ params }: Params) {
               </ul>
             </>
           )}
+        </section>
+
+        <section className="prose" aria-labelledby="similar">
+          <h2 id="similar">Networks of a similar size</h2>
+          <ul>
+            {similar.map((x) => (
+              <li key={x.id}>
+                <Link href={`/engineer/networks/${x.id}`}>{caseTitle(x)}</Link>: {fmt(x.buses, 0)} buses, {fmt(x.branches, 0)} branches
+              </li>
+            ))}
+          </ul>
           <p>
             <Link href="/engineer/networks">All test networks</Link>
           </p>

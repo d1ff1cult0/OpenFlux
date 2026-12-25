@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { ASSIGNMENT_CASES } from "@/engine/assignment";
 import { labQuery } from "@/engine/lab";
@@ -42,6 +43,7 @@ export default async function TeachPage() {
     .map((c) => ({ id: c.id, title: caseTitle(c), balance: c.dispatch === "balanced" }));
   return (
     <>
+      <PageData href="/teach" type="LearningResource" learningResourceType="Assignments and interactive networks" audience={{ "@type": "EducationalAudience", educationalRole: "teacher" }} />
       <PageHead title="Teach with OpenFlux" lead="Networks that students can change, for your course page, your slides and your assignments. It runs in the browser, without accounts.">
         <a className="btn primary" href="#assignment">
           Make an assignment

@@ -74,15 +74,15 @@ export const PILLARS: Pillar[] = [
       { href: "/engineer/networks", search: "IEEE test systems and power flow test cases", label: "Test networks", summary: "IEEE, PGLib and other test systems from 2 to 2,853 buses: data, solved power flow and downloads for MATPOWER and PSS/E." },
       { href: "/engineer/forecasting", search: "Electricity price and load forecasting", label: "Forecasting lab", summary: "Baseline price and load forecasts with rolling backtests and prediction intervals." },
       { href: "/engineer/convert", search: "PSS/E RAW to MATPOWER converter, and back", label: "Convert files", summary: "PSS/E RAW files to MATPOWER cases and MATPOWER cases to PSS/E, in your browser, with a list of what could not be converted exactly." },
-      { href: "/engineer/calculators", search: "Power system calculators: load flow, short circuit, Y-bus, per unit", label: "Calculators", summary: "Load flow step by step, short circuits, economic dispatch, Y-bus, per unit, transmission lines, and PTDF and LODF, each with how the answer comes about." },
+      { href: "/engineer/calculators", search: "Power system calculators: load flow, faults, Y-bus", label: "Calculators", summary: "Load flow step by step, short circuits, economic dispatch, Y-bus, per unit, transmission lines, and PTDF and LODF, each with how the answer comes about." },
       { href: "/engineer/newton-raphson", within: "/engineer/calculators", search: "Newton-Raphson load flow calculator with steps", label: "Load flow, step by step", summary: "Newton-Raphson, fast decoupled, Gauss-Seidel and DC load flow for your own exercise, with every matrix, mismatch and correction." },
       { href: "/engineer/per-unit", within: "/engineer/calculators", search: "Per-unit calculator for lines and transformers", label: "Per-unit calculator", summary: "Datasheet values of a line, cable or transformer in per unit, as a row for MATPOWER, and impedances from one base to another." },
       { href: "/engineer/y-bus", within: "/engineer/calculators", search: "Y-bus calculator: bus admittance matrix online", label: "Y-bus calculator", summary: "The bus admittance matrix from line data, with what every element is made of, to copy into Python, MATLAB or LaTeX." },
       { href: "/engineer/ptdf-lodf", within: "/engineer/calculators", search: "PTDF and LODF calculator online", label: "PTDF and LODF calculator", summary: "How a transfer divides over the lines of a network, and where the flow of a line goes when it trips, from line data." },
-      { href: "/engineer/short-circuit", within: "/engineer/calculators", search: "Short-circuit calculator: symmetrical and unsymmetrical faults", label: "Short-circuit calculator", summary: "Fault currents and voltages for three-phase, single line-to-ground, line-to-line and double line-to-ground faults, with sequence networks, vector groups and every step." },
+      { href: "/engineer/short-circuit", within: "/engineer/calculators", search: "Short-circuit calculator for unsymmetrical faults", label: "Short-circuit calculator", summary: "Fault currents and voltages for three-phase, single line-to-ground, line-to-line and double line-to-ground faults, with sequence networks, vector groups and every step." },
       { href: "/engineer/economic-dispatch", within: "/engineer/calculators", search: "Economic dispatch calculator with limits, losses and steps", label: "Economic dispatch calculator", summary: "The cheapest output of every power plant for a demand, by equal incremental cost, with limits, losses, merit order and every step." },
-      { href: "/engineer/line-parameters", within: "/engineer/calculators", search: "Overhead line parameters calculator: R, X and C from tower geometry", label: "Line parameters from geometry", summary: "Resistance, reactance and capacitance per kilometre of an overhead line, positive and zero sequence, from the positions of its conductors, with bundles and earth wires." },
-      { href: "/engineer/transmission-line", within: "/engineer/calculators", search: "Transmission line calculator: sending-end voltage, regulation, ABCD", label: "Transmission line calculator", summary: "Sending-end voltage and current, regulation, efficiency and ABCD constants with the short, medium and long line models." },
+      { href: "/engineer/line-parameters", within: "/engineer/calculators", search: "Overhead line R, X and C calculator from tower geometry", label: "Line parameters from geometry", summary: "Resistance, reactance and capacitance per kilometre of an overhead line, positive and zero sequence, from the positions of its conductors, with bundles and earth wires." },
+      { href: "/engineer/transmission-line", within: "/engineer/calculators", search: "Transmission line calculator: ABCD, voltage regulation", label: "Transmission line calculator", summary: "Sending-end voltage and current, regulation, efficiency and ABCD constants with the short, medium and long line models." },
       { href: "/engineer/api", search: "Power flow and European energy data API", label: "API", summary: "Open energy data, the case library and the power-flow engine over HTTP, with licences in every response." },
       { href: "/engineer/install", search: "Power flow in Rust, Python and Docker", label: "Run it yourself", summary: "The engine as a command, a Python package or tools for an AI assistant, with pandapower and PyPSA, or the whole platform with Docker." },
       { href: "/engineer/python", within: "/engineer/install", search: "Python reference: power flow, N-1, pandapower and PyPSA", label: "Python reference", summary: "Every function and class of the openflux Python package: power flow, N-1, connection capacity, pandapower, PyPSA and matrices." },
@@ -100,8 +100,16 @@ export const PILLARS: Pillar[] = [
   },
 ];
 
+/** Search results cut a title after about 60 characters. */
+export const TITLE_LENGTH = 60;
+
+/** The title of a page, with the name of the site behind it when there is room for that. */
+export function pageTitle(title: string): string | { absolute: string } {
+  return `${title} · OpenFlux`.length > TITLE_LENGTH ? { absolute: title } : title;
+}
+
 export interface PageMetadata {
-  title: string;
+  title: string | { absolute: string };
   description: string;
   /** One address per page, whatever a link adds after the "?". */
   alternates: { canonical: string };
@@ -116,7 +124,7 @@ export function pageMetadata(href: string): PageMetadata {
     if (!page) continue;
     const tool = p.id === "engineer" && href !== p.href;
     return {
-      title: page.search ?? page.label,
+      title: pageTitle(page.search ?? page.label),
       description: page.summary,
       alternates: { canonical: href },
       // This replaces the values of the layout, so it repeats them.

@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { StructuredData } from "@/components/StructuredData";
 import { BookmarkButton, MarkReadButton, ReaderNav, ReadMark, VisitTracker } from "@/learn/reader";
 import { Blocks, Inlines } from "@/learn/render";
-import { REPO_URL, SITE_URL } from "@/site";
+import { pageTitle, REPO_URL, SITE_URL, TITLE_LENGTH } from "@/site";
 import { findCourse, loadChapter } from "@/learn/store";
 
 type Params = { params: Promise<{ course: string; chapter: string }> };
@@ -21,9 +21,9 @@ async function load(params: Params["params"]) {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const x = await load(params);
   if (!x) return { title: "Lesson not found" };
+  const withCourse = `${x.chapter.title} | ${x.course.meta.title}`;
   return {
-    // Search results cut a title after about 60 characters.
-    title: x.chapter.title.length > 30 ? x.chapter.title : `${x.chapter.title} | ${x.course.meta.title}`,
+    title: pageTitle(withCourse.length <= TITLE_LENGTH ? withCourse : x.chapter.title),
     description: x.chapter.summary,
     alternates: { canonical: `/learn/${x.course.meta.id}/${x.chapter.id}` },
     robots: x.course.meta.visibility === "private" ? { index: false, follow: false } : undefined,

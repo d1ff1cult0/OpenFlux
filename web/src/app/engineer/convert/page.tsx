@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CopyCode } from "@/components/CopyCode";
+import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { pageMetadata, REPO_URL } from "@/site";
 import { ConverterView } from "@/views/Converter";
@@ -10,6 +11,7 @@ export const metadata = pageMetadata("/engineer/convert");
 export default function Page() {
   return (
     <>
+      <PageData href="/engineer/convert" />
       <PageHead
         title="Convert network files"
         lead="Turn a PSS/E RAW file into a MATPOWER case, or a MATPOWER case into a PSS/E RAW file. The conversion runs in your browser: the file is not uploaded."

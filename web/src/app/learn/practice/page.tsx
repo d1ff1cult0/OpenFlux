@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
+import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { Answers } from "@/learn/Answers";
 import { TeX } from "@/learn/math";
@@ -25,6 +26,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
   const problems = practiceSet(set);
   return (
     <>
+      <PageData href="/learn/practice" type="LearningResource" learningResourceType="Practice problems" educationalLevel="Bachelor and master" />
       <PageHead
         title="Practice problems"
         lead="Thirteen problems with other numbers in every set, from per unit and power flow to short circuits and economic dispatch. Check your answers, and open the worked solution when you are stuck."

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
 import { pageMetadata, REPO_URL } from "@/site";
@@ -9,6 +10,7 @@ export const metadata = pageMetadata("/engineer/economic-dispatch");
 export default function Page() {
   return (
     <>
+      <PageData href="/engineer/economic-dispatch" />
       <PageHead title="Economic dispatch calculator" lead="The cheapest way to share a demand over power plants with limits and losses. Move the demand and see which plant follows." />
       <div className="content per-unit-page">
         <section aria-label="Calculator">

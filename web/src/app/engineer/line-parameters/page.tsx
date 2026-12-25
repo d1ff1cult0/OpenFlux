@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
 import { pageMetadata, REPO_URL } from "@/site";
@@ -9,6 +10,7 @@ export const metadata = pageMetadata("/engineer/line-parameters");
 export default function Page() {
   return (
     <>
+      <PageData href="/engineer/line-parameters" />
       <PageHead
         title="Line parameters from the tower geometry"
         lead="Resistance, reactance and capacitance per kilometre of an overhead line, from where its conductors hang. For the positive and the zero sequence, with bundles, earth wires and the ground as return."

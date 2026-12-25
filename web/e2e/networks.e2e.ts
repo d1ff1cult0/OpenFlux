@@ -26,7 +26,8 @@ test("the files of a network are the original and its solution", async ({ reques
   const csv = (await (await request.get("/cases/pglib_case118_ieee-buses.csv")).text()).trim().split("\n");
   expect(csv).toHaveLength(119);
   const html = await (await request.get("/engineer/networks/pglib_case118_ieee")).text();
-  const dataset = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]);
+  const facts = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1])["@graph"];
+  const dataset = facts.find((x: { "@type": string }) => x["@type"] === "Dataset");
   expect(dataset.license).toBe("https://creativecommons.org/licenses/by/4.0/");
   expect((await request.get("/engineer/networks/none")).status()).toBe(404);
 });

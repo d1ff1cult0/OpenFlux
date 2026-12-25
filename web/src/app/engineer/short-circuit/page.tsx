@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
 import { pageMetadata, REPO_URL } from "@/site";
@@ -9,6 +10,7 @@ export const metadata = pageMetadata("/engineer/short-circuit");
 export default function Page() {
   return (
     <>
+      <PageData href="/engineer/short-circuit" />
       <PageHead title="Short-circuit calculator" lead="Fault currents, voltages and branch currents of balanced and unbalanced faults, from the sequence networks of your own network." />
       <div className="content per-unit-page">
         <section aria-label="Calculator">

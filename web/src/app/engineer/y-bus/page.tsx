@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
 import { pageMetadata, REPO_URL } from "@/site";
@@ -9,6 +10,7 @@ export const metadata = pageMetadata("/engineer/y-bus");
 export default function Page() {
   return (
     <>
+      <PageData href="/engineer/y-bus" />
       <PageHead title="Y-bus calculator" lead="The bus admittance matrix of your network from its line data. Select an element to see what it is made of." />
       <div className="content per-unit-page">
         <section aria-label="Calculator">
