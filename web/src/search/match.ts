@@ -4,7 +4,7 @@ export interface Entry {
   href: string;
   title: string;
   kind: string;
-  /** The title in other words, which counts as much. */
+  /** The title in other words, which counts a little less. */
   also?: string;
   text: string;
   /** Headings with their anchors. */
@@ -30,6 +30,8 @@ const NAMES: [RegExp, string][] = [
   [/\bnewton(?:[ -]raphson)?\b/g, "newtonraphson"],
   [/\bpss[ /®-]?e\b/g, "psse"],
 ];
+/** Where somebody goes who asks for only this: the tool that does it, before all pages about it. */
+const MAIN: Record<string, string> = { powerflow: "/engineer/grid", n1: "/engineer/lab", n2: "/engineer/lab", pvcurve: "/engineer/lab", psse: "/engineer/convert" };
 const FILLER = new Set(["a", "an", "and", "at", "by", "for", "how", "in", "is", "of", "on", "the", "to", "what", "with", "calculate", "calculation"]);
 
 const plain = (text: string) =>
@@ -59,21 +61,21 @@ function found(term: string, among: string[]): number {
   return term.length > 3 && among.some((w) => w.includes(term)) ? 1 : 0;
 }
 
-export type Index = { entry: Entry; title: string[]; text: string[]; sections: string[][] }[];
+export type Index = { entry: Entry; title: string[]; also: string[]; text: string[]; sections: string[][] }[];
 
 export const prepare = (entries: Entry[]): Index =>
-  entries.map((entry) => ({ entry, title: wordsOf(`${entry.title} ${entry.also ?? ""}`), text: wordsOf(`${entry.text} ${entry.kind}`), sections: (entry.sections ?? []).map(([title]) => wordsOf(title)) }));
+  entries.map((entry) => ({ entry, title: wordsOf(entry.title), also: wordsOf(entry.also ?? ""), text: wordsOf(`${entry.text} ${entry.kind}`), sections: (entry.sections ?? []).map(([title]) => wordsOf(title)) }));
 
 /** Pages with all words, the best first. */
 export function search(index: Index, query: string, most = 12): Hit[] {
   const wanted = terms(query);
   if (!wanted.length) return [];
-  const hits = index.flatMap(({ entry, title, text, sections }) => {
+  const hits = index.flatMap(({ entry, title, also, text, sections }) => {
     let score = 0;
     const perSection = sections.map(() => 0);
     let elsewhere = false;
     for (const term of wanted) {
-      const inTitle = 10 * found(term, title);
+      const inTitle = Math.max(10 * found(term, title), 7 * found(term, also));
       const inText = 3 * found(term, text);
       let inSections = 0;
       sections.forEach((s, i) => {
@@ -87,13 +89,14 @@ export function search(index: Index, query: string, most = 12): Hit[] {
       score += best;
     }
     // With as good a match, first what does it and then what explains it. A short title says more with the same word.
-    score += entry.kind === "Tool" ? 4 : entry.kind === "Calculator" ? 2 : 0;
-    score += 5 / words(entry.title).length;
+    score += entry.kind === "Tool" || entry.kind === "Calculator" ? 3 : 0;
+    score += 2 / words(entry.title).length;
     const top = perSection.indexOf(Math.max(...perSection));
     return [{ score, hit: { entry, ...(elsewhere && top >= 0 && { section: entry.sections![top] }) } }];
   });
+  const main = wanted.length === 1 ? MAIN[wanted[0]] : undefined;
   return hits
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => Number(b.hit.entry.href === main) - Number(a.hit.entry.href === main) || b.score - a.score)
     .slice(0, most)
     .map((h) => h.hit);
 }

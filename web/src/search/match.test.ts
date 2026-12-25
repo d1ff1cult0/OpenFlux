@@ -32,6 +32,17 @@ describe("the search of the site", () => {
     expect(missed).toEqual([]);
   });
 
+  it("puts first what somebody most likely wants", () => {
+    expect(first("load flow", 2)).toEqual(["/engineer/grid", "/engineer/newton-raphson"]);
+    expect(first("power flow")).toEqual(["/engineer/grid"]);
+    expect(first("n-1")).toEqual(["/engineer/lab"]);
+    expect(first("short circuit")).toEqual(["/engineer/short-circuit"]);
+    expect(first("pss/e")).toEqual(["/engineer/convert"]);
+    expect(first("day-ahead prices")[0]).toMatch(/^\/(explore|learn\/guides\/day-ahead)/);
+    expect(first("ieee 14-bus", 2).sort()).toEqual(["/engineer/networks/pglib_case14_ieee", "/learn/guides/ieee-14-bus"]);
+    expect(first("calculators")).toEqual(["/engineer/calculators"]);
+  });
+
   it("finds a half-typed word, and needs all words", () => {
     expect(first("econ")).toEqual(["/engineer/economic-dispatch"]);
     expect(first("load fl", 12).length).toBeGreaterThan(3);
