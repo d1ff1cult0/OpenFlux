@@ -15,6 +15,7 @@ command, and a website that runs the same engine in your browser.
 | | In the browser | In Python | On the command line |
 |---|---|---|---|
 | Build a network and solve an AC or DC power flow | [Grid workbench](https://openflux.eu/engineer/grid) | `openflux.solve` | `openflux solve` |
+| Draw a network, also without coordinates | [Grid workbench](https://openflux.eu/engineer/grid) | [`net.draw(result)`](https://openflux.eu/learn/guides/draw-network-python) | |
 | Screen every single or double outage | [N-2 on IEEE 118](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=n-2&method=ac&run=1) | `openflux.solve_outages` | `openflux screen` |
 | Check a PyPSA dispatch with an AC N-1 | | [`openflux.pypsa.screen`](https://openflux.eu/learn/guides/pypsa-n-1) | |
 | Find how much every bus can take, with N-1 | [Connection capacity](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=capacity&connect=generation&run=1) | `openflux.connection_capacity` | `openflux capacity` |
@@ -33,7 +34,7 @@ command, and a website that runs the same engine in your browser.
 **To learn it**, there is a [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
 [practice problems](https://openflux.eu/learn/practice) with new numbers every time and checked answers,
 [calculators that show every step](https://openflux.eu/engineer/calculators), and
-[37 short guides](https://openflux.eu/learn/guides), most of them with a notebook.
+[38 short guides](https://openflux.eu/learn/guides), most of them with a notebook.
 
 **To teach it**, build an exercise in the [Grid workbench](https://openflux.eu/engineer/grid) and press "Copy link":
 the whole network is in the link, and nothing is uploaded. The [Teach page](https://openflux.eu/teach) turns that link
@@ -48,7 +49,7 @@ into an assignment with a different case for every student and an answer key, or
 **Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.16.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.17.0
 ```
 
 `pip install openflux` is an unrelated project. To try it without installing anything, open

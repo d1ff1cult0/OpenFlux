@@ -5,7 +5,7 @@ PJM 5-bus system and for a network with 118 buses, takes the prices from the sol
 play with a small network first, use the [calculator for locational prices](/engineer/locational-prices).
 
 ```sh
-pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.16.0
+pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.17.0
 ```
 
 ## The linear program

@@ -225,7 +225,7 @@ the tolerance: [Gauss-Seidel load flow in Python](/learn/guides/gauss-seidel-pyt
 ## Check it with a program
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.16.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.17.0
 ```
 
 ```python

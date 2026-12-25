@@ -830,6 +830,42 @@
     "members": []
    },
    {
+    "id": "openflux.Drawing",
+    "name": "Drawing",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "A picture of a network, made by ",
+       {
+        "code": "Network.draw",
+        "to": "openflux.Network.draw"
+       },
+       ". A notebook shows it by itself."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.Drawing.save",
+      "name": "save",
+      "signature": "save(path: str | os.PathLike[str]) -> None",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Write the picture to an ",
+         {
+          "code": ".svg"
+         },
+         " file, which browsers, Word, Inkscape and LaTeX (as PDF) take."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
     "id": "openflux.Network",
     "name": "Network",
     "doc": [
@@ -1009,6 +1045,56 @@
         "kind": "text",
         "text": [
          "The link has about 500 characters for a network of 3 buses and 7000 for one of 118. Mail and chat programs may cut off links of more than about 4000."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.draw",
+      "name": "draw",
+      "signature": "draw(\n    result: PowerFlowResult | None = None,\n    *,\n    positions: Mapping[int, Sequence[float]] | None = None,\n    width: float = 800,\n) -> Drawing",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "A picture of the network, for a notebook or a report. It needs no coordinates."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "With the ",
+         {
+          "code": "result"
+         },
+         " of ",
+         {
+          "code": "solve",
+          "to": "openflux.solve"
+         },
+         ", lines have the colour of their loading and buses that of their voltage. Squares are buses with a generator, and dashed lines are out of service. Point at a bus or line to read its values."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "Buses that are few lines apart are drawn close to each other. Give ",
+         {
+          "code": "positions"
+         },
+         ", such as ",
+         {
+          "code": "{1: (x, y), 2: (x, y)}"
+         },
+         " with y upwards, for a map or a layout of your own; those of an earlier drawing are in its ",
+         {
+          "code": "positions"
+         },
+         ". Without them a network can have 3000 buses, which takes about half a minute; 300 buses take less than a second. ",
+         {
+          "code": "width"
+         },
+         " is the largest width in pixels."
         ]
        }
       ]
@@ -3166,6 +3252,43 @@
       ]
      },
      {
+      "id": "openflux.pandapower.PandapowerCase.draw",
+      "name": "draw",
+      "signature": "draw(\n    result: PowerFlowResult | None = None,\n    *,\n    coordinates: bool = True,\n    width: float = 800,\n) -> Drawing",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "A picture of the net, for a notebook or a report, with the ",
+         {
+          "code": "result"
+         },
+         " of ",
+         {
+          "code": "openflux.solve",
+          "to": "openflux.solve"
+         },
+         " if given."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "Buses are at the coordinates in the net. Without any, or with ",
+         {
+          "code": "coordinates=False"
+         },
+         ", their places are calculated from the lines, as in ",
+         {
+          "code": "openflux.Network.draw",
+          "to": "openflux.Network.draw"
+         },
+         ". A line with an open switch ends just before the bus."
+        ]
+       }
+      ]
+     },
+     {
       "id": "openflux.pandapower.PandapowerCase.voltage_sensitivities",
       "name": "voltage_sensitivities",
       "signature": "voltage_sensitivities(\n    result: PowerFlowResult | None = None,\n    *,\n    buses: Iterable[int] | None = None,\n) -> VoltageSensitivities",
@@ -4394,6 +4517,51 @@
       "name": "notes",
       "signature": "notes: list[str]",
       "doc": []
+     },
+     {
+      "id": "openflux.pypsa.PypsaCase.draw",
+      "name": "draw",
+      "signature": "draw(\n    result: PowerFlowResult | None = None,\n    *,\n    coordinates: bool = True,\n    width: float = 800,\n) -> Drawing",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "A picture of the network, for a notebook or a report, with the ",
+         {
+          "code": "result"
+         },
+         " of ",
+         {
+          "code": "openflux.solve",
+          "to": "openflux.solve"
+         },
+         " if given."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "Buses are at ",
+         {
+          "code": "n.buses.x"
+         },
+         " and ",
+         {
+          "code": "n.buses.y"
+         },
+         ". Without those, or with ",
+         {
+          "code": "coordinates=False"
+         },
+         ", their places are calculated from the lines, as in ",
+         {
+          "code": "openflux.Network.draw",
+          "to": "openflux.Network.draw"
+         },
+         "."
+        ]
+       }
+      ]
      }
     ]
    },

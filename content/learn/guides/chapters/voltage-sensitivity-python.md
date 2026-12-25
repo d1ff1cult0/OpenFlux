@@ -6,7 +6,7 @@ out for the 33-bus feeder of Baran and Wu, checks it against power flows, compar
 estimate from R and X that you can make by hand, and shows where the straight line stops to hold.
 
 ```sh
-pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.16.0
+pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.17.0
 curl -O https://raw.githubusercontent.com/MATPOWER/matpower/master/data/case33bw.m
 ```
 

@@ -768,3 +768,33 @@ def test_outages_and_limiting_elements_can_be_looked_up_in_the_net():
     record = result.reproducibility
     assert record["options"]["tolerance_pu"] == 1e-8 and record["options"]["max_iterations"] == 10
     assert record["network_options"]["trafo_model"] == "t"
+
+
+def test_draws_a_net_at_its_coordinates():
+    net = nw.create_cigre_network_mv()
+    case = from_pandapower(net)
+    drawing = case.draw(openflux.solve(case.network))
+    at = drawing.positions
+    # The scale of longitudes is arbitrary; that of latitudes is not.
+    y = {bus: json.loads(net.bus.geo[bus])["coordinates"][1] for bus in net.bus.index}
+    assert all(at[case.buses[bus]][1] == pytest.approx(y[bus]) for bus in net.bus.index)
+    # Three open switches: the line ends just before the bus.
+    ends = {bus["id"] for bus in case.network.to_dict()["buses"]} - set(case.buses)
+    assert len(ends) == 3
+    switched = net.switch[~net.switch.closed]
+    for end in ends:
+        gaps = [np.hypot(*np.subtract(at[end], at[case.buses[bus]])) for bus in switched.bus]
+        assert 0 < min(gaps) < 2
+    assert case.draw(coordinates=False).positions != at
+
+    # Without coordinates the places are calculated.
+    net.bus["geo"] = None
+    assert from_pandapower(net).draw().positions == case.draw(coordinates=False).positions
+
+
+def test_draws_no_auxiliary_buses_without_a_branch():
+    case = from_pandapower(nw.example_multivoltage())
+    drawn = set(case.draw(openflux.solve(case.network)).positions)
+    connected = {b[side] for b in case.network.to_dict()["branches"] for side in ("from", "to")}
+    assert drawn == set(case.buses) | connected
+    assert len(drawn) < len(case.network.to_dict()["buses"])

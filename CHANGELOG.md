@@ -9,7 +9,12 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-26
+
 ### Added
+
+- Python: `net.draw(result)` draws a network with the loading of its lines and the voltage of its buses, in a notebook or as an SVG file. It needs no coordinates. `from_pandapower(net).draw()` and `from_pypsa(n).draw()` use the coordinates of the network if there are any.
+- Guide with a notebook: draw a power network in Python, with or without coordinates.
 
 - Website: the electricity price of today and tomorrow for each of 15 zones, such as `/explore/prices/be`: every hour, the cheapest hours to come, and two years month by month. A shared link shows the prices of the day as a picture.
 - Guide: day-ahead prices as sensors in Home Assistant, and an automation for the cheapest hours.

@@ -53,6 +53,14 @@ for load in doc["loads"]:
 heavier = openflux.solve(openflux.Network.from_dict(doc))
 ```
 
+In a notebook, `net.draw(result)` shows the network with the loading of its lines and the voltage of its buses. It needs no
+coordinates. See the [guide](https://openflux.eu/learn/guides/draw-network-python), also for pandapower and PyPSA:
+
+```python
+drawing = net.draw(result)
+drawing.save("network.svg")
+```
+
 To look at a network, or to send it to someone, make a link. The network is in the link itself, so nothing is
 uploaded. The other way around, `load` reads a network that was drawn in the browser from its "Copy link":
 
@@ -65,6 +73,7 @@ print(net.link())                            # https://openflux.eu/engineer/grid
 | `load(path)` | `Network` from a MATPOWER `.m`, PSS/E `.raw` or `.json` file, or an example |
 | `Network.from_dict`, `from_json`, `from_matpower`, `from_psse` | `Network` from data in memory |
 | `net.save(path)`, `net.to_matpower()`, `net.to_psse()` | The network as a MATPOWER `.m`, PSS/E `.raw` (version 33) or `openflux.network` `.json` file, or as text |
+| `net.draw(result=None, positions=None, width=800)` | `Drawing`: an SVG for a notebook or a report; `case.draw(result)` for a pandapower or PyPSA network uses its coordinates |
 | `net.link()` | A link that opens the network in the [Grid workbench](https://openflux.eu/engineer/grid); `load(link)` reads one |
 | `convert(source, target=None)` | The `openflux.network` document, optionally written to a file (a MATPOWER case if it ends in `.m`) |
 | `check(net)` | Validation findings (`openflux.check-report`) |
@@ -327,7 +336,7 @@ openflux` installs an unrelated project.** The wheels are part of each
 Windows on Python 3.10 and later (not the free-threaded builds):
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.16.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.17.0
 ```
 
 From a checkout of the repository, with a Rust toolchain:

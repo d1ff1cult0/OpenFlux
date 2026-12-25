@@ -39,6 +39,7 @@ import copy
 import dataclasses
 import hashlib
 import itertools
+import json
 import math
 import warnings
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -49,6 +50,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from . import (
+    Drawing,
     __version__,
     _taps,
     Network,
@@ -65,6 +67,7 @@ from . import (
     solve_outages,
     solve_scenarios,
 )
+from ._drawing import from_coordinates
 from .matrices import FlowSensitivities, VoltageSensitivities, _FlowState, _rows, voltage_sensitivities
 
 if TYPE_CHECKING:
@@ -199,6 +202,36 @@ class PandapowerCase:
         """The position of every bus of the net in results and matrices of ``network``."""
         at = {b["id"]: k for k, b in enumerate(self._document["buses"])}
         return self.buses.map(at).rename("position")
+
+    def draw(self, result: PowerFlowResult | None = None, *, coordinates: bool = True, width: float = 800) -> Drawing:
+        """A picture of the net, for a notebook or a report, with the ``result`` of :func:`openflux.solve` if given.
+
+        Buses are at the coordinates in the net. Without any, or with ``coordinates=False``, their
+        places are calculated from the lines, as in :meth:`openflux.Network.draw`. A line with an open switch
+        ends just before the bus.
+        """
+        # The model has buses of its own, for example at open switches. Some have no branch: nothing to see.
+        shown = {*self.buses, *(b[side] for b in self._document["branches"] for side in ("from", "to"))}
+        hidden = {b["id"] for b in self._document["buses"]} - shown
+        places = self._places(hidden) if coordinates else None
+        return self.network._draw(result, places, width, hidden)
+
+    def _places(self, hidden: set[int]) -> dict[int, tuple[float, float]] | None:
+        """The coordinates of the net per bus of ``network``."""
+        found = _coordinates(self._net)
+        known: dict[int, tuple[float, float]] = {}
+        for index, number in self.buses.items():
+            if index in found:
+                known.setdefault(int(number), found[index])
+        numbers = set(self.buses)
+        ends = {"line": ("from_bus", "to_bus"), "trafo": ("hv_bus", "lv_bus")}
+        toward = {}
+        for (table, index), branch in zip(self.branches, self._document["branches"], strict=True):
+            for side, column in zip(("from", "to"), ends.get(table, ()), strict=False):
+                bus = self._net[table].at[index, column]
+                if branch[side] not in numbers and bus in found:
+                    toward[branch[side]] = found[bus]
+        return from_coordinates(self._document, known, toward, hidden)
 
     def voltage_sensitivities(
         self, result: PowerFlowResult | None = None, *, buses: Iterable[int] | None = None
@@ -2275,6 +2308,21 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
             for k in range(start, stop):
                 elements[k] = (element, int(index[(k - start) % len(index)]))
     return PandapowerCase(network, position.map(numbers), notes, elements, units, net, model)
+
+
+def _coordinates(net: Any) -> dict[int, tuple[float, float]]:
+    """The place of every bus that has one: GeoJSON in ``net.bus.geo``, or ``net.bus_geodata`` of older versions."""
+    found = {}
+    if "geo" in net.bus:
+        for bus, text in net.bus.geo.items():
+            if isinstance(text, str) and text:
+                point = json.loads(text)
+                if point.get("type") == "Point":
+                    found[bus] = tuple(point["coordinates"][:2])
+    table = net.get("bus_geodata")
+    if not found and table is not None and len(table):
+        found = {bus: (x, y) for bus, x, y in zip(table.index, table.x, table.y, strict=True)}
+    return {bus: (float(x), float(y)) for bus, (x, y) in found.items() if np.isfinite([x, y]).all()}
 
 
 def _copied(net: Any) -> Any:

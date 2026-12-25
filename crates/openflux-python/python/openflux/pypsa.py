@@ -16,13 +16,14 @@ from __future__ import annotations
 import math
 import warnings
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from . import Network, ScreeningResult, solve_scenarios
+from . import Drawing, Network, PowerFlowResult, ScreeningResult, solve_scenarios
 from . import screen as _screen
+from ._drawing import from_coordinates
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -47,6 +48,16 @@ class PypsaCase:
     buses: pd.Series
     branches: pd.MultiIndex
     notes: list[str]
+    _places: dict[int, tuple[float, float]] = field(default_factory=dict, repr=False)
+
+    def draw(self, result: PowerFlowResult | None = None, *, coordinates: bool = True, width: float = 800) -> Drawing:
+        """A picture of the network, for a notebook or a report, with the ``result`` of :func:`openflux.solve` if given.
+
+        Buses are at ``n.buses.x`` and ``n.buses.y``. Without those, or with ``coordinates=False``, their
+        places are calculated from the lines, as in :meth:`openflux.Network.draw`.
+        """
+        places = from_coordinates(self.network.to_dict(), self._places) if coordinates else None
+        return self.network.draw(result, positions=places, width=width)
 
     def __repr__(self) -> str:
         text = repr(self.network).replace("openflux.Network", "PypsaCase", 1)
@@ -340,6 +351,10 @@ def _cases(n: Any, subs: list[Any], sns: Any, slack_weights: str | None) -> Iter
     if len(subs) > len(kept):
         notes.append(f"{len(subs) - len(kept)} buses without a line or transformer are left out")
 
+    # Buses without coordinates have the default (0, 0).
+    xy = n.buses.loc[names, ["x", "y"]].to_numpy(float)
+    places = {k + 1: (float(x), float(y)) for k, (x, y) in enumerate(xy) if np.isfinite([x, y]).all() and (x or y)}
+
     # What does not change: the numbers of the buses, and tables with a row per snapshot.
     loads, generators = [], []
     for component in _ONE_PORTS:
@@ -392,7 +407,7 @@ def _cases(n: Any, subs: list[Any], sns: Any, slack_weights: str | None) -> Iter
             for at, *values in generators
             for bus, a, b, v, lo, hi in zip(at, *(x[row].tolist() for x in values), strict=True)
         ]
-        yield PypsaCase(Network.from_dict(doc), number, index, notes), bool(converged[row])
+        yield PypsaCase(Network.from_dict(doc), number, index, notes, places), bool(converged[row])
 
 
 def _prepare(n: Any) -> list[Any]:

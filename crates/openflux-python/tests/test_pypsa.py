@@ -335,3 +335,17 @@ def test_a_snapshot_without_a_solution_has_no_outages(distribute_slack):
     if distribute_slack:
         with pytest.raises(ValueError, match="no solution"):
             from_pypsa(n, n.snapshots[1], distribute_slack=True)
+
+
+def test_draws_a_network_at_its_coordinates():
+    n = build(hours=1)
+    places = from_pypsa(n).draw(coordinates=False).positions
+    assert from_pypsa(n).draw().positions == places  # there are none
+    n.buses["x"] = 4 + 0.3 * np.arange(len(n.buses))
+    n.buses["y"] = 60 + 0.1 * np.arange(len(n.buses))
+    case = from_pypsa(n)
+    at = case.draw(openflux.solve(case.network)).positions
+    first, second = (at[case.buses[bus]] for bus in n.buses.index[:2])
+    # A degree of longitude is about half as long as one of latitude at 60 degrees north.
+    assert second[1] - first[1] == pytest.approx(0.1)
+    assert 0.12 < second[0] - first[0] < 0.153

@@ -23,17 +23,19 @@ import math
 import os
 import warnings
 import zlib
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
 
+from . import _drawing
 from ._openflux import NativeNetwork, __version__
 
 __all__ = [
     "BatchResult",
     "CapacityResult",
     "ContinuationResult",
+    "Drawing",
     "Network",
     "NotConvergedError",
     "PowerFlowResult",
@@ -75,6 +77,31 @@ class NotConvergedError(RuntimeError):
     def __init__(self, status: str, message: str) -> None:
         super().__init__(f"{status}: {message}")
         self.status = status
+
+
+class Drawing:
+    """A picture of a network, made by ``Network.draw``. A notebook shows it by itself."""
+
+    __slots__ = ("positions", "svg")
+
+    def __init__(self, svg: str, positions: dict[int, tuple[float, float]]) -> None:
+        #: The picture as SVG text.
+        self.svg = svg
+        #: Where each bus is: ``{bus: (x, y)}``, with y upwards, as Matplotlib and NetworkX want it.
+        self.positions = positions
+
+    def save(self, path: str | os.PathLike[str]) -> None:
+        """Write the picture to an ``.svg`` file, which browsers, Word, Inkscape and LaTeX (as PDF) take."""
+        if os.path.splitext(os.fspath(path))[1].lower() != ".svg":
+            raise ValueError(f"cannot write {os.fspath(path)!r}: expected .svg")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(self.svg)
+
+    def _repr_svg_(self) -> str:
+        return self.svg
+
+    def __repr__(self) -> str:
+        return f"<openflux.Drawing of {len(self.positions)} buses; save('name.svg') writes it>"
 
 
 class Network:
@@ -164,6 +191,50 @@ class Network:
         pack = zlib.compressobj(9, zlib.DEFLATED, -zlib.MAX_WBITS)
         packed = base64.urlsafe_b64encode(pack.compress(text) + pack.flush()).decode().rstrip("=")
         return f"https://openflux.eu/engineer/grid{_LINK}{packed}"
+
+    def draw(
+        self,
+        result: PowerFlowResult | None = None,
+        *,
+        positions: Mapping[int, Sequence[float]] | None = None,
+        width: float = 800,
+    ) -> Drawing:
+        """A picture of the network, for a notebook or a report. It needs no coordinates.
+
+        With the ``result`` of :func:`solve`, lines have the colour of their loading and buses that
+        of their voltage. Squares are buses with a generator, and dashed lines are out of service.
+        Point at a bus or line to read its values.
+
+        Buses that are few lines apart are drawn close to each other. Give ``positions``, such as
+        ``{1: (x, y), 2: (x, y)}`` with y upwards, for a map or a layout of your own; those of an
+        earlier drawing are in its ``positions``. Without them a network can have 3000 buses, which
+        takes about half a minute; 300 buses take less than a second.
+        ``width`` is the largest width in pixels.
+        """
+        return self._draw(result, positions, width)
+
+    def _draw(
+        self,
+        result: PowerFlowResult | None,
+        positions: Mapping[int, Sequence[float]] | None,
+        width: float,
+        hidden: Collection[int] = (),
+    ) -> Drawing:
+        """The picture without the buses in ``hidden``, which must have no branch."""
+        document = self.to_dict()
+        ids = [bus["id"] for bus in document["buses"]]
+        lines = [(b["from"], b["to"]) for b in document.get("branches", [])]
+        if result is not None and (list(result.buses["id"]) != ids or list(zip(result.branches["from"], result.branches["to"], strict=True)) != lines):
+            raise ValueError("this result is of a network with other buses or branches")
+        ids = [bus for bus in ids if bus not in hidden]
+        if positions is None:
+            at = _drawing.places(ids, lines)
+        else:
+            missing = [bus for bus in ids if bus not in positions]
+            if missing:
+                raise ValueError(f"positions has no place for {len(missing)} of {len(ids)} buses, such as bus {missing[0]}")
+            at = {bus: (float(positions[bus][0]), float(positions[bus][1])) for bus in ids}
+        return Drawing(_drawing.draw(document, result, at, width), at)
 
     def _with_warnings(self) -> Network:
         for note in self.notes:
@@ -1413,7 +1484,8 @@ def _native(network: Network) -> NativeNetwork:
     if not isinstance(network, Network) and isinstance(getattr(network, "network", None), Network):
         raise TypeError(f"expected an openflux.Network; give the .network of this {type(network).__name__}")
     if not isinstance(network, Network):
-        raise TypeError(f"expected an openflux.Network, got {type(network).__name__}")
+        hint = f"; read a file with openflux.load({os.fspath(network)!r})" if isinstance(network, (str, os.PathLike)) else ""
+        raise TypeError(f"expected an openflux.Network, got {type(network).__name__}{hint}")
     return network._native
 
 
