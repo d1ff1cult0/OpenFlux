@@ -12,6 +12,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Guide with a notebook: a day-ahead price forecast in Python, tested without look-ahead against the naive forecasts.
+- Website: links to the parts of the list of guides.
 
 ### Changed
 

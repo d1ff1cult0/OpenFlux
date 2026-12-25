@@ -30,6 +30,8 @@ export default async function CoursePage({ params }: Params) {
   const m = course.meta;
   const subject = subjects().find((s) => s.id === m.subject);
   const minutes = chapterMinutes(course);
+  const parts = partsOf(m.chapters);
+  const anchor = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
   return (
     <div className="course-page">
@@ -66,9 +68,21 @@ export default async function CoursePage({ params }: Params) {
           <h2 id="chapters-h" className={m.chapters.some((c) => c.part) ? "sr-only" : undefined}>
             Chapters
           </h2>
-          {partsOf(m.chapters).map((part) => (
+          {m.chapters.length > 12 && parts.length > 1 && (
+            <nav className="part-links" aria-label="Parts">
+              {parts.map(
+                (part) =>
+                  part.title && (
+                    <a key={part.title} href={`#${anchor(part.title)}`}>
+                      {part.title} <span>({part.chapters.length})</span>
+                    </a>
+                  ),
+              )}
+            </nav>
+          )}
+          {parts.map((part) => (
             <Fragment key={part.chapters[0].id}>
-              {part.title && <h2 className="chapter-part">{part.title}</h2>}
+              {part.title && <h2 className="chapter-part" id={anchor(part.title)}>{part.title}</h2>}
               <ol className="chapter-list" aria-label={part.title}>
                 {part.chapters.map((c) => (
                   <li key={c.id}>

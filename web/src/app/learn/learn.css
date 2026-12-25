@@ -1390,3 +1390,19 @@
     content: " openflux.eu/learn";
   }
 }
+
+/* Jumps to the parts of a long course. */
+.part-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 28px;
+  font-family: var(--font-sans);
+  font-size: var(--fs);
+}
+.part-links span {
+  color: var(--ink-3);
+}
+.chapter-part[id] {
+  scroll-margin-top: 80px;
+}

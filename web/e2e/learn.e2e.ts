@@ -83,3 +83,9 @@ test("a lesson prints without the navigation", async ({ page }) => {
   for (const part of [".topbar", ".subnav", ".reader-toc-side", ".lesson-pager", ".site-footer"]) await expect(page.locator(part)).toBeHidden();
   await expect(page.locator(".lesson-licence")).toBeVisible();
 });
+
+test("the list of guides has links to its parts", async ({ page }) => {
+  await page.goto("/learn/guides");
+  await page.getByRole("navigation", { name: "Parts" }).getByRole("link", { name: /^Prices and markets/ }).click();
+  await expect(page.getByRole("heading", { name: "Prices and markets" })).toBeInViewport();
+});
