@@ -12,6 +12,8 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Guide with a notebook: day-ahead electricity prices in Python without an API key, with the most a battery could have earned.
+- `openflux factors --ptdf` and `--lodf` write the distribution factors of a case as CSV ([#3](https://github.com/d1ff1cult0/OpenFlux/issues/3)).
+- Website: the page on data sources names the sources that are not answering.
 - The settings of the Forecasting lab are in its address too, and it shows the model with the smallest error until another one is chosen.
 - API: `format=csv` for prices, generation, flows and weather, with source, licence and units in lines that start with `#`, so that pandas reads it with `comment="#"` (and a `User-Agent` of your own: the network in front of the website refuses that of Python itself). One request for prices can cover 366 days.
 - Website: the Energy overview and the Market explorer keep their country, zones and period in the address, and have the data on the page as CSV files and as Python code.

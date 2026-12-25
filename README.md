@@ -22,7 +22,7 @@ command, and a website that runs the same engine in your browser.
 | Make training data for machine learning | | [100,000 power flows in 4 s](https://openflux.eu/learn/guides/power-flow-dataset) | |
 | Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `openflux.maximum_loading` | `openflux cpf` |
 | Find the plants that relieve an overloaded line | | [`openflux.matrices.flow_sensitivities`](https://openflux.eu/learn/guides/redispatch-python) | |
-| Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators), for small networks | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | |
+| Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators), for small networks | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | `openflux factors` (PTDF, LODF) |
 | Get European day-ahead prices, without an API key | [Market explorer](https://openflux.eu/explore/markets) | [A year with pandas](https://openflux.eu/learn/guides/day-ahead-prices-python) | |
 | Convert between PSS/E RAW and MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 

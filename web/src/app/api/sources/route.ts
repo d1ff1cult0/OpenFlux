@@ -1,4 +1,4 @@
-import { cacheStats } from "@/platform/cache";
+import { cacheStats, hostOutages } from "@/platform/cache";
 import { ingestStatus } from "@/platform/ingest";
 import { dataMode, ENTSOE_FREE_REUSE } from "@/platform/licensing";
 import { entsoeConfigured } from "@/platform/sources/entsoe";
@@ -11,6 +11,8 @@ export async function GET() {
       entsoe: { configured: entsoeConfigured(), freeReuseAllowlist: ENTSOE_FREE_REUSE },
       cache: cacheStats(),
       ingestion: ingestStatus,
+      // Without the error text, which can hold the address of the request.
+      notAnswering: hostOutages().map(({ host, since }) => ({ host, since: new Date(since).toISOString() })),
     },
     { headers: { "Cache-Control": "no-store" } },
   );

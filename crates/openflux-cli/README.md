@@ -38,6 +38,10 @@ openflux capacity validation/cases/pglib/pglib_opf_case118_ieee.m --n-1
 # 8,760 hours of this case take about 0.3 s on six cores
 openflux series validation/cases/pglib/pglib_opf_case118_ieee.m profile.csv
 
+# PTDF or LODF of the DC power flow as CSV: a row per branch, a column per bus (--ptdf) or per
+# outage (--lodf, empty where the outage splits the network)
+openflux factors validation/cases/pglib/pglib_opf_case118_ieee.m --ptdf -o ptdf.csv
+
 # Check a case for structural and physical problems
 openflux check validation/cases/openflux/of_5bus_edge.m
 

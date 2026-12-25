@@ -1,6 +1,8 @@
 //! Results as text for people.
 
-use openflux_core::Network;
+use std::fmt::Write as _;
+
+use openflux_core::{BusId, Network};
 use openflux_io::balance;
 use openflux_io::capacity::{self, BusCapacity, Capacities, Study};
 use openflux_io::screening::{self, OutageRow, Screening};
@@ -372,4 +374,34 @@ pub fn failure(net: &Network, err: &PowerFlowError) -> String {
         );
     }
     out
+}
+
+/// A table of factors, row-major with a row per branch, as CSV. Branches are
+/// numbered from 1 in the order of the case; a factor that does not exist is empty.
+pub fn factors_csv(net: &Network, columns: &[u64], table: &[f64]) -> String {
+    let mut text = String::from("branch,from,to");
+    for column in columns {
+        let _ = write!(text, ",{column}");
+    }
+    text.push('\n');
+    for (k, branch) in net.branches().iter().enumerate() {
+        let number = |bus: BusId| net.buses()[bus.index()].external_id;
+        let _ = write!(
+            text,
+            "{},{},{}",
+            k + 1,
+            number(branch.from),
+            number(branch.to)
+        );
+        for value in &table[k * columns.len()..][..columns.len()] {
+            if value.is_nan() {
+                text.push(',');
+            } else {
+                // Adding zero turns -0 into 0.
+                let _ = write!(text, ",{}", value + 0.0);
+            }
+        }
+        text.push('\n');
+    }
+    text
 }

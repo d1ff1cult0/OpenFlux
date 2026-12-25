@@ -246,6 +246,13 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 
 - **2026-12-22**: Titles and descriptions in the words people search with, one canonical address per page, schema.org data for the site, course, lessons and networks, and a preview picture for each network (`networks/[id]/opengraph-image.tsx`). Course chapter 4 has the Jacobian elements and a worked Newton-Raphson iteration, recomputed independently. Stored energy data up to six hours past its time is shown at once and renewed behind the answer.
 
+### 2026-12-25: `openflux factors` (issue 3), sources that do not answer
+
+- PTDF and LODF as CSV from the command. Checked by hand on a triangle with a radial line, and equal to `openflux.matrices` on IEEE 118.
+- `/api/sources` and the sources page name the hosts that are not answering.
+- Verification: `cargo test --workspace` 0 failed; clippy with `-D warnings` and `cargo fmt --all --check` clean; `npm test` 369 passed,
+  6 skipped; `npm run typecheck` and `npm run lint` clean.
+
 ### 2026-12-25: prices guide, phone layout, Python examples through the CDN
 
 - New guide with a notebook on day-ahead prices in Python (every output comes from a run against the live API). The Python examples on

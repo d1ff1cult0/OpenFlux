@@ -12,7 +12,7 @@ mod mcp;
 mod report;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use openflux_core::{Network, missing_ratings, validate};
+use openflux_core::{BranchId, Network, missing_ratings, validate};
 use openflux_io::capacity;
 use openflux_io::matpower_writer::to_matpower;
 use openflux_io::psse_writer::to_psse;
@@ -461,6 +461,28 @@ enum Command {
         #[arg(short, long)]
         output: Option<PathBuf>,
     },
+    /// Write distribution factors of the DC power flow as a CSV table, with one
+    /// row per branch.
+    Factors {
+        /// Case file.
+        case: PathBuf,
+        /// Power transfer distribution factors: a column per bus, by number. The
+        /// change of the flow on the branch, in MW, for 1 MW that enters at the bus
+        /// and leaves at the slack bus.
+        #[arg(long, conflicts_with = "lodf", required_unless_present = "lodf")]
+        ptdf: bool,
+        /// Line outage distribution factors: a column per outage, by the number of
+        /// the branch. The share of the flow on the lost branch that moves to the
+        /// branch of the row; empty if the outage splits the network.
+        #[arg(long)]
+        lodf: bool,
+        /// Processor threads; 0 uses all. Results do not depend on it.
+        #[arg(long, default_value_t = 0)]
+        threads: usize,
+        /// Write output to this file instead of standard output.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
     /// Validate a case and report all issues.
     Check {
         /// Case file.
@@ -548,6 +570,42 @@ fn report_failure(net: &Network, err: &PowerFlowError) -> ExitCode {
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Mcp => mcp::serve(),
+        Command::Factors {
+            case,
+            ptdf,
+            lodf: _,
+            threads,
+            output,
+        } => {
+            let net = match load(&case) {
+                Ok(n) => n,
+                Err(c) => return c,
+            };
+            let branches: Vec<_> = (0..net.branches().len()).map(BranchId::new).collect();
+            let table = if ptdf {
+                openflux_solver::ptdf(&net, &branches, threads)
+            } else {
+                openflux_solver::lodf(&net, &branches, threads)
+            };
+            let columns: Vec<u64> = if ptdf {
+                net.buses().iter().map(|b| b.external_id).collect()
+            } else {
+                (1..=branches.len() as u64).collect()
+            };
+            match table {
+                Ok(table) => {
+                    let text = report::factors_csv(&net, &columns, &table);
+                    match write_out(output.as_deref(), &text) {
+                        Ok(()) => ExitCode::SUCCESS,
+                        Err(e) => {
+                            eprintln!("error: {e}");
+                            ExitCode::from(1)
+                        }
+                    }
+                }
+                Err(e) => report_failure(&net, &e),
+            }
+        }
         Command::Check { case, format } => {
             let net = match load(&case) {
                 Ok(n) => n,

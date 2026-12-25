@@ -12,6 +12,7 @@ const INT: Record<string, string> = { integrated: "integrated", "integrated-with
 interface SourcesStatus {
   dataMode: "public" | "private";
   entsoe: { configured: boolean; freeReuseAllowlist: Record<string, string> };
+  notAnswering: { host: string; since: string }[];
   cache: { entries: number; bytes: number; permanent: number };
   ingestion: {
     lastRunStartedAt: string | null;
@@ -44,6 +45,11 @@ export function SourcesView() {
             {s.ingestion.lastRunFinishedAt ? `last completed ${s.ingestion.lastRunFinishedAt.slice(0, 16).replace("T", " ")} UTC, ${s.ingestion.ok} datasets refreshed${s.ingestion.failed.length ? `, ${s.ingestion.failed.length} failed` : ""}` : s.ingestion.lastRunStartedAt ? "running" : "not run yet"}.
           </div>
         )}
+        {s?.notAnswering.map((o) => (
+          <div key={o.host} className="notice warn">
+            <strong>{o.host} is not answering</strong>, for the first time at {o.since.slice(0, 16).replace("T", " ")} UTC as far as this server knows. Pages show the data that was stored before, with its age, and it is asked again every few minutes.
+          </div>
+        ))}
         <Figure title="Source registry" sub="licence, redistribution and attribution per dataset" foot={<span>Entries marked &ldquo;verify&rdquo; must be re-checked against the provider&apos;s current terms. This page documents OpenFlux&apos;s policy and is not legal advice.</span>}>
           <DataTable<SourceEntry>
             rows={REGISTRY}
