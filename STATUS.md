@@ -264,7 +264,7 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 
 ### 2026-12-25: locational marginal prices
 
-- `/engineer/locational-prices` (`src/engine/lmp.ts`): DC optimal power flow of a small network with a simplex method in the browser. Prices and cost of the PJM 5-bus system are those of pandapower's `rundcopp` (17 479.90 per hour); 400 random networks meet the conditions of an optimum. Practice problems have a fifteenth kind.
+- `/engineer/locational-prices` (`src/engine/lmp.ts`): DC optimal power flow of a small network with a simplex method in the browser. Prices and cost of the PJM 5-bus system are those of pandapower's `rundcopp` (17 479.90 per hour); 400 random networks meet the conditions of an optimum. Practice problems have a fifteenth kind. Guide `dc-opf-python`: the same with SciPy; its 118-bus cost, 93,101, is the one in PGLib's BASELINE.md, with x/(r² + x²) and without tap ratios.
 - Verification: `npm test` 423 passed, 6 skipped; typecheck and lint clean; browser tests 105 passed.
 
 ### 2026-12-25: prices from SMARD.de while Energy-Charts is down

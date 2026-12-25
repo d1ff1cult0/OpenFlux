@@ -249,7 +249,7 @@ the effect of a Mvar, which the PTDF cannot give, and the last one the losses in
 - **N-1.** This guide looks at one topology. For a dispatch that has to survive outages as well, run
   [`openflux.screen`](/learn/guides/n-1-python) on the result.
 - This is a study of one line, not an optimal power flow: OpenFlux does not have one. For dispatch by cost with all
-  constraints, PyPSA, pandapower and MATPOWER have solvers.
+  constraints, PyPSA, pandapower and MATPOWER have solvers; [the linear version in SciPy](/learn/guides/dc-opf-python) is a page of code.
 
 ::tool[See every single outage of this network in the browser, line 69-77 included]{href="/engineer/lab?case=pglib_case118_ieee&experiment=n-1&balance=1&run=1"}
 

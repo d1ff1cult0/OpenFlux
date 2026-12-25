@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" width="560" height="300" font-family="Archivo, Helvetica, Arial, sans-serif" font-size="14" fill="none" stroke="#16202a" stroke-width="1.5">
+  <title>Price at the five buses of the PJM system against the demand</title>
+  <desc>One price of 10, then 14, then 15 per MWh up to 676 MW. From there line 4-5 is full, and the prices end at 10.00 for bus 5, 16.98 for bus 1, 26.38 for bus 2, 30.00 for bus 3 and 39.94 for bus 4.</desc>
+  <line x1="62" y1="250.0" x2="462" y2="250.0" stroke="#5b6772" stroke-width="1"/>
+  <text x="54" y="255.0" text-anchor="end" stroke="none" fill="#5b6772">0</text>
+  <line x1="62" y1="200.0" x2="462" y2="200.0" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="54" y="205.0" text-anchor="end" stroke="none" fill="#5b6772">10</text>
+  <line x1="62" y1="150.0" x2="462" y2="150.0" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="54" y="155.0" text-anchor="end" stroke="none" fill="#5b6772">20</text>
+  <line x1="62" y1="100.0" x2="462" y2="100.0" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="54" y="105.0" text-anchor="end" stroke="none" fill="#5b6772">30</text>
+  <line x1="62" y1="50.0" x2="462" y2="50.0" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="54" y="55.0" text-anchor="end" stroke="none" fill="#5b6772">40</text>
+  <text x="62.0" y="270" text-anchor="middle" stroke="none" fill="#5b6772">400</text>
+  <text x="168.7" y="270" text-anchor="middle" stroke="none" fill="#5b6772">600</text>
+  <text x="275.3" y="270" text-anchor="middle" stroke="none" fill="#5b6772">800</text>
+  <text x="382.0" y="270" text-anchor="middle" stroke="none" fill="#5b6772">1000</text>
+  <text x="262" y="291" text-anchor="middle" stroke="none" fill="#5b6772">total demand, MW</text>
+  <text x="62" y="16" stroke="none" fill="#5b6772">price per MWh</text>
+  <line x1="209.5" y1="250.0" x2="209.5" y2="35.0" stroke="#5b6772" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="203.5" y="55.0" text-anchor="end" stroke="none" fill="#16202a">line 4-5 is full</text>
+  <path d="M62.0,200.0 H168.9 V180.0 H190.3 V175.0 H231.3 V165.1 H462" stroke="#0b6e69" stroke-width="2"/>
+  <text x="470" y="170.1" stroke="none" fill="#16202a">bus 1: 16.98</text>
+  <path d="M62.0,200.0 H168.9 V180.0 H190.3 V175.0 H209.5 V141.3 H231.3 V118.1 H462" stroke="#0b6e69" stroke-width="2"/>
+  <text x="470" y="123.1" stroke="none" fill="#16202a">bus 2: 26.38</text>
+  <path d="M62.0,200.0 H168.9 V180.0 H190.3 V175.0 H209.5 V128.4 H231.3 V100.0 H462" stroke="#0b6e69" stroke-width="2"/>
+  <text x="470" y="105.0" stroke="none" fill="#16202a">bus 3: 30.00</text>
+  <path d="M62.0,200.0 H168.9 V180.0 H190.3 V175.0 H209.5 V92.7 H231.3 V50.3 H462" stroke="#0b6e69" stroke-width="2"/>
+  <text x="470" y="55.3" stroke="none" fill="#16202a">bus 4: 39.94</text>
+  <path d="M62.0,200.0 H168.9 V180.0 H190.3 V175.0 H209.5 V200.0 H462" stroke="#0b6e69" stroke-width="2"/>
+  <text x="470" y="205.0" stroke="none" fill="#16202a">bus 5: 10.00</text>
+</svg>

@@ -52,7 +52,7 @@ export default function Page() {
           <h2 id="limits">What it leaves out</h2>
           <p>
             The linear power flow has no losses, no reactive power and no voltages, so neither have these prices. All units can run at any output from 0 to their largest, and a line may be full with no margin for{" "}
-            <Link href="/engineer/lab">the outage of another</Link>.
+            <Link href="/engineer/lab">the outage of another</Link>. <Link href="/learn/guides/dc-opf-python">A guide in Python</Link> solves the same problem for 118 buses, and checks the result with an AC power flow.
           </p>
           <p>
             <a href={`${REPO_URL}/blob/main/web/src/engine/lmp.test.ts`}>The tests</a> check the conditions of an optimum in 400 random networks, and the 5-bus system has the prices that pandapower finds. Everything is calculated in your browser.
