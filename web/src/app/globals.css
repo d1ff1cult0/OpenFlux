@@ -2865,7 +2865,7 @@ table.data td.ok {
 
 /* Explore: the price map next to its zones, and the panel with the data as files. */
 .map-and-zones {
-  grid-template-columns: minmax(0, 1fr) 190px;
+  grid-template-columns: minmax(0, 1fr) 262px;
   gap: 12px;
 }
 .use-data .figure-body > p {

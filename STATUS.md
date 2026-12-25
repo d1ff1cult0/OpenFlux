@@ -74,6 +74,8 @@ Last updated: 2026-12-25. Version: 0.16.0.
 
 ## Log
 
+- 2026-12-26: `/api/data/prices` (internal) returns delivery days (`deliveryRange` in `web/src/platform/time.ts`); the public API keeps UTC days, as documented. Colours of prices are in `web/src/platform/priceColors.ts`.
+
 - 2026-12-25: The workbench opens with the 14-bus network of the home page (it was the 118-bus one, with ten overloads), in the conventional drawing (`web/src/engine/conventional.ts`). OpenFlux proposed to the list marcelscruz/public-apis (pull request 2612).
 
 Economic dispatch calculator (`/engineer/economic-dispatch`, `web/src/engine/economic.ts`): convex quadratic or linear costs, limits, diagonal loss coefficients. `economic.test.ts` has three worked examples from books and 800 random systems in which no shift between two units is cheaper.

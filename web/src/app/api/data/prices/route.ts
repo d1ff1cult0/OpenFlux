@@ -3,14 +3,14 @@ import { handle, json } from "@/platform/http";
 import { enforce, entsoeLicense, refuseBeforeFetch } from "@/platform/licensing";
 import { dayAheadPrice } from "@/platform/sources/energyCharts";
 import { entsoeConfigured, entsoeDayAheadPrices } from "@/platform/sources/entsoe";
-import { rangeFromQuery } from "@/platform/time";
+import { deliveryRange, rangeFromQuery } from "@/platform/time";
 import type { FrameOrWithheld } from "@/platform/types";
 
-/** GET /api/data/prices?zones=BE,FR&start=YYYY-MM-DD&end=YYYY-MM-DD&source=energy-charts|entsoe */
+/** GET /api/data/prices?zones=BE,FR&start=YYYY-MM-DD&end=YYYY-MM-DD&source=energy-charts|entsoe; the days are delivery days, from midnight to midnight in Brussels. */
 export async function GET(req: Request) {
   return handle(async () => {
     const params = new URL(req.url).searchParams;
-    const range = rangeFromQuery(params, 14, 400);
+    const range = deliveryRange(rangeFromQuery(params, 14, 400));
     const source = params.get("source") ?? "energy-charts";
     const zones = (params.get("zones") ?? "BE").split(",").filter(Boolean).slice(0, 8);
     const frames: Record<string, FrameOrWithheld> = {};

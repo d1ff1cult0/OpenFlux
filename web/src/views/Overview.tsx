@@ -14,7 +14,9 @@ import { useQueryInAddress } from "@/components/useQuery";
 import { TZ_NOTE, pairs, timeTooltip } from "@/components/series";
 import { LUXEMBOURG_ISO, MIX_COUNTRIES, OPEN_PRICE_ZONES, PRODUCTION_TYPES, PUBLIC_POWER_SPECIAL, productionType } from "@/platform/catalog";
 import { carbonIntensity, finite, mixTotals, summarize } from "@/platform/analytics";
+import { priceColors } from "@/platform/priceColors";
 import { resample } from "@/platform/quality";
+import { DAY, deliveryDay, deliveryDayStart } from "@/platform/time";
 import { isWithheld, type Frame, type FrameOrWithheld, type Provenance, type Withheld } from "@/platform/types";
 
 interface LatestZone {
@@ -54,8 +56,6 @@ function toHourly(f: Frame): Frame {
   const series = f.series.map((s) => ({ ...s, values: resample(f.timestamps, s.values, f.resolutionMinutes, 60).values }));
   return { ...f, timestamps: resample(f.timestamps, f.series[0]?.values ?? [], f.resolutionMinutes, 60).timestamps, resolutionMinutes: 60, series };
 }
-
-const PRICE_COLORS = ["#2f6f9f", "#e9eef2", "#f3e3c3", "#e6b071", "#cf7a45", "#a8442d", "#6e2418"];
 
 function useEuropeMap(): boolean {
   const [ready, setReady] = useState(() => !!echarts.getMap("europe"));
@@ -115,7 +115,7 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
         itemHeight: 140,
         text: [`${max}`, `${min} EUR/MWh`],
         textStyle: { fontSize: 10, color: "#4d5156", fontFamily: "IBM Plex Mono" },
-        inRange: { color: min < 0 ? PRICE_COLORS : PRICE_COLORS.slice(1) },
+        inRange: { color: priceColors(min, max) },
         calculable: false,
       },
       series: [
@@ -129,7 +129,7 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
           center: [12, 53.5],
           zoom: 2.15,
           selectedMode: false,
-          itemStyle: { areaColor: "#ecece7", borderColor: "#ffffff", borderWidth: 0.8 },
+          itemStyle: { areaColor: "#e3e7ea", borderColor: "#ffffff", borderWidth: 0.8 },
           emphasis: { label: { show: false }, itemStyle: { areaColor: undefined, borderColor: "#1b1d1f", borderWidth: 1.2 } },
           label: { show: false },
           data: data.map((d) => ({
@@ -188,11 +188,11 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
         const wide = withDay.reduce((a, b) => (b.day!.max - b.day!.min > a.day!.max - a.day!.min ? b : a));
         return (
           <div className="readings" style={{ paddingBottom: 8 }}>
-            <div className="reading"><span className="k">Most expensive ({hi.day!.day})</span><span className="v">{hi.code} {fmt(hi.day!.mean, 0)}<small>EUR/MWh</small></span></div>
-            <div className="reading"><span className="k">Cheapest</span><span className="v">{lo.code} {fmt(lo.day!.mean, 0)}<small>EUR/MWh</small></span></div>
+            <div className="reading"><span className="k">Most expensive ({hi.day!.day})</span><span className="v">{hi.name} {fmt(hi.day!.mean, 0)}<small>EUR/MWh</small></span></div>
+            <div className="reading"><span className="k">Cheapest</span><span className="v">{lo.name} {fmt(lo.day!.mean, 0)}<small>EUR/MWh</small></span></div>
             <div className="reading"><span className="k">Spread between zones</span><span className="v">{fmt(hi.day!.mean - lo.day!.mean, 0)}<small>EUR/MWh</small></span></div>
-            <div className="reading"><span className="k">Widest intraday range</span><span className="v">{wide.code} {fmt(wide.day!.max - wide.day!.min, 0)}<small>EUR/MWh</small></span></div>
-            <div className="reading"><span className="k">Zones with negative prices</span><span className="v" style={{ color: neg.length ? "var(--bad)" : undefined }}>{neg.length}<small>{neg.map((z) => z.code).join(", ")}</small></span></div>
+            <div className="reading"><span className="k">Widest intraday range</span><span className="v">{wide.name} {fmt(wide.day!.max - wide.day!.min, 0)}<small>EUR/MWh</small></span></div>
+            <div className="reading"><span className="k">Zones with negative prices</span><span className="v" style={{ color: neg.length ? "var(--bad)" : undefined }}>{neg.length}<small>{neg.map((z) => z.name).join(", ")}</small></span></div>
           </div>
         );
       })()}
@@ -215,10 +215,10 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
             <tbody>
               {ranked.map((z) => (
                 <tr key={z.code} data-selected={z.code === selected || undefined} onClick={() => onSelect(z.code)} style={{ cursor: "pointer" }}>
-                  <td title={z.name}>
+                  <td>
                     {/* The row's click handler receives the bubbled click (mouse, Enter or Space). */}
-                    <button type="button" className="row-select" aria-label={`${z.code} (${z.name})`} aria-current={z.code === selected || undefined}>
-                      {z.code}
+                    <button type="button" className="row-select" aria-current={z.code === selected || undefined}>
+                      {z.name}
                     </button>
                   </td>
                   <td className={`r ${(value(z) ?? 0) < 0 ? "bad" : ""}`}>{fmt(value(z), 1)}</td>
@@ -228,7 +228,7 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
                 .filter((z) => z.error || z.withheld)
                 .map((z) => (
                   <tr key={z.code}>
-                    <td>{z.code}</td>
+                    <td>{z.name}</td>
                     <td className="r warn" title={z.error ?? z.withheld?.reason}>
                       {z.withheld ? "withheld" : "unavailable"}
                     </td>
@@ -242,13 +242,14 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
   );
 }
 
-/** The last `days` UTC days of a frame that have values. */
+/** The last `days` delivery days of a frame that have values. */
 function lastPart(f: Frame, days: number): Frame | null {
   const values = f.series[0]?.values ?? [];
   const last = values.findLastIndex((v) => v !== null);
   if (last < 0) return null;
-  const end = (Math.floor(f.timestamps[last] / 86_400_000) + 1) * 86_400_000;
-  const keep = f.timestamps.map((t) => t >= end - days * 86_400_000 && t < end);
+  const day = deliveryDay(f.timestamps[last]);
+  const [start, end] = [deliveryDayStart(day - (days - 1) * DAY), deliveryDayStart(day + DAY)];
+  const keep = f.timestamps.map((t) => t >= start && t < end);
   const cut = <T,>(xs: T[]) => xs.filter((_, i) => keep[i]);
   return { ...f, timestamps: cut(f.timestamps), series: f.series.map((s) => ({ ...s, values: cut(s.values) })) };
 }
@@ -341,7 +342,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
   const mixOption = useMemo(
     () =>
       frame && {
-        grid: { left: 56, right: 14, top: 36, bottom: 56 },
+        grid: { left: 56, right: 14, top: 46, bottom: 56 },
         legend: { top: 0, left: 0, type: "scroll" },
         tooltip: { trigger: "axis", formatter: timeTooltip("MW", 0) },
         xAxis: { type: "time" },
@@ -392,7 +393,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
     const palette = ["#0d5ea6", "#d9853b", "#2d7a4a", "#7a5195", "#b3261e", "#3b8ea5"];
     const borders = flowFrame.series.filter((s) => s.key !== "sum");
     return {
-      grid: { left: 52, right: 14, top: 34, bottom: 28 },
+      grid: { left: 52, right: 14, top: 46, bottom: 28 },
       legend: { top: 0, left: 0 },
       tooltip: { trigger: "axis", formatter: timeTooltip("MW", 0) },
       xAxis: { type: "time" },

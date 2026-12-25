@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { backfillMonths } from "./ingest";
 import {
   DAY,
+  HOUR,
+  deliveryDay,
+  deliveryRange,
   MINUTE,
   archiveTtl,
   calendarMonths,
@@ -98,5 +101,23 @@ describe("rangeFromQuery", () => {
   it("rejects reversed and overlong ranges", () => {
     expect(() => rangeFromQuery(new URLSearchParams("start=2026-02-01&end=2026-01-01"), 7)).toThrow(/before end/);
     expect(() => rangeFromQuery(new URLSearchParams("start=2024-01-01&end=2026-01-01"), 7, 400)).toThrow(/longer than 400/);
+  });
+});
+
+describe("delivery days", () => {
+  it("run from midnight to midnight in Brussels", () => {
+    const hours = (start: string, end: string) => {
+      const r = deliveryRange({ start: utc(start), end: utc(end) });
+      return [new Date(r.start).toISOString(), (r.end - r.start) / HOUR];
+    };
+    expect(hours("2026-12-25", "2026-12-26")).toEqual(["2026-12-24T23:00:00.000Z", 24]);
+    expect(hours("2026-07-01", "2026-07-02")).toEqual(["2026-06-30T22:00:00.000Z", 24]);
+    // The days on which the clock changes.
+    expect(hours("2026-03-29", "2026-03-30")).toEqual(["2026-03-28T23:00:00.000Z", 23]);
+    expect(hours("2026-10-25", "2026-10-26")).toEqual(["2026-10-24T22:00:00.000Z", 25]);
+  });
+  it("hold the last hours before midnight UTC of the day before", () => {
+    expect(deliveryDay(Date.parse("2026-12-24T23:00:00Z"))).toBe(utc("2026-12-25"));
+    expect(deliveryDay(Date.parse("2026-12-24T22:59:00Z"))).toBe(utc("2026-12-24"));
   });
 });

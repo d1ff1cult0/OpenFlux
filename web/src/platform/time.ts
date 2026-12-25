@@ -32,6 +32,14 @@ export function deliveryDayStart(day: number): number {
   return [day - 2 * HOUR, day - HOUR].find((t) => CET_HOUR.format(t) === "00")!;
 }
 
+const CET_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** The delivery day in which a moment falls, given as that day's midnight in UTC. */
+export const deliveryDay = (ms: number) => parseDay(CET_DAY.format(ms));
+
+/** The delivery days with the dates of a range of UTC days. */
+export const deliveryRange = (r: Range): Range => ({ start: deliveryDayStart(r.start), end: deliveryDayStart(r.end) });
+
 /**
  * The full calendar months (UTC) that overlap a range. Upstream data is
  * fetched and stored per whole month, so a month is downloaded once and every

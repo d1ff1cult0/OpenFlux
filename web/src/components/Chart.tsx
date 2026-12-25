@@ -66,7 +66,7 @@ echarts.registerTheme("openflux", {
   timeAxis: {
     axisLine: { lineStyle: { color: "#b9c2cc" } },
     axisTick: { lineStyle: { color: "#b9c2cc" } },
-    axisLabel: AXIS,
+    axisLabel: { ...AXIS, hideOverlap: true },
     splitLine: { show: false },
   },
   legend: { textStyle: { color: "#44505c", fontSize: 11 }, itemWidth: 12, itemHeight: 8, icon: "rect" },

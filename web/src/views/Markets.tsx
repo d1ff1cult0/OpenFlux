@@ -14,7 +14,9 @@ import { useQueryInAddress } from "@/components/useQuery";
 import { timeTooltip } from "@/components/series";
 import { OPEN_PRICE_ZONES } from "@/platform/catalog";
 import { dailyAggregates, dayHourMatrix, durationCurve, negativePrices, summarize, volatility } from "@/platform/analytics";
+import { priceColors } from "@/platform/priceColors";
 import { resample } from "@/platform/quality";
+import { DAY, deliveryDayStart, MINUTE, parseDay } from "@/platform/time";
 import { isWithheld, type Frame, type FrameOrWithheld } from "@/platform/types";
 
 const ZONE_COLORS = ["#0d5ea6", "#d9853b", "#2d7a4a", "#7a5195", "#b3261e", "#3b8ea5", "#8a6d1f", "#5b5f66"];
@@ -25,6 +27,15 @@ type Res = "native" | "60" | "1440";
 function toResolution(f: Frame, minutes: number): Frame {
   if (f.resolutionMinutes >= minutes) return f;
   const s = f.series[0];
+  if (minutes === 1440) {
+    // Days in Brussels, of which two a year do not have 24 hours. A day with missing prices has no mean.
+    const days = dailyAggregates(f.timestamps, s.values, TZ).map((d) => {
+      const day = parseDay(d.day);
+      const start = deliveryDayStart(day);
+      return { start, mean: d.n * f.resolutionMinutes * MINUTE === deliveryDayStart(day + DAY) - start ? d.mean : null };
+    });
+    return { ...f, timestamps: days.map((d) => d.start), resolutionMinutes: minutes, series: [{ ...s, values: days.map((d) => d.mean) }] };
+  }
   const r = resample(f.timestamps, s.values, f.resolutionMinutes, minutes);
   return { ...f, timestamps: r.timestamps, resolutionMinutes: minutes, series: [{ ...s, values: r.values }] };
 }
@@ -72,7 +83,7 @@ export function MarketsView({ query }: { query: Query }) {
 
   const priceOption = useMemo(
     () => ({
-      grid: { left: 56, right: 16, top: 36, bottom: 58 },
+      grid: { left: 56, right: 16, top: 46, bottom: 58 },
       legend: { top: 0, left: 0 },
       tooltip: { trigger: "axis", formatter: timeTooltip("EUR/MWh", 2) },
       xAxis: { type: "time" },
@@ -94,7 +105,7 @@ export function MarketsView({ query }: { query: Query }) {
 
   const durationOption = useMemo(
     () => withTable({
-      grid: { left: 56, right: 16, top: 36, bottom: 40 },
+      grid: { left: 56, right: 16, top: 46, bottom: 40 },
       legend: { top: 0, left: 0 },
       tooltip: { trigger: "axis", valueFormatter: (v: number) => `${fmt(v, 1)} EUR/MWh` },
       xAxis: { type: "value", name: "share of time (%)", nameLocation: "middle", nameGap: 26, min: 0, max: 100 },
@@ -110,7 +121,11 @@ export function MarketsView({ query }: { query: Query }) {
     if (!heat) return null;
     const vals = heat.cells.map((c) => c[2]);
     const lo = Math.min(...vals);
-    const hi = Math.max(...vals);
+    // One hour of scarcity would leave all others in the same light colour, so the darkest one starts at the price that 1 % exceeds.
+    const sorted = vals.toSorted((a, b) => a - b);
+    const highest = sorted[sorted.length - 1];
+    const usual = Math.ceil(sorted[Math.floor(0.99 * (sorted.length - 1))] / 10) * 10;
+    const hi = highest > 1.2 * usual && usual > 0 ? usual : highest;
     return {
       grid: { left: 78, right: 70, top: 10, bottom: 30 },
       tooltip: { formatter: (p: { value: [number, number, number] }) => `${heat.days[p.value[1]]} ${String(p.value[0]).padStart(2, "0")}:00<br/><b>${fmt(p.value[2], 1)} EUR/MWh</b>` },
@@ -124,8 +139,9 @@ export function MarketsView({ query }: { query: Query }) {
         itemHeight: 160,
         itemWidth: 10,
         calculable: true,
+        formatter: (v: number) => `${v >= hi && highest > hi ? "≥ " : ""}${fmt(v, 0)}`,
         textStyle: { fontSize: 10, fontFamily: "IBM Plex Mono" },
-        inRange: { color: lo < 0 ? ["#2f6f9f", "#e9eef2", "#f3e3c3", "#e6b071", "#cf7a45", "#a8442d", "#6e2418"] : ["#f3f1ea", "#f3e3c3", "#e6b071", "#cf7a45", "#a8442d", "#6e2418"] },
+        inRange: { color: priceColors(Math.min(0, lo), hi) },
       },
       series: [{ type: "heatmap", data: heat.cells, progressive: 0, itemStyle: { borderColor: "#fff", borderWidth: 0.5 } }],
     };
@@ -136,14 +152,14 @@ export function MarketsView({ query }: { query: Query }) {
     const d = dailyAggregates(focusFrame.timestamps, focusFrame.series[0].values, TZ);
     const table = { columns: ["Day", "Mean (EUR/MWh)", "Min", "Max"], rows: d.map((x) => [x.day, x.mean, x.min, x.max]) };
     return withTable({
-      grid: { left: 56, right: 16, top: 40, bottom: 30 },
+      grid: { left: 56, right: 16, top: 46, bottom: 30 },
       tooltip: { trigger: "axis", valueFormatter: (v: number) => `${fmt(v, 1)} EUR/MWh` },
       legend: { top: 0, left: 0, data: ["daily mean", "daily range"] },
       xAxis: { type: "category", data: d.map((x) => x.day.slice(5)) },
       yAxis: { type: "value", name: "EUR/MWh", nameLocation: "end", nameGap: 8, nameTextStyle: { align: "left" } },
       series: [
         { name: "min", type: "line", stack: "band", data: d.map((x) => x.min), lineStyle: { opacity: 0 }, symbol: "none", tooltip: { show: true } },
-        { name: "daily range", type: "line", stack: "band", data: d.map((x) => x.max - x.min), lineStyle: { opacity: 0 }, areaStyle: { color: "rgba(13,94,166,0.14)" }, symbol: "none", tooltip: { show: false } },
+        { name: "daily range", type: "line", stack: "band", color: "#b9d0e4", data: d.map((x) => x.max - x.min), lineStyle: { opacity: 0 }, areaStyle: { color: "rgba(13,94,166,0.14)" }, symbol: "none", tooltip: { show: false } },
         { name: "daily mean", type: "line", data: d.map((x) => x.mean), color: "#0d5ea6", symbol: "none" },
       ],
     }, table);
@@ -222,18 +238,18 @@ export function MarketsView({ query }: { query: Query }) {
             onRowClick={(r) => setFocus(r.zone)}
             selectedKey={focusZone ?? null}
             columns={[
-              { key: "zone", label: "Zone", value: (r) => r.zone, format: (v) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 9, height: 9, background: color(v as string) }} />{v}</span> },
-              { key: "res", label: "MTU min", align: "r", value: (r) => r.res },
+              { key: "zone", label: "Zone", value: (r) => r.zone, format: (v) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 9, height: 9, background: color(v as string) }} />{v}<span style={{ color: "var(--ink-3)" }}>{OPEN_PRICE_ZONES.find((z) => z.code === v)?.name}</span></span> },
+              { key: "res", label: "Step (min)", align: "r", value: (r) => r.res },
               { key: "mean", label: "Mean", align: "r", value: (r) => r.s.mean, format: (v) => fmt(v as number, 1) },
               { key: "p05", label: "P5", align: "r", value: (r) => r.s.p05, format: (v) => fmt(v as number, 1) },
               { key: "p50", label: "Median", align: "r", value: (r) => r.s.p50, format: (v) => fmt(v as number, 1) },
               { key: "p95", label: "P95", align: "r", value: (r) => r.s.p95, format: (v) => fmt(v as number, 1) },
               { key: "min", label: "Min", align: "r", value: (r) => r.s.min, format: (v) => fmt(v as number, 1), className: (r) => (r.s.min < 0 ? "bad" : undefined) },
               { key: "max", label: "Max", align: "r", value: (r) => r.s.max, format: (v) => fmt(v as number, 1) },
-              { key: "negh", label: "Neg. hours", align: "r", value: (r) => r.neg.hours, format: (v) => fmt(v as number, 1) },
-              { key: "negrun", label: "Longest neg. run h", align: "r", value: (r) => r.neg.longestRunHours, format: (v) => fmt(v as number, 2) },
+              { key: "negh", label: "Hours below 0", align: "r", value: (r) => r.neg.hours, format: (v) => fmt(v as number, 1) },
+              { key: "negrun", label: "Longest run below 0 (h)", align: "r", value: (r) => r.neg.longestRunHours, format: (v) => fmt(v as number, 2) },
               { key: "spread", label: "Mean daily spread", align: "r", value: (r) => r.vol.meanDailySpread, format: (v) => fmt(v as number, 1) },
-              { key: "sd", label: "σ of step changes", align: "r", value: (r) => r.vol.stdOfChanges, format: (v) => fmt(v as number, 1) },
+              { key: "sd", label: "Std. dev. of changes", align: "r", value: (r) => r.vol.stdOfChanges, format: (v) => fmt(v as number, 1) },
             ]}
           />
           <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 6 }}>All prices in EUR/MWh. Click a row to focus the charts below on that zone.</div>

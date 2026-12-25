@@ -237,7 +237,7 @@ function fanOption(d: BacktestResponse, model: string) {
     rows: t.map((x, i) => [timeLabel(x), actual[i], point[i], q10[i], q25[i], q75[i], q90[i]]),
   };
   return withTable({
-    grid: { left: 60, right: 16, top: 36, bottom: 58 },
+    grid: { left: 60, right: 16, top: 46, bottom: 58 },
     legend: { top: 0, left: 0, data: ["Actual", `${label} point`, "25–75 %", "10–90 %"] },
     tooltip: {
       trigger: "axis",
@@ -288,7 +288,7 @@ function coverageOption(d: BacktestResponse, mode: "intervals" | "quantiles") {
   const lo = mode === "intervals" ? Math.min(40, Math.floor(lowest / 10) * 10) : 0;
   const diag = [[lo, lo], [100, 100]];
   return {
-    grid: { left: 52, right: 16, top: 36, bottom: 40 },
+    grid: { left: 52, right: 16, top: 46, bottom: 40 },
     legend: { top: 0, left: 0, data: d.models.map((m) => m.label) },
     tooltip: { trigger: "item", formatter: (p: { seriesName: string; value: [number, number] }) => `${p.seriesName}<br/>nominal ${fmt(p.value[0], 0)} % · observed <b>${fmt(p.value[1], 1)} %</b>` },
     xAxis: {
@@ -324,7 +324,7 @@ function coverageOption(d: BacktestResponse, mode: "intervals" | "quantiles") {
 
 function horizonOption(d: BacktestResponse) {
   return {
-    grid: { left: 56, right: 16, top: 36, bottom: 40 },
+    grid: { left: 56, right: 16, top: 46, bottom: 40 },
     legend: { top: 0, left: 0 },
     tooltip: { trigger: "axis", valueFormatter: (v: number) => `${fmt(v, 1)} ${d.unit}` },
     xAxis: { type: "category", data: Array.from({ length: d.horizon }, (_, h) => String(h + 1)), name: "hours ahead (= UTC hour + 1)", nameLocation: "middle", nameGap: 26 },
