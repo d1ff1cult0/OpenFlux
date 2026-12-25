@@ -133,6 +133,17 @@ describe("day-ahead prices while Energy-Charts is down", () => {
     expect(later.series[0].values[0]).toBe(4 * 73);
   }, 30_000);
 
+  it("replace a copy that is long overdue before the outage is known, as after a restart", async () => {
+    await at("2026-12-24T10:00:00Z");
+    web({ charts: envelope("2026-12-24T00:00Z", 23) });
+    await charts.dayAheadPrice("BE", range);
+    vi.setSystemTime(Date.parse("2026-12-25T12:00:00Z"));
+    web({ charts: () => new Response("slow", { status: 503, headers: { "retry-after": "60" } }) });
+    const frame = await charts.dayAheadPrice("BE", range);
+    expect((await import("../cache")).hostOutages()).toHaveLength(0);
+    expect(frame.provenance.map((p) => p.source)).toEqual(["SMARD.de (Bundesnetzagentur)"]);
+  }, 20_000);
+
   it("name both sources when a closed month is stored and the current one is not", async () => {
     await at("2026-08-20T10:00:00Z");
     web({ charts: envelope("2026-05-31T00:00Z", 24) });

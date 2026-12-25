@@ -163,9 +163,11 @@ const covered = (e: V2Envelope, part: Range) =>
 async function priceMonth(zone: string, part: Range): Promise<{ direct: boolean; chunk: Chunks }> {
   const own = await fetchChunks("price", { bzn: zone }, part).catch((e: Error) => e);
   const stored = own instanceof Error ? null : own;
-  const down = hostOutages().some((o) => o.host === new URL(BASE).host);
-  const closed = archiveTtl(calendarMonths(part)[0]) === null;
-  if (stored && (!down || closed || Date.now() - stored.latestFetch < PATIENCE_MS)) return { direct: false, chunk: stored };
+  const ttl = archiveTtl(calendarMonths(part)[0]);
+  const age = stored ? Date.now() - stored.latestFetch : Infinity;
+  // After a restart no outage is known yet, but then a copy that is long overdue tells as much.
+  const down = hostOutages().some((o) => o.host === new URL(BASE).host) || (ttl !== null && age > ttl + 6 * HOUR);
+  if (stored && (!down || ttl === null || age < PATIENCE_MS)) return { direct: false, chunk: stored };
   const other = await smardPrices(zone, part).catch((e: Error) => void console.warn(`[prices] ${zone}: ${e.message}`));
   if (other) {
     const envelope = asEnvelope(other);
