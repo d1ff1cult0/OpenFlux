@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 296" width="560" height="296" font-family="Archivo, Helvetica, Arial, sans-serif" font-size="14" fill="none" stroke="#16202a" stroke-width="1.5">
+  <title>Mean day-ahead price in Belgium per hour of the day</title>
+  <desc>Four quarters, December 2025 to November 2026, local time. Jan-Mar: lowest 68 EUR/MWh at 13:00, highest 137 at 18:00. Apr-Jun: lowest 11 EUR/MWh at 13:00, highest 179 at 20:00. Jul-Sep: lowest 49 EUR/MWh at 13:00, highest 203 at 20:00. Oct-Dec: lowest 130 EUR/MWh at 4:00, highest 214 at 18:00.</desc>
+  <line x1="62" y1="252.0" x2="470" y2="252.0" stroke="#5b6772" stroke-width="1"/>
+  <text x="54" y="257.0" text-anchor="end" stroke="none" fill="#5b6772">0</text>
+  <line x1="62" y1="206.0" x2="470" y2="206.0" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="54" y="211.0" text-anchor="end" stroke="none" fill="#5b6772">50</text>
+  <line x1="62" y1="160.0" x2="470" y2="160.0" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="54" y="165.0" text-anchor="end" stroke="none" fill="#5b6772">100</text>
+  <line x1="62" y1="114.0" x2="470" y2="114.0" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="54" y="119.0" text-anchor="end" stroke="none" fill="#5b6772">150</text>
+  <line x1="62" y1="68.0" x2="470" y2="68.0" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="54" y="73.0" text-anchor="end" stroke="none" fill="#5b6772">200</text>
+  <text x="62" y="18" stroke="none" fill="#5b6772">EUR/MWh</text>
+  <text x="62.0" y="272" text-anchor="middle" stroke="none" fill="#5b6772">0:00</text>
+  <text x="115.2" y="272" text-anchor="middle" stroke="none" fill="#5b6772">3:00</text>
+  <text x="168.4" y="272" text-anchor="middle" stroke="none" fill="#5b6772">6:00</text>
+  <text x="221.7" y="272" text-anchor="middle" stroke="none" fill="#5b6772">9:00</text>
+  <text x="274.9" y="272" text-anchor="middle" stroke="none" fill="#5b6772">12:00</text>
+  <text x="328.1" y="272" text-anchor="middle" stroke="none" fill="#5b6772">15:00</text>
+  <text x="381.3" y="272" text-anchor="middle" stroke="none" fill="#5b6772">18:00</text>
+  <text x="434.5" y="272" text-anchor="middle" stroke="none" fill="#5b6772">21:00</text>
+  <text x="266" y="291" text-anchor="middle" stroke="none" fill="#5b6772">start of the hour, local time</text>
+  <path d="M62.0 170.9 L79.7 173.7 L97.5 176.7 L115.2 179.5 L133.0 179.5 L150.7 174.7 L168.4 162.9 L186.2 148.5 L203.9 147.1 L221.7 157.0 L239.4 169.8 L257.1 180.4 L274.9 186.2 L292.6 189.4 L310.3 184.0 L328.1 173.5 L345.8 159.0 L363.6 139.9 L381.3 125.6 L399.0 127.8 L416.8 144.8 L434.5 155.9 L452.3 159.1 L470.0 167.8" stroke="#5b6772" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="476" y="172.8" stroke="none" fill="#5b6772">Jan-Mar</text>
+  <path d="M62.0 145.8 L79.7 152.8 L97.5 156.5 L115.2 157.9 L133.0 157.8 L150.7 154.8 L168.4 143.9 L186.2 139.2 L203.9 149.5 L221.7 172.4 L239.4 200.1 L257.1 216.8 L274.9 229.7 L292.6 241.6 L310.3 240.1 L328.1 226.4 L345.8 207.9 L363.6 179.1 L381.3 148.4 L399.0 113.1 L416.8 87.1 L434.5 93.5 L452.3 116.0 L470.0 136.5" stroke="#0f766e" stroke-width="2"/>
+  <text x="476" y="141.5" stroke="none" fill="#0f766e">Apr-Jun</text>
+  <path d="M62.0 106.6 L79.7 114.3 L97.5 121.3 L115.2 125.7 L133.0 126.5 L150.7 120.0 L168.4 105.5 L186.2 100.2 L203.9 110.8 L221.7 137.8 L239.4 165.0 L257.1 186.4 L274.9 198.1 L292.6 206.6 L310.3 204.1 L328.1 196.4 L345.8 179.7 L363.6 145.6 L381.3 103.7 L399.0 70.0 L416.8 64.9 L434.5 74.5 L452.3 84.7 L470.0 98.5" stroke="#b45309" stroke-width="2"/>
+  <text x="476" y="103.5" stroke="none" fill="#b45309">Jul-Sep</text>
+  <path d="M62.0 118.6 L79.7 123.8 L97.5 130.1 L115.2 132.4 L133.0 132.6 L150.7 128.4 L168.4 110.3 L186.2 85.5 L203.9 74.0 L221.7 84.2 L239.4 101.6 L257.1 114.8 L274.9 121.5 L292.6 125.1 L310.3 117.5 L328.1 101.9 L345.8 84.0 L363.6 64.3 L381.3 55.3 L399.0 56.3 L416.8 73.9 L434.5 92.2 L452.3 99.0 L470.0 112.9" stroke="#16202a" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="476" y="117.9" stroke="none" fill="#16202a">Oct-Dec</text>
+</svg>

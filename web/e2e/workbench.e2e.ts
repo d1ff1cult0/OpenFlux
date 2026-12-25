@@ -585,3 +585,14 @@ test("a generator can have a fixed reactive power instead of holding its voltage
   await page.reload();
   await expect.poll(voltages).toEqual(expected);
 });
+
+test("on a phone the diagram is on the first screen, and the other controls behind a button", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/engineer/grid?case=pglib_case14_ieee");
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "DC", exact: true })).toBeHidden();
+  expect((await page.locator(".canvas-area").boundingBox())!.y).toBeLessThan(300);
+  await page.getByRole("button", { name: "More controls" }).click();
+  await page.getByRole("button", { name: "DC", exact: true }).click();
+  await expect(page.getByRole("button", { name: "DC", exact: true })).toHaveAttribute("aria-pressed", "true");
+});

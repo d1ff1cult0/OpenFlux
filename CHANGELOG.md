@@ -11,12 +11,14 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Guide with a notebook: day-ahead electricity prices in Python without an API key, with the most a battery could have earned.
 - The settings of the Forecasting lab are in its address too, and it shows the model with the smallest error until another one is chosen.
 - API: `format=csv` for prices, generation, flows and weather, with source, licence and units in lines that start with `#`, so that pandas reads it with `comment="#"` (and a `User-Agent` of your own: the network in front of the website refuses that of Python itself). One request for prices can cover 366 days.
 - Website: the Energy overview and the Market explorer keep their country, zones and period in the address, and have the data on the page as CSV files and as Python code.
 
 ### Changed
 
+- On a phone the Grid workbench starts with the diagram and the result; most controls wait behind a button. The tab of the page you are on is in view, and the list of networks shows whole names.
 - Simulation lab: a first visit starts with a finished study (N-1 on the IEEE 118-bus network) instead of an empty page.
 - Grid workbench: the results of the network come before the remarks on it, under its name; its source is folded.
 

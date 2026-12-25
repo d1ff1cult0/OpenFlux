@@ -30,6 +30,7 @@ export function UseData({ links, python }: { links: DataLink[]; python: (url: (p
             </a>
           ))}
           <Link href="/engineer/api">All of the API</Link>
+          <Link href="/learn/guides/day-ahead-prices-python">Guide: a year of prices, and what a battery could earn</Link>
         </p>
         <CopyCode label="reading this data in Python">{python((path) => origin + csv(path))}</CopyCode>
       </div>

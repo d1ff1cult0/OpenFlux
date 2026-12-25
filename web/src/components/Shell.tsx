@@ -98,6 +98,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const pillar = pillarOf(path);
   const app = isAppPage(path);
+  const subnavItems = useRef<HTMLDivElement>(null);
+  // On a phone the row scrolls: bring the page you are on into view.
+  useEffect(() => {
+    const row = subnavItems.current;
+    const here = row?.querySelector<HTMLElement>("[aria-current]");
+    if (row && here) row.scrollLeft = here.offsetLeft - row.offsetLeft - (row.clientWidth - here.offsetWidth) / 2;
+  }, [path]);
   // A page inside somebody else's page has only its content.
   if (path.startsWith("/embed/")) {
     return (
@@ -137,7 +144,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link href={pillar!.href} className="subnav-home" aria-current={path === pillar!.href ? "page" : undefined}>
             {pillar!.label}
           </Link>
-          <div className="subnav-items">
+          <div className="subnav-items" ref={subnavItems}>
             {subnav.map((it) => (
               <Link key={it.href} href={it.href} aria-current={path === it.href ? "page" : within === it.href ? "true" : undefined}>
                 {it.label}

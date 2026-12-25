@@ -246,6 +246,15 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 
 - **2026-12-22**: Titles and descriptions in the words people search with, one canonical address per page, schema.org data for the site, course, lessons and networks, and a preview picture for each network (`networks/[id]/opengraph-image.tsx`). Course chapter 4 has the Jacobian elements and a worked Newton-Raphson iteration, recomputed independently. Stored energy data up to six hours past its time is shown at once and renewed behind the answer.
 
+### 2026-12-25: prices guide, phone layout, Python examples through the CDN
+
+- New guide with a notebook on day-ahead prices in Python (every output comes from a run against the live API). The Python examples on
+  the website name a `User-Agent`: Cloudflare answers Python's own with 403.
+- Forecasting lab: settings in the address. Phone: workbench controls fold, the current tab is in view (`mobile-pass`).
+- Verification: `npm run typecheck` and `npm run lint` clean; `npm test` 369 passed, 6 skipped; `npm run build` succeeded; browser tests
+  96 of 97 in one run, the last one (a test that moved a slider before the page was ready) fixed and passed after it; `npm run audit:a11y`
+  0 violations, run before the phone changes.
+
 ### 2026-12-22 Figures for papers and reports
 
 - Every chart has "Save figure: SVG, PNG", as it is on the screen (selected series and

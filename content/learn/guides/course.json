@@ -3,7 +3,7 @@
   "id": "guides",
   "title": "Guides: power-flow studies in practice",
   "subject": "power-systems",
-  "summary": "Short guides that each answer one practical question: outages and N-1 in Python, how much generation fits on a grid, and working with MATPOWER, PSS/E, PyPSA and pandapower networks, with code that runs and its output.",
+  "summary": "Short guides that each answer one practical question: outages and N-1 in Python, how much generation fits on a grid, working with MATPOWER, PSS/E, PyPSA and pandapower networks, and day-ahead prices, with code that runs and its output.",
   "level": "For people who know what a power flow is; the Python guides assume basic Python.",
   "authors": ["OpenFlux contributors"],
   "licence": { "id": "CC-BY-4.0", "name": "Creative Commons Attribution 4.0", "url": "https://creativecommons.org/licenses/by/4.0/" },
@@ -16,7 +16,7 @@
     { "href": "/engineer/install", "label": "Install the command and the Python package" },
     { "href": "/learn/power-flow-fundamentals", "label": "The theory: power flow fundamentals" }
   ],
-  "updated": "2026-12-23",
+  "updated": "2026-12-25",
   "chapters": [
     { "id": "n-1-python", "notebook": "examples/guides/n-1-python.ipynb", "number": 1, "part": "Outages and limits", "title": "N-1 contingency analysis in Python", "summary": "Run an AC N-1 contingency analysis of a pandapower or MATPOWER network in Python, rank the outages and allow for short-time ratings." },
     { "id": "n-1-every-hour", "notebook": "examples/guides/n-1-every-hour.ipynb", "number": 2, "part": "Outages and limits", "title": "N-1 for every hour of a year", "summary": "Run an AC N-1 analysis for all 8,784 hours of a year on a pandapower net in Python, count the hours that are not secure, and find the lines that cause them." },
@@ -48,6 +48,7 @@
     { "id": "dc-power-flow-python", "notebook": "examples/guides/dc-power-flow-python.ipynb", "number": 28, "part": "How power flow works", "title": "DC power flow in Python, and how far it is from AC", "summary": "A DC power flow in a few lines of Python, its error against AC on networks of 14 to 2,383 buses, which lines are worst, and how to repair most of it." },
     { "id": "zip-load-model", "notebook": "examples/guides/zip-load-model.ipynb", "number": 29, "part": "How power flow works", "title": "ZIP loads in a power flow (Python)", "summary": "Voltage-dependent loads in a Newton-Raphson power flow with two extra lines of Python, and what they change on a 33-bus feeder: losses, voltage reduction (CVR) and the loading limit." },
     { "id": "ieee-14-bus", "number": 30, "part": "How power flow works", "title": "IEEE 14-bus system: power flow solution with all voltages and angles", "summary": "The textbook power flow solution of the IEEE 14-bus system: voltages, angles, generator outputs and losses, with a link and a script that reproduce it." },
-    { "id": "load-flow-fractal", "notebook": "examples/guides/load-flow-fractal.ipynb", "number": 31, "part": "How power flow works", "title": "Why the starting point matters: the load-flow fractal", "summary": "Newton-Raphson can end at the wrong voltage. An interactive map of a two-bus power flow shows which starting points lead where, with a fractal boundary and the NumPy code." }
+    { "id": "load-flow-fractal", "notebook": "examples/guides/load-flow-fractal.ipynb", "number": 31, "part": "How power flow works", "title": "Why the starting point matters: the load-flow fractal", "summary": "Newton-Raphson can end at the wrong voltage. An interactive map of a two-bus power flow shows which starting points lead where, with a fractal boundary and the NumPy code." },
+    { "id": "day-ahead-prices-python", "notebook": "examples/guides/day-ahead-prices-python.ipynb", "number": 32, "part": "Prices and markets", "title": "Day-ahead electricity prices in Python, without an API key", "summary": "Download a year of day-ahead electricity prices with pandas, look at the months, the daily shape and the hours below zero, and compute the most a battery could earn with a small linear program." }
   ]
 }

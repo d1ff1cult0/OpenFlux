@@ -2777,3 +2777,33 @@ table.data td.ok {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+
+/* Workbench controls: on a phone, all but the network and the load wait behind a button. */
+.workbench-toolbar .actions {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.workbench-toolbar .all-controls {
+  display: none;
+}
+@media (max-width: 860px) {
+  .toolbar .sep {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .workbench-toolbar .all-controls {
+    display: inline-block;
+  }
+  .workbench-toolbar:not([data-all]) .folds {
+    display: none;
+  }
+  .workbench-toolbar .actions {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+  .network-list table.data :is(td, th):first-child {
+    min-width: 170px;
+    white-space: normal;
+  }
+}

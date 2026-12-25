@@ -146,7 +146,8 @@ export default async function Page() {
         <h2>In Python</h2>
         <p>
           With <code>format=csv</code> the prices, generation, flows and weather come as a table that pandas reads directly. No key and no account are needed. Python&apos;s
-          own name for its requests is refused by the network in front of this website, so give another one.
+          own name for its requests is refused by the network in front of this website, so give another one.{" "}
+          <Link href="/learn/guides/day-ahead-prices-python">A guide</Link> goes on from here to what a battery could earn.
         </p>
         <CopyCode label="a year of prices with pandas">{csvExample(`${proto}://${host}`)}</CopyCode>
         <h2>Example</h2>

@@ -734,6 +734,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   // Not those of a network with other buses or branches, whose positions mean something else.
   const result = useMemo(() => (solved && net && fits(solved, net) ? solved : null), [solved, net]);
   const baseline = useMemo(() => (compared && net && comparable(compared, net) ? compared : null), [compared, net]);
+  const [allControls, setAllControls] = useState(false);
   const [method, setMethod] = useState<"ac" | "dc">(link.method ?? "ac");
   const [qLimits, setQLimits] = useState(!!link.qLimits);
   const [colorMode, setColorMode] = useState<ColorMode>("voltage");
@@ -1217,7 +1218,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           Opened from the lesson <Link href={lesson.href}>{lesson.title}</Link>. Changes here stay in the workbench.
         </p>
       )}
-      <div className="toolbar" style={{ borderTop: 0, gap: 12 }}>
+      <div className="toolbar workbench-toolbar" data-all={allControls || undefined} style={{ borderTop: 0, gap: 12 }}>
         <div className="tool-group">
           <label htmlFor="case">Network</label>
           <select
@@ -1251,9 +1252,13 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
               e.target.value = "";
             }}
           />
+          {/* On a phone only: the diagram should not start below two screens of controls. */}
+          <button className="all-controls" aria-expanded={allControls} onClick={() => setAllControls(!allControls)}>
+            {allControls ? "Fewer controls" : "More controls"}
+          </button>
         </div>
         <div className="sep" />
-        <div className="tool-group">
+        <div className="tool-group folds">
           <label>Method</label>
           <div className="segmented" role="group" aria-label="Power-flow method">
             <button aria-pressed={method === "ac"} onClick={() => setMethod("ac")}>AC</button>
@@ -1263,7 +1268,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
             <input type="checkbox" checked={qLimits} disabled={method !== "ac"} onChange={(e) => setQLimits(e.target.checked)} /> Q limits
           </label>
         </div>
-        <div className="tool-group">
+        <div className="tool-group folds">
           <label>Colour</label>
           <div className="segmented" role="group" aria-label="Bus colouring">
             <button aria-pressed={colorMode === "voltage"} onClick={() => setColorMode("voltage")}>Voltage</button>
@@ -1290,7 +1295,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           }} onBlur={() => setLoadText(null)} />
           <span>%</span>
         </div>
-        <div className="tool-group" style={{ marginLeft: "auto", justifyContent: "flex-end" }}>
+        <div className="tool-group folds actions">
           <button onClick={screen} disabled={result?.status !== "converged"} title="Take every branch out of service in turn, in the Simulation lab, starting from the network as shown">
             Screen outages
           </button>
