@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures";
-import { practiceSet } from "../src/learn/practice";
+import { practiceSet, problemOf } from "../src/learn/practice";
+import { TOPICS } from "../src/learn/practiceTopics";
 
 test("practice problems check answers, name a mistake, and give a class the same numbers", async ({ page }) => {
   const [line] = practiceSet(12);
@@ -25,4 +26,25 @@ test("practice problems check answers, name a mistake, and give a class the same
   await page.getByLabel("Go to set").fill("12");
   await page.getByRole("button", { name: "Open" }).click();
   await expect(page.getByRole("heading", { name: "Set 12" })).toBeVisible();
+});
+
+test("one kind of problem has a page with a worked example, and new numbers", async ({ page }) => {
+  await page.goto("/learn/practice");
+  await page.getByRole("navigation", { name: "One kind at a time" }).getByRole("link", { name: "The Y-bus matrix" }).click();
+  await expect(page.getByRole("heading", { name: "Practice: the Y-bus matrix" })).toBeVisible();
+  await expect(page.locator("#set-1").getByRole("heading", { name: "Solution" })).toBeVisible();
+  const [, , third] = [1, 2, 3].map((set) => problemOf("y-bus", set));
+  const problem = page.locator("#set-3");
+  await expect(async () => {
+    for (const a of third.ask) await problem.getByLabel(a.label).fill(a.value.toFixed(a.digits));
+    await problem.getByRole("button", { name: "Check" }).click();
+    await expect(problem.getByRole("status")).toHaveText("All right.", { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await page.getByRole("link", { name: "New numbers" }).click();
+  await expect(page.getByRole("heading", { name: "Problem 4 (set 10)" })).toBeVisible();
+  expect((await page.request.get("/learn/practice/nothing")).status()).toBe(404);
+});
+
+test("the formulas of every kind of problem can be read", async ({ request }) => {
+  for (const { id } of TOPICS) expect(await (await request.get(`/learn/practice/${id}`)).text(), id).not.toContain("katex-error");
 });

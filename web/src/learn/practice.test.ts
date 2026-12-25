@@ -4,6 +4,7 @@ import katex from "katex";
 import { describe, expect, it } from "vitest";
 import { factors, transferFlows } from "../engine/factors";
 import { prices } from "../engine/lmp";
+import { TOPICS } from "./practiceTopics";
 import { dispatch, parseUnits } from "../engine/economic";
 import { fault, faultNetwork, parseMachines, parseTransformers } from "../engine/faults";
 import { lineData, transformerData } from "../engine/parameters";
@@ -12,7 +13,7 @@ import { study } from "../engine/swing";
 import { degrees, loadOf, sendingEnd, size } from "../engine/transmission";
 import { parseLines, ybus } from "../engine/ybus";
 import { abs, argDeg, iBaseKA, pvVoltages } from "./physics";
-import { judge, lessonOf, practiceSet, setOf, type Kind } from "./practice";
+import { judge, lessonOf, practiceSet, problemOf, setOf, type Kind } from "./practice";
 
 const SETS = Array.from({ length: 300 }, (_, i) => i + 1);
 /** The numbers in the text of a problem, and its answers: the solver gets only what a student reads. */
@@ -115,6 +116,15 @@ describe("practice problems, solved again by the calculators", () => {
       close((start * 180) / Math.PI, ask[0].value);
       close((critical.angle * 180) / Math.PI, ask[1].value);
       close(critical.time, ask[2].value);
+    }
+  });
+
+  it("has a page for every kind, in the same order", () => {
+    expect(TOPICS.map((t) => t.id)).toEqual(practiceSet(1).map((p) => p.id));
+    for (const { id, search, method } of TOPICS) {
+      expect(problemOf(id, 7)).toEqual(practiceSet(7).find((p) => p.id === id));
+      expect(search.length, search).toBeLessThanOrEqual(60);
+      for (const text of method) expect(text.split("$").length % 2, text).toBe(1);
     }
   });
 

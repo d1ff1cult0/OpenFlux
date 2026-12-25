@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Website: a page for every kind of practice problem, with the method, a worked example and four problems, such as `/learn/practice/y-bus`.
 - Guide with a notebook: DC optimal power flow and locational marginal prices in Python. It reproduces the DC cost that PGLib-OPF publishes for its 118-bus case.
 - Website: locational marginal prices at `/engineer/locational-prices`: DC optimal power flow of a small network, the price at every bus, the units that make its next MWh, and the congestion rent. Practice problems have a fifteenth kind about it.
 - Website: a search over all tools, guides, lessons and test networks, with the `/` key or the button at the top. It knows other names, such as load flow and power flow, and runs in the browser.

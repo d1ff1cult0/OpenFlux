@@ -1,4 +1,5 @@
 import { spoken } from "../learn/model";
+import { TOPICS, topicPath } from "../learn/practiceTopics";
 import { listCourses, loadChapter } from "../learn/store";
 import { caseIndex, caseTitle } from "../platform/caseLibrary";
 import { PILLARS } from "../site";
@@ -20,5 +21,6 @@ export async function entries(): Promise<Entry[]> {
       }),
     );
   const networks = (await caseIndex()).map((c): Entry => ({ href: `/engineer/networks/${c.id}`, title: caseTitle(c), kind: "Network", text: `${c.buses} buses, ${c.branches} branches. Data, solution and download for MATPOWER and PSS/E.` }));
-  return [...tools, ...lessons, ...networks, { href: "/about", title: "About OpenFlux", kind: "Page", text: "Who makes it, and how to contribute." }];
+  const practice = TOPICS.map((t): Entry => ({ href: topicPath(t.id), title: `Practice: ${t.title}`, kind: "Practice", also: t.search, text: t.summary }));
+  return [...tools, ...lessons, ...practice, ...networks, { href: "/about", title: "About OpenFlux", kind: "Page", text: "Who makes it, and how to contribute." }];
 }

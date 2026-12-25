@@ -262,6 +262,11 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 
 - **2026-12-22**: Titles and descriptions in the words people search with, one canonical address per page, schema.org data for the site, course, lessons and networks, and a preview picture for each network (`networks/[id]/opengraph-image.tsx`). Course chapter 4 has the Jacobian elements and a worked Newton-Raphson iteration, recomputed independently. Stored energy data up to six hours past its time is shown at once and renewed behind the answer.
 
+### 2026-12-25: a page for every kind of practice problem
+
+- `/learn/practice/{kind}` (`src/learn/practiceTopics.ts`): method, worked example, four problems and new numbers, in the sitemap and the search. A test keeps the list equal to the kinds of `practice.ts`.
+- Calculators are in four groups with pictures of their results.
+
 ### 2026-12-25: locational marginal prices
 
 - `/engineer/locational-prices` (`src/engine/lmp.ts`): DC optimal power flow of a small network with a simplex method in the browser. Prices and cost of the PJM 5-bus system are those of pandapower's `rundcopp` (17 479.90 per hour); 400 random networks meet the conditions of an optimum. Practice problems have a fifteenth kind. Guide `dc-opf-python`: the same with SciPy; its 118-bus cost, 93,101, is the one in PGLib's BASELINE.md, with x/(r² + x²) and without tap ratios.

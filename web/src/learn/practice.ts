@@ -419,7 +419,7 @@ function congestion({ from }: Draw): Omit<Problem, "id"> {
     ],
     solution: [
       tex`The path 1-3 has half the reactance of the path 1-2-3, so two thirds of the output of unit 1 flow over line 1-3. Of unit 2 it is one third. With line 1-3 full:`,
-      tex`$$\tfrac{2}{3} P_1 + \tfrac{1}{3} P_2 = ${limit}, \qquad P_1 + P_2 = ${demand} \quad\Rightarrow\quad P_1 = 3 \cdot ${limit} - ${demand} = ${p1}\ \text{MW}, \quad P_2 = ${p2}\ \text{MW}$$`,
+      tex`$$\tfrac{2}{3} P_1 + \tfrac{1}{3} P_2 = ${limit}, \qquad P_1 + P_2 = ${demand}$$ $$P_1 = 3 \cdot ${limit} - ${demand} = ${p1}\ \text{MW}, \quad P_2 = ${p2}\ \text{MW}$$`,
       tex`One MW more at bus 3 may not change the flow on line 1-3: $\tfrac{2}{3} \Delta P_1 + \tfrac{1}{3} \Delta P_2 = 0$ and $\Delta P_1 + \Delta P_2 = 1$, so $\Delta P_2 = 2$ and $\Delta P_1 = -1$. The price is`,
       tex`$$2 \cdot ${dear} - ${cheap} = ${price}\ \text{€/MWh}$$`,
       tex`The load pays this price. The prices at buses 1 and 2 are the costs of their units, which are what these receive:`,
@@ -449,7 +449,12 @@ const KINDS = {
 export type Kind = keyof typeof KINDS;
 
 export function practiceSet(set: number): Problem[] {
-  return Object.entries(KINDS).map(([id, make]) => ({ id, ...make(drawer(`practice ${set} ${id}`)) }));
+  return (Object.keys(KINDS) as Kind[]).map((id) => problemOf(id, set));
+}
+
+/** One problem of a set. */
+export function problemOf(id: Kind, set: number): Problem {
+  return { id, ...KINDS[id](drawer(`practice ${set} ${id}`)) };
 }
 
 /** The set in an address; the first if there is none. */
