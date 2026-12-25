@@ -10,7 +10,10 @@ async function open(page: Page, id: string) {
   await page.goto("/engineer/grid");
   await page.locator(`#case option[value="${id}"]`).waitFor({ state: "attached" });
   await page.selectOption("#case", id);
-  await expect(inspector(page).locator("strong").first()).toHaveText(readJson(ROOT, "web/public/cases", `${id}.json`).name);
+  // The name of the network that is shown, not of the one that is still on its way.
+  const { cases } = readJson(ROOT, "web/public/cases/index.json") as { cases: { id: string; name: string; description?: string }[] };
+  const { name, description } = cases.find((c) => c.id === id)!;
+  await expect(inspector(page).locator("strong").first()).toHaveText(description ?? name);
   await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
 }
 
@@ -112,7 +115,7 @@ test("a slow answer for the previous case does not replace the chosen one", asyn
   const late = page.waitForEvent("requestfinished", { predicate: (r) => r.url().includes("case118"), timeout: 1500 }).catch(() => null);
   release();
   await late;
-  await expect(inspector(page).locator("strong").first()).toHaveText("of_2bus");
+  await expect(inspector(page).locator("strong").first()).toHaveText(/^Two buses with a closed-form solution/);
   await page.getByRole("tab", { name: "Buses" }).click();
   await expect(page.getByRole("tabpanel")).toContainText("2 of 2 rows");
 });
@@ -120,7 +123,7 @@ test("a slow answer for the previous case does not replace the chosen one", asyn
 test("a network chosen while the last one is still on its way is the one that opens", async ({ page }) => {
   await page.goto("/engineer/grid?case=pglib_case14_ieee");
   const name = inspector(page).locator("strong").first();
-  await expect(name).toHaveText("pglib_opf_case14_ieee");
+  await expect(name).toHaveText("IEEE 14-bus system");
   // The address keeps it for the next visit after a moment.
   await expect.poll(() => page.evaluate(() => JSON.stringify(sessionStorage))).toContain("pglib_case14_ieee");
   await page.route(/engineer\/grid\?.*_rsc/, async (route) => {

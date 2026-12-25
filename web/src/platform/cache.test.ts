@@ -147,6 +147,54 @@ describe("cachedFetch", () => {
     expect(r).toEqual({ body: "stale", fetchedAt: first.fetchedAt, fromCache: true });
   });
 
+  it("does not keep a visitor waiting for a source that does not answer", async () => {
+    stubFetch(() => new Response("old"));
+    const t = Date.now();
+    await cache.cachedFetch("t11:key", "https://t11.example.invalid/", 1_000);
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    vi.useFakeTimers({ now: t + 40 * 3_600_000 });
+    try {
+      const p = cache.cachedFetch("t11:key", "https://t11.example.invalid/", 1_000);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(await p).toEqual({ body: "old", fetchedAt: t, fromCache: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a host alone that keeps failing, and tries again later", async () => {
+    const fetch = stubFetch(() => new Response("down", { status: 503 }));
+    vi.useFakeTimers();
+    try {
+      const url = "https://t12.example.invalid/";
+      const first = cache.cachedFetch("t12:a", url, 1_000);
+      const failed = expect(first).rejects.toMatchObject({ status: 503 });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await failed;
+      expect(fetch).toHaveBeenCalledTimes(2); // one retry for a visitor
+      await expect(cache.cachedFetch("t12:b", url, 1_000)).rejects.toMatchObject({ status: 503 });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(cache.hostOutages().map((o) => o.host)).toContain("t12.example.invalid");
+      await vi.advanceTimersByTimeAsync(6 * 60_000);
+      stubFetch(() => new Response("back"));
+      expect((await cache.cachedFetch("t12:b", url, 1_000)).body).toBe("back");
+      expect(cache.hostOutages().map((o) => o.host)).not.toContain("t12.example.invalid");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tells the scheduled ingestion that a renewal failed, also when an old copy is stored", async () => {
+    stubFetch(
+      () => new Response("old"),
+      () => new Response("gone", { status: 404 }),
+    );
+    const t = Date.now();
+    await cache.cachedFetch("t13:key", "https://t13.example.invalid/", 1_000);
+    vi.spyOn(Date, "now").mockReturnValue(t + 2_000);
+    await expect(cache.waitForFresh(() => cache.cachedFetch("t13:key", "https://t13.example.invalid/", 1_000))).rejects.toMatchObject({ status: 404 });
+  });
+
   it("raises an UpstreamError when the upstream fails and nothing is cached", async () => {
     stubFetch(() => new Response("forbidden", { status: 403 }));
     const p = cache.cachedFetch("t7:key", "https://t7.example.invalid/", 1_000);

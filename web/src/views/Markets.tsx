@@ -3,11 +3,13 @@
 import { useMemo, useState } from "react";
 import { Chart, withTable } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
-import { Figure, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
-import { RangeControl, lastDays, type DayRange } from "@/components/RangeControl";
+import { Figure, OutdatedNotice, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
+import { RangeControl, rangeForLink, rangeFromLink, type DayRange, type Query } from "@/components/RangeControl";
 import { PageHead } from "@/components/Shell";
 import { download } from "@/engine/client";
 import { useApi } from "@/components/useApi";
+import { UseData } from "@/components/UseData";
+import { useQueryInAddress } from "@/components/useQuery";
 import { timeTooltip } from "@/components/series";
 import { OPEN_PRICE_ZONES } from "@/platform/catalog";
 import { dailyAggregates, dayHourMatrix, durationCurve, negativePrices, summarize, volatility } from "@/platform/analytics";
@@ -35,11 +37,21 @@ function csv(frames: [string, Frame][]): string {
   return `# Source: ${attribution}. Licence: CC BY 4.0. Exported from OpenFlux.\n${head}\n${lines.join("\n")}\n`;
 }
 
-export function MarketsView() {
-  const [zones, setZones] = useState<string[]>(["BE", "NL", "FR", "DE-LU"]);
-  const [range, setRange] = useState<DayRange>(lastDays(30));
-  const [res, setRes] = useState<Res>("60");
-  const [focus, setFocus] = useState("BE");
+const DEFAULT_ZONES = ["BE", "NL", "FR", "DE-LU"];
+
+export function MarketsView({ query }: { query: Query }) {
+  const [zones, setZones] = useState<string[]>(() => {
+    const asked = typeof query.zones === "string" ? [...new Set(query.zones.split(","))].filter((c) => OPEN_PRICE_ZONES.some((z) => z.code === c)).slice(0, 8) : [];
+    return asked.length ? asked : DEFAULT_ZONES;
+  });
+  const [range, setRange] = useState<DayRange>(() => rangeFromLink(query, 30, 400));
+  const [res, setRes] = useState<Res>(query.resolution === "native" ? "native" : query.resolution === "daily" ? "1440" : "60");
+  const [focus, setFocus] = useState(zones[0]);
+  useQueryInAddress({
+    zones: zones.join() === DEFAULT_ZONES.join() ? null : zones.join(),
+    resolution: res === "60" ? null : res === "1440" ? "daily" : "native",
+    ...rangeForLink(range, 30),
+  });
   const url = zones.length ? `/api/data/prices?zones=${zones.join(",")}&start=${range.start}&end=${range.end}` : null;
   const data = useApi<{ frames: Record<string, FrameOrWithheld>; errors: Record<string, string> }>(url);
 
@@ -187,6 +199,7 @@ export function MarketsView() {
         </div>
       </div>
       <div className="content">
+        <OutdatedNotice provenance={provenance} end={range.end} />
         {withheld.map((w, i) => <WithheldNotice key={i} w={w} />)}
         {Object.entries(data.data?.errors ?? {}).map(([z, e]) => (
           <div key={z} className="notice bad">{z}: {e}</div>
@@ -226,15 +239,29 @@ export function MarketsView() {
         </Figure>
         <div className="grid cols-2">
           <Figure title="Price duration curve" sub="share of time the price exceeds a level" loading={data.loading}>
-            {frames.length ? <Chart option={durationOption} height={300} ariaLabel="Price duration curves" credit={provenance} /> : <Placeholder>No data</Placeholder>}
+            {frames.length ? <Chart option={durationOption} height={300} ariaLabel="Price duration curves" credit={provenance} /> : <Placeholder>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
           </Figure>
-          <Figure title={`${focusZone ?? ""}: daily mean and range`} loading={data.loading}>
-            {dailyOption ? <Chart option={dailyOption} height={300} ariaLabel="Daily mean price with min–max band" credit={provenance} /> : <Placeholder>No data</Placeholder>}
+          <Figure title={`${focusZone ?? focus}: daily mean and range`} loading={data.loading}>
+            {dailyOption ? <Chart option={dailyOption} height={300} ariaLabel="Daily mean price with min–max band" credit={provenance} /> : <Placeholder>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
           </Figure>
         </div>
-        <Figure title={`${focusZone ?? ""}: price by day and hour`} sub="hourly means, Brussels time" loading={data.loading}>
-          {heatOption ? <Chart option={heatOption} height={Math.max(260, (heat?.days.length ?? 10) * 13 + 50)} ariaLabel="Heatmap of price by day and hour" credit={provenance} /> : <Placeholder>No data</Placeholder>}
+        <Figure title={`${focusZone ?? focus}: price by day and hour`} sub="hourly means, Brussels time" loading={data.loading}>
+          {heatOption ? <Chart option={heatOption} height={Math.max(260, (heat?.days.length ?? 10) * 13 + 50)} ariaLabel="Heatmap of price by day and hour" credit={provenance} /> : <Placeholder>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
         </Figure>
+        {zones.length > 0 && (
+          <UseData
+            links={zones.map((z) => ({ label: z, path: `/api/v1/prices/day-ahead?zone=${z}&start=${range.start}&end=${range.end}` }))}
+            python={(url) => `import pandas as pd
+
+url = "${url("/api/v1/prices/day-ahead?zone={}")}&start=${range.start}&end=${range.end}"
+prices = pd.concat(
+    [pd.read_csv(url.format(zone), comment="#", index_col="timestamp_utc", parse_dates=True)
+     for zone in ${JSON.stringify(zones)}],
+    axis=1,
+)  # EUR/MWh
+prices.resample("1h").mean().plot()`}
+          />
+        )}
       </div>
     </>
   );

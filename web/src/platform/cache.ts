@@ -5,12 +5,15 @@
  * keyed by a request key that never contains secrets. Each entry records when
  * it was fetched, so provenance can state the retrieval time. Historical
  * chunks (fully in the past) are kept indefinitely: this is the platform's
- * historical store. Recent chunks expire after a short TTL. An entry that
- * expired less than STALE_MS ago is still answered at once and renewed in the
- * background, so that a visitor does not wait for a rate-limited source.
+ * historical store. Recent chunks expire after a short TTL. A visitor never
+ * waits long for something that is stored: an entry that expired less than
+ * STALE_MS ago is answered at once and renewed in the background, an older one
+ * gets RENEW_WAIT_MS to be renewed and is then answered as it is, with the time
+ * at which it was retrieved.
  *
  * The client limits concurrency per host, retries on 429/5xx with exponential
- * backoff (honouring Retry-After), and enforces a timeout.
+ * backoff (honouring Retry-After), and enforces a timeout. A host that keeps
+ * failing is left alone for DOWN_MS: requests to it fail at once meanwhile.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -110,7 +113,48 @@ export class UpstreamError extends Error {
   }
 }
 
-async function fetchWithRetry(url: string, timeoutMs: number): Promise<string> {
+/** How long a host that failed every attempt is left alone. */
+const DOWN_MS = 5 * 60_000;
+
+export interface HostOutage {
+  host: string;
+  /** First failure since the last answer. */
+  since: number;
+  /** No request is sent before this time. */
+  until: number;
+  error: string;
+}
+// Shared through globalThis: instrumentation and route handlers may be bundled as separate module instances.
+const outages: Map<string, HostOutage> = ((globalThis as unknown as { __openfluxOutages?: Map<string, HostOutage> }).__openfluxOutages ??= new Map());
+
+/** Hosts that have not answered since their last failure. */
+export function hostOutages(): HostOutage[] {
+  return [...outages.values()];
+}
+
+/** Whether a failure says something about the host, and not about this one request. */
+const hostFailure = (status: number) => status === 429 || status >= 500;
+
+async function fetchFrom(url: string, timeoutMs: number, patient: boolean): Promise<string> {
+  const host = new URL(url).host;
+  const down = outages.get(host);
+  if (down && Date.now() < down.until) throw new UpstreamError(down.error, 503);
+  try {
+    const body = await fetchWithRetry(url, timeoutMs, patient);
+    outages.delete(host);
+    return body;
+  } catch (e) {
+    const err = e as UpstreamError;
+    if (hostFailure(err.status)) {
+      const now = Date.now();
+      outages.set(host, { host, since: outages.get(host)?.since ?? now, until: now + DOWN_MS, error: err.message });
+    }
+    throw e;
+  }
+}
+
+/** A `patient` caller is the scheduled ingestion; a visitor gets one retry. */
+async function fetchWithRetry(url: string, timeoutMs: number, patient: boolean): Promise<string> {
   const host = new URL(url).host;
   let delay = 2000;
   for (let attempt = 0; ; attempt++) {
@@ -123,14 +167,14 @@ async function fetchWithRetry(url: string, timeoutMs: number): Promise<string> {
       });
     } catch (e) {
       release(host);
-      if (attempt >= 3) throw new UpstreamError(`request to ${host} failed: ${(e as Error).message}`, 504);
+      if (attempt >= (patient ? 3 : 1)) throw new UpstreamError(`request to ${host} failed: ${(e as Error).message}`, 504);
       await sleep(delay);
       delay *= 2;
       continue;
     }
     release(host);
     if (res.ok) return await res.text();
-    if ((res.status === 429 || res.status >= 500) && attempt < 5) {
+    if (hostFailure(res.status) && attempt < (patient ? 5 : 1)) {
       const retryAfter = Number(res.headers.get("retry-after"));
       await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : delay);
       delay *= 2;
@@ -141,12 +185,14 @@ async function fetchWithRetry(url: string, timeoutMs: number): Promise<string> {
   }
 }
 
-/** How long after its expiry an entry is still shown while a new one is fetched. */
+/** How long after its expiry an entry is answered without waiting for a new one. */
 const STALE_MS = 6 * 3_600_000;
+/** How long a visitor waits for the renewal of an older entry. */
+const RENEW_WAIT_MS = 2_500;
 /** Set while the scheduled ingestion runs: it is there to renew entries, so it waits for them. */
 const waiting = new AsyncLocalStorage<true>();
 
-/** Runs `job` so that every expired entry it needs is renewed before it continues. */
+/** Runs `job` so that every expired entry it needs is renewed before it continues; it fails if one cannot be. */
 export function waitForFresh<T>(job: () => Promise<T>): Promise<T> {
   return waiting.run(true, job);
 }
@@ -170,28 +216,25 @@ export async function cachedFetch(
   if (row && (row.expires_at === null || row.expires_at > now)) {
     return { body: row.body, fetchedAt: row.fetched_at, fromCache: true };
   }
-  const stale = row && !waiting.getStore() && row.expires_at! > now - STALE_MS ? { body: row.body, fetchedAt: row.fetched_at, fromCache: true } : null;
-  const pending = inflight.get(key);
-  if (pending) return stale ?? pending;
-  const p = (async () => {
-    try {
-      const body = await fetchWithRetry(url, timeoutMs);
-      database()
-        .prepare("INSERT OR REPLACE INTO responses (key, fetched_at, expires_at, body) VALUES (?, ?, ?, ?)")
-        .run(key, now, ttlMs === null ? null : now + ttlMs, body);
-      return { body, fetchedAt: now, fromCache: false };
-    } catch (e) {
-      // Serve stale data rather than nothing, but only if we have it; the
-      // caller's provenance shows the retrieval time.
-      if (row) return { body: row.body, fetchedAt: row.fetched_at, fromCache: true };
-      throw e;
-    } finally {
-      inflight.delete(key);
-    }
-  })();
-  inflight.set(key, p);
-  // With a stored row `p` never rejects, so nobody has to wait for it.
-  return stale ?? p;
+  const patient = waiting.getStore() === true;
+  let renewal = inflight.get(key);
+  if (!renewal) {
+    renewal = fetchFrom(url, timeoutMs, patient)
+      .then((body) => {
+        database()
+          .prepare("INSERT OR REPLACE INTO responses (key, fetched_at, expires_at, body) VALUES (?, ?, ?, ?)")
+          .run(key, now, ttlMs === null ? null : now + ttlMs, body);
+        return { body, fetchedAt: now, fromCache: false };
+      })
+      .finally(() => inflight.delete(key));
+    inflight.set(key, renewal);
+  }
+  if (!row || patient) return renewal;
+  // Something is stored: the caller's provenance shows when it was retrieved.
+  const stored: CachedText = { body: row.body, fetchedAt: row.fetched_at, fromCache: true };
+  const renewed = renewal.catch(() => stored);
+  if (row.expires_at! > now - STALE_MS) return stored;
+  return Promise.race([renewed, sleep(RENEW_WAIT_MS).then(() => stored)]);
 }
 
 export function cacheStats(): { entries: number; bytes: number; permanent: number } {

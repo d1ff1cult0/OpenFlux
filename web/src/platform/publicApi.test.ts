@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ENDPOINTS } from "./apiCatalog";
 import { openApiDocument } from "./openapi";
-import { API_VERSION, ApiError, apiHandle, apiRange, frameResponse, maxAgeFor } from "./publicApi";
+import { API_VERSION, ApiError, MAX_PRICE_DAYS, apiFormat, apiHandle, apiRange, frameResponse, maxAgeFor } from "./publicApi";
 import { RateLimiter, clientKey } from "./ratelimit";
 import { DAY, parseDay } from "./time";
 import type { Frame, License } from "./types";
@@ -39,6 +39,23 @@ describe("public API", () => {
     expect(body.provenance[0].licence_statement).toBe(OPEN.text);
   });
 
+  it("serves the same as CSV that pandas reads with comment='#'", async () => {
+    const res = frameResponse(frame(OPEN), info, { zone: "BE" }, range, apiFormat(new URLSearchParams("format=csv")));
+    expect(res.headers.get("Content-Type")).toContain("text/csv");
+    const lines = (await res.text()).split("\n");
+    const comment = lines.filter((l) => l.startsWith("#"));
+    expect(comment.join()).toContain(OPEN.attribution);
+    expect(comment.join()).toContain("EUR/MWh");
+    expect(lines.slice(comment.length)).toEqual(["timestamp_utc,BE", "2026-11-01T00:00:00Z,90.5", "2026-11-01T01:00:00Z,", ""]);
+    expect(() => apiFormat(new URLSearchParams("format=xml"))).toThrow(ApiError);
+  });
+
+  it("does not serve restricted data as CSV either", async () => {
+    const res = frameResponse(frame(RESTRICTED), info, { zone: "BE" }, range, "csv");
+    expect(res.status).toBe(451);
+    expect(await res.text()).not.toContain("90.5");
+  });
+
   it("answers 451 without values when any input is not openly licensed", async () => {
     const f = frame(OPEN);
     f.provenance.push({ ...f.provenance[0], license: RESTRICTED });
@@ -56,6 +73,7 @@ describe("public API", () => {
     expect(apiRange(new URLSearchParams("start=2026-11-01&end=2026-11-07"), now)).toMatchObject({ start: parseDay("2026-11-01"), end: parseDay("2026-11-08") });
     const bad = (q: string) => () => apiRange(new URLSearchParams(q), now);
     expect(bad("start=2026-01-01&end=2026-12-01")).toThrow(/93 days/);
+    expect(apiRange(new URLSearchParams("start=2025-12-10&end=2026-12-09"), now, { maxDays: MAX_PRICE_DAYS })).toMatchObject({ startDay: "2025-12-10" });
     expect(bad("start=2014-12-01&end=2014-12-02")).toThrow(/before 2015/);
     expect(bad("start=2026-11-07&end=2026-11-01")).toThrow(/start/);
     expect(bad("end=2027-06-01")).toThrow(/no data after 2026-12-11/);

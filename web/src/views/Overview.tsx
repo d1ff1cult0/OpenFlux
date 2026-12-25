@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Chart, echarts } from "@/components/Chart";
-import { Figure, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
+import { Figure, OutdatedNotice, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
 import { DataTable, fmt } from "@/components/DataTable";
 import { PageHead } from "@/components/Shell";
-import { RangeControl, lastDays, type DayRange } from "@/components/RangeControl";
+import { RangeControl, lastDays, rangeForLink, rangeFromLink, type DayRange, type Query } from "@/components/RangeControl";
 import { useApi } from "@/components/useApi";
+import { UseData } from "@/components/UseData";
+import { useQueryInAddress } from "@/components/useQuery";
 import { TZ_NOTE, pairs, timeTooltip } from "@/components/series";
 import { LUXEMBOURG_ISO, MIX_COUNTRIES, OPEN_PRICE_ZONES, PRODUCTION_TYPES, PUBLIC_POWER_SPECIAL, productionType } from "@/platform/catalog";
 import { carbonIntensity, finite, mixTotals, summarize } from "@/platform/analytics";
@@ -173,6 +175,7 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
         </>
       }
     >
+      <OutdatedNotice provenance={provenance} end={lastDays(1).end} />
       {latest.error && <div className="notice bad">Price data unavailable: {latest.error}</div>}
       {(() => {
         const withDay = zones.filter((z) => z.day);
@@ -191,11 +194,13 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
           </div>
         );
       })()}
-      <div className="grid" style={{ gridTemplateColumns: "minmax(0,1fr) 230px", gap: 12 }}>
+      <div className="grid map-and-zones">
         {ready && (latest.data || latest.error) ? (
-          <Chart option={option} height={430} ariaLabel="Choropleth map of day-ahead electricity prices by bidding zone" onEvent={onEvent} table={false} credit={provenance} />
+          <div>
+            <Chart option={option} height={430} ariaLabel="Choropleth map of day-ahead electricity prices by bidding zone" onEvent={onEvent} table={false} credit={provenance} />
+          </div>
         ) : (
-          <Placeholder>Reading the latest prices of {OPEN_PRICE_ZONES.length} zones. This can take up to a minute if nobody asked for them recently.</Placeholder>
+          <Placeholder>Loading the prices of {OPEN_PRICE_ZONES.length} zones…</Placeholder>
         )}
         <div className="table-wrap" style={{ maxHeight: 430 }}>
           <table className="data">
@@ -235,14 +240,26 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
   );
 }
 
+/** The last `days` UTC days of a frame that have values. */
+function lastPart(f: Frame, days: number): Frame | null {
+  const values = f.series[0]?.values ?? [];
+  const last = values.findLastIndex((v) => v !== null);
+  if (last < 0) return null;
+  const end = (Math.floor(f.timestamps[last] / 86_400_000) + 1) * 86_400_000;
+  const keep = f.timestamps.map((t) => t >= end - days * 86_400_000 && t < end);
+  const cut = <T,>(xs: T[]) => xs.filter((_, i) => keep[i]);
+  return { ...f, timestamps: cut(f.timestamps), series: f.series.map((s) => ({ ...s, values: cut(s.values) })) };
+}
+
 function ZonePrice({ zone }: { zone: string }) {
   const [now] = useState(() => Date.now());
-  const [range] = useState(() => lastDays(3, true));
+  const [range] = useState(() => lastDays(9, true));
   const res = useApi<{ frames: Record<string, FrameOrWithheld>; errors: Record<string, string> }>(
     `/api/data/prices?zones=${zone}&start=${range.start}&end=${range.end}`,
   );
   const f = res.data?.frames[zone];
-  const frame = f && !isWithheld(f) ? f : null;
+  // The last three days with prices: yesterday to tomorrow once the auction has cleared.
+  const frame = useMemo(() => (f && !isWithheld(f) ? lastPart(f, 3) : null), [f]);
   const stats = frame ? summarize(frame.series[0].values) : null;
   const option = useMemo(
     () =>
@@ -274,7 +291,7 @@ function ZonePrice({ zone }: { zone: string }) {
   return (
     <Figure
       title={`${name}: day-ahead price`}
-      sub="yesterday to tomorrow"
+      sub="last three days with prices"
       loading={res.loading}
       foot={frame ? <><SourceLine provenance={frame.provenance} /><QualityLine frame={frame} /><span>{TZ_NOTE}</span></> : undefined}
     >
@@ -289,7 +306,7 @@ function ZonePrice({ zone }: { zone: string }) {
           <div className="reading"><span className="k">Resolution</span><span className="v">{frame?.resolutionMinutes}<small>min</small></span></div>
         </div>
       )}
-      {option ? <Chart option={option} height={240} ariaLabel={`Day-ahead price in ${name}`} credit={frame?.provenance} /> : !res.loading && <Placeholder>No data</Placeholder>}
+      {option ? <Chart option={option} height={400} ariaLabel={`Day-ahead price in ${name}`} credit={frame?.provenance} /> : <Placeholder>{res.loading ? "Loading…" : "No data"}</Placeholder>}
     </Figure>
   );
 }
@@ -482,7 +499,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
             ))}
           </div>
         )}
-        {mixOption ? <Chart option={mixOption} height={340} ariaLabel={`Stacked generation by source in ${countryName}`} credit={frame?.provenance} /> : !mix.loading && <Placeholder>No data</Placeholder>}
+        {mixOption ? <Chart option={mixOption} height={340} ariaLabel={`Stacked generation by source in ${countryName}`} credit={frame?.provenance} /> : <Placeholder>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
       </Figure>
 
       <div className="grid cols-2">
@@ -509,7 +526,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
         >
           {ff && isWithheld(ff) && <WithheldNotice w={ff} />}
           {flows.error && <div className="notice bad">Flow data unavailable: {flows.error}</div>}
-          {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" credit={flowFrame?.provenance} /> : !flows.loading && <Placeholder>No data</Placeholder>}
+          {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" credit={flowFrame?.provenance} /> : <Placeholder>{flows.loading ? "Loading…" : "No data"}</Placeholder>}
         </Figure>
       </div>
 
@@ -568,14 +585,21 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
   );
 }
 
-export function OverviewView() {
-  const [zone, setZone] = useState("BE");
-  const [country, setCountry] = useState("be");
-  const [range, setRange] = useState<DayRange>(() => lastDays(7));
+export function OverviewView({ query }: { query: Query }) {
+  const [country, setCountryOnly] = useState(() => MIX_COUNTRIES.find((c) => c.code === query.country)?.code ?? "be");
+  const zoneOf = (c: string) => OPEN_PRICE_ZONES.find((z) => z.country === c)?.code;
+  const [zone, setZone] = useState(() => OPEN_PRICE_ZONES.find((z) => z.code === query.zone)?.code ?? zoneOf(country) ?? "BE");
+  const [range, setRange] = useState<DayRange>(() => rangeFromLink(query, 7, 90));
+  // The price next to the map follows the country, and the other way round.
+  const setCountry = (c: string) => {
+    setCountryOnly(c);
+    setZone(zoneOf(c) ?? zone);
+  };
+  useQueryInAddress({ country: country === "be" ? null : country, zone: zone === zoneOf(country) ? null : zone, ...rangeForLink(range, 7) });
   const selectZone = (code: string) => {
     setZone(code);
     const c = OPEN_PRICE_ZONES.find((z) => z.code === code)?.country;
-    if (c && MIX_COUNTRIES.some((m) => m.code === c)) setCountry(c);
+    if (c && MIX_COUNTRIES.some((m) => m.code === c)) setCountryOnly(c);
   };
   return (
     <>
@@ -603,6 +627,18 @@ export function OverviewView() {
           <ZonePrice zone={zone} />
         </div>
         <MixFigures country={country} range={range} />
+        <UseData
+          links={[
+            { label: "Generation and load", path: `/api/v1/generation?country=${country}&start=${range.start}&end=${range.end}` },
+            { label: "Cross-border flows", path: `/api/v1/flows?country=${country}&start=${range.start}&end=${range.end}` },
+            { label: `Day-ahead price ${zone}`, path: `/api/v1/prices/day-ahead?zone=${zone}&start=${range.start}&end=${range.end}` },
+          ]}
+          python={(url) => `import pandas as pd
+
+url = "${url(`/api/v1/generation?country=${country}&start=${range.start}&end=${range.end}`)}"
+mix = pd.read_csv(url, comment="#", index_col="timestamp_utc", parse_dates=True)  # MW
+mix["Load"].plot()`}
+        />
       </div>
     </>
   );

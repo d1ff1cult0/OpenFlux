@@ -4,6 +4,6 @@ import { MarketsView } from "@/views/Markets";
 
 export const metadata: Metadata = pageMetadata("/explore/markets");
 
-export default function Page() {
-  return <MarketsView />;
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return <MarketsView query={await searchParams} />;
 }

@@ -9,6 +9,22 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- API: `format=csv` for prices, generation, flows and weather, with source, licence and units in lines that start with `#`, so that `pd.read_csv(url, comment="#")` reads it. One request for prices can cover 366 days.
+- Website: the Energy overview and the Market explorer keep their country, zones and period in the address, and have the data on the page as CSV files and as Python code.
+
+### Changed
+
+- Simulation lab: a first visit starts with a finished study (N-1 on the IEEE 118-bus network) instead of an empty page.
+- Grid workbench: the results of the network come before the remarks on it, under its name; its source is folded.
+
+### Fixed
+
+- Website: when Energy-Charts did not answer, every chart waited 60 to 90 seconds for its retries and only then showed the stored data. Stored data is now shown at once, or after 2.5 s if it is old, with a notice that gives its age. The map shows the latest day that has prices.
+- Website: the scheduled refresh of the data counted a failed renewal as a success.
+- Website: the zones of the price map were below the map instead of next to it.
+
 ## [0.15.0] - 2026-12-23
 
 ### Added

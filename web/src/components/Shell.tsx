@@ -171,7 +171,8 @@ function SiteFooter() {
               <Link href={p.href}>{p.label}</Link>
             </h2>
             <ul>
-              {p.items.map((it) => (
+              {/* The single calculators are on the page Calculators. */}
+              {p.items.filter((it) => !it.within).map((it) => (
                 <li key={it.href}>
                   <Link href={it.href}>{it.label}</Link>
                 </li>

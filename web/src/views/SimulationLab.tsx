@@ -59,7 +59,12 @@ interface SweepRow {
 export function SimulationLabView() {
   // Not from the server: for the Back button it has the address before `run` changed it.
   const address = useSearchParams();
-  const [{ initial, autoRun }] = useState(() => ({ initial: parseLabQuery((name) => address.get(name) ?? undefined), autoRun: address.get("run") === "1" }));
+  const [{ initial, autoRun, first }] = useState(() => {
+    const asked = parseLabQuery((name) => address.get(name) ?? undefined);
+    // Who comes here for the first time sees a finished study, with generation that covers the load.
+    const first = address.size === 0;
+    return { initial: first ? { ...asked, balance: true } : asked, autoRun: first || address.get("run") === "1", first };
+  });
   const [cases, setCases] = useState<CaseInfo[]>([]);
   const [caseId, setCaseId] = useState(initial.from ? KEPT : (initial.caseId ?? DEFAULT_CASE));
   /** Id of the network in this tab, if it is not a library case. */
@@ -122,6 +127,8 @@ export function SimulationLabView() {
     setProgress(null);
     setError(null);
   };
+  /** Whether the settings are still those that a first visit starts with. */
+  const greeting = useRef(first);
   /** Without a network in the address, the one that was open last in this tab. */
   const resume = useRef(!initial.from && !initial.caseId);
   const chooseCase = (id: string, doc: NetworkDoc | null = null) => {
@@ -132,6 +139,10 @@ export function SimulationLabView() {
     // The address may hold a link to an experiment on the other network.
     if (window.location.search || resuming) window.history.replaceState(null, "", window.location.pathname);
     start.current = false;
+    // The study that a first visit starts with may still run; its balanced generation was for that one.
+    cancel.current?.abort();
+    if (greeting.current) setBalance(false);
+    greeting.current = false;
     setMissing(false);
     setChanges({});
     setFrom(undefined);
@@ -437,11 +448,10 @@ export function SimulationLabView() {
         title="Simulation lab"
         lead={
           <>
-            Experiments on a network, computed in your browser by the OpenFlux engine and exported as a self-describing, reproducible JSON record. The power-flow
-            equations behind them are explained in the lesson <Link href="/learn/power-flow-fundamentals/power-flow">Power flow</Link>, outages and
-            maximum loading in <Link href="/learn/power-flow-fundamentals/security">Security and voltage collapse</Link>, load profiles in{" "}
-            <Link href="/learn/power-flow-fundamentals/year-of-operation">A year of operation</Link>. The same in Python: guides on{" "}
-            <Link href="/learn/guides/n-1-python">N-1 analysis</Link> and <Link href="/learn/guides/pv-curve">PV curves</Link>.
+            Take out every line, find what each bus can still connect, or load a network until it collapses. It runs in your browser, and every result is a link and a
+            reproducible file. Theory: <Link href="/learn/power-flow-fundamentals/security">security and voltage collapse</Link>,{" "}
+            <Link href="/learn/power-flow-fundamentals/year-of-operation">a year of operation</Link>. In Python: <Link href="/learn/guides/n-1-python">N-1 analysis</Link>,{" "}
+            <Link href="/learn/guides/pv-curve">PV curves</Link>.
           </>
         }
       />

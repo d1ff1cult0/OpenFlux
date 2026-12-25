@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-23. Version: 0.15.0.
+Last updated: 2026-12-25. Version: 0.15.0.
 
 ## What works
 
@@ -73,6 +73,8 @@ Last updated: 2026-12-23. Version: 0.15.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+Dashboards that survive a source that is down. Energy-Charts answered 503 from 23 to 25 December 2026 at least, and every chart of the public site waited 62 to 96 s for its retries before it showed the data it already had. Stored data is now answered at once (2.5 s at most for an old entry), a host that keeps failing is left alone for five minutes, the ingestion counts a failed renewal as failed, and the pages say how old the data is. New: CSV in the API, a year of prices in one request, dashboards as links. The Simulation lab opens with a finished study; the inspector of the workbench has the results first.
 
 Version 0.15.0: AC sensitivities with a guide on redispatch, and branches out of service per scenario (`{"in_service": False}` in `branch_options`), with which 100,000 random operating points with 32,365 topologies of the 118-bus network take 5 to 6 s. A test of all pairs of outages gives the same as `solve_outages`, also where the network splits.
 

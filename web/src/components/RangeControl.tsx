@@ -17,6 +17,24 @@ export function lastDays(days: number, includeTomorrow = false): DayRange {
   return { start: isoDay(end - (days - 1) * DAY), end: isoDay(end) };
 }
 
+export type Query = Record<string, string | string[] | undefined>;
+
+/** The period of a link: ?days=30 for the last days, or ?start= and ?end=. */
+export function rangeFromLink(q: Query, defaultDays: number, maxDays: number): DayRange {
+  const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) ? v : null);
+  const [start, end] = [day(q.start), day(q.end)];
+  if (start && end && start <= end && Date.parse(end) - Date.parse(start) < maxDays * DAY) return { start, end };
+  const days = Number(q.days);
+  return lastDays(Number.isInteger(days) && days > 0 && days <= maxDays ? days : defaultDays);
+}
+
+/** The same the other way round. A period that ends today stays "the last days" for who opens the link later. */
+export function rangeForLink(r: DayRange, defaultDays: number): { days: string | null; start: string | null; end: string | null } {
+  if (r.end !== lastDays(1).end) return { days: null, start: r.start, end: r.end };
+  const days = Math.round((Date.parse(r.end) - Date.parse(r.start)) / DAY) + 1;
+  return { days: days === defaultDays ? null : String(days), start: null, end: null };
+}
+
 const PRESETS = [
   { label: "7 d", days: 7 },
   { label: "30 d", days: 30 },

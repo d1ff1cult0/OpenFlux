@@ -11,8 +11,7 @@ export function DispatchNotice({ net, children }: { net: NetworkDoc | null; chil
   return (
     <div className="notice warn" style={{ marginTop: 6 }}>
       <p style={{ margin: "0 0 6px" }}>
-        The generators are set to {fmt(p.generation, 0)} MW and the load is {fmt(p.load, 0)} MW. The slack bus has to make up the difference on its own, which can overload lines or leave the
-        power flow without a solution.
+        The generators are set to {fmt(p.generation, 0)} MW and the load is {fmt(p.load, 0)} MW. The slack bus has to make up the difference, which can overload lines.
       </p>
       {children}
     </div>

@@ -9,13 +9,16 @@ import { isWithheld } from "@/platform/types";
 /**
  * GET /api/data/latest-prices
  * For each zone: average day-ahead price of the most recent complete delivery
- * day with data (today, or tomorrow once the auction has cleared), plus the
+ * day with data (tomorrow once the auction has cleared, otherwise today; an
+ * earlier day of the last week if the source has not answered since), plus the
  * price of the current interval.
  */
+const LOOK_BACK_DAYS = 7;
+
 export async function GET() {
   return handle(async () => {
     const now = Date.now();
-    const range = { start: startOfDayUtc(now) - 2 * DAY, end: startOfDayUtc(now) + 2 * DAY };
+    const range = { start: startOfDayUtc(now) - LOOK_BACK_DAYS * DAY, end: startOfDayUtc(now) + 2 * DAY };
     const zones = await Promise.all(
       OPEN_PRICE_ZONES.map(async (z) => {
         try {
@@ -24,7 +27,7 @@ export async function GET() {
           const s = f.series[0];
           const step = f.resolutionMinutes * 60_000;
           const idxNow = f.timestamps.findIndex((t) => t <= now && now < t + step);
-          const days = [startOfDayUtc(now) + DAY, startOfDayUtc(now)];
+          const days = Array.from({ length: LOOK_BACK_DAYS + 2 }, (_, i) => startOfDayUtc(now) + (1 - i) * DAY);
           let dayAvg: { day: string; mean: number; min: number; max: number } | null = null;
           for (const d of days) {
             const vals = finite(s.values.filter((_, i) => f.timestamps[i] >= d && f.timestamps[i] < d + DAY));

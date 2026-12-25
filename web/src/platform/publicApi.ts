@@ -23,6 +23,8 @@ import type { Frame } from "./types";
 
 export const API_VERSION = "openflux/v1";
 export const MAX_DAYS = 93;
+/** Prices are one short series, so a whole year fits in one answer. */
+export const MAX_PRICE_DAYS = 366;
 /** Earliest date served: Energy-Charts' public series start in 2015. */
 export const EARLIEST = "2015-01-01";
 export const DOCS_URL = "/engineer/api";
@@ -99,6 +101,8 @@ export interface Window {
   earliest?: number;
   /** Latest last day, in days after today (UTC). Default 2. */
   aheadDays?: number;
+  /** Longest period of one request. Default MAX_DAYS. */
+  maxDays?: number;
 }
 
 /** start and end as inclusive YYYY-MM-DD days (UTC); default the last 7 days. */
@@ -106,6 +110,7 @@ export function apiRange(params: URLSearchParams, now = Date.now(), window: Wind
   const today = startOfDayUtc(now);
   const earliest = window.earliest ?? parseDay(EARLIEST);
   const ahead = window.aheadDays ?? 2;
+  const maxDays = window.maxDays ?? MAX_DAYS;
   let start: number;
   let end: number;
   try {
@@ -115,7 +120,7 @@ export function apiRange(params: URLSearchParams, now = Date.now(), window: Wind
     throw new ApiError(400, (e as Error).message);
   }
   if (!(start < end)) throw new ApiError(400, "start must not be after end");
-  if (end - start > MAX_DAYS * DAY) throw new ApiError(400, `range longer than ${MAX_DAYS} days; split it into several requests`);
+  if (end - start > maxDays * DAY) throw new ApiError(400, `range longer than ${maxDays} days; split it into several requests`);
   if (start < earliest) throw new ApiError(400, `no data before ${formatDay(earliest)}`);
   if (end > today + (ahead + 1) * DAY) throw new ApiError(400, `no data after ${formatDay(today + ahead * DAY)}`);
   return { start, end, startDay: formatDay(start), endDay: formatDay(end - DAY) };
@@ -134,8 +139,30 @@ export interface DatasetInfo {
   attributionUrl?: string;
 }
 
-/** The envelope of a data response; HTTP 451 when the frame is not openly licensed. */
-export function frameResponse(frame: Frame, info: DatasetInfo, request: Record<string, string>, range: Range, maxAge?: number): Response {
+export type ApiFormat = "json" | "csv";
+
+/** The format parameter: json (default) or csv. */
+export function apiFormat(params: URLSearchParams): ApiFormat {
+  const f = params.get("format") ?? "json";
+  if (f !== "json" && f !== "csv") throw new ApiError(400, "format must be json or csv");
+  return f;
+}
+
+/** A frame as CSV: source, licence and units in lines that start with #, then a row per interval. */
+export function frameCsv(frame: Frame, info: DatasetInfo): string {
+  const cell = (s: string) => (/[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
+  const comment = [
+    `OpenFlux ${info.id}, interval start in UTC, ${frame.resolutionMinutes} minutes`,
+    `Source and licence: ${[...new Set(frame.provenance.map((p) => p.license.attribution))].join("; ")}${info.attributionUrl ? `, ${info.attributionUrl}` : ""}`,
+    `Changes: ${info.changes}`,
+    `Units: ${frame.series.map((s) => `${s.key}${s.label === s.key ? "" : ` (${s.label})`} ${s.unit}`).join("; ")}`,
+  ];
+  const rows = frame.timestamps.map((t, i) => [new Date(t).toISOString().replace(".000Z", "Z"), ...frame.series.map((s) => s.values[i] ?? "")].join(","));
+  return `${comment.map((c) => `# ${c.replaceAll("\n", " ")}`).join("\n")}\n${["timestamp_utc", ...frame.series.map((s) => cell(s.key))].join(",")}\n${rows.join("\n")}\n`;
+}
+
+/** The envelope of a data response, or CSV; HTTP 451 when the frame is not openly licensed. */
+export function frameResponse(frame: Frame, info: DatasetInfo, request: Record<string, string>, range: Range, format: ApiFormat = "json", maxAge?: number): Response {
   if (!frameIsOpen(frame)) {
     const lic = frame.provenance.find((p) => p.license.class !== "open")?.license;
     return apiJson(
@@ -149,6 +176,19 @@ export function frameResponse(frame: Frame, info: DatasetInfo, request: Record<s
     );
   }
   const licences = [...new Set(frame.provenance.map((p) => p.license.url).filter(Boolean))];
+  const link = `<${licences[0] ?? "https://creativecommons.org/licenses/by/4.0/"}>; rel="license"`;
+  if (format === "csv") {
+    return new Response(frameCsv(frame, info), {
+      headers: {
+        ...CORS,
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `inline; filename="openflux-${[info.id, ...Object.values(request)].join("-").toLowerCase()}.csv"`,
+        "Cache-Control": `public, max-age=${maxAge ?? maxAgeFor(range)}`,
+        "X-Content-Type-Options": "nosniff",
+        Link: link,
+      },
+    });
+  }
   return apiJson(
     {
       api: API_VERSION,
@@ -181,7 +221,7 @@ export function frameResponse(frame: Frame, info: DatasetInfo, request: Record<s
         notes: frame.quality.notes,
       },
     },
-    { maxAge: maxAge ?? maxAgeFor(range), headers: { Link: `<${licences[0] ?? "https://creativecommons.org/licenses/by/4.0/"}>; rel="license"` } },
+    { maxAge: maxAge ?? maxAgeFor(range), headers: { Link: link } },
   );
 }
 

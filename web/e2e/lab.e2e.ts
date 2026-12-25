@@ -324,3 +324,12 @@ test("the lab says that the engine is loading, and can be stopped", async ({ pag
   await page.getByRole("button", { name: "Run experiment" }).click();
   await expect(page.getByRole("row").filter({ hasText: "1–2" }).first()).toContainText("233");
 });
+
+test("a first visit starts with a finished study, and another network starts afresh", async ({ page }) => {
+  await page.goto("/engineer/lab");
+  await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 186 of 186 runs completed." })).toBeAttached();
+  await expect(page.getByLabel("Balance generation")).toBeChecked();
+  await page.selectOption("#lab-case", CASE);
+  await expect(page.getByLabel("Balance generation")).not.toBeChecked();
+  await expect(page.getByText("No results yet")).toBeVisible();
+});

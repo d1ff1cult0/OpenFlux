@@ -26,10 +26,15 @@ export const ZONE_CODES = OPEN_PRICE_ZONES.map((z) => z.code);
 export const COUNTRY_CODES = MIX_COUNTRIES.map((c) => c.code);
 export const LOCATION_IDS = WEATHER_LOCATIONS.map((l) => l.id);
 
+const FORMAT_PARAM = { name: "format", description: "json (default), or csv with the source and the licence in lines that start with #.", values: ["json", "csv"] };
+
 const RANGE_PARAMS = [
   { name: "start", description: "First day, YYYY-MM-DD (UTC). Default: 7 days before end." },
   { name: "end", description: "Last day, inclusive, YYYY-MM-DD (UTC). Default: today. At most 93 days per request." },
+  FORMAT_PARAM,
 ];
+
+const PRICE_RANGE_PARAMS = RANGE_PARAMS.map((p) => (p.name === "end" ? { ...p, description: p.description.replace("93 days", "366 days") } : p));
 
 export const DATASETS = {
   price: {
@@ -71,7 +76,7 @@ export const ENDPOINTS: ApiEndpoint[] = [
     method: "GET",
     path: "/api/v1/prices/day-ahead",
     summary: "Day-ahead electricity prices of one bidding zone (EUR/MWh).",
-    params: [{ name: "zone", description: "Bidding zone.", values: ZONE_CODES, required: true }, ...RANGE_PARAMS],
+    params: [{ name: "zone", description: "Bidding zone.", values: ZONE_CODES, required: true }, ...PRICE_RANGE_PARAMS],
     dataset: DATASETS.price,
     example: "/api/v1/prices/day-ahead?zone=BE&start=2026-11-01&end=2026-11-07",
   },
@@ -99,6 +104,7 @@ export const ENDPOINTS: ApiEndpoint[] = [
       { name: "location", description: "Location.", values: LOCATION_IDS, required: true },
       { name: "start", description: "First day, YYYY-MM-DD (UTC), at most 70 days ago. Default: 7 days before end." },
       { name: "end", description: "Last day, inclusive, YYYY-MM-DD (UTC), at most 6 days ahead. Default: today." },
+      FORMAT_PARAM,
     ],
     dataset: DATASETS.weather,
     example: "/api/v1/weather?location=brussels",

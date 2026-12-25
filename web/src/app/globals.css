@@ -2746,3 +2746,34 @@ table.data td.ok {
     background: #fff;
   }
 }
+
+/* Explore: the price map next to its zones, and the panel with the data as files. */
+.map-and-zones {
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 12px;
+}
+.use-data .figure-body > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 12px;
+}
+@media (max-width: 640px) {
+  .map-and-zones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Where a network comes from, folded: it is for who needs it, below the results. */
+.about-network {
+  margin-top: 8px;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+.about-network summary {
+  cursor: pointer;
+}
+.about-network p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}

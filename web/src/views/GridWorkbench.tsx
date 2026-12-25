@@ -1341,43 +1341,18 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
         <aside className="inspector" aria-label="Inspector">
           <section style={{ paddingBottom: 8 }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-              <strong style={{ fontSize: 14 }}>{net?.name ?? "–"}</strong>
+              <strong style={{ fontSize: 15 }}>{cases.find((c) => c.id === loaded)?.description ?? net?.name ?? "–"}</strong>
               {result && (
                 <span className="status" style={{ color: result.status === "converged" ? "var(--ok)" : "var(--bad)", marginLeft: "auto" }}>
                   {result.status.replace("_", " ")}
                 </span>
               )}
             </div>
-            {info && <div style={{ color: "var(--text-3)", fontSize: 11, marginTop: 2 }}>{info.source} · {info.license}</div>}
-            {info?.tags.includes("pglib") && (
-              <div style={{ color: "var(--text-3)", fontSize: 11, marginTop: 2 }}>
-                PGLib cases are optimal-power-flow benchmarks; the stored dispatch is not an OPF solution, so overloads at base case are expected.
-              </div>
-            )}
-            {ORIGINAL_CASES[caseId] && !edits && (
-              <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }}>
-                The set points are not those of the original IEEE case.{" "}
-                <button onClick={() => startFrom((n) => applyOriginal(n, caseId))} title="Generator voltages and outputs as published, to compare with a textbook">
-                  Use the original set points
-                </button>
-              </div>
-            )}
-            {solveInfo && result?.convergence && (
-              <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }} className="mono">
-                {result.convergence.iterations} it · ‖F‖ {result.convergence.max_mismatch_pu.toExponential(1)} · {solveInfo.ms.toFixed(1)} ms in {solveInfo.where === "browser" ? "browser (WASM)" : "server"}
-              </div>
-            )}
             {missing && <MissingNetwork />}
             {damaged && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>The network in this link cannot be read. Part of the link may be missing.</div>}
             {error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{error}</div>}
-            <BeyondLimits net={effective} result={result} onEnforce={method === "ac" && !qLimits ? () => setQLimits(true) : undefined} />
-            <ImportNotes notes={importNotes} />
-            {result && result.status !== "converged" && result.error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{String(result.error.message)}</div>}
-            <DispatchNotice net={effective}>
-              <button onClick={onBalance} title="Raises or lowers every generator in proportion to the room it has left within its limits, until they cover the load and the losses">Balance generation</button>
-            </DispatchNotice>
             {s && (
-              <div className="readings" style={{ gap: "2px 18px" }}>
+              <div className="readings" style={{ gap: "2px 18px", marginTop: 8 }}>
                 <div className="reading"><span className="k">Load</span><span className="v">{fmt(s.load_mw, 0)}<small>MW</small></span>{was && <span className="was">was {fmt(was.load_mw, 0)}</span>}</div>
                 <div className="reading"><span className="k">Losses</span><span className="v">{fmt(s.branch_losses_mw, 1)}<small>MW</small></span>{was && <span className="was">was {fmt(was.branch_losses_mw, 1)}</span>}</div>
                 {method === "ac" && ([["V min", "vm_min_pu", extremes[0]], ["V max", "vm_max_pu", extremes[1]]] as const).map(([label, field, bus]) => (
@@ -1386,7 +1361,35 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                 <div className="reading"><span className="k">Overloads</span><span className="v" style={{ color: overloaded.length ? "var(--bad)" : undefined }}>{overloaded.length}</span>{was && <span className="was">was {(baseline?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > 100).length}</span>}</div>
               </div>
             )}
+            {solveInfo && result?.convergence && (
+              <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }} className="mono">
+                {result.convergence.iterations} it · ‖F‖ {result.convergence.max_mismatch_pu.toExponential(1)} · {solveInfo.ms.toFixed(1)} ms in {solveInfo.where === "browser" ? "browser (WASM)" : "server"}
+              </div>
+            )}
             {(edits > 0 || loadScale !== 1) && <div style={{ fontSize: 11, color: "var(--warn)", marginTop: 4 }}>Modified: {edits} edit(s){loadScale !== 1 ? `, loads × ${loadScale.toFixed(2)}` : ""}</div>}
+            <BeyondLimits net={effective} result={result} onEnforce={method === "ac" && !qLimits ? () => setQLimits(true) : undefined} />
+            <ImportNotes notes={importNotes} />
+            {result && result.status !== "converged" && result.error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{String(result.error.message)}</div>}
+            <DispatchNotice net={effective}>
+              <button onClick={onBalance} title="Raises or lowers every generator in proportion to the room it has left within its limits, until they cover the load and the losses">Balance generation</button>
+            </DispatchNotice>
+            {ORIGINAL_CASES[caseId] && !edits && (
+              <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }}>
+                The set points are not those of the original IEEE case.{" "}
+                <button onClick={() => startFrom((n) => applyOriginal(n, caseId))} title="Generator voltages and outputs as published, to compare with a textbook">
+                  Use the original set points
+                </button>
+              </div>
+            )}
+            {info && (
+              <details className="about-network">
+                <summary>About this network</summary>
+                <p>
+                  {net?.name}: {info.source} · {info.license}
+                </p>
+                {info.tags.includes("pglib") && <p>PGLib cases are optimal-power-flow benchmarks; the stored dispatch is not an OPF solution, so overloads at base case are expected.</p>}
+              </details>
+            )}
           </section>
           {/* WAI-ARIA tabs: one tab stop, arrow keys (and Home/End) move between tabs. */}
           <div
