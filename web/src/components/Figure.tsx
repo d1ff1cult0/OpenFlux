@@ -65,9 +65,11 @@ export function SourceLine({ provenance }: { provenance: Provenance[] }) {
 const OUTDATED_MS = 3 * 3_600_000;
 
 /** Says so when the figures of a current period rest on data that could not be renewed. */
-export function OutdatedNotice({ provenance, end }: { provenance: Provenance[]; end: string }) {
+export function OutdatedNotice({ provenance: all, end }: { provenance: Provenance[]; end: string }) {
   const [now] = useState(() => Date.now());
   const age = (p: Provenance) => Date.parse(p.latestRetrievedAt ?? p.retrievedAt);
+  // Of a dataset from two sources, the one that answered last has the current period.
+  const provenance = all.filter((p) => !all.some((q) => q.dataset === p.dataset && age(q) > age(p)));
   const oldest = provenance.reduce<Provenance | null>((a, p) => (a && age(a) <= age(p) ? a : p), null);
   if (!oldest || Date.parse(`${end}T23:59:59Z`) < now || now - age(oldest) < OUTDATED_MS) return null;
   const at = new Date(age(oldest)).toLocaleString("en-GB", { timeZone: "Europe/Brussels", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });

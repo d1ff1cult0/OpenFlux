@@ -40,7 +40,7 @@ export const DATASETS = {
   price: {
     id: "day-ahead-price",
     changes: ALIGNED,
-    source: "Bundesnetzagentur | SMARD.de, via the Energy-Charts API (Fraunhofer ISE)",
+    source: "Bundesnetzagentur | SMARD.de, via the Energy-Charts API (Fraunhofer ISE), or directly while that API does not answer",
     licence: "CC BY 4.0, checked on every upstream response",
     attribution: "Bundesnetzagentur | SMARD.de, via Energy-Charts.info",
   },

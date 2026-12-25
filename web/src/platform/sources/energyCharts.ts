@@ -14,11 +14,12 @@
  * exact dates, reuses the stored months and is cut to its range afterwards.
  */
 
-import { cachedFetch } from "../cache";
+import { cachedFetch, hostOutages } from "../cache";
 import { classifyLicenseText } from "../licensing";
 import { alignToGrid, assess, type RawPoint } from "../quality";
-import { type Range, archiveTtl, calendarMonths, monthLabel, DAY } from "../time";
+import { type Range, archiveTtl, calendarMonths, monthLabel, DAY, HOUR } from "../time";
 import type { DataStatus, Frame, License, Provenance, Series } from "../types";
+import { type Prices, smardPrices, TERMS_URL } from "./smard";
 
 const BASE = "https://api.energy-charts.info/v2";
 const SOURCE = "Energy-Charts (Fraunhofer ISE)";
@@ -137,17 +138,73 @@ function toFrame(
   };
 }
 
+const PRICE = "day_ahead_price";
+
+/** Prices from SMARD in the shape of Energy-Charts, which has them from there. */
+const asEnvelope = (p: Prices): V2Envelope => ({
+  endpoint: p.endpoint,
+  timezone: "UTC",
+  interval_minutes: p.minutes,
+  unit: "EUR/MWh",
+  license: p.licence,
+  series: [{ id: PRICE, name: "Day-ahead price" }],
+  data: p.points.map(({ t, v }) => ({ timestamp: new Date(t).toISOString(), values: { [PRICE]: v } })),
+});
+
+/** After this time without an answer of Energy-Charts, the prices of recent months come from SMARD. */
+const PATIENCE_MS = HOUR;
+type Chunks = Awaited<ReturnType<typeof fetchChunks>>;
+
+/** How many minutes of a part have a price. */
+const covered = (e: V2Envelope, part: Range) =>
+  e.interval_minutes * e.data.filter((r) => Date.parse(r.timestamp) >= part.start && Date.parse(r.timestamp) < part.end && r.values[PRICE] != null).length;
+
+/** The prices of one month, or of the part of it that is asked for: from SMARD if Energy-Charts is down and SMARD has at least as many. */
+async function priceMonth(zone: string, part: Range): Promise<{ direct: boolean; chunk: Chunks }> {
+  const own = await fetchChunks("price", { bzn: zone }, part).catch((e: Error) => e);
+  const stored = own instanceof Error ? null : own;
+  const down = hostOutages().some((o) => o.host === new URL(BASE).host);
+  const closed = archiveTtl(calendarMonths(part)[0]) === null;
+  if (stored && (!down || closed || Date.now() - stored.latestFetch < PATIENCE_MS)) return { direct: false, chunk: stored };
+  const other = await smardPrices(zone, part).catch((e: Error) => void console.warn(`[prices] ${zone}: ${e.message}`));
+  if (other) {
+    const envelope = asEnvelope(other);
+    if (!stored || (other.latestFetch >= stored.latestFetch && covered(envelope, part) >= covered(stored.envelopes[0], part)))
+      return { direct: true, chunk: { envelopes: [envelope], oldestFetch: other.oldestFetch, latestFetch: other.latestFetch } };
+  }
+  if (!stored) throw own;
+  return { direct: false, chunk: stored };
+}
+
 /** Day-ahead prices (EUR/MWh) for a bidding zone. */
 export async function dayAheadPrice(zone: string, range: Range): Promise<Frame> {
-  const { envelopes, oldestFetch, latestFetch } = await fetchChunks("price", { bzn: zone }, range);
-  return toFrame(envelopes, range, [{ id: "day_ahead_price", key: zone, label: `Day-ahead price ${zone}`, unit: "EUR/MWh" }], {
-    source: SOURCE,
-    dataset: `Day-ahead price, ${zone}`,
-    endpoint: `${BASE}/price?bzn=${zone}`,
-    retrievedAt: new Date(oldestFetch).toISOString(),
-    latestRetrievedAt: new Date(latestFetch).toISOString(),
-    status: statusFor(range, oldestFetch),
-  });
+  const months = await Promise.all(calendarMonths(range).map((m) => priceMonth(zone, { start: Math.max(m.start, range.start), end: Math.min(m.end, range.end) })));
+  const pick = [{ id: PRICE, key: zone, label: `Day-ahead price ${zone}`, unit: "EUR/MWh" }];
+  const describe = (direct: boolean): Provenance[] => {
+    const chunks = months.filter((m) => m.direct === direct).map((m) => m.chunk);
+    if (!chunks.length) return [];
+    const oldest = Math.min(...chunks.map((c) => c.oldestFetch));
+    const texts = chunks.flatMap((c) => c.envelopes.map((e) => e.license));
+    const text = texts.find((l) => classifyLicenseText(l) === "restricted") ?? texts[0];
+    return [
+      {
+        dataset: `Day-ahead price, ${zone}`,
+        retrievedAt: new Date(oldest).toISOString(),
+        latestRetrievedAt: new Date(chunks.at(-1)!.latestFetch).toISOString(),
+        status: statusFor(range, oldest),
+        ...(direct
+          ? {
+              source: "SMARD.de (Bundesnetzagentur)",
+              endpoint: chunks[0].envelopes[0].endpoint,
+              license: { ...licenseOf(text), attribution: "Bundesnetzagentur | SMARD.de (CC BY 4.0)" },
+              note: `Taken from SMARD.de itself, as Energy-Charts did not answer. Terms: ${TERMS_URL}`,
+            }
+          : { source: SOURCE, endpoint: `${BASE}/price?bzn=${zone}`, license: licenseOf(text) }),
+      },
+    ];
+  };
+  const provenance = [...describe(false), ...describe(true)];
+  return { ...toFrame(months.flatMap((m) => m.chunk.envelopes), range, pick, provenance[0]), provenance };
 }
 
 /** Public net generation by production type, load and renewable shares (MW / %). */

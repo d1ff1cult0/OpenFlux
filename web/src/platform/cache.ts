@@ -74,6 +74,7 @@ const hostLastStart = new Map<string, number>();
 const HOST_POLICY: Record<string, { concurrency: number; minIntervalMs: number }> = {
   "api.energy-charts.info": { concurrency: 1, minIntervalMs: 800 },
   "web-api.tp.entsoe.eu": { concurrency: 2, minIntervalMs: 250 },
+  "www.smard.de": { concurrency: 1, minIntervalMs: 300 },
   "api.open-meteo.com": { concurrency: 2, minIntervalMs: 100 },
 };
 const DEFAULT_POLICY = { concurrency: 2, minIntervalMs: 100 };

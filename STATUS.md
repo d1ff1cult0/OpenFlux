@@ -262,6 +262,11 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 
 - **2026-12-22**: Titles and descriptions in the words people search with, one canonical address per page, schema.org data for the site, course, lessons and networks, and a preview picture for each network (`networks/[id]/opengraph-image.tsx`). Course chapter 4 has the Jacobian elements and a worked Newton-Raphson iteration, recomputed independently. Stored energy data up to six hours past its time is shown at once and renewed behind the answer.
 
+### 2026-12-25: prices from SMARD.de while Energy-Charts is down
+
+- Energy-Charts has answered 503 since 23 December. `sources/smard.ts` takes the same prices from SMARD.de when its stored copy is more than an hour old. The number of each series was identified by comparing a week of prices for all 15 zones (at most 2e-5 EUR/MWh apart). Licence and its safeguard: COMPLIANCE.md. If the log says that the terms of SMARD.de have changed, a person has to read them.
+- Generation, load and flows have no second source.
+
 ### 2026-12-25: found in search
 
 - A web search for the site by name did not return it. Crawlers get a 200, and `robots.txt`, the sitemap and canonical addresses are in order, so nothing seen on the site blocks them. Registering it at Google Search Console and Bing Webmaster Tools is up to the owner.

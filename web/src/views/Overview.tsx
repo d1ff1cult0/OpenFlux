@@ -488,6 +488,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
         foot={frame ? <><SourceLine provenance={frame.provenance} /><QualityLine frame={frame} /><span>{TZ_NOTE}</span></> : undefined}
       >
         {mf && isWithheld(mf) && <WithheldNotice w={mf} />}
+        <OutdatedNotice provenance={[...(frame?.provenance ?? []), ...(flowFrame?.provenance ?? [])]} end={range.end} />
         {mix.error && <div className="notice bad">Generation data unavailable: {mix.error}</div>}
         {frame && (
           <div className="readings">

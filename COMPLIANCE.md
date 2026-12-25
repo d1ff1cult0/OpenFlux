@@ -79,6 +79,18 @@ against the provider's current terms):
   CH, CZ, DE-LU, DK1, DK2, FR, HU, IT-North, NL, NO2, PL, SE4 and SI; other
   zones are marked "private and internal use only". OpenFlux classifies each
   response at runtime.
+- **SMARD.de** (Bundesnetzagentur) is the origin of those prices and is asked
+  directly while Energy-Charts does not answer. Its page on the use of data
+  (https://www.smard.de/en/datennutzung, read on 2026-12-25) puts the data of
+  the section "Market data visuals" under CC BY 4.0 with the attribution
+  "Bundesnetzagentur | SMARD.de". It adds that the licensing of wholesale
+  prices is under examination in the HEDWIG proceedings and that a new concept
+  is being developed. The files carry no licence statement of their own, so
+  `sources/smard.ts` reads the page once a day, compares the passage with the
+  one that was checked, and refuses the data if it differs or could not be
+  read for a week. Then a person has to read the new terms before the recorded
+  passage is changed. No rule on automated access was found; requests are made
+  one at a time, and closed weeks are stored and not requested again.
 - **ENTSO-E Transparency Platform** day-ahead prices (document type A44,
   article 12.1.d) are not on ENTSO-E's list of data available for free re-use
   (the data belongs to the NEMOs) and are withheld in public mode. The

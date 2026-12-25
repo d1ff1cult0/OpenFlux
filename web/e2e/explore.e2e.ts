@@ -43,6 +43,27 @@ test("old data is shown with its age when the source does not answer", async ({ 
   await expect(page.locator("table.data").first()).toContainText("DE-LU");
 });
 
+test("the overview says that generation is old, also when the prices are current", async ({ page }) => {
+  const now = Date.now();
+  const entry = (source: string, dataset: string, age: number) => ({
+    source, dataset, endpoint: "", retrievedAt: new Date(now - age).toISOString(), status: "delayed",
+    license: { text: "CC BY 4.0", class: "open", attribution: source, url: "https://creativecommons.org/licenses/by/4.0/" },
+  });
+  const quality = { expectedPoints: 2, presentPoints: 2, missingPoints: 0, gaps: [], duplicateTimestamps: 0, implausibleValues: 0, notes: [] };
+  const day = { date: "2026-01-01", mean: 50, min: 40, max: 60, negativeSteps: 0 };
+  // The current month came from the second source; the first had the months before.
+  const zones = ["BE", "FR"].map((code) => ({ code, name: code, day, current: 50, provenance: [entry("First source", `Price ${code}`, 40 * 3_600_000), entry("Second source", `Price ${code}`, 60_000)] }));
+  const frame = { timestamps: [now - 7_200_000, now - 3_600_000], resolutionMinutes: 60, series: [{ key: "Load", label: "Load", unit: "MW", values: [9000, 9100] }], provenance: [entry("Source of generation", "Generation", 40 * 3_600_000)], quality };
+  await page.route("**/api/data/latest-prices*", (route) => route.fulfill({ json: { generatedAt: new Date(now).toISOString(), zones } }));
+  await page.route("**/api/data/prices?*", (route) => route.fulfill({ status: 503, json: { error: "not in this test" } }));
+  await page.route("**/api/data/mix?*", (route) => route.fulfill({ json: { frame } }));
+  await page.route("**/api/data/flows?*", (route) => route.fulfill({ json: { frame: { ...frame, series: [] } } }));
+  await page.goto("/explore/overview");
+  await expect(page.getByText("Most expensive")).toBeVisible();
+  await expect(page.getByText("is not answering at the moment")).toHaveCount(1);
+  await expect(page.getByText("Source of generation is not answering at the moment")).toBeVisible();
+});
+
 test("a link to the forecasting lab opens its settings", async ({ page }) => {
   await page.route("**/api/forecast/backtest?*", (route) => route.fulfill({ status: 503, json: { error: "not in this test" } }));
   const asked = page.waitForRequest(/\/api\/forecast\/backtest\?target=load&zone=NL&.*train_days=56/);
