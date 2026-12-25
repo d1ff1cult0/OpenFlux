@@ -1822,6 +1822,38 @@ table.data td.ok {
   border: 1px dashed var(--ink-3);
   background: var(--paper);
 }
+.converter-examples {
+  margin: 10px 0;
+  font-size: var(--fs-sm);
+}
+.converter-examples button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.converter-preview {
+  margin-top: 16px;
+}
+.converter-preview summary {
+  cursor: pointer;
+}
+.converter-preview pre {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre;
+  margin: 10px 0 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 12px;
+  line-height: 1.5;
+  tab-size: 6;
+}
 .drop-zone[data-over] {
   border-color: var(--accent);
   background: var(--surface-2);

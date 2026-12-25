@@ -62,5 +62,16 @@ test("says that a PSS/E file is cut off", async ({ page }) => {
   const whole = await readFile(RAW, "utf8");
   await page.getByLabel("Network file to convert").setInputFiles({ name: "cut.raw", mimeType: "text/plain", buffer: Buffer.from(whole.slice(0, whole.search(/0 ?\/ ?END OF TRANSFORMER/i))) });
   await expect(page.getByText("The file may be cut off")).toBeVisible();
-  await expect(page.getByText(/it stops in: the TRANSFORMER data/)).toBeVisible();
+  await expect(page.getByText(/it stops in: the TRANSFORMER data/).first()).toBeVisible();
+});
+
+test("an example shows what the converter does, for who has no file at hand", async ({ page }) => {
+  await page.goto("/engineer/convert");
+  await page.getByRole("button", { name: "IEEE 118-bus system (.raw)" }).click();
+  await expect(page.locator(".converter-counts")).toContainText("Buses118Branches186");
+  await page.getByText("Look at the MATPOWER case").click();
+  await expect(page.locator(".converter-preview pre")).toContainText("mpc.baseMVA = 100");
+  await page.getByRole("button", { name: "IEEE 14-bus system (.m)" }).click();
+  await expect(page.locator(".converter-counts")).toContainText("Buses14Branches20");
+  await expect(page.locator(".converter-preview")).toContainText("Look at the PSS/E file");
 });

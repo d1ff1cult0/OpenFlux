@@ -24,6 +24,15 @@ const COUNTS = [
   ["shunts", "Shunts"],
 ] as const;
 
+/** For who has no file at hand: networks of the library. */
+const EXAMPLES = [
+  { file: "pglib_case118_ieee.raw", label: "IEEE 118-bus system (.raw)" },
+  { file: "pglib_case14_ieee.m", label: "IEEE 14-bus system (.m)" },
+];
+
+/** As much of a converted file as shows what is in it. */
+const PREVIEW_LINES = 60;
+
 export function ConverterView() {
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -48,8 +57,23 @@ export function ConverterView() {
     }
   };
 
+  const tryExample = async (name: string) => {
+    setBusy(true);
+    try {
+      const r = await fetch(`/cases/${name}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      await convert(new File([await r.text()], name));
+    } catch (e) {
+      setDone(null);
+      setError(`${name}: ${(e as Error).message}`);
+      setBusy(false);
+    }
+  };
+
   // What the file is not yet comes first.
   const fromPsse = done !== null && /\.raw$/i.test(done.file);
+  const result = done && (fromPsse || typeof done.psse === "string" ? done.matpower.text : done.psse.text);
+  const lines = result?.split("\n") ?? [];
   const downloadPsse = () => {
     if (done && typeof done.psse !== "string") download(`${done.matpower.name}.raw`, done.psse.text, "text/plain");
   };
@@ -97,6 +121,18 @@ export function ConverterView() {
           }}
         />
       </div>
+      <p className="converter-examples">
+        No file at hand? Try{" "}
+        {EXAMPLES.map((x, i) => (
+          <span key={x.file}>
+            {i > 0 && " or "}
+            <button type="button" disabled={busy} onClick={() => void tryExample(x.file)}>
+              {x.label}
+            </button>
+          </span>
+        ))}
+        .
+      </p>
       <div role="status">
         {busy && <p>Converting…</p>}
         {done && (
@@ -145,6 +181,11 @@ export function ConverterView() {
               Solve it in the Grid workbench
             </button>
           </div>
+          <details className="converter-preview">
+            <summary>Look at the {fromPsse || typeof done.psse === "string" ? "MATPOWER case" : "PSS/E file"}</summary>
+            <pre tabIndex={0}>{lines.slice(0, PREVIEW_LINES).join("\n")}</pre>
+            {lines.length > PREVIEW_LINES && <p>The first {PREVIEW_LINES} of {lines.length.toLocaleString("en-GB")} lines.</p>}
+          </details>
         </>
       )}
     </div>

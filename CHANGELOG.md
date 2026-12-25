@@ -33,6 +33,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- The file converter has two example networks, and shows the converted file before you download it.
 - Market explorer: periods run from midnight to midnight in Brussels, as the market's delivery days do. They ran from midnight UTC, so the first day missed one or two hours and a last day of one or two hours was added; daily means were of UTC days.
 - Price map and heatmap: blue only for negative prices, a low price no longer looks like missing data, and one hour of scarcity no longer takes the contrast from all others. Zones have their names.
 - The Grid workbench opens with the IEEE 14-bus system instead of the 118-bus system, and the 14-bus system has its usual drawing without crossing lines everywhere. The Simulation lab still opens with 118 buses.
