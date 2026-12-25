@@ -2,37 +2,21 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { solve } from "@/engine/client";
+import { IEEE_14 } from "@/engine/conventional";
 import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 /**
  * Live one-line diagram of the IEEE 14-bus system, solved by the OpenFlux
  * engine (Rust compiled to WebAssembly) every time the load changes. Only the
- * drawing positions below are hand-placed (a conventional one-line layout);
+ * drawing positions are hand-placed (a conventional one-line layout);
  * every number shown comes from the engine's result.
  */
 
-// Drawing positions on a 100 x 100 grid (x right, y down).
-const POS: Record<number, [number, number]> = {
-  1: [8, 60],
-  2: [20, 90],
-  3: [60, 92],
-  4: [56, 62],
-  5: [26, 54],
-  6: [24, 30],
-  7: [76, 50],
-  8: [94, 50],
-  9: [72, 34],
-  10: [58, 22],
-  11: [41, 18],
-  12: [8, 8],
-  13: [30, 6],
-  14: [66, 6],
-};
 const W = 600;
 const H = 400;
 const PAD = 26;
 const px = (b: number): [number, number] => {
-  const [x, y] = POS[b];
+  const [x, y] = IEEE_14[b];
   return [PAD + (x / 100) * (W - 2 * PAD), PAD + (y / 100) * (H - 2 * PAD)];
 };
 
@@ -109,7 +93,7 @@ export function LiveNetwork({ caseUrl = "/cases/pglib_case14_ieee.json" }: { cas
             </g>
           );
         })}
-        {Object.keys(POS).map((k) => {
+        {Object.keys(IEEE_14).map((k) => {
           const id = Number(k);
           const [x, y] = px(id);
           const b = buses.get(id);

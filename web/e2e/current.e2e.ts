@@ -110,3 +110,19 @@ test("draws the PV curve of a bus that is chosen in the table", async ({ page })
   const [svg] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "SVG" }).click()]);
   expect(await readFile(await svg.path(), "utf8")).toContain("bus 13");
 });
+
+test("the workbench starts with the network of the home page, and the lab still with its own study", async ({ page }) => {
+  await page.goto("/engineer/grid");
+  await expect(page.locator(".inspector strong").first()).toHaveText("IEEE 14-bus system");
+  await expect(page.locator(".inspector").getByText("converged", { exact: true })).toBeVisible();
+  // Longer than the pause after which the open network is kept for other tools.
+  await page.waitForTimeout(600);
+  await page.getByRole("navigation").getByRole("link", { name: "Simulation lab" }).first().click();
+  await expect(page.locator("#lab-case")).toHaveValue("pglib_case118_ieee");
+
+  // Once it is changed, the lab follows.
+  await page.goto("/engineer/grid?case=pglib_case14_ieee");
+  await page.locator("#scale").fill("1.1");
+  await page.getByRole("navigation").getByRole("link", { name: "Simulation lab" }).first().click();
+  await expect(page.locator("#lab-case")).toHaveValue("pglib_case14_ieee");
+});

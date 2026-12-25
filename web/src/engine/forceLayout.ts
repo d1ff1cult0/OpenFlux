@@ -1,4 +1,5 @@
 import { forceCenter, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from "d3-force";
+import { conventionalLayout } from "./conventional";
 import type { NetworkDoc } from "./types";
 
 /** What the layout depends on. */
@@ -89,11 +90,13 @@ function simulate(g: Graph, charge: number, ticks: number, start?: Point[], alph
 }
 
 /**
- * Deterministic force-directed layout. A large network is first shrunk step by
+ * The usual drawing of a well-known network, or else a deterministic force-directed layout. A large network is first shrunk step by
  * step, by joining neighbours. The smallest version is laid out, and every
  * larger one starts from the positions of the one before it.
  */
 export function computeLayout(net: LayoutInput): Layout {
+  const usual = conventionalLayout(net);
+  if (usual) return usual;
   const g = graphOf(net);
   const charge = g.n > 1000 ? -18 : -60;
   let points: Point[];

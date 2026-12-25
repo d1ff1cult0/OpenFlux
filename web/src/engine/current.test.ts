@@ -44,16 +44,16 @@ describe("networks kept in the tab", () => {
 
 describe("the network that is open", () => {
   it("is remembered unless it is the usual one or no longer there", () => {
-    expect(current()).toBeNull();
+    expect(current("pglib_case118_ieee")).toBeNull();
     remember({ caseId: "pglib_case118_ieee" });
-    expect(current()).toBeNull();
+    expect(current("pglib_case118_ieee")).toBeNull();
     remember({ caseId: "pglib_case118_ieee", loadScale: 1.1 });
-    expect(current()).toEqual({ caseId: "pglib_case118_ieee", loadScale: 1.1 });
+    expect(current("pglib_case118_ieee")).toEqual({ caseId: "pglib_case118_ieee", loadScale: 1.1 });
     remember({ from: "gone" });
-    expect(current()).toBeNull();
+    expect(current("pglib_case118_ieee")).toBeNull();
     const from = keep({ network: net("a"), notes: [] });
     remember({ from });
-    expect(current()).toEqual({ from });
+    expect(current("pglib_case118_ieee")).toEqual({ from });
   });
   it("survives the round trip through an address", () => {
     const ref = { caseId: "x", add: "l5", set: "b3s:0,l1p:-5.5", loadScale: 1.25 };

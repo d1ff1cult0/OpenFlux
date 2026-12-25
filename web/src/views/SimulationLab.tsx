@@ -13,7 +13,7 @@ import { PageHead } from "@/components/Shell";
 import { balanceGeneration, connectionCapacity, download, engineVersion, NETWORK_FILES, readNetworkFile, readText, screenOutages, solve, solveContinuation, solveSeries } from "@/engine/client";
 import { connectable, effort, MAX_EFFORT } from "@/engine/capacity";
 import { COUNTRIES, countryName, fetchCountryLoad, monthName, pastMonths, type CountryMonth } from "@/engine/countryLoad";
-import { current, DEFAULT_CASE, isChanged, keep, kept, refQuery, remember, type NetworkRef } from "@/engine/current";
+import { current, LAB_CASE, isChanged, keep, kept, refQuery, remember, type NetworkRef } from "@/engine/current";
 import { applyChanges, scaleLoads } from "@/engine/gridLink";
 import { EXPERIMENTS, labQuery, OVERLOAD, parseLabQuery, ratingsOf, type Connect, type Experiment } from "@/engine/lab";
 import { ORIGINAL_CASES } from "@/engine/originalCases";
@@ -66,7 +66,7 @@ export function SimulationLabView() {
     return { initial: first ? { ...asked, balance: true } : asked, autoRun: first || address.get("run") === "1", first };
   });
   const [cases, setCases] = useState<CaseInfo[]>([]);
-  const [caseId, setCaseId] = useState(initial.from ? KEPT : (initial.caseId ?? DEFAULT_CASE));
+  const [caseId, setCaseId] = useState(initial.from ? KEPT : (initial.caseId ?? LAB_CASE));
   /** Id of the network in this tab, if it is not a library case. */
   const [from, setFrom] = useState(initial.from);
   /** What was changed about the network in the workbench. */
@@ -158,7 +158,7 @@ export function SimulationLabView() {
   const router = useRouter();
   useEffect(() => {
     if (resume.current) {
-      const last = current();
+      const last = current(LAB_CASE);
       if (last) {
         const settings = new URLSearchParams(window.location.search).toString();
         router.replace(`/engineer/lab?${refQuery(last, "scale")}${settings && `&${settings}`}`);
@@ -185,7 +185,7 @@ export function SimulationLabView() {
           setMissing(true);
           setChanges({});
           setFrom(undefined);
-          setCaseId(DEFAULT_CASE);
+          setCaseId(LAB_CASE);
         });
       return;
     }

@@ -33,6 +33,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- The Grid workbench opens with the IEEE 14-bus system instead of the 118-bus system, and the 14-bus system has its usual drawing without crossing lines everywhere. The Simulation lab still opens with 118 buses.
 - Lessons, practice problems and calculators on a phone: a formula of several steps goes on at the next line, instead of beyond the edge of the screen.
 - Website: the calculators are in four groups, with pictures of their results.
 - Prices: while Energy-Charts does not answer, day-ahead prices come from SMARD.de, where Energy-Charts has them from. Source and licence of the answer say so, and the terms of SMARD.de are checked every day.

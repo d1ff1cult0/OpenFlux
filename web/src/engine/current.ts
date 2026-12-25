@@ -34,7 +34,10 @@ export const MAX_LINK = 4000;
 /** What the load slider of the workbench offers. */
 export const LOAD_SCALE = { min: 0.5, max: 1.6 };
 
-export const DEFAULT_CASE = "pglib_case118_ieee";
+/** What the Grid workbench opens with: small enough to read every value, and the network of the home page. */
+export const DEFAULT_CASE = "pglib_case14_ieee";
+/** What the Simulation lab opens with: large enough for a study to find something. */
+export const LAB_CASE = "pglib_case118_ieee";
 
 const KEPT = "openflux.network.";
 const ORDER = "openflux.networks";
@@ -84,11 +87,11 @@ export function remember(ref: NetworkRef): void {
   }
 }
 
-/** What was open last in this tab, unless it is the network that opens anyway. */
-export function current(): NetworkRef | null {
+/** What was open last in this tab, unless it is `usual`, the network that the tool opens anyway. */
+export function current(usual: string): NetworkRef | null {
   const ref = JSON.parse(sessionStorage.getItem(CURRENT) ?? "null") as NetworkRef | null;
   if (!ref || (ref.from && !kept(ref.from))) return null;
-  return ref.caseId === DEFAULT_CASE && !isChanged(ref) && !ref.at ? null : ref;
+  return ref.caseId === usual && !isChanged(ref) && !ref.at ? null : ref;
 }
 
 export const isChanged = (ref: NetworkRef) => !!(ref.add || ref.set || (ref.loadScale ?? 1) !== 1);

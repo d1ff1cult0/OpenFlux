@@ -105,14 +105,14 @@ test("a load can depend on the voltage, also in a copied link", async ({ page, c
 test("a slow answer for the previous case does not replace the chosen one", async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((r) => (release = r));
-  await page.route("**/cases/pglib_case118_ieee.json", async (route) => {
+  await page.route("**/cases/pglib_case14_ieee.json", async (route) => {
     await held;
     // The page may have cancelled the request by now.
     await route.continue().catch(() => {});
   });
-  // The workbench starts with the 118-bus case; its answer is held back.
+  // The workbench starts with the 14-bus case; its answer is held back.
   await open(page, "of_2bus");
-  const late = page.waitForEvent("requestfinished", { predicate: (r) => r.url().includes("case118"), timeout: 1500 }).catch(() => null);
+  const late = page.waitForEvent("requestfinished", { predicate: (r) => r.url().includes("case14"), timeout: 1500 }).catch(() => null);
   release();
   await late;
   await expect(inspector(page).locator("strong").first()).toHaveText(/^Two buses with a closed-form solution/);

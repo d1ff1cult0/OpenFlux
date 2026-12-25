@@ -807,6 +807,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const openedEdits = useRef(0);
   /** Without a network in the address, the one that was open last in this tab. */
   const resume = useRef(!from && !initialCase);
+  /** The workbench opened its usual network by itself, and nothing was done with it yet: other tools need not follow. */
+  const unasked = useRef(false);
   useEffect(() => {
     const { hash } = window.location;
     if (hash.startsWith(SHARED) && !caseId.includes(":")) {
@@ -831,12 +833,13 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
       };
     }
     if (resume.current) {
-      const last = current();
+      const last = current(DEFAULT_CASE);
       if (last) {
         router.replace(`/engineer/grid?${refQuery(last, "load")}${last.at ? `#at=${last.at}` : ""}`);
         return;
       }
       resume.current = false;
+      unasked.current = true;
     }
     if (caseId === KEPT) {
       Promise.resolve()
@@ -1017,7 +1020,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
       unsaved.current = null;
       const ref = reference();
       if (!ref) return;
-      remember(ref);
+      if (ref.caseId !== DEFAULT_CASE || isChanged(ref) || ref.at) unasked.current = false;
+      if (!unasked.current) remember(ref);
       if (follow && inAddress) {
         const lesson = new URLSearchParams(window.location.search).get("lesson");
         window.history.replaceState(null, "", `/engineer/grid?${gridQuery({ ...ref, method, qLimits })}${lesson ? `&lesson=${lesson}` : ""}${ref.at ? `#at=${ref.at}` : ""}`);
@@ -1229,6 +1233,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
             onChange={(e) => {
               leave();
               followed.current = true;
+              unasked.current = false;
               setCaseId(e.target.value);
             }}
           >
