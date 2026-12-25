@@ -8,8 +8,8 @@
  * historical store. Recent chunks expire after a short TTL. A visitor never
  * waits long for something that is stored: an entry that expired less than
  * STALE_MS ago is answered at once and renewed in the background, an older one
- * gets RENEW_WAIT_MS to be renewed and is then answered as it is, with the time
- * at which it was retrieved.
+ * gets RENEW_WAIT_MS to be renewed (nothing if its host was down at the last try)
+ * and is then answered as it is, with the time at which it was retrieved.
  *
  * The client limits concurrency per host, retries on 429/5xx with exponential
  * backoff (honouring Retry-After), and enforces a timeout. A host that keeps
@@ -249,7 +249,8 @@ export async function cachedFetch(
   // Something is stored: the caller's provenance shows when it was retrieved.
   const stored: CachedText = { body: row.body, fetchedAt: row.fetched_at, fromCache: true };
   const renewed = renewal.catch(() => stored);
-  if (row.expires_at! > now - STALE_MS) return stored;
+  // Nobody waits to find out whether a host that was down is back.
+  if (row.expires_at! > now - STALE_MS || outages.has(new URL(url).host)) return stored;
   return Promise.race([renewed, sleep(RENEW_WAIT_MS).then(() => stored)]);
 }
 

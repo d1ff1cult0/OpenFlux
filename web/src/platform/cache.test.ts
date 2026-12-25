@@ -162,6 +162,27 @@ describe("cachedFetch", () => {
     }
   });
 
+  it("does not let a visitor wait again when the last try failed", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = Date.now();
+      stubFetch(() => new Response("stored"), () => new Response("down", { status: 503 }));
+      await cache.cachedFetch("t20:key", "https://t20.example.invalid/", 1_000);
+      vi.setSystemTime(t + 9 * 3_600_000);
+      const first = cache.cachedFetch("t20:key", "https://t20.example.invalid/", 1_000);
+      await vi.advanceTimersByTimeAsync(60_000); // the retries end, and the host counts as down
+      expect((await first).body).toBe("stored");
+      vi.setSystemTime(t + 10 * 3_600_000); // long enough to try again
+      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+      const before = Date.now();
+      expect((await cache.cachedFetch("t20:key", "https://t20.example.invalid/", 1_000)).body).toBe("stored");
+      expect(Date.now()).toBe(before);
+      expect(fetch).toHaveBeenCalled(); // behind the answer
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("leaves a host alone that keeps failing, and tries again later", async () => {
     const fetch = stubFetch(() => new Response("down", { status: 503 }));
     vi.useFakeTimers();

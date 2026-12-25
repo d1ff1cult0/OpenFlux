@@ -265,6 +265,7 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 ### 2026-12-25: prices of today and tomorrow
 
 - `/explore/prices` and `/explore/prices/{zone}` (`src/platform/dayPrices.ts`, `zonePrices.ts`), rendered by the server on every request because the day changes. The two years by month are read with `fromStore`, so a crawler on these pages costs the source nothing.
+- `/api/v1/prices/today` (`src/platform/todayApi.ts`), `/embed/prices/{zone}` for other websites, and the guide `home-assistant-electricity-prices`: its YAML ran in Home Assistant 2026.12.3 against the live site.
 - `OPENFLUX_OFFLINE=1` for tests and servers without internet; the browser tests run with it, on made-up prices in their own store.
 
 ### 2026-12-25: a page for every kind of practice problem

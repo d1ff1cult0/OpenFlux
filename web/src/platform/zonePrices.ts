@@ -38,6 +38,8 @@ async function monthOf(zone: Zone, month: string, range: Range): Promise<MonthSu
   }
 }
 
+/** A month in Brussels begins in the month before it in UTC, so the first month of the archive is not complete. */
+const monthsShown = () => Math.max(0, Math.min(24, archiveMonths()) - 1);
 /** Closed months hardly change, and to read two years takes a moment. */
 const KEEP_MS = 6 * HOUR;
 const kept = new Map<string, { at: number; months: Promise<MonthSummary[]> }>();
@@ -47,9 +49,9 @@ export function priceMonths(zone: Zone, today: string): Promise<MonthSummary[]> 
   const key = `${zone.code} ${today.slice(0, 7)}`;
   const known = kept.get(key);
   if (known && Date.now() - known.at < KEEP_MS) return known.months;
-  const months = Promise.all(monthsBefore(today, Math.min(24, archiveMonths())).map((m) => monthOf(zone, m, deliveryMonth(m)))).then((all) => all.filter((m) => m !== null));
+  const months = Promise.all(monthsBefore(today, monthsShown()).map((m) => monthOf(zone, m, deliveryMonth(m)))).then((all) => all.filter((m) => m !== null));
   kept.set(key, { at: Date.now(), months });
   // An archive that is still being filled is looked at again on the next visit.
-  void months.then((all) => all.length < Math.min(24, archiveMonths()) && kept.delete(key));
+  void months.then((all) => all.length < monthsShown() && kept.delete(key));
   return months;
 }
