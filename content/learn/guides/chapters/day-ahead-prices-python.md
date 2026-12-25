@@ -198,8 +198,8 @@ the 10 best days bring 10%, the best is 2026-06-24 with 1,814 EUR
 ```
 
 The timer gets more than half, although its hours were chosen with the figure above, so also with hindsight. What
-a real strategy earns depends on its price forecast. You can compare a few on
-[the forecasting page](/engineer/forecasting).
+a real strategy earns depends on its price forecast. The next guide [makes one and tests it](/learn/guides/price-forecast-python), and you can compare
+a few on [the forecasting page](/engineer/forecasting).
 
 ## Exercises
 

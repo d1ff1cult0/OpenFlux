@@ -62,7 +62,7 @@ export function openApiDocument() {
         "200": { description: "OK", content: { "application/json": { schema: e.dataset ? DATA_SCHEMA : { type: "object" } }, ...(e.dataset ? { "text/csv": { schema: { type: "string" } } } : {}) } },
         "400": ERROR,
         "429": ERROR,
-        ...(e.dataset ? { "451": { ...ERROR, description: "Not licensed for public redistribution" }, "502": ERROR } : {}),
+        ...(e.dataset ? { "451": { ...ERROR, description: "Not licensed for public redistribution" }, "503": ERROR } : {}),
       },
     };
     if (e.path.includes("{id}")) (op.parameters as unknown[]).push({ name: "id", in: "path", required: true, schema: { type: "string", pattern: "^[a-z0-9_]+$" } });

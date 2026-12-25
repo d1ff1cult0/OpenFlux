@@ -180,7 +180,7 @@ export default async function Page() {
             <b>451</b>: the provider&apos;s licence for this data does not allow public redistribution; the response quotes the licence statement.
           </li>
           <li>
-            <b>502, 503</b>: the data source or the engine is not available; retry later.
+            <b>503</b>: the data source or the engine is not available; retry later.
           </li>
         </ul>
 

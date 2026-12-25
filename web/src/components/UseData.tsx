@@ -13,7 +13,15 @@ export interface DataLink {
 }
 
 /** The data on the page as files, and the lines that read them in Python. */
-export function UseData({ links, python }: { links: DataLink[]; python: (url: (path: string) => string) => string }) {
+export function UseData({
+  links,
+  python,
+  guide = { href: "/learn/guides/day-ahead-prices-python", label: "a year of prices, and what a battery could earn" },
+}: {
+  links: DataLink[];
+  python: (url: (path: string) => string) => string;
+  guide?: { href: string; label: string };
+}) {
   const origin = useSyncExternalStore(noChange, () => window.location.origin, () => "https://openflux.eu");
   const csv = (path: string) => `${path}&format=csv`;
   return (
@@ -30,7 +38,7 @@ export function UseData({ links, python }: { links: DataLink[]; python: (url: (p
             </a>
           ))}
           <Link href="/engineer/api">All of the API</Link>
-          <Link href="/learn/guides/day-ahead-prices-python">Guide: a year of prices, and what a battery could earn</Link>
+          <Link href={guide.href}>Guide: {guide.label}</Link>
         </p>
         <CopyCode label="reading this data in Python">{python((path) => origin + csv(path))}</CopyCode>
       </div>

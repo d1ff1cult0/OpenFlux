@@ -87,10 +87,12 @@ export async function apiHandle(req: Request, limiter: RateLimiter, fn: (rate: D
     res = await fn(rate);
   } catch (e) {
     const err = e as Error;
-    const status = err instanceof ApiError ? err.status : err instanceof UpstreamError ? 502 : 500;
-    const message = status === 500 ? "Internal error." : status === 502 ? "The upstream data source is not available right now; try again later." : err.message;
+    const upstream = err instanceof UpstreamError;
+    // 503 and not 502: Cloudflare replaces the body of a 502 by its own, without the message.
+    const status = err instanceof ApiError ? err.status : upstream ? 503 : 500;
+    const message = upstream ? "The data source is not answering, and part of this period is not stored here. Ask for another period, or try again later." : status === 500 ? "Internal error." : err.message;
     if (status >= 500) console.error(`[api/v1] ${err.message}`);
-    res = apiJson(errorBody(status, message), { status, headers: status === 502 ? { "Retry-After": "300" } : {} });
+    res = apiJson(errorBody(status, message), { status, headers: upstream ? { "Retry-After": "300" } : {} });
   }
   for (const [k, v] of Object.entries(rateHeaders)) res.headers.set(k, v);
   return res;

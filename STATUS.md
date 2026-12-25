@@ -74,6 +74,8 @@ Last updated: 2026-12-25. Version: 0.16.0.
 
 ## Log
 
+Guide: a day-ahead price forecast in Python (ridge, 275 daily refits, Belgium, MAE 16 % below the best naive forecast; look-ahead tested by replacing later prices). Dashboards: one source line per figure. The API answers 503 instead of 502 when a source is down, because Cloudflare replaces the body of a 502. Checks on 2026-12-25: `npm test` 370 passed, 6 skipped; typecheck and lint clean; browser tests 97 passed.
+
 Version 0.16.0: PTDF and LODF as CSV from the command, CSV in the data API, a guide on day-ahead prices, dashboards that show stored data at once when a source is down, and a website that fits a phone.
 
 Dashboards that survive a source that is down. Energy-Charts answered 503 from 23 to 25 December 2026 at least, and every chart of the public site waited 62 to 96 s for its retries before it showed the data it already had. Stored data is now answered at once (2.5 s at most for an old entry), a host that keeps failing is left alone for five minutes, the ingestion counts a failed renewal as failed, and the pages say how old the data is. New: CSV in the API, a year of prices in one request, dashboards as links. The Simulation lab opens with a finished study; the inspector of the workbench has the results first.

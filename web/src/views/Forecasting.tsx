@@ -533,6 +533,7 @@ export function ForecastingView({ query }: { query: Query }) {
 
         {target === "price" && d && (
           <UseData
+            guide={{ href: "/learn/guides/price-forecast-python", label: "a price forecast that beats the naive one, tested without look-ahead" }}
             links={[{ label: `Prices of ${zone} in this period, with the training days before it`, path: pricePath }]}
             python={(url) => `import pandas as pd
 

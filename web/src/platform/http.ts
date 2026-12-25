@@ -14,7 +14,7 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
     return await fn();
   } catch (e) {
     const err = e as Error;
-    const status = err instanceof UpstreamError ? 502 : 400;
+    const status = err instanceof UpstreamError ? 503 : 400;
     // No request details are logged (privacy by design); only the failure.
     console.error(`[api] ${err.message}`);
     return Response.json({ error: err.message }, { status, headers: { "Cache-Control": "no-store" } });

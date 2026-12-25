@@ -9,9 +9,17 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Guide with a notebook: a day-ahead price forecast in Python, tested without look-ahead against the naive forecasts.
+
 ### Changed
 
 - Dashboards: the source under a figure is one line with a link to the licence; its inputs and when they were retrieved are under "Details".
+
+### Fixed
+
+- API: when a data source does not answer, the status is 503 instead of 502, so that the message of the API arrives; the network in front of the website replaced it.
 
 ## [0.16.0] - 2026-12-25
 
