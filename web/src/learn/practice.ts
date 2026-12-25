@@ -399,6 +399,35 @@ function clearing({ from, of }: Draw): Omit<Problem, "id"> {
   };
 }
 
+function congestion({ from }: Draw): Omit<Problem, "id"> {
+  const cheap = from(10, 30, 1);
+  const dear = cheap + from(8, 30, 1);
+  const limit = from(60, 150, 5);
+  // Between these, both units run and the line is full.
+  const demand = from(Math.ceil(0.16 * limit) * 10, Math.floor(0.24 * limit) * 10, 10);
+  const [p1, p2] = [3 * limit - demand, 2 * demand - 3 * limit];
+  const price = 2 * dear - cheap;
+  const rent = demand * price - p1 * cheap - p2 * dear;
+  return {
+    title: "Prices with a full line",
+    chapter: "/engineer/locational-prices",
+    text: [tex`Buses 1, 2 and 3 are connected by three lines with the same reactance. Unit 1 at bus 1 costs ${cheap} €/MWh and unit 2 at bus 2 costs ${dear} €/MWh; both are large enough. The load of ${demand} MW is at bus 3. Line 1-3 can carry ${limit} MW, the others have no limit. Use the linear (DC) power flow.`],
+    ask: [
+      { label: "Output of unit 1", unit: "MW", value: p1, digits: 0, traps: [{ value: 1.5 * limit, hint: "Unit 2 also sends a part of its output over line 1-3." }, { value: limit, hint: "Unit 1 also reaches the load through bus 2: only two thirds of its output flow over line 1-3." }] },
+      { label: "Price at bus 3", unit: "€/MWh", value: price, digits: 0, traps: [{ value: dear, hint: "If unit 2 alone made one MW more, line 1-3 would be overloaded. Unit 1 has to go down as well." }, { value: cheap, hint: "Unit 1 cannot make more: line 1-3 is full." }] },
+      { label: "Congestion rent", unit: "€/h", value: rent, digits: 0, traps: [{ value: (price - cheap) * limit, hint: "Power arrives over line 2-3 too. Take what the load pays less what the units receive." }] },
+    ],
+    solution: [
+      tex`The path 1-3 has half the reactance of the path 1-2-3, so two thirds of the output of unit 1 flow over line 1-3. Of unit 2 it is one third. With line 1-3 full:`,
+      tex`$$\tfrac{2}{3} P_1 + \tfrac{1}{3} P_2 = ${limit}, \qquad P_1 + P_2 = ${demand} \quad\Rightarrow\quad P_1 = 3 \cdot ${limit} - ${demand} = ${p1}\ \text{MW}, \quad P_2 = ${p2}\ \text{MW}$$`,
+      tex`One MW more at bus 3 may not change the flow on line 1-3: $\tfrac{2}{3} \Delta P_1 + \tfrac{1}{3} \Delta P_2 = 0$ and $\Delta P_1 + \Delta P_2 = 1$, so $\Delta P_2 = 2$ and $\Delta P_1 = -1$. The price is`,
+      tex`$$2 \cdot ${dear} - ${cheap} = ${price}\ \text{€/MWh}$$`,
+      tex`The load pays this price. The prices at buses 1 and 2 are the costs of their units, which are what these receive:`,
+      tex`$$${demand} \cdot ${price} - ${p1} \cdot ${cheap} - ${p2} \cdot ${dear} = ${f(rent, 0)}\ \text{€/h}$$`,
+    ],
+  };
+}
+
 const KINDS = {
   "per-unit": lineInPerUnit,
   transformer,
@@ -414,6 +443,7 @@ const KINDS = {
   "ground-fault": groundFault,
   "clearing-time": clearing,
   dispatch: cheapest,
+  congestion,
 };
 
 export type Kind = keyof typeof KINDS;

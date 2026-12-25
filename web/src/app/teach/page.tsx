@@ -78,6 +78,9 @@ export default async function TeachPage() {
               <Link href="/engineer/economic-dispatch">Economic dispatch</Link>: equal incremental cost with limits, losses and merit order.
             </li>
             <li>
+              <Link href="/engineer/locational-prices">Locational marginal prices</Link>: the DC optimal power flow, with the units that make the next MWh at every bus.
+            </li>
+            <li>
               <Link href="/engineer/per-unit">Per unit</Link>: lines, cables, transformers and changes of base.
             </li>
             <li>

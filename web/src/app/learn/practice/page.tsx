@@ -29,7 +29,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
       <PageData href="/learn/practice" type="LearningResource" learningResourceType="Practice problems" educationalLevel="Bachelor and master" />
       <PageHead
         title="Practice problems"
-        lead="Fourteen problems with other numbers in every set, from per unit and power flow to short circuits, stability and economic dispatch. Check your answers, and open the worked solution when you are stuck."
+        lead="Fifteen problems with other numbers in every set, from per unit and power flow to short circuits, stability and electricity prices. Check your answers, and open the worked solution when you are stuck."
       />
       <div className="content practice">
         <div className="practice-set">

@@ -3226,3 +3226,121 @@ table.data td.ok {
     font-size: 16px;
   }
 }
+
+/* ───────────── locational prices ───────────── */
+
+.lmp-in {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.lmp-wide {
+  grid-column: 1 / -1;
+}
+.lmp-wide .dispatch-demand {
+  max-width: 560px;
+  margin-top: 6px;
+}
+.lmp-main,
+.lmp-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 20px 32px;
+  align-items: start;
+}
+.lmp-main figure {
+  margin: 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.lmp-main figcaption {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.lmp-main h3:not(:first-child) {
+  margin-top: 22px;
+}
+.lmp-main p {
+  margin: 0 0 6px;
+}
+.lmp-sum {
+  font-variant-numeric: tabular-nums;
+}
+.lmp-money {
+  max-width: 420px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.lmp-money > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.lmp-money dd {
+  margin: 0;
+}
+.lmp-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-variant-numeric: tabular-nums;
+}
+.lmp-map text {
+  fill: var(--ink);
+  font-size: 14px;
+}
+.lmp-map .line line {
+  stroke: var(--rule-strong);
+  stroke-width: 2;
+}
+.lmp-map .line path {
+  fill: var(--ink-3);
+}
+.lmp-map .line text {
+  fill: var(--ink-2);
+  stroke: var(--paper);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.lmp-map .line.full line {
+  stroke: var(--bad);
+  stroke-width: 4;
+}
+.lmp-map .line.full path {
+  fill: var(--bad);
+}
+.lmp-map .line.full text {
+  fill: var(--bad);
+  font-weight: 600;
+}
+.lmp-map .bus {
+  cursor: pointer;
+}
+.lmp-map .bus circle {
+  stroke: var(--ink-2);
+  stroke-width: 1.5;
+}
+.lmp-map .bus[aria-pressed="true"] circle {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+.lmp-map .bus:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.lmp-map .price {
+  font-weight: 600;
+  font-size: 16px;
+}
+@media (max-width: 640px) {
+  .lmp-map text {
+    font-size: 19px;
+  }
+  .lmp-map .price {
+    font-size: 21px;
+  }
+}

@@ -262,6 +262,11 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 
 - **2026-12-22**: Titles and descriptions in the words people search with, one canonical address per page, schema.org data for the site, course, lessons and networks, and a preview picture for each network (`networks/[id]/opengraph-image.tsx`). Course chapter 4 has the Jacobian elements and a worked Newton-Raphson iteration, recomputed independently. Stored energy data up to six hours past its time is shown at once and renewed behind the answer.
 
+### 2026-12-25: locational marginal prices
+
+- `/engineer/locational-prices` (`src/engine/lmp.ts`): DC optimal power flow of a small network with a simplex method in the browser. Prices and cost of the PJM 5-bus system are those of pandapower's `rundcopp` (17 479.90 per hour); 400 random networks meet the conditions of an optimum. Practice problems have a fifteenth kind.
+- Verification: `npm test` 423 passed, 6 skipped; typecheck and lint clean; browser tests 105 passed.
+
 ### 2026-12-25: prices from SMARD.de while Energy-Charts is down
 
 - Energy-Charts has answered 503 since 23 December. `sources/smard.ts` takes the same prices from SMARD.de when its stored copy is more than an hour old. The number of each series was identified by comparing a week of prices for all 15 zones (at most 2e-5 EUR/MWh apart). Licence and its safeguard: COMPLIANCE.md. If the log says that the terms of SMARD.de have changed, a person has to read them.

@@ -3,6 +3,7 @@ import path from "node:path";
 import katex from "katex";
 import { describe, expect, it } from "vitest";
 import { factors, transferFlows } from "../engine/factors";
+import { prices } from "../engine/lmp";
 import { dispatch, parseUnits } from "../engine/economic";
 import { fault, faultNetwork, parseMachines, parseTransformers } from "../engine/faults";
 import { lineData, transformerData } from "../engine/parameters";
@@ -114,6 +115,20 @@ describe("practice problems, solved again by the calculators", () => {
       close((start * 180) / Math.PI, ask[0].value);
       close((critical.angle * 180) / Math.PI, ask[1].value);
       close(critical.time, ask[2].value);
+    }
+  });
+
+  it("prices with a full line", () => {
+    for (const set of SETS) {
+      const { text, ask } = practiceSet(set).find((x) => x.id === "congestion")!;
+      const [cheap, dear] = [...text[0].matchAll(/costs (\d+) €/g)].map((m) => Number(m[1]));
+      const [demand, limit] = [Number(/load of (\d+) MW/.exec(text[0])![1]), Number(/carry (\d+) MW/.exec(text[0])![1])];
+      const line = (from: number, to: number, most = Infinity) => ({ from, to, x: 0.1, limit: most });
+      const r = prices({ lines: [line(1, 2), line(1, 3, limit), line(2, 3)], offers: [{ bus: 1, price: cheap, max: 5000 }, { bus: 2, price: dear, max: 5000 }], loads: [{ bus: 3, mw: demand }] });
+      expect(r.output.every((p) => p > 5)).toBe(true);
+      close(r.output[0], ask[0].value);
+      close(r.price[2], ask[1].value);
+      close(r.paid - r.received, ask[2].value);
     }
   });
 

@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Website: locational marginal prices at `/engineer/locational-prices`: DC optimal power flow of a small network, the price at every bus, the units that make its next MWh, and the congestion rent. Practice problems have a fifteenth kind about it.
 - Website: a search over all tools, guides, lessons and test networks, with the `/` key or the button at the top. It knows other names, such as load flow and power flow, and runs in the browser.
 - Guide with a notebook: transient stability in Python, with the swing equation of the WSCC 9-bus system and the critical clearing time of a fault on every line.
 - Website: critical clearing time calculator at `/engineer/transient-stability`: equal-area criterion, swing curve, the steps, and the point-by-point table by hand. Practice problems have a fourteenth kind about it.
