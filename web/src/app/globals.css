@@ -1848,7 +1848,7 @@ table.data td.ok {
   white-space: pre;
   margin: 10px 0 6px;
   padding: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--rule);
   background: var(--paper);
   font-size: 12px;
   line-height: 1.5;
