@@ -10,6 +10,7 @@ import { Chart } from "@/components/Chart";
 import { recordsTable } from "@/components/chartTable";
 import { DataTable, fmt } from "@/components/DataTable";
 import { BeyondLimits } from "@/components/BeyondLimits";
+import { Caution } from "@/components/Caution";
 import { DispatchNotice } from "@/components/DispatchNotice";
 import { MissingNetwork } from "@/components/MissingNetwork";
 import { ExportMenu } from "@/components/ExportMenu";
@@ -1374,17 +1375,22 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
             {(edits > 0 || loadScale !== 1) && <div style={{ fontSize: 11, color: "var(--warn)", marginTop: 4 }}>Modified: {edits} edit(s){loadScale !== 1 ? `, loads × ${loadScale.toFixed(2)}` : ""}</div>}
             <BeyondLimits net={effective} result={result} onEnforce={method === "ac" && !qLimits ? () => setQLimits(true) : undefined} />
             <ImportNotes notes={importNotes} />
-            {result && result.status !== "converged" && result.error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{String(result.error.message)}</div>}
-            <DispatchNotice net={effective}>
+            {result && result.status !== "converged" && result.error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{String(result.error.message).replace(/\d+\.\d{4,}/g, (x) => Number(x).toFixed(3))}</div>}
+            <DispatchNotice key={result?.status} net={effective} open={!!result && result.status !== "converged"}>
               <button onClick={onBalance} title="Raises or lowers every generator in proportion to the room it has left within its limits, until they cover the load and the losses">Balance generation</button>
             </DispatchNotice>
             {ORIGINAL_CASES[caseId] && !edits && (
-              <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }}>
-                The set points are not those of the original IEEE case.{" "}
-                <button onClick={() => startFrom((n) => applyOriginal(n, caseId))} title="Generator voltages and outputs as published, to compare with a textbook">
-                  Use the original set points
-                </button>
-              </div>
+              <Caution
+                plain
+                title="Not the textbook case"
+                action={
+                  <button onClick={() => startFrom((n) => applyOriginal(n, caseId))} title="Generator voltages and outputs as published, to compare with a textbook">
+                    Use the original set points
+                  </button>
+                }
+              >
+                The generators have the set points of the Power Grid Library (PGLib), not those of the original IEEE case, so the voltages differ from those in a textbook.
+              </Caution>
             )}
             {info && (
               <details className="about-network">

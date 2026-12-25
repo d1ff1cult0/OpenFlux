@@ -180,7 +180,7 @@ export default function Page() {
         <p>For power flows, outage screening, load profiles and PV curves of balanced transmission networks: yes, and the results are checked against theirs. For other work, no:</p>
         <ul>
           <li>There is no optimal power flow, unit commitment or investment planning.</li>
-          <li>There are no short circuits, no dynamics and no unbalanced phases.</li>
+          <li>There are no dynamics and no unbalanced phases. Short circuits are only in <Link href="/engineer/short-circuit">a calculator on this website</Link>, by the method of textbooks.</li>
           <li>
             Tap changers are controlled for <Link href="/learn/guides/tap-changer-python">pandapower networks</Link> only. Phase shifters stay where the file puts them, and HVDC
             lines have no model of their own.

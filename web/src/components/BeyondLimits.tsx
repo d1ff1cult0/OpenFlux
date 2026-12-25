@@ -1,5 +1,6 @@
 import { beyondLimits, movedSlack, type Beyond } from "@/engine/beyond";
 import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
+import { Caution } from "./Caution";
 import { fmt } from "./format";
 
 /** Generators named; the Buses of the inspector have the others. */
@@ -17,20 +18,18 @@ export function BeyondLimits({ net, result, onEnforce }: { net: NetworkDoc | nul
   const { active, reactive } = beyondLimits(net, result);
   const moved = movedSlack(net, result);
   if (!active.length && moved === null && !(reactive.length && onEnforce)) return null;
+  const one = reactive.length === 1;
   return (
-    <div className="notice warn" style={{ marginTop: 6 }}>
+    <>
       {moved !== null && (
-        <p style={{ margin: active.length ? "0 0 6px" : 0 }}>
-          The generators at the slack bus reached a reactive limit and no longer hold its voltage. Bus {moved} has taken over as the slack bus.
-        </p>
+        <Caution title={`Bus ${moved} is now the slack bus`}>The generators at the slack bus reached a reactive limit and no longer hold its voltage. Bus {moved} has taken over as the slack bus.</Caution>
       )}
-      {active.length > 0 && <p style={{ margin: 0 }}>The slack bus has to produce more or less than its generators can: {list(active, "MW")}.</p>}
+      {active.length > 0 && <Caution title="Slack bus outside its MW limits">The slack bus has to produce more or less than its generators can: {list(active, "MW")}.</Caution>}
       {reactive.length > 0 && onEnforce && (
-        <p style={{ margin: active.length ? "6px 0 0" : 0 }}>
-          {reactive.length === 1 ? "A generator is" : `${reactive.length} generators are`} beyond {reactive.length === 1 ? "its" : "their"} reactive limits: {list(reactive, "MVAr")}. {reactive.length === 1 ? "It cannot hold its voltage" : "They cannot hold their voltages"} like that.{" "}
-          <button onClick={onEnforce}>Enforce the limits</button>
-        </p>
+        <Caution title={`${reactive.length} ${one ? "generator" : "generators"} outside Q limits`} action={<button onClick={onEnforce}>Enforce the limits</button>}>
+          {one ? "A generator is" : `${reactive.length} generators are`} beyond {one ? "its" : "their"} reactive limits: {list(reactive, "MVAr")}. {one ? "It cannot hold its voltage" : "They cannot hold their voltages"} like that.
+        </Caution>
       )}
-    </div>
+    </>
   );
 }

@@ -19,6 +19,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Grid workbench and Simulation lab: what to know about a network is one line with a button each; the explanation opens on a click, and by itself when there is no solution.
 - Dashboards: the source under a figure is one line with a link to the licence; its inputs and when they were retrieved are under "Details".
 
 ### Fixed

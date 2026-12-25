@@ -702,7 +702,7 @@ export function SimulationLabView() {
           )
         )}
         {!balance && (
-          <DispatchNotice net={net}>
+          <DispatchNotice open net={net}>
             <button
               disabled={running}
               onClick={() => {

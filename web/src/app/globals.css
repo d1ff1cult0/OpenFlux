@@ -2888,3 +2888,37 @@ table.data td.ok {
 .faults details section {
   margin-top: 14px;
 }
+
+/* What to know about a network, one line each. */
+.caution {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  margin-top: 6px;
+  padding: 4px 4px 4px 10px;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-wash);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+}
+.caution.plain {
+  border-left-color: var(--rule-strong);
+  background: var(--ground);
+}
+.caution details {
+  flex: 1 1 110px;
+}
+/* The explanation has the whole width. */
+.caution details[open] {
+  flex-basis: 100%;
+}
+.caution summary {
+  cursor: pointer;
+  padding: 5px 0;
+}
+.caution p {
+  margin: 0 0 6px;
+  font-size: var(--fs-sm);
+}

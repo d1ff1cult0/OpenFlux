@@ -8,7 +8,7 @@ command, and a website that runs the same engine in your browser.
 
 **[Try it at openflux.eu](https://openflux.eu)**: nothing to install, no account.
 
-[![The Grid workbench: a power flow on the IEEE 118-bus network, solved in the browser](web/public/screens/grid-workbench.webp)](https://openflux.eu/engineer/grid)
+[![The Grid workbench: raise the load of the IEEE 14-bus network, take a line out, and see the overload, solved in the browser](web/public/screens/workbench-demo.gif)](https://openflux.eu/engineer/grid)
 
 ## What you can do with it
 
@@ -23,6 +23,7 @@ command, and a website that runs the same engine in your browser.
 | Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `openflux.maximum_loading` | `openflux cpf` |
 | Find the plants that relieve an overloaded line | | [`openflux.matrices.flow_sensitivities`](https://openflux.eu/learn/guides/redispatch-python) | |
 | Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators), for small networks | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | `openflux factors` (PTDF, LODF) |
+| Calculate a short circuit, balanced or not | [Short-circuit calculator](https://openflux.eu/engineer/short-circuit) | [With NumPy, and by IEC 60909](https://openflux.eu/learn/guides/short-circuit-python) | |
 | Get European day-ahead prices, without an API key | [Market explorer](https://openflux.eu/explore/markets) | [A year with pandas](https://openflux.eu/learn/guides/day-ahead-prices-python) | |
 | Convert between PSS/E RAW and MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 

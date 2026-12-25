@@ -82,7 +82,7 @@ function About() {
         <li>Every single outage of a line or transformer, with Screen outages. The <Link href="/engineer/lab">Simulation lab</Link> also does generators and pairs.</li>
       </ul>
       <p>
-        The networks are balanced and in steady state. Short circuits, unbalanced phases, dynamics and optimal power flow are not included. The results are compared with other
+        The networks are balanced and in steady state. Unbalanced phases, dynamics and optimal power flow are not included; for short circuits there is <Link href="/engineer/short-circuit">a calculator</Link>. The results are compared with other
         programs on <Link href="/trust/validation">the validation page</Link>.
       </p>
       <h3>Learn how it works</h3>

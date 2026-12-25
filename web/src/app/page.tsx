@@ -245,7 +245,7 @@ export default async function Home() {
           ))}
         </ul>
         <p className="scope">
-          OpenFlux computes steady-state power flows of balanced networks. It has no optimal power flow, short circuits, dynamics or unbalanced phases.{" "}
+          OpenFlux computes steady-state power flows of balanced networks. It has no optimal power flow, dynamics or unbalanced phases.{" "}
           <Link href="/engineer/install#limits">When to use another tool</Link>
         </p>
       </section>
