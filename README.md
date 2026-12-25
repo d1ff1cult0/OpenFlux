@@ -26,6 +26,7 @@ command, and a website that runs the same engine in your browser.
 | Calculate a short circuit, balanced or not | [Short-circuit calculator](https://openflux.eu/engineer/short-circuit) | [With NumPy, and by IEC 60909](https://openflux.eu/learn/guides/short-circuit-python) | |
 | Find the price at every bus when lines are full | [Locational marginal prices](https://openflux.eu/engineer/locational-prices) | [DC optimal power flow with SciPy](https://openflux.eu/learn/guides/dc-opf-python) | |
 | Find how fast a fault must be cleared | [Critical clearing time](https://openflux.eu/engineer/transient-stability) | [Three machines with NumPy](https://openflux.eu/learn/guides/transient-stability-python) | |
+| See the electricity price of today and tomorrow, and the cheapest hours | [Prices per zone](https://openflux.eu/explore/prices) | | |
 | Get European day-ahead prices, without an API key | [Market explorer](https://openflux.eu/explore/markets) | [A year with pandas](https://openflux.eu/learn/guides/day-ahead-prices-python) | |
 | Convert between PSS/E RAW and MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 

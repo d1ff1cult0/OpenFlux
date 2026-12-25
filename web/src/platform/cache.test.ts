@@ -235,3 +235,18 @@ describe("ENTSO-E connector cache keys", () => {
     }
   });
 });
+
+describe("without requests", () => {
+  it("answers from the store, however old, and fails for what is not there", async () => {
+    const fetch = stubFetch(() => new Response("kept"));
+    await cache.cachedFetch("store:a", "https://store.example/a", 0);
+    const old = Date.now() + 90 * 86_400_000;
+    vi.spyOn(Date, "now").mockReturnValue(old);
+    expect((await cache.fromStore(() => cache.cachedFetch("store:a", "https://store.example/a", 0))).body).toBe("kept");
+    await expect(cache.fromStore(() => cache.cachedFetch("store:b", "https://store.example/b", 0))).rejects.toThrow("not stored");
+    vi.stubEnv("OPENFLUX_OFFLINE", "1");
+    await expect(cache.cachedFetch("store:b", "https://store.example/b", 0)).rejects.toThrow("not stored");
+    vi.stubEnv("OPENFLUX_OFFLINE", "");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});

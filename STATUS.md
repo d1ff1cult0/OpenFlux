@@ -262,6 +262,11 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 
 - **2026-12-22**: Titles and descriptions in the words people search with, one canonical address per page, schema.org data for the site, course, lessons and networks, and a preview picture for each network (`networks/[id]/opengraph-image.tsx`). Course chapter 4 has the Jacobian elements and a worked Newton-Raphson iteration, recomputed independently. Stored energy data up to six hours past its time is shown at once and renewed behind the answer.
 
+### 2026-12-25: prices of today and tomorrow
+
+- `/explore/prices` and `/explore/prices/{zone}` (`src/platform/dayPrices.ts`, `zonePrices.ts`), rendered by the server on every request because the day changes. The two years by month are read with `fromStore`, so a crawler on these pages costs the source nothing.
+- `OPENFLUX_OFFLINE=1` for tests and servers without internet; the browser tests run with it, on made-up prices in their own store.
+
 ### 2026-12-25: a page for every kind of practice problem
 
 - `/learn/practice/{kind}` (`src/learn/practiceTopics.ts`): method, worked example, four problems and new numbers, in the sitemap and the search. A test keeps the list equal to the kinds of `practice.ts`.

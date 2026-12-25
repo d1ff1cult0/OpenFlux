@@ -198,6 +198,17 @@ export function waitForFresh<T>(job: () => Promise<T>): Promise<T> {
   return waiting.run(true, job);
 }
 
+/** Set while something runs that is worth showing only if it needs no request. */
+const storedOnly = new AsyncLocalStorage<true>();
+
+/** Runs `job` on what is stored, however old; it fails if something is not. So a page that needs years of data costs its source nothing. */
+export function fromStore<T>(job: () => Promise<T>): Promise<T> {
+  return storedOnly.run(true, job);
+}
+
+/** OPENFLUX_OFFLINE=1: no request to any data source, for tests and for a server without internet. */
+const offline = () => envString("OPENFLUX_OFFLINE", "") === "1";
+
 /**
  * Returns the response body for `url`, from cache if fresh or recently expired.
  * @param key stable cache key without secrets
@@ -216,6 +227,10 @@ export async function cachedFetch(
     | undefined;
   if (row && (row.expires_at === null || row.expires_at > now)) {
     return { body: row.body, fetchedAt: row.fetched_at, fromCache: true };
+  }
+  if (storedOnly.getStore() || offline()) {
+    if (row) return { body: row.body, fetchedAt: row.fetched_at, fromCache: true };
+    throw new UpstreamError(`${key} is not stored`, 503);
   }
   const patient = waiting.getStore() === true;
   let renewal = inflight.get(key);

@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { listCourses } from "@/learn/store";
 import { TOPICS, topicPath } from "@/learn/practiceTopics";
 import { caseIndex } from "@/platform/caseLibrary";
+import { OPEN_PRICE_ZONES, pricePath } from "@/platform/catalog";
 import { requestSiteUrl } from "@/platform/siteUrl";
 import { PILLARS } from "@/site";
 
@@ -13,5 +14,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .filter((c) => c.meta.visibility === "public")
     .flatMap((c) => [`/learn/${c.meta.id}`, ...c.meta.chapters.map((x) => `/learn/${c.meta.id}/${x.id}`)]);
   const networks = (await caseIndex()).map((c) => `/engineer/networks/${c.id}`);
-  return [...new Set([...pages, ...TOPICS.map((t) => topicPath(t.id)), ...lessons, ...networks])].map((path) => ({ url: `${base}${path}` }));
+  return [...new Set([...pages, ...OPEN_PRICE_ZONES.map(pricePath), ...TOPICS.map((t) => topicPath(t.id)), ...lessons, ...networks])].map((path) => ({ url: `${base}${path}` }));
 }

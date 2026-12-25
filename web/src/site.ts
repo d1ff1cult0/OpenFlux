@@ -59,6 +59,7 @@ export const PILLARS: Pillar[] = [
     search: "Open European electricity data",
     tagline: "Open European electricity data: prices, generation, flows.",
     items: [
+      { href: "/explore/prices", search: "Electricity prices today and tomorrow in Europe", label: "Prices today", summary: "The electricity price of every hour of today and tomorrow in 15 European price zones, the cheapest hours to come, and two years month by month." },
       { href: "/explore/overview", search: "European electricity prices and generation mix", label: "Energy overview", summary: "Prices across Europe, generation mix, cross-border flows and carbon intensity for one country." },
       { href: "/explore/markets", search: "Compare day-ahead electricity prices in Europe", label: "Market explorer", summary: "Day-ahead prices of several bidding zones side by side: time series, duration curves, heatmaps." },
     ],

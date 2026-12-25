@@ -11,6 +11,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Website: the electricity price of today and tomorrow for each of 15 zones, such as `/explore/prices/be`: every hour, the cheapest hours to come, and two years month by month.
+- `OPENFLUX_OFFLINE=1`: a server that sends no request to any data source and shows what it has stored.
 - Website: a page for every kind of practice problem, with the method, a worked example and four problems, such as `/learn/practice/y-bus`.
 - Guide with a notebook: DC optimal power flow and locational marginal prices in Python. It reproduces the DC cost that PGLib-OPF publishes for its 118-bus case.
 - Website: locational marginal prices at `/engineer/locational-prices`: DC optimal power flow of a small network, the price at every bus, the units that make its next MWh, and the congestion rent. Practice problems have a fifteenth kind about it.

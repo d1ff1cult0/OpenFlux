@@ -39,7 +39,8 @@ export default defineConfig({
           NEXT_TELEMETRY_DISABLED: "1",
           OPENFLUX_DATA_MODE: "public",
           OPENFLUX_INGEST: "off",
-          OPENFLUX_CACHE_DIR: path.join(os.tmpdir(), "openflux-e2e-cache"),
+          OPENFLUX_OFFLINE: "1",
+          OPENFLUX_CACHE_DIR: path.join(os.tmpdir(), "openflux-e2e-store"),
         },
       },
 });

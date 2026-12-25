@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Chart, echarts } from "@/components/Chart";
 import { Figure, OutdatedNotice, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
@@ -293,6 +294,7 @@ function ZonePrice({ zone }: { zone: string }) {
     <Figure
       title={`${name}: day-ahead price`}
       sub="last three days with prices"
+      actions={<Link href={`/explore/prices/${zone.toLowerCase()}`}>Every hour, and the cheapest</Link>}
       loading={res.loading}
       foot={frame ? <><SourceLine provenance={frame.provenance} /><QualityLine frame={frame} /><span>{TZ_NOTE}</span></> : undefined}
     >

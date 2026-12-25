@@ -46,6 +46,9 @@ export function zoneByCode(code: string): Zone | undefined {
   return OPEN_PRICE_ZONES.find((z) => z.code === code);
 }
 
+/** The page with the prices of a zone, today and tomorrow. */
+export const pricePath = (z: Zone) => `/explore/prices/${z.code.toLowerCase()}`;
+
 /** Countries with generation-mix data in the Overview selector. */
 export const MIX_COUNTRIES: { code: string; name: string }[] = [
   { code: "be", name: "Belgium" },

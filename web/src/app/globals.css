@@ -3353,3 +3353,111 @@ table.data td.ok {
     font-size: 21px;
   }
 }
+
+/* ───────────── prices of today and tomorrow ───────────── */
+
+.prices {
+  display: grid;
+  gap: 24px;
+  max-width: 860px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.prices > p {
+  margin: 0;
+  max-width: 68ch;
+}
+.prices .table-wrap {
+  max-height: none;
+}
+.prices tbody th {
+  position: static;
+  font-weight: 400;
+  color: var(--ink);
+  border-bottom: 1px solid #e8ecf0;
+  padding: 5px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.price-hours tbody th {
+  width: 1%;
+}
+.price-hours tbody th,
+.price-hours tbody td {
+  padding-block: 3px;
+}
+.price-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.price-bar .track {
+  position: relative;
+  flex: 1;
+  min-width: 36px;
+  height: 12px;
+}
+.price-bar .track > span {
+  position: absolute;
+  inset-block: 0;
+  min-width: 1px;
+  border-radius: 2px;
+  background: #9db4c0;
+}
+.price-bar .n {
+  min-width: 6ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.price-bar[data-mark] .n {
+  font-weight: 650;
+}
+.price-bar[data-mark="low"] .track > span,
+.price-key [data-mark="low"]::before {
+  background: var(--accent);
+}
+.price-bar[data-mark="high"] .track > span,
+.price-key [data-mark="high"]::before {
+  background: #c4622d;
+}
+table.price-hours td[aria-current],
+table.price-hours tr:hover td[aria-current] {
+  background: var(--signal-wash);
+}
+.price-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 10px 8px 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.price-key span::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.price-key [data-mark="now"]::before {
+  background: var(--signal-wash);
+  border: 1px solid var(--signal);
+}
+.price-months td:nth-child(2) {
+  min-width: 170px;
+}
+.price-text h2 {
+  font-size: var(--fs-lg);
+  margin: 0 0 8px;
+}
+.price-text p {
+  max-width: 68ch;
+  margin: 0 0 10px;
+}
+.price-zones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+}
