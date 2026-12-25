@@ -62,3 +62,20 @@ test("a shared link to a zone shows its prices", async ({ page, request }) => {
   for (const path of [image.pathname, image.pathname.replace("/pl/", "/at/")]) expect((await request.get(path)).headers()["content-type"]).toBe("image/png");
   expect((await request.get(image.pathname.replace("/pl/", "/xx/"))).status()).toBe(404);
 });
+
+test("another website can show the prices of a zone", async ({ page, request }) => {
+  await page.goto("/explore/prices/pl");
+  await page.getByText("Put these prices on your own website or screen").click();
+  await expect(page.locator(".price-embed pre")).toContainText('/embed/prices/pl" title="Electricity price Poland"');
+  const response = await request.get("/embed/prices/pl");
+  expect(response.headers()["content-security-policy"]).toContain("frame-ancestors *");
+  await page.clock.install();
+  await page.goto("/embed/prices/pl");
+  await expect(page.getByRole("img", { name: /on average, lowest −0\.50 from 03:00, highest 2\.30 from 23:00/ })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Every hour on OpenFlux" })).toHaveAttribute("href", /\/explore\/prices\/pl$/);
+  // On a screen that stays on, the prices are asked for again.
+  const renewed = page.waitForRequest(/\/embed\/prices\/pl\?_rsc=/);
+  await page.clock.runFor(16 * 60_000);
+  await renewed;
+  expect((await request.get("/embed/prices/xx")).status()).toBe(404);
+});

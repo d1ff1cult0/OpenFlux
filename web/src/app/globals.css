@@ -3461,3 +3461,111 @@ table.price-hours tr:hover td[aria-current] {
   border-top: 1px solid var(--rule);
   padding-top: 14px;
 }
+
+/* The prices of a zone in an iframe on another site. */
+.price-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 100dvh;
+  padding: 12px 14px;
+  background: var(--paper);
+}
+.price-widget header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+.price-widget :is(h1, h2, p) {
+  margin: 0;
+}
+.price-widget h1 {
+  font-size: var(--fs-lg);
+}
+.price-widget header strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.price-widget .days {
+  flex: 1;
+  display: flex;
+  gap: 18px;
+}
+.price-widget section {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+}
+.price-widget .columns {
+  flex: 1;
+  min-height: 60px;
+  display: flex;
+  gap: 1px;
+}
+.price-widget .columns > span {
+  position: relative;
+  flex: 1;
+}
+.price-widget .columns > [data-now] {
+  background: var(--signal-wash);
+  box-shadow: 0 3px 0 var(--signal);
+}
+.price-widget .columns > span > span {
+  position: absolute;
+  inset-inline: 0;
+  border-radius: 1px;
+  background: #9db4c0;
+}
+.price-widget .columns [data-mark="low"],
+.price-widget p > [data-mark="low"]::before {
+  background: var(--accent);
+}
+.price-widget .columns [data-mark="high"],
+.price-widget p > [data-mark="high"]::before {
+  background: #c4622d;
+}
+.price-widget h2 {
+  margin-top: 8px;
+  font-size: var(--fs-sm);
+}
+.price-widget h2 small {
+  margin-left: 4px;
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.price-widget section p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.price-widget p > [data-mark]::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 2px;
+}
+.price-widget footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.price-embed summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.price-embed p {
+  margin: 8px 0;
+  max-width: 68ch;
+}

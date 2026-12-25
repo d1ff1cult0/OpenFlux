@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { CopyCode } from "@/components/CopyCode";
 import { OutdatedNotice, SourceLine, WithheldNotice } from "@/components/Figure";
 import { breadcrumbs } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
@@ -10,7 +11,7 @@ import { OPEN_PRICE_ZONES, pricePath, zoneOfPath, type Zone } from "@/platform/c
 import { addDays, cheapestWindow, clock, dayOf, type DaySummary, type MonthSummary } from "@/platform/dayPrices";
 import { HOUR } from "@/platform/time";
 import { dayPrices, priceMonths } from "@/platform/zonePrices";
-import { pageTitle, TITLE_LENGTH } from "@/site";
+import { pageTitle, SITE_URL, TITLE_LENGTH } from "@/site";
 import { cents, dayName, euro, monthName } from "../format";
 
 type Props = { params: Promise<{ zone: string }> };
@@ -232,6 +233,13 @@ export default async function ZonePricesPage({ params }: Props) {
             Read on: <Link href="/learn/guides/day-ahead-prices-python">a year of prices in Python, and what a battery could earn</Link>, or <Link href="/learn/guides/price-forecast-python">how to forecast them</Link>. Compare zones in the <Link href={`/explore/markets?zones=${zone.code}`}>Market explorer</Link>.
           </p>
         </section>
+        <details className="price-embed">
+          <summary>Put these prices on your own website or screen</summary>
+          <p>
+            Paste this where the prices should appear. They renew themselves, and nobody needs an account. <a href={`/embed/prices/${zone.code.toLowerCase()}`}>See how it looks</a>.
+          </p>
+          <CopyCode label="these prices for another website">{`<iframe src="${SITE_URL}/embed/prices/${zone.code.toLowerCase()}" title="Electricity price ${zone.name}" width="100%" height="320" style="border: 1px solid #dfe4e9; max-width: 640px" loading="lazy"></iframe>`}</CopyCode>
+        </details>
         <nav className="price-zones" aria-label="Other zones">
           {OPEN_PRICE_ZONES.filter((z) => z !== zone).map((z) => (
             <Link key={z.code} href={pricePath(z)}>{z.name}</Link>
