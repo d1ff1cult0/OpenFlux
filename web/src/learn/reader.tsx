@@ -194,7 +194,7 @@ export function ReaderNav({ children, sectionIds }: { children: ReactNode; secti
   useEffect(() => {
     const mark = () => {
       for (const el of document.querySelectorAll<HTMLElement>(".lesson-body .math-display")) {
-        if (el.scrollWidth > el.clientWidth + 1) {
+        if (el.scrollWidth > el.clientWidth + 3) {
           el.tabIndex = 0;
           el.setAttribute("role", "group");
           el.setAttribute("aria-label", "Wide equation; scroll sideways to read it");

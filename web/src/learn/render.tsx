@@ -2,7 +2,7 @@ import { CopyCode } from "@/components/CopyCode";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { Interactive } from "./interactive";
-import { renderMath } from "./math";
+import { renderMath, TeX } from "./math";
 import { type Block, type CalloutKind, type Inline, spoken } from "./model";
 import { Quiz } from "./Quiz";
 
@@ -124,7 +124,7 @@ function BlockView({ b, ctx }: { b: Block; ctx: RenderCtx }): ReactNode {
         </p>
       );
     case "math":
-      return <div className="math-display" id={b.id} dangerouslySetInnerHTML={{ __html: renderMath(b.tex, true) }} />;
+      return <TeX math={b.tex} display id={b.id} />;
     case "list": {
       const L = b.ordered ? "ol" : "ul";
       return (
