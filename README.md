@@ -30,27 +30,18 @@ command, and a website that runs the same engine in your browser.
 | Get European day-ahead prices, without an API key | [Market explorer](https://openflux.eu/explore/markets) | [A year with pandas](https://openflux.eu/learn/guides/day-ahead-prices-python) | |
 | Convert between PSS/E RAW and MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 
-**For teachers and students.** Build an exercise in the [Grid workbench](https://openflux.eu/engineer/grid)
-and press "Copy link": the whole network is in the link, and nothing is uploaded. The
-[Teach page](https://openflux.eu/teach) turns that link into an assignment with a different case for every
-student and an answer key, or into a live network for Moodle or Canvas.
-[Load flow, step by step](https://openflux.eu/engineer/newton-raphson) shows every matrix and iteration of an
-exercise by Newton-Raphson, fast decoupled, Gauss-Seidel and DC, and
-[a 3-bus problem](https://openflux.eu/learn/guides/three-bus-load-flow) explains them.
+**To learn it**, there is a [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
+[practice problems](https://openflux.eu/learn/practice) with new numbers every time and checked answers,
+[calculators that show every step](https://openflux.eu/engineer/calculators), and
+[37 short guides](https://openflux.eu/learn/guides), most of them with a notebook.
 
-Also on the website: a [course on power flow](https://openflux.eu/learn/power-flow-fundamentals)
-with figures that compute; [practice problems](https://openflux.eu/learn/practice) with new numbers every time; calculators for [per-unit values](https://openflux.eu/engineer/per-unit),
-[transmission lines](https://openflux.eu/engineer/transmission-line),
-[short circuits](https://openflux.eu/engineer/short-circuit) with symmetrical components,
-[economic dispatch](https://openflux.eu/engineer/economic-dispatch),
-[locational marginal prices](https://openflux.eu/engineer/locational-prices),
-[critical clearing time](https://openflux.eu/engineer/transient-stability),
-[R, X and C from the tower geometry](https://openflux.eu/engineer/line-parameters), the
-[Y-bus matrix](https://openflux.eu/engineer/y-bus) and
-[PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf);
-[34 test networks](https://openflux.eu/engineer/networks) with their solutions, which can be embedded
-in your own pages; [European prices, generation and
-flows](https://openflux.eu/explore/overview); and an [HTTP API](https://openflux.eu/engineer/api).
+**To teach it**, build an exercise in the [Grid workbench](https://openflux.eu/engineer/grid) and press "Copy link":
+the whole network is in the link, and nothing is uploaded. The [Teach page](https://openflux.eu/teach) turns that link
+into an assignment with a different case for every student and an answer key, or into a live network for Moodle or Canvas.
+
+**For data**, there are [34 test networks](https://openflux.eu/engineer/networks) with their solutions,
+[European prices, generation and flows](https://openflux.eu/explore/overview), and an
+[HTTP API](https://openflux.eu/engineer/api) without a key.
 
 ## Install
 
