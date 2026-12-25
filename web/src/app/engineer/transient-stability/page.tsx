@@ -42,7 +42,7 @@ export default function Page() {
           <h2 id="limits">What it leaves out</h2>
           <p>
             This is the classical model: one machine against a grid that does not move, a constant voltage behind the transient reactance, constant turbine power, no damping and no resistance. It is good for the first swing and for
-            understanding. Voltage regulators, governors and several machines that swing against each other need a simulation of the whole system.
+            understanding. Voltage regulators, governors and several machines that swing against each other need a simulation of the whole system: <Link href="/learn/guides/transient-stability-python">a guide</Link> does it in Python for three machines, still with the classical model.
           </p>
           <p>
             Pmax during a fault in the middle of a line follows from a star-delta transformation, or from the reduced <Link href="/engineer/y-bus">Y-bus</Link>. The angle before the fault is a small{" "}

@@ -80,6 +80,8 @@ Short-circuit calculator (`/engineer/short-circuit`, `web/src/engine/faults.ts`)
 
 Critical clearing time (`/engineer/transient-stability`, `web/src/engine/swing.ts`): classical model of one machine and an infinite bus, no damping. `swing.test.ts` simulates 150 random machines with another integration method: 2 % before the critical time all come back, 2 % after it none does.
 
+Guide `transient-stability-python`: classical model of the WSCC 9-bus system. Its twelve critical clearing times are the same to 1 ms with SciPy's DOP853 as integrator, and the fault at bus 7 lies in both intervals of a published thesis (0.16 to 0.17 s with line 5-7 opened, 0.23 to 0.24 s without).
+
 Practice problems (`/learn/practice`, `web/src/learn/practice.ts`): fourteen kinds of problems with other numbers per set, rendered on the server. A test solves 300 sets of every kind again with the calculators of the website, which use other formulas or a general solver, from the numbers in the text.
 
 Guide: a day-ahead price forecast in Python (ridge, 275 daily refits, Belgium, MAE 16 % below the best naive forecast; look-ahead tested by replacing later prices). Dashboards: one source line per figure. The API answers 503 instead of 502 when a source is down, because Cloudflare replaces the body of a 502. Checks on 2026-12-25: `npm test` 370 passed, 6 skipped; typecheck and lint clean; browser tests 97 passed.
