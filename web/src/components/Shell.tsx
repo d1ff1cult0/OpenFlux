@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
+import { SiteSearch } from "./SiteSearch";
 import { PILLARS, REPO_URL, isAppPage, pillarOf } from "@/site";
 
 /** The OpenFlux mark: three buses joined by branches, the smallest meshed network; one bus is the slack. */
@@ -114,7 +115,8 @@ export function Shell({ children }: { children: ReactNode }) {
     );
   }
   const subnav = pillar && pillar.items.length > 1 ? pillar.items.filter((it) => !it.within) : null;
-  const within = pillar?.items.find((it) => it.href === path)?.within;
+  // A guide is under Guides, and a network under Test networks.
+  const within = pillar?.items.find((it) => it.href === path)?.within ?? pillar?.items.find((it) => it.href !== pillar.href && path.startsWith(`${it.href}/`))?.href;
   return (
     <div className={`shell${app ? " shell-app" : ""}`} data-pillar={pillar?.id ?? "home"}>
       <a href="#main" className="skip-link">
@@ -133,6 +135,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
+        <SiteSearch />
         <a className="repo-link" href={REPO_URL}>
           <GitHubIcon />
           <span>GitHub</span>

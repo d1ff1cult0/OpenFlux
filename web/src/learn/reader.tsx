@@ -129,10 +129,12 @@ export function ReadMark({ course, chapter }: { course: string; chapter: string 
 }
 
 /** "Start" or "Continue" for a course, with the number of chapters read. */
-export function CourseProgress({ course, chapters }: { course: string; chapters: { id: string; title: string }[] }) {
+/** `inOrder`: the chapters follow on each other. If not, there is nothing to say before one is read. */
+export function CourseProgress({ course, chapters, inOrder }: { course: string; chapters: { id: string; title: string }[]; inOrder: boolean }) {
   const s = useLearnState();
   const done = chapters.filter((c) => s.read[ref(course, c.id)]).length;
   const last = chapters.find((c) => c.id === s.last[course]);
+  if (!inOrder && !last) return null;
   const next = last ?? chapters.find((c) => !s.read[ref(course, c.id)]) ?? chapters[0];
   return (
     <div className="course-progress">

@@ -31,6 +31,8 @@ export default async function CoursePage({ params }: Params) {
   const subject = subjects().find((s) => s.id === m.subject);
   const minutes = chapterMinutes(course);
   const parts = partsOf(m.chapters);
+  /** A collection to pick from, not a course to follow. */
+  const loose = m.chapters.length > 12 && parts.length > 1;
   const anchor = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
   return (
@@ -60,7 +62,7 @@ export default async function CoursePage({ params }: Params) {
         <h1>{m.title}</h1>
         <p className="course-summary">{m.summary}</p>
         {m.notice && <p className="course-notice">{m.notice}</p>}
-        <CourseProgress course={m.id} chapters={m.chapters.map((c) => ({ id: c.id, title: c.title }))} />
+        <CourseProgress course={m.id} chapters={m.chapters.map((c) => ({ id: c.id, title: c.title }))} inOrder={!loose} />
       </header>
 
       <div className="course-body">
@@ -68,7 +70,7 @@ export default async function CoursePage({ params }: Params) {
           <h2 id="chapters-h" className={m.chapters.some((c) => c.part) ? "sr-only" : undefined}>
             Chapters
           </h2>
-          {m.chapters.length > 12 && parts.length > 1 && (
+          {loose && (
             <nav className="part-links" aria-label="Parts">
               {parts.map(
                 (part) =>

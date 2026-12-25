@@ -78,6 +78,8 @@ Economic dispatch calculator (`/engineer/economic-dispatch`, `web/src/engine/eco
 
 Short-circuit calculator (`/engineer/short-circuit`, `web/src/engine/faults.ts`): classical method with symmetrical components, not IEC 60909. `faults.test.ts` compares all voltages, for four faults with and without fault impedance at all buses of two networks (star-delta transformers, reactors, parts without ground), with a nodal solution in phases within 2e-6 pu. The difference falls with the small admittance to ground that the phase model needs, as it should.
 
+Search of the site (`web/src/search/`): `/search.json` lists every public page with its headings (11 kB compressed, fetched when the search opens), and `match.ts` searches in the browser with a table of other names. New pages come in by themselves.
+
 Critical clearing time (`/engineer/transient-stability`, `web/src/engine/swing.ts`): classical model of one machine and an infinite bus, no damping. `swing.test.ts` simulates 150 random machines with another integration method: 2 % before the critical time all come back, 2 % after it none does.
 
 Guide `transient-stability-python`: classical model of the WSCC 9-bus system. Its twelve critical clearing times are the same to 1 ms with SciPy's DOP853 as integrator, and the fault at bus 7 lies in both intervals of a published thesis (0.16 to 0.17 s with line 5-7 opened, 0.23 to 0.24 s without).

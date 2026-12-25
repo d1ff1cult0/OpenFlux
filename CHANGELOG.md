@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Website: a search over all tools, guides, lessons and test networks, with the `/` key or the button at the top. It knows other names, such as load flow and power flow, and runs in the browser.
 - Guide with a notebook: transient stability in Python, with the swing equation of the WSCC 9-bus system and the critical clearing time of a fault on every line.
 - Website: critical clearing time calculator at `/engineer/transient-stability`: equal-area criterion, swing curve, the steps, and the point-by-point table by hand. Practice problems have a fourteenth kind about it.
 - Guide with a notebook: a day-ahead price forecast in Python, tested without look-ahead against the naive forecasts.
@@ -22,6 +23,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Website: the guides are in the menu under Learn, and lists of tools are compact on a phone.
 - Website: titles of tools that fit in a search result, facts about the calculators, practice problems and teaching page for search engines, and links from every test network to those of a similar size.
 - Grid workbench and Simulation lab: what to know about a network is one line with a button each; the explanation opens on a click, and by itself when there is no solution.
 - Dashboards: the source under a figure is one line with a link to the licence; its inputs and when they were retrieved are under "Details".

@@ -245,8 +245,91 @@ a:hover {
   color: var(--ink);
   border-bottom-color: var(--accent);
 }
-.repo-link {
+.search-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+  min-height: 38px;
+  color: var(--ink-2);
+}
+.search-button kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+.search-dialog {
+  width: min(680px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(640px, calc(100dvh - 24px));
+  margin: min(12vh, 100px) auto auto;
+  padding: 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.search-dialog::backdrop {
+  background: rgba(22, 32, 42, 0.45);
+}
+.search-dialog form {
+  position: sticky;
+  top: 0;
+  display: flex;
+  gap: 8px;
+}
+.search-dialog input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+}
+.search-none,
+.search-ideas {
+  margin: 14px 4px 4px;
+  color: var(--ink-2);
+}
+.search-ideas button {
+  margin: 0 6px 6px 0;
+}
+.search-ideas button:first-of-type {
+  margin-left: 4px;
+}
+.search-hits {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.search-hits a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.search-hits a:is(:hover, :focus-visible) {
+  background: var(--accent-wash);
+}
+.search-title {
+  font-weight: 600;
+}
+.search-kind {
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.search-about {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.repo-link {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -261,7 +344,6 @@ a:hover {
 }
 .menu-button {
   display: none;
-  margin-left: auto;
   align-items: center;
   gap: 7px;
   min-height: 40px;
@@ -1224,6 +1306,12 @@ table.data td.ok {
   }
   .menu-button {
     display: inline-flex;
+  }
+  .topbar {
+    gap: 10px;
+  }
+  .search-button kbd {
+    display: none;
   }
   .subnav {
     gap: 12px;
@@ -2826,6 +2914,29 @@ table.data td.ok {
   }
   .studies h3 {
     margin-top: 0;
+  }
+}
+
+/* The same for lists of tools. */
+@media (max-width: 600px) {
+  .hub-list {
+    gap: 24px;
+  }
+  .hub-list li {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: start;
+  }
+  .hub-list img {
+    grid-row: 1 / span 2;
+    height: 84px;
+    object-fit: cover;
+    object-position: left top;
+  }
+  .hub-list h2 {
+    margin-top: 0;
+    font-size: var(--fs-md);
   }
 }
 
