@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { Frame, Provenance, Withheld } from "@/platform/types";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -22,35 +22,41 @@ export function StatusTag({ status }: { status: string }) {
   );
 }
 
-/** One-line source attribution with licence, status and retrieval time. */
-export function SourceLine({ provenance, extra }: { provenance: Provenance[]; extra?: ReactNode }) {
-  const seen = new Set<string>();
-  const unique = provenance.filter((p) => {
-    const k = `${p.source}|${p.license.attribution}|${p.status}`;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+/** The attribution in one line, with the licence behind it; each input, its status and when it was retrieved are folded. */
+export function SourceLine({ provenance }: { provenance: Provenance[] }) {
+  const distinct = (key: (p: Provenance) => string) => provenance.filter((p, i) => provenance.findIndex((x) => key(x) === key(p)) === i);
+  const inputs = distinct((p) => `${p.dataset}|${p.license.attribution}|${p.status}`);
+  // The attribution of a model output names its inputs already.
+  const named = provenance[0]?.status === "model" ? provenance.slice(0, 1) : distinct((p) => p.license.attribution);
+  if (!inputs.length) return null;
   return (
     <>
-      {unique.map((p, i) => (
-        <span key={i} style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-          <StatusTag status={p.status} />
-          <span>
-            Source: {p.license.attribution}
-            {p.license.url && (
-              <>
-                {" "}
-                <a href={p.license.url} target="_blank" rel="noreferrer noopener">
-                  licence
-                </a>
-              </>
+      <StatusTag status={inputs[0].status} />
+      <span>
+        Source:{" "}
+        {named.map((p, i) => (
+          <Fragment key={i}>
+            {i > 0 && "; "}
+            {p.license.url ? (
+              <a href={p.license.url} title="Licence" target="_blank" rel="noreferrer noopener">
+                {p.license.attribution}
+              </a>
+            ) : (
+              p.license.attribution
             )}
-          </span>
-          <span title={p.retrievedAt}>retrieved {new Date(p.retrievedAt).toISOString().slice(0, 16).replace("T", " ")} UTC</span>
-        </span>
-      ))}
-      {extra}
+          </Fragment>
+        ))}
+      </span>
+      <details className="source-details">
+        <summary>Details</summary>
+        <ul>
+          {inputs.map((p, i) => (
+            <li key={i}>
+              <StatusTag status={p.status} /> {p.dataset} ({p.source}), retrieved {new Date(p.retrievedAt).toISOString().slice(0, 16).replace("T", " ")} UTC
+            </li>
+          ))}
+        </ul>
+      </details>
     </>
   );
 }

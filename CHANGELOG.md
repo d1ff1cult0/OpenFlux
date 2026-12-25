@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboards: the source under a figure is one line with a link to the licence; its inputs and when they were retrieved are under "Details".
+
 ## [0.16.0] - 2026-12-25
 
 ### Added

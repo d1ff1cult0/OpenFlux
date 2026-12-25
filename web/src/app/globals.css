@@ -2828,3 +2828,16 @@ table.data td.ok {
     margin-top: 0;
   }
 }
+
+/* Under a figure: the inputs one by one, for who wants to check them. */
+.source-details[open] {
+  flex-basis: 100%;
+}
+.source-details summary {
+  cursor: pointer;
+}
+.source-details ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
