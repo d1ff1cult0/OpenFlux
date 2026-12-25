@@ -3,12 +3,13 @@ import path from "node:path";
 import katex from "katex";
 import { describe, expect, it } from "vitest";
 import { factors, transferFlows } from "../engine/factors";
+import { fault, faultNetwork, parseMachines, parseTransformers } from "../engine/faults";
 import { lineData, transformerData } from "../engine/parameters";
 import { dcFlow, newton, parseBuses, problem } from "../engine/steps";
 import { degrees, loadOf, sendingEnd, size } from "../engine/transmission";
 import { parseLines, ybus } from "../engine/ybus";
-import { abs, argDeg, pvVoltages } from "./physics";
-import { judge, practiceSet, setOf, type Kind } from "./practice";
+import { abs, argDeg, iBaseKA, pvVoltages } from "./physics";
+import { judge, lessonOf, practiceSet, setOf, type Kind } from "./practice";
 
 const SETS = Array.from({ length: 300 }, (_, i) => i + 1);
 /** The numbers in the text of a problem, and its answers: the solver gets only what a student reads. */
@@ -82,6 +83,26 @@ describe("practice problems, solved again by the calculators", () => {
     }
   });
 
+  it("short circuits", () => {
+    for (const set of SETS) {
+      const { n: [v1, sk, sn, , v2, uk], a } = read(set, "short-circuit");
+      const trafo = transformerData({ sbase: 100, sn, vn1: v1, vn2: v2, vb1: v1, vb2: v2, uk, pk: 0, p0: 0, i0: 0, tapPos: 0, tapStep: 0 });
+      const net = faultNetwork(parseMachines(`1 ${100 / sk} ${100 / sk} -`), parseTransformers(`1 2 ${trafo.x} YNd1`));
+      const three = fault(net, 2, "3ph");
+      close(three.z1.im, a[0]);
+      close(abs(three.current[0]) * iBaseKA(v2, 100), a[1]);
+      close(abs(three.current[0]) * 100, a[2]);
+
+      const g = practiceSet(set).find((x) => x.id === "ground-fault")!;
+      const [x1, x2, x0, xn] = [...g.text[0].matchAll(/X_\w = ([\d.]+)/g)].map((m) => m[1]);
+      const machine = faultNetwork(parseMachines(`1 ${x1} ${x2} ${x0} ${xn}`), []);
+      const one = fault(machine, 1, "slg");
+      close(abs(one.sequence.pos), g.ask[0].value);
+      close(abs(one.current[0]), g.ask[1].value);
+      close(abs(fault(machine, 1, "3ph").current[0]), g.ask[2].value);
+    }
+  });
+
   it("security: the limits hold, and a little more breaks one", () => {
     for (const set of SETS) {
       const p = practiceSet(set);
@@ -115,7 +136,7 @@ describe("a set", () => {
   it("has formulas that parse, chapters that exist, and hints that never meet a right answer", () => {
     for (const set of SETS)
       for (const p of practiceSet(set)) {
-        expect(existsSync(path.resolve(__dirname, `../../../content/learn/power-flow-fundamentals/chapters/${p.chapter}.md`))).toBe(true);
+        expect(existsSync(path.resolve(__dirname, `../../../content/learn/${lessonOf(p.chapter).course}/chapters/${p.chapter}.md`))).toBe(true);
         for (const part of [...p.text, ...p.solution]) {
           expect(part).not.toMatch(/NaN|Infinity|undefined|\+ -|- -/);
           // Only the numbers differ between sets, and rendering is slow.

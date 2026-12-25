@@ -13,8 +13,9 @@ Numerical-behaviour changes must state before/after validation numbers
 
 - Guide with a notebook: a day-ahead price forecast in Python, tested without look-ahead against the naive forecasts.
 - Website: links to the parts of the list of guides.
+- Guide with a notebook: short circuits in Python with symmetrical components, and IEC 60909 by hand with the result of pandapower.
 - Website: short-circuit calculator at `/engineer/short-circuit`. Three-phase, single line-to-ground, line-to-line and double line-to-ground faults, with the vector groups of transformers, grounding of neutrals, a fault impedance, voltages and currents in the whole network, and the steps. Checked against a network of three phases that does not use sequences.
-- Website: practice problems at `/learn/practice`. Ten kinds, 9,999 sets of numbers with the number in the address, answers checked with a hint for common mistakes, and worked solutions.
+- Website: practice problems at `/learn/practice`. Twelve kinds, 9,999 sets of numbers with the number in the address, answers checked with a hint for common mistakes, and worked solutions.
 
 ### Changed
 

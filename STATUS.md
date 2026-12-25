@@ -76,7 +76,7 @@ Last updated: 2026-12-25. Version: 0.16.0.
 
 Short-circuit calculator (`/engineer/short-circuit`, `web/src/engine/faults.ts`): classical method with symmetrical components, not IEC 60909. `faults.test.ts` compares all voltages, for four faults with and without fault impedance at all buses of two networks (star-delta transformers, reactors, parts without ground), with a nodal solution in phases within 2e-6 pu. The difference falls with the small admittance to ground that the phase model needs, as it should.
 
-Practice problems (`/learn/practice`, `web/src/learn/practice.ts`): ten kinds of problems with other numbers per set, rendered on the server. A test solves 300 sets of every kind again with the calculators of the website, which use other formulas or a general solver, from the numbers in the text.
+Practice problems (`/learn/practice`, `web/src/learn/practice.ts`): twelve kinds of problems with other numbers per set, rendered on the server. A test solves 300 sets of every kind again with the calculators of the website, which use other formulas or a general solver, from the numbers in the text.
 
 Guide: a day-ahead price forecast in Python (ridge, 275 daily refits, Belgium, MAE 16 % below the best naive forecast; look-ahead tested by replacing later prices). Dashboards: one source line per figure. The API answers 503 instead of 502 when a source is down, because Cloudflare replaces the body of a 502. Checks on 2026-12-25: `npm test` 370 passed, 6 skipped; typecheck and lint clean; browser tests 97 passed.
 

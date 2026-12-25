@@ -47,7 +47,7 @@ export const PILLARS: Pillar[] = [
     tagline: "Courses on energy systems, with equations you can change and run.",
     items: [
       { href: "/learn", label: "Courses", summary: "Subjects, courses and chapters with worked examples and self-tests." },
-      { href: "/learn/practice", label: "Practice", search: "Power flow practice problems with solutions", summary: "Practice problems on per unit, three-phase power, the Y-bus, DC power flow, Newton-Raphson, N-1 and voltage collapse, with new numbers every time, answers checked and worked solutions." },
+      { href: "/learn/practice", label: "Practice", search: "Power flow practice problems with solutions", summary: "Practice problems on per unit, three-phase power, the Y-bus, DC power flow, Newton-Raphson, N-1, voltage collapse and short circuits, with new numbers every time, answers checked and worked solutions." },
       { href: "/teach", label: "Teach", search: "Power flow assignments and live networks for teaching", summary: "Power-flow assignments with a different case and answer key for every student, live networks for a course page, and studies as links. Free, without accounts." },
     ],
   },

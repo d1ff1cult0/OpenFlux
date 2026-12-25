@@ -58,6 +58,9 @@ export default function Page() {
           <h2 id="next">Then what?</h2>
           <ul>
             <li>
+              The same in Python, and by IEC 60909 with pandapower: <Link href="/learn/guides/short-circuit-python">a guide with a notebook</Link>.
+            </li>
+            <li>
               Where the three sequences come from: <Link href="/learn/power-flow-fundamentals/three-phase">the lesson on three-phase power</Link>, with a figure that takes any
               unbalance apart.
             </li>

@@ -21,13 +21,17 @@ export interface Ask {
 export interface Problem {
   id: string;
   title: string;
-  /** Chapter of the course that explains it. */
+  /** Chapter that explains it, of the course or of the guides. */
   chapter: string;
   /** Paragraphs; formulas between $, or a whole paragraph between $$. */
   text: string[];
   ask: Ask[];
   solution: string[];
 }
+
+const GUIDES = ["short-circuit-python"];
+/** Course and chapter, as in the address and in the folders of content/learn. */
+export const lessonOf = (chapter: string) => ({ course: GUIDES.includes(chapter) ? "guides" : "power-flow-fundamentals", chapter });
 
 export const LAST_SET = 9999;
 const tex = String.raw;
@@ -289,6 +293,56 @@ function collapse({ from }: Draw): Omit<Problem, "id"> {
   };
 }
 
+function gridFault({ from, of }: Draw): Omit<Problem, "id"> {
+  const sk = from(500, 3000, 250);
+  const sn = of([25, 40, 63]);
+  const uk = from(8, 14, 1);
+  const [v1, v2] = of([[110, 20], [150, 36], [70, 15]] as const);
+  const [grid, own] = [100 / sk, uk / sn];
+  const x = grid + own;
+  const base = 100 / (Math.sqrt(3) * v2);
+  return {
+    title: "Three-phase short circuit behind a transformer",
+    chapter: "short-circuit-python",
+    text: [tex`A ${v1} kV grid with a short-circuit power of ${sk} MVA feeds a transformer of ${sn} MVA, ${v1}/${v2} kV, with a short-circuit voltage of ${uk} %. A three-phase short circuit happens at the ${v2} kV side. The voltage before the fault is 1 pu, and resistances are neglected. Use a base power of 100 MVA.`],
+    ask: [
+      { label: "Total reactance up to the fault", unit: "pu", value: x, digits: 4, traps: [{ value: own, hint: "This is the transformer alone. The grid has a reactance too: 100 MVA divided by its short-circuit power." }, { value: grid + uk / 100, hint: "Move the short-circuit voltage of the transformer to a base of 100 MVA first." }] },
+      { label: "Short-circuit current", unit: "kA", value: base / x, digits: 2, traps: [{ value: (base * Math.sqrt(3)) / x, hint: "The base current is S / (√3 V)." }, { value: 100 / (Math.sqrt(3) * v1) / x, hint: `Use the base current of the ${v2} kV side, where the fault is.` }] },
+      { label: "Short-circuit power at the fault", unit: "MVA", value: 100 / x, digits: 0 },
+    ],
+    solution: [
+      tex`$$x_\text{grid} = \frac{100}{${sk}} = ${f(grid, 4)}\ \text{pu}$$ $$x_T = ${f(uk / 100, 2)} \cdot \frac{100}{${sn}} = ${f(own, 4)}\ \text{pu}$$`,
+      tex`Together $${f(x, 4)}$ pu, so the current is $1/${f(x, 4)} = ${f(1 / x, 3)}$ pu.`,
+      tex`$$I_\text{base} = \frac{100}{\sqrt{3} \cdot ${v2}} = ${f(base, 3)}\ \text{kA}$$ $$I_k = ${f(1 / x, 3)} \cdot ${f(base, 3)} = ${f(base / x, 2)}\ \text{kA}$$`,
+      tex`The short-circuit power is $100 / ${f(x, 4)} = ${f(100 / x, 0)}$ MVA.`,
+    ],
+  };
+}
+
+function groundFault({ from }: Draw): Omit<Problem, "id"> {
+  const x1 = from(0.1, 0.25, 0.01);
+  const x2 = Number((x1 + from(0, 0.04, 0.01)).toFixed(4));
+  const x0 = from(0.04, 0.1, 0.01);
+  const xn = from(0.02, 0.1, 0.01);
+  const sum = x1 + x2 + x0 + 3 * xn;
+  return {
+    title: "One phase to ground",
+    chapter: "short-circuit-python",
+    text: [tex`A generator without load has $X_1 = ${x1}$, $X_2 = ${x2}$ and $X_0 = ${x0}$ pu. Its neutral is grounded through a reactor of $X_n = ${xn}$ pu. The voltage is 1 pu when phase a touches ground at its terminals.`],
+    ask: [
+      { label: "Positive-sequence current", unit: "pu", value: 1 / sum, digits: 4, traps: [{ value: 1 / (x1 + x2 + x0 + xn), hint: "The current of three phases flows through the neutral, so the reactor counts three times." }, { value: 1 / x1, hint: "This is the current of a three-phase fault. Here the three sequence networks are in series." }] },
+      { label: "Current in phase a", unit: "pu", value: 3 / sum, digits: 3, traps: [{ value: 1 / sum, hint: "This is one sequence. Phase a is the sum of the three, which are equal." }] },
+      { label: "Current of a three-phase fault", unit: "pu", value: 1 / x1, digits: 3, traps: [{ value: 1 / (x1 + xn), hint: "In a balanced fault no current flows through the neutral, so the reactor does not count." }] },
+    ],
+    solution: [
+      tex`For one phase to ground the sequence networks are in series, and the reactor counts three times in the zero sequence:`,
+      tex`$$I_1 = I_2 = I_0 = \frac{1}{X_1 + X_2 + X_0 + 3X_n} = \frac{1}{${x1} + ${x2} + ${x0} + 3 \cdot ${xn}} = ${f(1 / sum, 4)}\ \text{pu}$$`,
+      tex`$$I_a = I_1 + I_2 + I_0 = 3 \cdot ${f(1 / sum, 4)} = ${f(3 / sum, 3)}\ \text{pu}$$`,
+      tex`A three-phase fault has only the positive sequence: $1/${x1} = ${f(1 / x1, 3)}$ pu.`,
+    ],
+  };
+}
+
 const KINDS = {
   "per-unit": lineInPerUnit,
   transformer,
@@ -300,6 +354,8 @@ const KINDS = {
   "newton-raphson": newton,
   "n-1": parallelLines,
   collapse,
+  "short-circuit": gridFault,
+  "ground-fault": groundFault,
 };
 
 export type Kind = keyof typeof KINDS;

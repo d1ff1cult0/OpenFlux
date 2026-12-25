@@ -176,7 +176,7 @@ bus 117: 0.536 pu
 ```
 
 A low value is a strong bus, close to the source. This is not a fault level: the network here has one source without impedance, and a
-[short-circuit calculation](https://pandapower.readthedocs.io/en/latest/shortcircuit.html) also needs the impedance of every machine. For large
+[short-circuit calculation](/learn/guides/short-circuit-python) also needs the impedance of every machine. For large
 networks do not invert the matrix. It is full, while the factors of $Y$ stay sparse: use `scipy.sparse.linalg.splu` and solve
 for the columns you need.
 
