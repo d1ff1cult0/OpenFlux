@@ -2807,3 +2807,24 @@ table.data td.ok {
     white-space: normal;
   }
 }
+/* The studies on a phone: a small picture next to the text, so that all six fit on two screens. */
+@media (max-width: 600px) {
+  .studies {
+    gap: 24px;
+  }
+  .studies li {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: start;
+  }
+  .studies img {
+    grid-row: 1 / span 2;
+    height: 84px;
+    object-fit: cover;
+    object-position: left;
+  }
+  .studies h3 {
+    margin-top: 0;
+  }
+}

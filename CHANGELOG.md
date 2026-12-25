@@ -19,6 +19,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Changed
 
 - On a phone the Grid workbench starts with the diagram and the result; most controls wait behind a button. The tab of the page you are on is in view, and the list of networks shows whole names.
+- The homepage is shorter, above all on a phone, where the studies have small pictures next to their text.
 - Simulation lab: a first visit starts with a finished study (N-1 on the IEEE 118-bus network) instead of an empty page.
 - Grid workbench: the results of the network come before the remarks on it, under its name; its source is folded.
 

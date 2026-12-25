@@ -136,16 +136,6 @@ limit.lambda_max, limit.critical_bus      # 1.043, 38
 openflux.solve_outages(net)               # every N-1 outage, all cores
 # <openflux.BatchResult: 185 of 186 outages converged>`;
 
-const YEAR = `import simbench
-from openflux.pandapower import run_timeseries
-
-net = simbench.get_simbench_net("1-MV-rural--0-sw")
-profiles = simbench.get_absolute_values(net, True)
-
-year = run_timeseries(net, profiles)      # 35,136 power flows
-(year["res_bus.vm_pu"] > net.bus.max_vm_pu).any(axis=1).sum() / 4
-# 688 hours with a voltage above its limit`;
-
 const time = (s: number) => {
   if (s >= 60) return `${(s / 60).toFixed(1)} min`;
   return s >= 0.1 ? `${s.toFixed(s < 1 ? 2 : 1)} s` : `${(1000 * s).toFixed(s < 0.001 ? 2 : 1)} ms`;
@@ -270,9 +260,8 @@ export default async function Home() {
             <CopyCode label="the Python example">{PYTHON}</CopyCode>
             <p>
               With load and generation profiles on a pandapower net, it answers <Link href="/learn/guides/pandapower-time-series">how many hours a year</Link> a limit is
-              exceeded, and <Link href="/learn/guides/n-1-every-hour">how many it is not N-1 secure</Link>:
+              exceeded, and <Link href="/learn/guides/n-1-every-hour">how many it is not N-1 secure</Link>.
             </p>
-            <CopyCode label="the time-series example">{YEAR}</CopyCode>
             <p>
               <Link href="/engineer/install">Install it</Link> or{" "}
               <a href={GH("examples/python-tour.ipynb").replace("https://github.com", "https://colab.research.google.com/github")}>try it in Google Colab</a> without installing anything.
@@ -336,6 +325,7 @@ export default async function Home() {
             <p className="link-row">
               <Link href="/explore/overview">Energy overview</Link>
               <Link href="/explore/markets">Market explorer</Link>
+              <Link href="/learn/guides/day-ahead-prices-python">A year of prices in Python</Link>
             </p>
           </div>
         </div>
