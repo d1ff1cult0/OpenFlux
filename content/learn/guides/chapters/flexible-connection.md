@@ -7,7 +7,7 @@ number: how much energy is lost. This guide calculates it in Python for a wind f
 analysis of every hour of a year.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.15.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.16.0
 pip install "pandapower==3.5.6" "simbench==1.6.3"
 ```
 

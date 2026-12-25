@@ -5,7 +5,7 @@ mistakes in the data come back in the results. This guide makes 100,000 AC power
 nearly 190,000 more with thousands of other topologies, checks every sample, and gives two simple baselines that a model has to beat.
 
 ```sh
-pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.15.0
+pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.16.0
 ```
 
 ## Random loads, and a dispatch that covers them

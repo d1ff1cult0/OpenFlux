@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-25. Version: 0.15.0.
+Last updated: 2026-12-25. Version: 0.16.0.
 
 ## What works
 
@@ -73,6 +73,8 @@ Last updated: 2026-12-25. Version: 0.15.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+Version 0.16.0: PTDF and LODF as CSV from the command, CSV in the data API, a guide on day-ahead prices, dashboards that show stored data at once when a source is down, and a website that fits a phone.
 
 Dashboards that survive a source that is down. Energy-Charts answered 503 from 23 to 25 December 2026 at least, and every chart of the public site waited 62 to 96 s for its retries before it showed the data it already had. Stored data is now answered at once (2.5 s at most for an old entry), a host that keeps failing is left alone for five minutes, the ingestion counts a failed renewal as failed, and the pages say how old the data is. New: CSV in the API, a year of prices in one request, dashboards as links. The Simulation lab opens with a finished study; the inspector of the workbench has the results first.
 

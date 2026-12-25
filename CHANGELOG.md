@@ -9,6 +9,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-25
+
 ### Added
 
 - Guide with a notebook: day-ahead electricity prices in Python without an API key, with the most a battery could have earned.
