@@ -1471,6 +1471,13 @@ table.data td.ok {
     animation: none;
   }
 }
+.live-net :is(.bus-id, .bus-v) {
+  /* A line that passes behind a label stops around it. */
+  paint-order: stroke;
+  stroke: #fbfcfd;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
 .live-net .bus-id {
   font-size: 12px;
   font-weight: 650;

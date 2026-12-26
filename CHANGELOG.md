@@ -21,6 +21,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Home page: lines no longer run through the numbers and voltages of the buses.
 - Energy overview: the energy balance adds up only the hours that have both generation and flows. When one of them ended earlier, the rest was in the statistical difference.
 - Energy overview: with more than six borders, the smallest are one line, so that no colour is used twice.
 

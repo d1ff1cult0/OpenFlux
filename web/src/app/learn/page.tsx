@@ -54,7 +54,7 @@ export default async function LearnPage() {
                     </h3>
                     <p>{c.meta.summary}</p>
                     <p className="course-meta">
-                      {c.meta.chapters.length} chapters, about {mins} minutes of reading. {c.meta.level} {c.meta.licence.name}.
+                      {c.meta.chapters.length} {c.meta.id === "guides" ? "guides" : "chapters"}, about {mins} minutes of reading. {c.meta.level} {c.meta.licence.name}.
                     </p>
                     {c.meta.chapters.some((ch) => ch.part) ? (
                       <div className="course-parts">
