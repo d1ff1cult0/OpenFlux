@@ -8,6 +8,7 @@
 //! * [`psse`]: PSS/E power-flow raw data files (`.raw`, versions 29 to 35).
 //! * [`matpower_writer`] and [`psse_writer`]: the same two, written.
 //! * [`pandapower`]: nets written by `pandapower.to_json` (`.json`).
+//! * [`cdf`]: the IEEE Common Data Format (`.cdf` or `.txt`).
 //! * [`json`]: the native OpenFlux network format (`openflux.network`, JSON).
 //! * [`results`]: machine-readable power-flow results (`openflux.powerflow-result`).
 //! * [`continuation`]: continuation power-flow requests and results
@@ -23,6 +24,7 @@
 pub mod api;
 pub mod balance;
 pub mod capacity;
+pub mod cdf;
 pub mod continuation;
 pub mod examples;
 pub mod json;
@@ -88,7 +90,8 @@ pub struct Import {
 
 /// Reads a network from the text of a file. The extension of `file_name` picks
 /// the format: `.m` for MATPOWER, `.raw` for PSS/E, and
-/// `.json` for the native one or a pandapower net, whichever it holds.
+/// `.json` for the native one or a pandapower net, whichever it holds. A file in
+/// the IEEE Common Data Format is known by its content, for it has many extensions.
 pub fn import_text(text: &str, file_name: &str) -> Result<Import, IoError> {
     let path = Path::new(file_name);
     let stem = path
@@ -107,8 +110,9 @@ pub fn import_text(text: &str, file_name: &str) -> Result<Import, IoError> {
             notes: Vec::new(),
             places: None,
         }),
+        _ if cdf::is_cdf(text) => cdf::parse(text, &stem),
         other => Err(IoError::Unsupported(format!(
-            "cannot infer the format of {file_name} from extension {:?} (expected .m, .raw or .json)",
+            "cannot infer the format of {file_name} from extension {:?} (expected .m, .raw, .json, or a file in the IEEE Common Data Format)",
             other.unwrap_or("")
         ))),
     }

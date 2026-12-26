@@ -604,7 +604,7 @@ impl From<Import> for NativeNetwork {
 
 #[pymethods]
 impl NativeNetwork {
-    /// Reads a `.m` (MATPOWER), `.raw` (PSS/E) or `.json` (`openflux.network` or pandapower) file, or an
+    /// Reads a `.m` (MATPOWER), `.raw` (PSS/E) or `.json` (`openflux.network` or pandapower) file, one in the IEEE CDF, or an
     /// example such as `example:ieee14`.
     #[staticmethod]
     fn from_file(py: Python<'_>, path: PathBuf) -> PyResult<Self> {

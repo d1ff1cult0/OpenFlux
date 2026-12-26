@@ -490,18 +490,18 @@ fn transformer_lines(first: &Record) -> usize {
 
 /// Collects what an import could not represent, grouped by kind.
 #[derive(Default)]
-struct Notes(Vec<(String, Vec<String>)>);
+pub(crate) struct Notes(Vec<(String, Vec<String>)>);
 
 impl Notes {
     /// Adds `item` (such as "bus 5") to the note with this explanation.
-    fn add(&mut self, explanation: &str, item: String) {
+    pub(crate) fn add(&mut self, explanation: &str, item: String) {
         match self.0.iter_mut().find(|(e, _)| e == explanation) {
             Some((_, items)) => items.push(item),
             None => self.0.push((explanation.into(), vec![item])),
         }
     }
 
-    fn finish(self) -> Vec<String> {
+    pub(crate) fn finish(self) -> Vec<String> {
         const SHOWN: usize = 5;
         self.0
             .into_iter()

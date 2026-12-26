@@ -86,7 +86,7 @@ export const NETWORK_NOTES: Record<string, NetworkNote> = {
     about: "A reduced model of the western North American grid (WECC), made as a prototype for market design.",
     cite: ["J. Price and J. Goodin, “Reduced Network Modeling of WECC as a Market Design Prototype”, IEEE Power and Energy Society General Meeting, 2011."],
   },
-  pglib_case300_ieee: { about: `The IEEE test case with 300 buses, dated 1991. ${UW}` },
+  pglib_case300_ieee: { about: `The IEEE test case with 300 buses, dated 1991. ${UW} It has the phase shift of -11.4 degrees between buses 196 and 2040, which is 0 in MATPOWER's case300.` },
   pglib_case500_goc: { about: `A synthetic system. ${GO}`, cite: BIRCHFIELD },
   pglib_case588_sdet: { about: "A synthetic system made with the Sustainable Data Evolution Technology (SDET) tool." },
   pglib_case793_goc: { about: `A synthetic system made with the Sustainable Data Evolution Technology (SDET) tool. ${GO}` },

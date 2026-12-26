@@ -187,7 +187,7 @@ export async function balanceGeneration(network: NetworkDoc): Promise<NetworkDoc
 }
 
 /** File types of `readNetworkFile`, for the `accept` attribute of a file input. */
-export const NETWORK_FILES = ".m,.raw,.json";
+export const NETWORK_FILES = ".m,.raw,.json,.cdf,.cf,.txt";
 
 /** Text of a file in UTF-8 (UTF-16 with a byte order mark, as Excel writes "Unicode text"), or in Latin-1 as many older MATPOWER and PSS/E files are. */
 export async function readText(file: File): Promise<string> {
@@ -203,7 +203,7 @@ export async function readText(file: File): Promise<string> {
 
 /**
  * Reads a network the user picked: a MATPOWER `.m` case, a PSS/E `.raw` file, a net of
- * `pandapower.to_json` or an `openflux.network` document. `notes` say what the file holds and the network does not;
+ * `pandapower.to_json`, a file in the IEEE Common Data Format or an `openflux.network` document. `notes` say what the file holds and the network does not;
  * they can change the results, so show them. `layout` has the coordinates of the file, if any.
  */
 export async function readNetworkFile(file: File): Promise<{ network: NetworkDoc; notes: string[]; layout: Layout | null }> {

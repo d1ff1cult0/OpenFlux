@@ -75,8 +75,8 @@ export function ConverterView() {
   };
 
   // What the file is not yet comes first.
-  const fromPsse = done !== null && /\.raw$/i.test(done.file);
-  const result = done && (fromPsse || typeof done.psse === "string" ? done.matpower.text : done.psse.text);
+  const toMatpower = done !== null && !/\.(m|json)$/i.test(done.file);
+  const result = done && (toMatpower || typeof done.psse === "string" ? done.matpower.text : done.psse.text);
   const lines = result?.split("\n") ?? [];
   const downloadPsse = () => {
     if (done && typeof done.psse !== "string") download(`${done.matpower.name}.raw`, done.psse.text, "text/plain");
@@ -111,7 +111,7 @@ export function ConverterView() {
         <button type="button" className="primary" disabled={busy} onClick={() => input.current?.click()}>
           Choose a file
         </button>
-        <span>or drop a .raw, .m or .json file here</span>
+        <span>or drop a .raw, .m, .json or IEEE CDF file here</span>
         <input
           ref={input}
           type="file"
@@ -172,10 +172,10 @@ export function ConverterView() {
             </div>
           )}
           <div className="converter-actions">
-            <button type="button" className={fromPsse ? "primary" : undefined} onClick={() => download(`${done.matpower.name}.m`, done.matpower.text, "text/plain")}>
+            <button type="button" className={toMatpower ? "primary" : undefined} onClick={() => download(`${done.matpower.name}.m`, done.matpower.text, "text/plain")}>
               Download MATPOWER case
             </button>
-            <button type="button" className={fromPsse ? undefined : "primary"} disabled={typeof done.psse === "string"} onClick={downloadPsse}>
+            <button type="button" className={toMatpower ? undefined : "primary"} disabled={typeof done.psse === "string"} onClick={downloadPsse}>
               Download PSS/E file
             </button>
             <button type="button" onClick={() => download(`${done.network.name || "network"}.json`, done.network)}>
@@ -186,7 +186,7 @@ export function ConverterView() {
             </button>
           </div>
           <details className="converter-preview">
-            <summary>Look at the {fromPsse || typeof done.psse === "string" ? "MATPOWER case" : "PSS/E file"}</summary>
+            <summary>Look at the {toMatpower || typeof done.psse === "string" ? "MATPOWER case" : "PSS/E file"}</summary>
             <pre tabIndex={0}>{lines.slice(0, PREVIEW_LINES).join("\n")}</pre>
             {lines.length > PREVIEW_LINES && <p>The first {PREVIEW_LINES} of {lines.length.toLocaleString("en-GB")} lines.</p>}
           </details>

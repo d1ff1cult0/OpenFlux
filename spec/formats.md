@@ -234,6 +234,31 @@ have the same voltages within 1e-9 pu, as have random variants with every elemen
 example files of versions 2.0 to 2.13 in its repository agree within 2e-8 pu.
 `crates/openflux-python/tests/test_pandapower.py` repeats this for twelve networks.
 
+## IEEE CDF import
+
+`crates/openflux-io/src/cdf.rs` reads the IEEE Common Data Format of 1973 for solved load flows, the format of the
+[test cases of the University of Washington](https://labs.ece.uw.edu/pstca/). It is known by its content (a line that starts with
+`BUS DATA FOLLOW`), so the extension can be `.cdf`, `.txt` or anything that is not another format here.
+
+- Fields come from their columns; numbers may touch and fields may be empty. A line whose numbers do not fit the columns
+  is read in order if no field is missing (16 after the name of a bus, 21 for a branch), and is an error otherwise. The
+  number of items in a header is not used.
+- Title: the base in MVA (columns 32 to 37) and the name of the case (46 to 73).
+- Bus types 0 and 1 are load buses, 2 holds its voltage and 3 is the slack. Type 1 has voltage limits that are not used.
+  The final voltage and angle are the initial values. Shunts are per unit on the base of the case.
+- Buses of type 2 and 3, and others with generation, have one generator. It holds the desired voltage, or the final one if that is
+  0. Reactive limits that are equal count as not given (9999 MVAr). The format has no limits of active power (9999 MW).
+- Branches: the turns ratio and angle are at the first ("tap") bus, as in MATPOWER; a ratio of 0 is a line. Ratings of 0 are
+  none. Taps and angles that control something keep their final value.
+- Loss zones and interchange data are not read. Voltage limits are 0.9 and 1.1 pu, as the format has none for all buses.
+
+Notes name generators whose desired voltage is not the one in the solution, generators that regulate another bus, taps and
+phase shifters that move, and branches without impedance.
+
+Checked on 2026-12-26 with the files for 14, 30, 57, 118 and 300 buses. The first, third and fourth give the voltages of PYPOWER's
+cases within 1e-14 pu. The 300-bus case has the solution in its file within 0.0004 pu and 0.05 degrees; MATPOWER's `case300.m` is the same
+network except for the phase shift of -11.4 degrees of branch 196-2040, which it has as 0.
+
 ## MATPOWER import
 
 `crates/openflux-io/src/matpower.rs` reads case format version 2: `baseMVA`, `bus`, `gen`,

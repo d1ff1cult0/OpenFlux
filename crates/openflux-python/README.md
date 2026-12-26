@@ -70,7 +70,7 @@ print(net.link())                            # https://openflux.eu/engineer/grid
 
 | Function | Returns |
 |---|---|
-| `load(path)` | `Network` from a MATPOWER `.m`, PSS/E `.raw` or `.json` file (also of `pandapower.to_json`, without pandapower installed), or an example |
+| `load(path)` | `Network` from a MATPOWER `.m`, PSS/E `.raw` or `.json` file (also of `pandapower.to_json`, without pandapower installed), a file in the IEEE Common Data Format, or an example |
 | `Network.from_dict`, `from_json`, `from_matpower`, `from_psse` | `Network` from data in memory |
 | `net.save(path)`, `net.to_matpower()`, `net.to_psse()` | The network as a MATPOWER `.m`, PSS/E `.raw` (version 33) or `openflux.network` `.json` file, or as text |
 | `net.draw(result=None, positions=None, width=800)` | `Drawing`: an SVG for a notebook or a report; `case.draw(result)` for a pandapower or PyPSA network uses its coordinates |
@@ -336,7 +336,7 @@ openflux` installs an unrelated project.** The wheels are part of each
 Windows on Python 3.10 and later (not the free-threaded builds):
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.18.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.19.0
 ```
 
 From a checkout of the repository, with a Rust toolchain:

@@ -239,7 +239,6 @@ export function MarketsView({ query }: { query: Query }) {
             selectedKey={focusZone ?? null}
             columns={[
               { key: "zone", label: "Zone", value: (r) => r.zone, format: (v) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 9, height: 9, background: color(v as string) }} />{v}<span style={{ color: "var(--ink-3)" }}>{OPEN_PRICE_ZONES.find((z) => z.code === v)?.name}</span></span> },
-              { key: "res", label: "Step (min)", align: "r", value: (r) => r.res },
               { key: "mean", label: "Mean", align: "r", value: (r) => r.s.mean, format: (v) => fmt(v as number, 1) },
               { key: "p05", label: "P5", align: "r", value: (r) => r.s.p05, format: (v) => fmt(v as number, 1) },
               { key: "p50", label: "Median", align: "r", value: (r) => r.s.p50, format: (v) => fmt(v as number, 1) },
@@ -250,6 +249,7 @@ export function MarketsView({ query }: { query: Query }) {
               { key: "negrun", label: "Longest run below 0 (h)", align: "r", value: (r) => r.neg.longestRunHours, format: (v) => fmt(v as number, 2) },
               { key: "spread", label: "Mean daily spread", align: "r", value: (r) => r.vol.meanDailySpread, format: (v) => fmt(v as number, 1) },
               { key: "sd", label: "Std. dev. of changes", align: "r", value: (r) => r.vol.stdOfChanges, format: (v) => fmt(v as number, 1) },
+              { key: "res", label: "Step (min)", align: "r", value: (r) => r.res },
             ]}
           />
           <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 6 }}>All prices in EUR/MWh. Click a row to focus the charts below on that zone.</div>

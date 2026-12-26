@@ -9,9 +9,17 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-26
+
 ### Added
 
+- Files in the IEEE Common Data Format, such as `ieee14cdf.txt` of the University of Washington, open everywhere a network file does: on the website, in every command, in `openflux.load` and in the MCP server. The 300-bus case has its published solution within 0.0004 pu and 0.05 degrees at every bus.
+- Guide with a notebook: read the IEEE test cases in Common Data Format. It also finds a phase shift that is missing in the 300-bus case of MATPOWER.
 - A pandapower net with coordinates is drawn at its place on the map, in the Grid workbench and by `openflux.load("net.json").draw()`. "arrange" in the workbench gives the calculated layout instead.
+
+### Changed
+
+- Market explorer: the mean price stands first in the table of statistics, so that a phone shows it.
 
 ## [0.18.0] - 2026-12-26
 

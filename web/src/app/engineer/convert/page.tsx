@@ -14,7 +14,7 @@ export default function Page() {
       <PageData href="/engineer/convert" />
       <PageHead
         title="Convert network files"
-        lead="Turn a PSS/E RAW file or a pandapower net into a MATPOWER case, or a MATPOWER case or a pandapower net into a PSS/E RAW file. The conversion runs in your browser: the file is not uploaded."
+        lead="Turn PSS/E RAW files, pandapower nets and IEEE Common Data Format files into MATPOWER cases, and any of them into a PSS/E RAW file. The conversion runs in your browser: the file is not uploaded."
       />
       <div className="content prose">
         <ConverterView />
@@ -63,6 +63,13 @@ export default function Page() {
           <li>Controllers are not run: taps and set points are as in the file.</li>
           <li>FACTS devices, converters and transformers with a tap table are not supported. The page then says which elements to take out of service first.</li>
         </ul>
+
+        <h2 id="from-cdf">From the IEEE Common Data Format</h2>
+        <p>
+          The test cases of the University of Washington, such as <code>ieee14cdf.txt</code> and <code>ieee300cdf.txt</code>, are in this format of 1973. Choose the file as it is. The format has the final voltages
+          of its case, and generators hold their desired voltage. Transformers that change their tap keep the final ratio. A{" "}
+          <Link href="/learn/guides/ieee-common-data-format">guide with all five cases</Link> compares them with the solutions in the files.
+        </p>
 
         <h2 id="checked">How it is checked</h2>
         <p>

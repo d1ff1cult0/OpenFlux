@@ -3,12 +3,12 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-26. Version: 0.18.0.
+Last updated: 2026-12-26. Version: 0.19.0.
 
 ## What works
 
 - **Engine.** AC Newton–Raphson (polar, own sparse LU with reused ordering and
-  pivots, faer for dense fill; batches of outages and scenarios) and DC power flow; import of MATPOWER cases, PSS/E RAW files and pandapower JSON; `openflux.network` JSON;
+  pivots, faer for dense fill; batches of outages and scenarios) and DC power flow; import of MATPOWER cases, PSS/E RAW files and pandapower JSON, and the IEEE Common Data Format; `openflux.network` JSON;
   result documents; reproducibility record in the JSON API and CLI JSON
   output; optional
   generator reactive-limit enforcement (PV-to-PQ switching, MATPOWER
@@ -74,6 +74,8 @@ Last updated: 2026-12-26. Version: 0.18.0.
 
 ## Log
 
+- 2026-12-26: Release 0.19.0.
+- 2026-12-26: Import of the IEEE Common Data Format (`crates/openflux-io/src/cdf.rs`) and a guide with a notebook. Found that `case300.m` of MATPOWER lacks a phase shift; not reported there yet.
 - 2026-12-26: Imported pandapower nets are drawn at their coordinates (`Import::places`, `web/src/engine/coordinates.ts`).
 
 - 2026-12-26: Version 0.18.0 with the pandapower import. Guide 17, pandapower to PSS/E or MATPOWER: VeraGrid and ANDES find the same voltages in the RAW files of ten pandapower networks with a base of 100 MVA (ANDES does not with 1 MVA). The MATPOWER writer no longer writes a bus 0.

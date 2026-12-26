@@ -89,3 +89,22 @@ test("converts a pandapower net, and says what has no counterpart", async ({ pag
   await input.setInputFiles({ name: "old.json", mimeType: "application/json", buffer: Buffer.from('{"bus":{"vn_kv":{"0":110}},"ext_grid":{"bus":{"0":0}}}') });
   await expect(page.locator(".converter .notice.bad")).toContainText("save it again with pandapower.to_json");
 });
+
+test("reads a test case in the IEEE Common Data Format", async ({ page }) => {
+  await page.goto("/engineer/convert");
+  const cdf = [
+    " 26/12/26 OPENFLUX TESTS        100.0 2026 W TWO INVENTED BUSES",
+    "BUS DATA FOLLOWS                             2 ITEMS",
+    "   1 North  HV     1  1  3 1.0200   0.00     0.00     0.00    50.00    5.00  110.00 1.0200    0.00    0.00  0.0000  0.0000    0    1",
+    "   2 South  HV     1  1  0 1.0000  -3.00    50.00    10.00     0.00    0.00  110.00 0.0000    0.00    0.00  0.0000  0.0000    0    2",
+    "-999",
+    "BRANCH DATA FOLLOWS                          1 ITEMS",
+    "   1    2  1  1 1 0  0.010000  0.100000   0.02000     0     0     0    0 0  0.0000    0.00 0.0000 0.0000 .00000  0.0000 0.0000     1",
+    "-999",
+  ].join("\n");
+  await page.getByLabel("Network file to convert").setInputFiles({ name: "two.txt", mimeType: "text/plain", buffer: Buffer.from(cdf) });
+  await expect(page.locator(".converter-counts")).toContainText("Buses2Branches1");
+  await expect(page.locator(".converter-preview")).toContainText("Look at the MATPOWER case");
+  await page.getByRole("button", { name: "Solve it in the Grid workbench" }).click();
+  await expect(page.locator(".inspector")).toContainText("converged");
+});

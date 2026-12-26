@@ -31,7 +31,7 @@ command, and a website that runs the same engine in your browser.
 | Find the voltages, and the bad meter, from measurements | | [State estimation with NumPy](https://openflux.eu/learn/guides/state-estimation-python) | |
 | See the electricity price of today and tomorrow, and the cheapest hours | [Prices per zone](https://openflux.eu/explore/prices), and [in Home Assistant](https://openflux.eu/learn/guides/home-assistant-electricity-prices) | | |
 | Get European day-ahead prices, without an API key | [Market explorer](https://openflux.eu/explore/markets) | [A year with pandas](https://openflux.eu/learn/guides/day-ahead-prices-python) | |
-| Convert between PSS/E RAW and MATPOWER, and [from pandapower](https://openflux.eu/learn/guides/pandapower-to-psse) | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
+| Convert between PSS/E RAW and MATPOWER, [from pandapower](https://openflux.eu/learn/guides/pandapower-to-psse), and [from IEEE CDF](https://openflux.eu/learn/guides/ieee-common-data-format) | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 
 **To learn it**, there is a [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
 [practice problems](https://openflux.eu/learn/practice) with new numbers every time and checked answers,
@@ -51,7 +51,7 @@ into an assignment with a different case for every student and an answer key, or
 **Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.18.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.19.0
 ```
 
 `pip install openflux` is an unrelated project. To try it without installing anything, open

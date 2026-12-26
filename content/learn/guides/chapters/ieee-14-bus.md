@@ -52,7 +52,7 @@ because the case sets an upper voltage limit of 1.06 pu.
 ## Reproduce it in Python
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.18.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.19.0
 curl -O https://openflux.eu/cases/pglib_case14_ieee.m
 ```
 
@@ -99,6 +99,8 @@ deliver reactive power only. The case represents a part of the American
 Electric Power system in the Midwest of the United States as of February 1962. MATPOWER's `case14` has no
 meaningful branch ratings, so loadings that you see in a tool come from a later addition; those in our
 library are from PGLib-OPF.
+
+The file of 1962 itself, `ieee14cdf.txt`, can be [read as it is](/learn/guides/ieee-common-data-format).
 
 To learn how such a solution is computed, read
 [The power-flow problem](/learn/power-flow-fundamentals/power-flow). To load this

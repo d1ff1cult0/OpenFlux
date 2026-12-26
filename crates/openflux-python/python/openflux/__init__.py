@@ -114,7 +114,8 @@ class Network:
 
     @classmethod
     def from_file(cls, path: str | os.PathLike[str]) -> Network:
-        """Read a ``.m`` (MATPOWER), ``.raw`` (PSS/E) or ``.json`` (openflux.network or pandapower) file.
+        """Read a ``.m`` (MATPOWER), ``.raw`` (PSS/E) or ``.json`` (openflux.network or pandapower) file,
+        or one in the IEEE Common Data Format.
 
         ``"example:ieee14"``, ``"example:epri39"`` and ``"example:ieee118"`` are networks of
         PGLib-OPF that are part of the package.
@@ -854,7 +855,8 @@ _OUTPUTS = (
 
 
 def load(path: str | os.PathLike[str]) -> Network:
-    """Read a ``.m`` (MATPOWER), ``.raw`` (PSS/E) or ``.json`` (openflux.network or pandapower) file.
+    """Read a ``.m`` (MATPOWER), ``.raw`` (PSS/E) or ``.json`` (openflux.network or pandapower) file,
+    or one in the IEEE Common Data Format.
 
     ``"example:ieee14"``, ``"example:epri39"`` and ``"example:ieee118"`` are networks of
     PGLib-OPF that are part of the package. A link from "Copy link" on openflux.eu that has
