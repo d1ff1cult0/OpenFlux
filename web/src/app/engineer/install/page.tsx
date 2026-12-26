@@ -118,14 +118,21 @@ export default function Page() {
 
         <h2 id="assistant">With an AI assistant</h2>
         <p>
-          <code>openflux mcp</code> offers the studies as tools to assistants that support the <a href="https://modelcontextprotocol.io">Model Context Protocol</a>. In Claude Code:
+          <code>openflux mcp</code> offers the studies as tools to assistants that support the <a href="https://modelcontextprotocol.io">Model Context Protocol</a> and run on your
+          computer. Install the command first. In Claude Code, for all your folders:
         </p>
-        <CopyCode label="add the tools to Claude Code">claude mcp add openflux -- openflux mcp</CopyCode>
-        <p>Other programs take the same in their settings:</p>
-        <CopyCode label="settings for other assistants">{`{ "mcpServers": { "openflux": { "command": "openflux", "args": ["mcp"] } } }`}</CopyCode>
+        <CopyCode label="add the tools to Claude Code">claude mcp add --scope user openflux -- /full/path/to/openflux mcp</CopyCode>
         <p>
-          Then ask, for example: &ldquo;Take the line between buses 38 and 65 of grid.m out of service. What is overloaded?&rdquo; The engine computes the answer on your computer
-          and only reads the files it is given. What it returns is read by the assistant, so it reaches the company that runs the model.
+          For Claude Desktop, open Settings, Developer, Edit Config, add this, and restart it. Many other programs take the same in their own settings:
+        </p>
+        <CopyCode label="settings for Claude Desktop and others">{`{ "mcpServers": { "openflux": { "command": "/full/path/to/openflux", "args": ["mcp"] } } }`}</CopyCode>
+        <p>
+          The steps for VS Code, Codex and Windows, and the extension for Claude Desktop, are in the{" "}
+          <a href={`${REPO_URL}/blob/main/crates/openflux-cli/README.md#with-an-ai-assistant`}>guide of the command</a>.
+        </p>
+        <p>
+          Then ask, for example: &ldquo;Use OpenFlux to take the line between buses 38 and 65 of example:ieee118 out of service. What is overloaded?&rdquo; For your own network, name the
+          file with its full path. The engine computes the answer on your computer and only reads the files it is given. What it returns is read by the assistant, so it reaches the company that runs the model.
         </p>
 
         <h2 id="python">Python</h2>

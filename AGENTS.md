@@ -31,6 +31,7 @@ before writing web code) and is maintained by Next.js tooling: keep it as is.
 | `web/e2e` | End-to-end browser tests (Playwright, `npm run test:e2e`) |
 | `web/scripts` | `build-cases.mjs`, `build-geo.mjs`, `sync-reports.mjs`, `a11y-audit.mjs`, `screenshots.mjs` (npm scripts `build:cases`, `build:geo`, `sync:reports`, `audit:a11y`, `screenshots`); `import-latex-course.mjs` (private courses, output never in the repo) |
 | `docker/`, `compose.yaml` | `wasm.Dockerfile`, `web.Dockerfile`, `server.Dockerfile`; `docker compose up --build` |
+| `packaging/` | `mcp/mcpb.py` (bundles and registry entry of the MCP server, run by the Release workflow), `conda-forge/recipe.yaml` |
 | `.github/` | CI workflow, issue/PR templates, CODEOWNERS |
 | `spec/` | `power-flow.md`, `formats.md`, `incremental.md` |
 | `backlog/backlog.json` | Machine-readable backlog |

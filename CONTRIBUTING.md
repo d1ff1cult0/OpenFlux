@@ -54,6 +54,7 @@ python3 -m venv .venv-oracle
 | `benchmarks/` | Committed benchmark baseline(s) |
 | `web/` | Next.js platform: views, data connectors, licence enforcement, engine client |
 | `docker/`, `compose.yaml` | Container builds and compose deployment |
+| `packaging/` | Bundles and registry entry of the MCP server, conda-forge recipe |
 | `deploy/` | Guide and reverse-proxy configuration for public instances |
 | `.github/` | CI workflow, issue and pull-request templates, CODEOWNERS |
 | `spec/` | Mathematics, formats, incremental solving |
@@ -170,12 +171,16 @@ whether everything builds. For a release:
    update `Cargo.lock`, set `version` and `date-released` in `CITATION.cff`, and
    turn `## [Unreleased]` of `CHANGELOG.md` into `## [x.y.z] - date`.
 2. Commit, wait for CI, then `git tag vx.y.z && git push origin vx.y.z`.
-3. The workflow puts programs for Linux, macOS and Windows, Python wheels,
-   licence texts and checksums in a **draft** release. Check it and publish it.
+3. The workflow puts programs for Linux, macOS and Windows, bundles of the MCP server
+   (`.mcpb`) with their registry entry (`server.json`), Python wheels, licence texts
+   and checksums in a **draft** release. Check it and publish it.
 4. Publishing starts the workflow *Publish to PyPI*, which uploads the wheels and
    the source distribution of that release if the repository variable `PYPI_READY` is `true`. It needs a trusted publisher on PyPI
    (the values are at the top of `.github/workflows/publish.yml`); it can also be
    started by hand for a release that is already out. Nothing goes to crates.io.
+   *Publish to the MCP registry* does the same with `server.json` if `MCP_REGISTRY_READY`
+   is `true`. What to do once for the registry and for conda-forge is in
+   [packaging/README.md](packaging/README.md).
 5. Change the version in the install commands of `README.md`,
    `crates/openflux-python/README.md` and the install page of the website.
 6. After a change to the signatures or docstrings of the Python package, run

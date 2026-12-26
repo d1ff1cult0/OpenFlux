@@ -67,6 +67,9 @@ pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/
 cargo install --locked --git https://github.com/d1ff1cult0/OpenFlux openflux-cli
 ```
 
+**For an AI assistant**: the command is also an MCP server, which gives Claude, Copilot in VS Code, Codex and other
+programs on your computer the studies as tools. [How to add it to each of them](crates/openflux-cli/README.md#with-an-ai-assistant).
+
 ## A first look
 
 The IEEE 118-bus system is part of the package. For your own network, give the name of a

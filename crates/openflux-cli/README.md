@@ -57,22 +57,77 @@ numerical failure, 3 invalid network.
 
 ## With an AI assistant
 
-`openflux mcp` offers the studies as tools to assistants that support the
-[Model Context Protocol](https://modelcontextprotocol.io). In Claude Code:
+`openflux mcp` offers the studies as tools to programs that support the
+[Model Context Protocol](https://modelcontextprotocol.io). It runs on your computer, so it
+works with programs that are installed there, and not with a chat in the browser or on a phone.
+
+First get the program itself: unpack the file for your system from the
+[latest release](https://github.com/d1ff1cult0/OpenFlux/releases/latest) in a folder where it can
+stay, or build it with the `cargo install` command above. macOS blocks a program that a browser
+downloaded until you allow it under System Settings > Privacy & Security. Check that it works:
 
 ```sh
-claude mcp add openflux -- openflux mcp
+openflux solve example:ieee14    # or with the path in front: /Users/you/openflux/openflux
 ```
 
-Other programs take the same in their settings:
+Below, replace `/full/path/to/openflux` by where the program is; `which openflux` (Windows:
+`where.exe openflux`) tells you if it is on your `PATH`. On Windows it ends in `openflux.exe`, and
+inside JSON every backslash is written twice: `"C:\\Tools\\openflux.exe"`.
+
+**Claude Desktop.** Releases after 0.19.0 contain an extension, so that you can skip all of the
+above: download the `.mcpb` file for your system from the
+[latest release](https://github.com/d1ff1cult0/OpenFlux/releases/latest) (`macos-aarch64` is for
+Apple silicon, `macos-x86_64` for Intel). In Settings > Desktop app, press Manage next to
+Extensions, then Advanced settings > Install Extension, and choose the file. Older versions of
+Claude Desktop have Settings > Extensions instead.
+
+Without the extension: open Settings > Developer > Edit Config, add this to the file, and quit and
+restart Claude Desktop.
 
 ```json
-{ "mcpServers": { "openflux": { "command": "openflux", "args": ["mcp"] } } }
+{
+  "mcpServers": {
+    "openflux": { "command": "/full/path/to/openflux", "args": ["mcp"] }
+  }
+}
 ```
 
-Then ask, for example: *"Take the line between buses 38 and 65 of grid.m out of service.
-What is overloaded, and does it help to run generator 4 at 150 MW?"* The assistant can
-describe a network, solve it with changes, screen outages, find the maximum loading and
-run a load profile. The numbers come from the engine, on your computer; the tools read the
-case files they are given and write none. What a tool returns is read by the assistant,
-so it reaches the company that runs the model.
+If the file already has `"mcpServers"`, add only the line with `"openflux"` to it.
+
+**Claude Code.** Without `--scope user` it would work in the current folder only.
+
+```sh
+claude mcp add --scope user openflux -- /full/path/to/openflux mcp
+```
+
+In a session, `/mcp` shows whether it is connected.
+
+**VS Code** with Copilot. Run *MCP: Add Server* from the Command Palette, choose
+*Command (stdio)*, enter `/full/path/to/openflux mcp`, the name `openflux`, and *Global* >
+*Copilot Global*. Or write it in `~/.copilot/mcp-config.json` yourself:
+
+```json
+{
+  "mcpServers": {
+    "openflux": { "type": "stdio", "command": "/full/path/to/openflux", "args": ["mcp"], "tools": ["*"] }
+  }
+}
+```
+
+**Codex**, also for the ChatGPT desktop app:
+
+```sh
+codex mcp add openflux -- /full/path/to/openflux mcp
+```
+
+**Other programs** mostly take the JSON of Claude Desktop, in a settings file of their own.
+
+Then ask, for example: *"Use OpenFlux to take the line between buses 38 and 65 of
+example:ieee118 out of service. What is overloaded, and does it help to run generator 4 at
+150 MW?"* For your own network, name the file with its full path, such as
+`/Users/you/grid.m`: the tools open files on your computer, not files attached to a chat.
+
+The assistant can describe a network, solve it with changes, screen outages, find the
+connection capacity and the maximum loading, and run a load profile. The numbers come from the
+engine, on your computer; the tools read the case files they are given and write none. What a
+tool returns is read by the assistant, so it reaches the company that runs the model.
