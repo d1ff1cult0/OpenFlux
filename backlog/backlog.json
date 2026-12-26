@@ -275,7 +275,7 @@
       "title": "Accessibility audit against WCAG 2.1 AA",
       "area": "web",
       "priority": 1,
-      "status": "in-progress",
+      "status": "blocked",
       "depends_on": [],
       "acceptance": [
         "automated check (e.g. axe) on every page with no serious violations",
@@ -284,7 +284,7 @@
         "colour contrast verified for status colours",
         "findings and status recorded in COMPLIANCE.md"
       ],
-      "notes": "2026-12-09: axe audit (npm run audit:a11y) at 0 violations on all pages and interactive states; status colours measured; scripted keyboard-only walkthrough of Grid workbench and Simulation lab passes (20 steps); findings in COMPLIANCE.md. Remaining: table alternatives for the price, duration, heatmap, Sankey, flow, carbon-intensity and forecast charts (generic data-table view in Chart); manual screen-reader check. 2026-12-09 (Learn): audit extended to /learn and the open course (A11Y_EXTRA for private courses); quiz radios named, wide equations keyboard-reachable; 0 violations on all pages. 2026-12-09 (charts): every chart has a folded data table (generic extraction in components/chartTable.ts, explicit tables for bands and duration curves), audited open: 0 violations. Remaining: manual screen-reader check (VoiceOver, NVDA), which needs a person."
+      "notes": "2026-12-09: axe audit (npm run audit:a11y) at 0 violations on all pages and interactive states; status colours measured; scripted keyboard-only walkthrough of Grid workbench and Simulation lab passes (20 steps); findings in COMPLIANCE.md. Remaining: table alternatives for the price, duration, heatmap, Sankey, flow, carbon-intensity and forecast charts (generic data-table view in Chart); manual screen-reader check. 2026-12-09 (Learn): audit extended to /learn and the open course (A11Y_EXTRA for private courses); quiz radios named, wide equations keyboard-reachable; 0 violations on all pages. 2026-12-09 (charts): every chart has a folded data table (generic extraction in components/chartTable.ts, explicit tables for bands and duration curves), audited open: 0 violations. Remaining: manual screen-reader check (VoiceOver, NVDA), which needs a person. 2026-12-26: keyboard use of the diagram, focus, 400 % zoom, forced colours and announcements done and tested (web/e2e/accessibility.e2e.ts); the walkthroughs were scripted. Blocked: a walkthrough by a person with NVDA or VoiceOver, and an accessibility statement page, whose text the owner decides."
     },
     {
       "id": "q-limit-enforcement",

@@ -74,6 +74,7 @@ Last updated: 2026-12-26. Version: 0.20.0.
 
 ## Log
 
+- 2026-12-26: Accessibility (keyboard, 400 % zoom, high contrast, announcements) and page weight; details in COMPLIANCE.md. A check by a person with a screen reader is still open.
 - 2026-12-26: Release 0.20.0, with `openflux diagnose` (spec, section 6e), extensions of the MCP server (`packaging/`) and a conda-forge recipe that is not submitted. 47 guides.
 - 2026-12-26: Python package used as a newcomer: `Table.to_pandas`, tables of a network, `branches_between`, clearer errors.
 - 2026-12-26: 3,700 random networks compared with PYPOWER and the equations; 13 defects fixed, and a second way for reactive limits (spec, section 6a). Open question: outages solved the MATPOWER way still move the slack, so one list can mix both ways.

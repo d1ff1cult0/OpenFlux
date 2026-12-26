@@ -26,6 +26,7 @@ Numerical-behaviour changes must state before/after validation numbers
 - Guide with a notebook: QV curve and reactive margin in Python.
 - Guide on drawing: a single-line diagram from a PSS/E RAW file.
 - Guide with a notebook: how the IEEE test cases of the original files, MATPOWER, PGLib-OPF and pandapower differ, and what to write in a paper.
+- Grid workbench by keyboard: arrow keys, + and - and 0 move and zoom the diagram, and Shift with an arrow moves the chosen bus. Screen readers hear the result of a calculation.
 
 ### Fixed
 
@@ -45,6 +46,9 @@ Numerical-behaviour changes must state before/after validation numbers
 - Grid workbench on a phone: the line about the selected bus no longer covers the diagram, labels at the right edge are complete, and the legend is smaller, with instructions for fingers.
 - Website: on touch screens the Copy button covered the last line of code.
 - Website: on screens wider than about 1,300 pixels the text of the pages Run it yourself, Python, API, Convert files, About, Privacy and Legal notice was too narrow, and at 1,920 pixels it had no width at all. The price pages were squeezed in the same way.
+- Website: no sideways scrolling at 400 % zoom, and long error messages wrap.
+- Website: the keyboard focus stays in place when a pressed button disappears or is disabled, and its outline is no longer cut off.
+- Website: chosen buttons, the current page and selected rows are visible in high-contrast mode, and the edges of fields have enough contrast.
 
 ### Changed
 
@@ -66,6 +70,8 @@ Numerical-behaviour changes must state before/after validation numbers
 - Guides and lessons: on wide screens the list of chapters lines up with the rest of the page.
 - Simulation lab: the table of outages fits its panel. The order of severity is the first column; the highest voltage is in the details of an outage and in the CSV file.
 - Convert files: the tool has the full width, a table says which formats it reads and writes, and the details of each format fold open.
+- Website: pages load less: the home page 550 kB instead of 1,171, the lesson on power flow 497 instead of 1,213, and the Grid workbench 944 instead of 1,227. The energy overview and the Forecasting lab move less while they load.
+- Website: search opens with Ctrl+K or Cmd+K, no longer with /. The flows in the drawing on the home page stop within five seconds.
 
 ## [0.19.0] - 2026-12-26
 
