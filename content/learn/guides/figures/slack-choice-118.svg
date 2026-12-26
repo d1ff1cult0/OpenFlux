@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 412" width="560" height="412" font-family="Archivo, Helvetica, Arial, sans-serif" font-size="14" fill="none" stroke="#16202a" stroke-width="1.5">
+  <title>Losses of the IEEE 118-bus network for every choice of the slack bus</title>
+  <desc>Losses with 5 % more load than planned. With one slack bus they go from 133 MW (bus 12) to 205 MW (bus 111). Shared over all plants they are 156 MW.</desc>
+  <line x1="62.0" y1="52" x2="62.0" y2="362" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="62.0" y="380" text-anchor="middle" stroke="none" fill="#5b6772">130</text>
+  <line x1="181.5" y1="52" x2="181.5" y2="362" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="181.5" y="380" text-anchor="middle" stroke="none" fill="#5b6772">150</text>
+  <line x1="301.0" y1="52" x2="301.0" y2="362" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="301.0" y="380" text-anchor="middle" stroke="none" fill="#5b6772">170</text>
+  <line x1="420.5" y1="52" x2="420.5" y2="362" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="420.5" y="380" text-anchor="middle" stroke="none" fill="#5b6772">190</text>
+  <line x1="540.0" y1="52" x2="540.0" y2="362" stroke="#e1e5e8" stroke-width="1"/>
+  <text x="540.0" y="380" text-anchor="middle" stroke="none" fill="#5b6772">210</text>
+  <text x="301" y="402" text-anchor="middle" stroke="none" fill="#16202a">Losses (MW)</text>
+  <text x="8" y="42" stroke="none" fill="#5b6772">Slack bus</text>
+  <line x1="219.6" y1="46" x2="219.6" y2="362" stroke="#b4531a" stroke-width="1.5"/>
+  <text x="219.6" y="38" text-anchor="middle" stroke="none" fill="#16202a">shared over all plants: 156</text>
+  <text x="48" y="67.5" text-anchor="end" stroke="none" fill="#5b6772">12</text>
+  <circle cx="81.4" cy="62.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="91.4" y="67.5" text-anchor="start" stroke="none" fill="#16202a">133</text>
+  <text x="48" y="84.5" text-anchor="end" stroke="none" fill="#5b6772">31</text>
+  <circle cx="112.0" cy="79.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="101.5" text-anchor="end" stroke="none" fill="#5b6772">54</text>
+  <circle cx="132.4" cy="96.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="118.5" text-anchor="end" stroke="none" fill="#5b6772">10</text>
+  <circle cx="165.9" cy="113.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="135.5" text-anchor="end" stroke="none" fill="#5b6772">26</text>
+  <circle cx="183.3" cy="130.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="152.5" text-anchor="end" stroke="none" fill="#5b6772">49</text>
+  <circle cx="186.3" cy="147.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="169.5" text-anchor="end" stroke="none" fill="#5b6772">59</text>
+  <circle cx="195.2" cy="164.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="186.5" text-anchor="end" stroke="none" fill="#5b6772">25</text>
+  <circle cx="196.1" cy="181.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="203.5" text-anchor="end" stroke="none" fill="#5b6772">46</text>
+  <circle cx="202.2" cy="198.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="220.5" text-anchor="end" stroke="none" fill="#5b6772">61</text>
+  <circle cx="219.9" cy="215.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="237.5" text-anchor="end" stroke="none" fill="#5b6772">65</text>
+  <circle cx="233.7" cy="232.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="254.5" text-anchor="end" stroke="none" fill="#5b6772">80</text>
+  <circle cx="247.0" cy="249.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="271.5" text-anchor="end" stroke="none" fill="#5b6772">66</text>
+  <circle cx="249.3" cy="266.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="288.5" text-anchor="end" stroke="none" fill="#5b6772">69</text>
+  <circle cx="287.9" cy="283.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="305.5" text-anchor="end" stroke="none" fill="#5b6772">100</text>
+  <circle cx="346.6" cy="300.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="322.5" text-anchor="end" stroke="none" fill="#5b6772">103</text>
+  <circle cx="352.3" cy="317.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="339.5" text-anchor="end" stroke="none" fill="#5b6772">89</text>
+  <circle cx="393.5" cy="334.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="48" y="356.5" text-anchor="end" stroke="none" fill="#5b6772">111</text>
+  <circle cx="512.7" cy="351.5" r="4.5" fill="#0b6e69" stroke="none"/>
+  <text x="502.7" y="356.5" text-anchor="end" stroke="none" fill="#16202a">205</text>
+</svg>

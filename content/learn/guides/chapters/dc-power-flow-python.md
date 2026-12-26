@@ -217,7 +217,7 @@ every line it finds 45, with 6 false alarms. Of the 8 it still misses, 6 are les
 - **Many cases, or an optimisation.** One linear equation can be solved thousands of times per second and fits in a
   linear program. [PTDF and LODF](/learn/guides/ptdf-lodf-python) are the same equation written as factors.
 - **With losses.** Take them from one AC power flow, or estimate a few percent of the load. Without them, distrust
-  the lines around the slack bus first.
+  the lines around the slack bus first, or [share the losses over the generators](/learn/guides/distributed-slack-python).
 - **As a first filter.** Use a lower limit than the rating, such as 90 %, and check what is left with AC.
 - **Not for voltages**, reactive power or lines that are close to their limit. An AC power flow of these networks takes
   milliseconds too: `openflux.solve(network)`.

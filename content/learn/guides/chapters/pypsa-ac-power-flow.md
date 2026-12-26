@@ -61,7 +61,7 @@ The optimisation kept every line at or below 100 %, but it knew no losses. They 
 1,961 MW, 4.3 % of the load at most. With a single slack bus one generator supplies all of
 them, and the only two lines at its bus both reach about 176.5 %. That says something about
 the method, not about the grid. With `distribute_slack=True` the generators share the losses in
-proportion to their output. The 110 % that remains comes from what the linear model
+proportion to their output ([how that works](/learn/guides/distributed-slack-python)). The 110 % that remains comes from what the linear model
 leaves out: losses, reactive power and voltages. Your numbers may differ a little: several
 dispatches have the same lowest cost, and which one you get depends on the solver. With other methods of HiGHS
 1.16.1 (another seed, interior point) the 1,961 MW became 1,959 to 1,969 MW, and the loadings stayed the same.

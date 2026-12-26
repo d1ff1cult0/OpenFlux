@@ -24,7 +24,9 @@ on what is connected:
 The slack bus exists for two reasons. Angles are only defined relative to a
 reference, and its angle (usually $0$) provides one. And the losses are not
 known before the solution, so one generator must be free to supply whatever
-active power is left over; the slack bus takes up that balance.
+active power is left over; the slack bus takes up that balance. How much its place matters, and how to share
+the balance over several generators, is measured in
+[Slack bus and distributed slack](/learn/guides/distributed-slack-python).
 
 ## The power balance equations
 

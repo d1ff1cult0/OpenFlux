@@ -101,7 +101,8 @@ ext_grid 0 converged   False                131.3 line 2, line 11
 
 Without `gen 8` there is no solution, and pandapower finds none either for the same
 redispatch. With `lost_generation="slack"` the slack bus covers it alone, as in a power flow where you
-switch the generator off yourself.
+switch the generator off yourself. How much that choice matters is in
+[Slack bus and distributed slack](/learn/guides/distributed-slack-python).
 
 ## Elements that fail together
 

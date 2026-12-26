@@ -243,7 +243,7 @@ the effect of a Mvar, which the PTDF cannot give, and the last one the losses in
 
 - **Small changes.** The slope holds at one operating point. Take it again after a large change, as the program above does,
   and check the end with a full power flow.
-- **The slack bus** covers the difference. Values of single buses depend on where it is, differences between two buses do
+- **The [slack bus](/learn/guides/distributed-slack-python)** covers the difference. Values of single buses depend on where it is, differences between two buses do
   not, apart from the losses.
 - **Direction.** Generation counts as positive. For a load, change the sign.
 - **N-1.** This guide looks at one topology. For a dispatch that has to survive outages as well, run
