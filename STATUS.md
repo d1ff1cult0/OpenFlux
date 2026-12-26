@@ -74,6 +74,8 @@ Last updated: 2026-12-26. Version: 0.17.0.
 
 ## Log
 
+- 2026-12-26: OpenFlux proposed to the list co3org/awesome-decarbonization (pull request 11). Still open without comments: marcelscruz/public-apis 2612, public-apis 10937, Awesome-WebAssembly-Applications 181, scientific-computing-in-rust-monthly 132. The message "Failed to update prerender cache" in the log of the server is harmless: its file system is read-only, and the preview pictures come from memory.
+
 - 2026-12-26: Energy-Charts has been down since 23 December. `web/src/platform/sources/publishers.ts` goes on from the last stored hour with Elia (BE, also flows) and SMARD (DE, AT); only quarter-hours in which every series has a value are used, as SMARD has the sun of Germany up to a day later. FR (RTE) is under the Licence Ouverte 2.0, which `licensing.ts` does not pass on: whether to add it is for the maintainer. NL, CH and PL have no substitute.
 
 - 2026-12-26: `web/library/` has four networks from pandapower (`make.py` writes them and compares with pandapower, within 1e-8 pu). They are in the case library with tier `distribution`, but not in the validation corpus, so its numbers do not change.
