@@ -570,7 +570,7 @@
       "title": "Fill-reducing ordering improvements for the Jacobian LU",
       "area": "performance",
       "priority": 2,
-      "status": "todo",
+      "status": "blocked",
       "depends_on": [
         "ci-pipeline"
       ],
@@ -580,7 +580,7 @@
         "validation unchanged",
         "baseline updated in the same PR with explanation"
       ],
-      "notes": "ROADMAP M7. Baseline 2026-12-09: 0.829 s, 281 MB peak heap. 2026-12-22 (ADR-011): own LU with AMD ordering makes the corpus cases 2 to 2.8 times faster end to end; synthetic_grid_200x150 still uses faer's supernodal LU (1.79 s, 291 MB on Linux x86_64, unchanged), so its target needs a better ordering (nested dissection) and the macOS baseline machine."
+      "notes": "ROADMAP M7. Baseline 2026-12-09: 0.829 s, 281 MB peak heap. 2026-12-22 (ADR-011): own LU with AMD ordering makes the corpus cases 2 to 2.8 times faster end to end; synthetic_grid_200x150 still uses faer's supernodal LU (1.79 s, 291 MB on Linux x86_64, unchanged), so its target needs a better ordering (nested dissection) and the macOS baseline machine. 2026-12-26 (ADR-012): own supernodal LU on the AMD ordering: 1.87 to 0.64 s and 292 to 105 MB on Linux x86_64 (i5-8400); validation unchanged. Blocked: the time target and the new baseline need the macOS baseline machine."
     },
     {
       "id": "entsoe-allowlist",
