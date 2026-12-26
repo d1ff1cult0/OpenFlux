@@ -19,3 +19,6 @@ __pycache__/
 /crates/openflux-python/LICENSE
 /crates/openflux-python/NOTICE
 /crates/openflux-python/THIRD-PARTY-LICENSES.txt
+
+# The compiled Python module, built in place by maturin develop
+/crates/openflux-python/python/openflux/*.so

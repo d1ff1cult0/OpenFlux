@@ -9,6 +9,12 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Guide with a notebook: slack bus and distributed slack in Python, with participation factors, compared with pandapower.
+- Guide with a notebook: the best place and size for one generator on the 33-bus feeder by trying all of them, and why published results fall into two groups.
+- Guide with a notebook: transformer tap ratio and phase shift in the Y-bus, seven common mistakes measured on 300 buses, and two tests that find them.
+
 ### Changed
 
 - Large meshed networks are solved about three times as fast and in a third of the memory: a synthetic network of 30,000 buses takes 0.64 s instead of 1.87 s, and 105 MB instead of 292 MB (Linux, i5-8400). Matrices that fill in heavily now have their own supernodal LU (ADR-012) instead of that of faer. Ordinary transmission networks change little, and results agree within 2e-14. Validation before and after: 99 of 99 scored checks.
