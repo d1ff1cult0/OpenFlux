@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 import { Chart, withTable } from "@/components/Chart";
 import { timeLabel } from "@/components/chartTable";
 import { DataTable, fmt, type Column } from "@/components/DataTable";
-import { Figure, Placeholder, SourceLine, StatusTag, WithheldNotice } from "@/components/Figure";
+import { Figure, Placeholder, SourceLine, WithheldNotice } from "@/components/Figure";
 import { PageHead } from "@/components/Shell";
-import { TZ_NOTE, fmtTime } from "@/components/series";
+import { TZ_NOTE, fmtTime, noDataArea } from "@/components/series";
 import type { Query } from "@/components/RangeControl";
 import { useApi } from "@/components/useApi";
 import { useQueryInAddress } from "@/components/useQuery";
@@ -170,7 +170,6 @@ function MetricsTable({
           </span>
         ),
       },
-      { key: "n", label: "Hours", align: "r", value: (r) => r.metrics.n, title: "Evaluated hours (actual and forecast both present)" },
       metric("mae", `MAE`, (m) => m.mae, "low", num(1), `Mean absolute error, ${unit}`),
       metric("rmse", "RMSE", (m) => m.rmse, "low", num(1), `Root mean squared error, ${unit}`),
       metric("bias", "Bias", (m) => m.bias, "absLow", num(1), `Mean error (forecast − actual), ${unit}; best = closest to 0`),
@@ -201,7 +200,27 @@ function MetricsTable({
   );
 }
 
+/** The table in one sentence. */
+function Result({ best, unit }: { best: ModelResult; unit: string }) {
+  const { mae, skillMae } = best.metrics;
+  if (mae === null) return null;
+  return (
+    <p className="fc-result">
+      <strong>{best.label}</strong> came closest: {fmt(mae, 1)} {unit} off on average
+      {best.name === "naive-24h" ? ". No model did better than repeating the day before." : skillMae !== null && skillMae > 0 ? `, ${pct(skillMae)} less than repeating the day before (Naive 24 h).` : "."}
+      {best.name === "ridge-weather" && " It uses the weather as if it were known in advance, so its score is optimistic."}
+    </p>
+  );
+}
+
 // ───────────────────────────── charts ─────────────────────────────
+
+/** The hours at the end of the charted days for which the source has no actual value. */
+function actualGap(d: BacktestResponse) {
+  const { start, values } = d.actual;
+  const last = values.findLastIndex((v) => v !== null);
+  return last < 0 || last === values.length - 1 ? null : { start: start + (last + 1) * HOUR, end: start + values.length * HOUR };
+}
 
 function fanOption(d: BacktestResponse, model: string) {
   const fc = d.forecasts.find((f) => f.model === model);
@@ -237,7 +256,7 @@ function fanOption(d: BacktestResponse, model: string) {
     rows: t.map((x, i) => [timeLabel(x), actual[i], point[i], q10[i], q25[i], q75[i], q90[i]]),
   };
   return withTable({
-    grid: { left: 60, right: 16, top: 46, bottom: 58 },
+    grid: { left: 60, right: 16, top: 64, bottom: 58 },
     legend: { top: 0, left: 0, data: ["Actual", `${label} point`, "25–75 %", "10–90 %"] },
     tooltip: {
       trigger: "axis",
@@ -271,6 +290,7 @@ function fanOption(d: BacktestResponse, model: string) {
         color: ACTUAL_COLOR,
         lineStyle: { width: 1.2 },
         data: xy(actual),
+        markArea: noDataArea(actualGap(d), `actual ${d.target}\nnot received yet`, "insideTop"),
         markLine: {
           symbol: "none",
           silent: true,
@@ -288,7 +308,7 @@ function coverageOption(d: BacktestResponse, mode: "intervals" | "quantiles") {
   const lo = mode === "intervals" ? Math.min(40, Math.floor(lowest / 10) * 10) : 0;
   const diag = [[lo, lo], [100, 100]];
   return {
-    grid: { left: 52, right: 16, top: 46, bottom: 40 },
+    grid: { left: 52, right: 16, top: 64, bottom: 40 },
     legend: { top: 0, left: 0, data: d.models.map((m) => m.label) },
     tooltip: { trigger: "item", formatter: (p: { seriesName: string; value: [number, number] }) => `${p.seriesName}<br/>nominal ${fmt(p.value[0], 0)} % · observed <b>${fmt(p.value[1], 1)} %</b>` },
     xAxis: {
@@ -324,7 +344,7 @@ function coverageOption(d: BacktestResponse, mode: "intervals" | "quantiles") {
 
 function horizonOption(d: BacktestResponse) {
   return {
-    grid: { left: 56, right: 16, top: 46, bottom: 40 },
+    grid: { left: 56, right: 16, top: 64, bottom: 40 },
     legend: { top: 0, left: 0 },
     tooltip: { trigger: "axis", valueFormatter: (v: number) => `${fmt(v, 1)} ${d.unit}` },
     xAxis: { type: "category", data: Array.from({ length: d.horizon }, (_, h) => String(h + 1)), name: "hours ahead (= UTC hour + 1)", nameLocation: "middle", nameGap: 26 },
@@ -378,6 +398,8 @@ export function ForecastingView({ query }: { query: Query }) {
   const fan = useMemo(() => (d ? fanOption(d, selectedModel) : null), [d, selectedModel]);
   const cov = useMemo(() => (d ? coverageOption(d, covMode) : null), [d, covMode]);
   const hor = useMemo(() => (d ? horizonOption(d) : null), [d]);
+  const scored = d ? Math.max(...d.models.map((m) => m.metrics.n)) : 0;
+  const gap = d && actualGap(d);
 
   // From the first training day on.
   const pricePath = d ? `/api/v1/prices/day-ahead?zone=${encodeURIComponent(zone)}&start=${isoDay(Date.parse(d.period.start) - d.trainDays * 86_400_000)}&end=${d.period.end}` : "";
@@ -398,13 +420,11 @@ export function ForecastingView({ query }: { query: Query }) {
     <>
       <PageHead
         title="Forecasting lab"
-        lead="Rolling-origin backtests of transparent baseline forecasters for day-ahead prices and load: point forecasts, quantile bands, calibration and error by horizon. A reference to benchmark better methods against."
-      >
-        <StatusTag status="model" />
-      </PageHead>
+        lead="How far off simple forecasts of the day-ahead price or the load would have been, day after day. A benchmark for better methods, not trading advice."
+      />
       <div className="toolbar">
         <div className="tool-group">
-          <label>Target</label>
+          <label>Forecast</label>
           <div className="segmented" role="group" aria-label="Forecast target">
             <button aria-pressed={target === "price"} onClick={() => switchTarget("price")}>Price</button>
             <button aria-pressed={target === "load"} onClick={() => switchTarget("load")}>Load</button>
@@ -422,7 +442,7 @@ export function ForecastingView({ query }: { query: Query }) {
         </div>
         <div className="sep" />
         <div className="tool-group">
-          <label>Period</label>
+          <label>Tested on</label>
           <div className="segmented" role="group" aria-label="Evaluation period">
             {PERIODS.map((p) => (
               <button key={p} aria-pressed={days === p} onClick={() => setDays(p)}>{p} d</button>
@@ -430,26 +450,22 @@ export function ForecastingView({ query }: { query: Query }) {
           </div>
         </div>
         <div className="tool-group">
-          <label>Training</label>
+          <label>Trained on</label>
           <div className="segmented" role="group" aria-label="Training window">
             {TRAIN_WINDOWS.map((w) => (
               <button key={w} aria-pressed={trainDays === w} onClick={() => setTrainDays(w)}>{w} d</button>
             ))}
           </div>
         </div>
-        <div className="sep" />
-        <div className="tool-group">
-          <label htmlFor="fc-weather" style={{ display: "inline-flex", gap: 6, alignItems: "center", cursor: zone === "BE" ? "pointer" : "default" }}>
-            <input id="fc-weather" type="checkbox" checked={weatherOn} disabled={zone !== "BE"} onChange={(e) => setWeather(e.target.checked)} />
-            Weather inputs
-          </label>
-          <span style={{ fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>BE only</span>
-        </div>
-        <div className="tool-group" style={{ marginLeft: "auto" }}>
-          <button disabled={!d} onClick={() => d && download(`openflux-backtest-${d.target}-${d.zone}-${d.period.start}-${d.period.end}.json`, d)}>
-            Export JSON
-          </button>
-        </div>
+        {/* Weather is there for Belgium alone. */}
+        {zone === "BE" && (
+          <div className="tool-group">
+            <label htmlFor="fc-weather" style={{ display: "inline-flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
+              <input id="fc-weather" type="checkbox" checked={weather} onChange={(e) => setWeather(e.target.checked)} />
+              Weather inputs
+            </label>
+          </div>
+        )}
       </div>
       <div className="content">
         {withheld && <WithheldNotice w={withheld} />}
@@ -457,41 +473,36 @@ export function ForecastingView({ query }: { query: Query }) {
         {d?.warnings.map((w, i) => (
           <div key={i} className="notice warn">{w}</div>
         ))}
-        <div className="notice">
-          <strong>Baselines for benchmarking, not trading advice.</strong> Forecasts are issued daily at 00:00 UTC for the next 24 hours;
-          {weatherOn ? " weather inputs are used as if known in advance, so the weather model's scores are optimistic." : " see Method and assumptions below."}
-        </div>
 
         <Figure
-          title={`Model comparison: ${what} ${d?.zone ?? zone}`}
-          sub={d ? `${d.period.start} to ${d.period.end} · ${d.period.days} daily issues · ${d.trainDays}-day rolling training window · ${d.unit}` : undefined}
+          title={`Which forecast came closest: ${what} ${d?.zone ?? zone}`}
+          sub={d ? `${d.period.start} to ${d.period.end} · one forecast a day for 24 hours, from the ${d.trainDays} days before · ${d.unit}` : undefined}
           loading={res.loading}
+          actions={d && <button onClick={() => download(`openflux-backtest-${d.target}-${d.zone}-${d.period.start}-${d.period.end}.json`, d)}>Export JSON</button>}
           foot={foot}
         >
           {d ? (
             <>
-              <div className="readings">
-                <div className="reading"><span className="k">Issues</span><span className="v">{d.period.days}<small>× 24 h</small></span></div>
-                <div className="reading"><span className="k">Models</span><span className="v">{d.models.length}</span></div>
-                <div className="reading">
-                  <span className="k">Target completeness</span>
-                  <span className="v">{fmt((100 * d.quality.target.presentPoints) / Math.max(1, d.quality.target.expectedPoints), 1)}<small>%</small></span>
+              {scored < d.period.days * d.horizon && (
+                <div className="notice">
+                  {scored.toLocaleString("en-GB")} of the {(d.period.days * d.horizon).toLocaleString("en-GB")} hours are scored. For the others the {what}, or what the forecasts need, is missing
+                  {gap ? `: the source has given no ${what} after ${fmtTime(gap.start)}` : ""}. Nothing is estimated in its place.
                 </div>
-                <div className="reading"><span className="k">Compute time</span><span className="v">{d.computeMs}<small>ms</small></span></div>
-              </div>
+              )}
+              {best && <Result best={best} unit={d.unit} />}
               <MetricsTable models={d.models} unit={d.unit} selected={selectedModel} onSelect={setModel} />
               <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 6 }}>
-                Best value per column in green (coverage: closest to nominal; bias: closest to zero). Skill is relative to naive-24h; positive is better. Click a row to show that model below.
+                MAE: mean absolute error. Best value per column in green (coverage: closest to nominal; bias: closest to zero). Skill: how much smaller the error is than that of Naive 24 h. Choose a row to see that model below.
               </div>
             </>
           ) : (
-            <Placeholder>{res.loading ? loadingNote : withheld ? "Input data withheld" : "No result"}</Placeholder>
+            <Placeholder height={270}>{res.loading ? loadingNote : withheld ? "Input data withheld" : "No result"}</Placeholder>
           )}
         </Figure>
 
         <Figure
           title={selectedLabel ? `Actual vs forecast: ${selectedLabel}` : "Actual vs forecast"}
-          sub={d ? `last ${d.forecasts[0]?.days.length ?? 0} issue days · bands 25–75 % and 10–90 % · ${TZ_NOTE}` : undefined}
+          sub={d ? `last ${d.forecasts[0]?.days.length ?? 0} days · bands: half, and 80 %, of the hours should fall inside · ${TZ_NOTE}` : undefined}
           loading={res.loading}
           actions={
             d && (
@@ -507,14 +518,14 @@ export function ForecastingView({ query }: { query: Query }) {
           {fan ? (
             <Chart option={fan} height={340} credit={provenance} ariaLabel={`Actual ${what} and ${selectedLabel} forecast with 25–75 % and 10–90 % quantile bands`} />
           ) : (
-            <Placeholder>{res.loading ? loadingNote : "No forecasts"}</Placeholder>
+            <Placeholder height={340}>{res.loading ? loadingNote : "No forecasts"}</Placeholder>
           )}
         </Figure>
 
         <div className="grid cols-2">
           <Figure
             title="Calibration"
-            sub={covMode === "intervals" ? "nominal vs observed coverage of central intervals" : "quantile level vs observed share of actuals below it"}
+            sub={covMode === "intervals" ? "how often the actual value was inside each band; on the dashed line is ideal" : "how often the actual value was below each quantile; on the dashed line is ideal"}
             loading={res.loading}
             actions={
               <div className="segmented" role="group" aria-label="Calibration view">
@@ -524,10 +535,10 @@ export function ForecastingView({ query }: { query: Query }) {
             }
             foot={foot}
           >
-            {cov ? <Chart option={cov} height={300} credit={provenance} ariaLabel="Reliability diagram: nominal versus observed coverage per model" /> : <Placeholder>{res.loading ? "Running backtest…" : "No data"}</Placeholder>}
+            {cov ? <Chart option={cov} height={300} credit={provenance} ariaLabel="Reliability diagram: nominal versus observed coverage per model" /> : <Placeholder height={300}>{res.loading ? loadingNote : "No data"}</Placeholder>}
           </Figure>
-          <Figure title="Error by horizon" sub="MAE by hour ahead, all issue days" loading={res.loading} foot={foot}>
-            {hor ? <Chart option={hor} height={300} credit={provenance} ariaLabel="Mean absolute error by forecast horizon per model" /> : <Placeholder>{res.loading ? "Running backtest…" : "No data"}</Placeholder>}
+          <Figure title="Error by hour ahead" sub="mean absolute error" loading={res.loading} foot={foot}>
+            {hor ? <Chart option={hor} height={300} credit={provenance} ariaLabel="Mean absolute error by forecast horizon per model" /> : <Placeholder height={300}>{res.loading ? loadingNote : "No data"}</Placeholder>}
           </Figure>
         </div>
 

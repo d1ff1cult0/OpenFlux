@@ -42,12 +42,12 @@ export function timeTooltip(unit: string, digits = 1) {
 }
 
 /** The part of a time chart without data, as a grey area with its reason, for `markArea` of a series. */
-export function noDataArea(gap: { start: number; end: number } | null) {
+export function noDataArea(gap: { start: number; end: number } | null, text = "no data\nreceived yet", position = "inside") {
   return (
     gap && {
       silent: true,
       itemStyle: { color: "rgba(91,103,114,0.09)" },
-      label: { position: "inside", color: "#44505c", fontSize: 11, formatter: "no data\nreceived yet" },
+      label: { position, color: "#44505c", fontSize: 11, formatter: text },
       data: [[{ xAxis: gap.start }, { xAxis: gap.end }]],
     }
   );
