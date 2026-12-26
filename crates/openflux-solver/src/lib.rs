@@ -8,6 +8,7 @@
 //! * [`balance`]: generation that covers load and losses ([`balance_generation`]).
 //! * [`batch`]: many scenarios or outages of one network, in parallel.
 //! * [`cpf`]: continuation power flow, maximum loading ([`solve_cpf`]).
+//! * [`diagnose`]: why an AC power flow has no solution ([`diagnose()`]).
 //! * [`lu`]: sparse LU factorization and refactorization.
 //! * [`sensitivity`]: transfer and outage distribution factors (PTDF, LODF).
 //! * [`sparse`]: compressed sparse storage.
@@ -26,6 +27,7 @@ pub mod balance;
 pub mod batch;
 pub mod cpf;
 pub mod dc;
+pub mod diagnose;
 pub mod error;
 pub mod interrupt;
 pub mod lu;
@@ -39,6 +41,7 @@ pub use ac::{AcOptions, AcPowerFlow, solve_ac};
 pub use balance::{Balance, balance_generation};
 pub use cpf::{CpfDirection, CpfOptions, CpfPoint, CpfSolution, solve_cpf};
 pub use dc::{DcPowerFlow, solve_dc};
+pub use diagnose::{Certainty, Diagnosis, Finding, Remedy, diagnose};
 pub use error::PowerFlowError;
 pub use problem::Initialization;
 pub use sensitivity::{lodf, ptdf};

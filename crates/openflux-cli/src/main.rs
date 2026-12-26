@@ -18,7 +18,7 @@ use openflux_io::matpower_writer::to_matpower;
 use openflux_io::psse_writer::to_psse;
 use openflux_io::screening::{self, Loading, LostGeneration, OutageSet, Rating, Rules};
 use openflux_io::series::{self, Profile, SeriesError, SeriesOptions};
-use openflux_io::{api, balance, continuation, json, results};
+use openflux_io::{api, balance, continuation, diagnosis, json, results};
 use openflux_solver::{AcOptions, CpfDirection, CpfOptions, Initialization, PowerFlowError};
 use report::{capacity_summary, curve_summary, screening_summary, series_summary, summary};
 
@@ -118,6 +118,14 @@ enum CheckFormat {
     /// Machine-readable JSON (openflux.check-report v0).
     Json,
     /// One line per issue.
+    Text,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum DiagnosisFormat {
+    /// Machine-readable JSON (openflux.diagnosis v0).
+    Json,
+    /// One paragraph per finding.
     Text,
 }
 
@@ -500,6 +508,30 @@ enum Command {
         #[arg(long, value_enum, default_value = "text")]
         format: CheckFormat,
     },
+    /// Find out why a power flow has no solution.
+    ///
+    /// Tries other starts, looks for the largest load that has a solution, and
+    /// replaces data that stand out to see whether that helps. Exit codes as for
+    /// `solve`, of which this repeats the power flow.
+    Diagnose {
+        /// Case file.
+        case: PathBuf,
+        /// Convergence tolerance on the largest power mismatch, per unit.
+        #[arg(long, default_value_t = 1e-8)]
+        tol: f64,
+        /// Maximum Newton iterations.
+        #[arg(long, default_value_t = 10)]
+        max_iter: usize,
+        /// Start from |V| = 1 pu and zero angles instead of the case data.
+        #[arg(long)]
+        flat_start: bool,
+        /// Enforce generator reactive limits.
+        #[arg(long)]
+        enforce_q_limits: bool,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "text")]
+        format: DiagnosisFormat,
+    },
     /// Share the difference between generation and load over all generators.
     ///
     /// Writes the network with new active set points as OpenFlux JSON. Use it
@@ -570,6 +602,10 @@ fn load(path: &Path) -> Result<Network, ExitCode> {
 /// Reports a solver error on standard error and returns its exit code.
 fn report_failure(net: &Network, err: &PowerFlowError) -> ExitCode {
     eprint!("{}", report::failure(net, err));
+    failure_code(err)
+}
+
+fn failure_code(err: &PowerFlowError) -> ExitCode {
     ExitCode::from(match err {
         PowerFlowError::InvalidNetwork { .. } => 3,
         _ => 2,
@@ -658,6 +694,34 @@ fn main() -> ExitCode {
                 println!("ok: no errors ({} warning(s))", report.warnings().count());
                 ExitCode::SUCCESS
             }
+        }
+        Command::Diagnose {
+            case,
+            tol,
+            max_iter,
+            flat_start,
+            enforce_q_limits,
+            format,
+        } => {
+            let net = match load(&case) {
+                Ok(n) => n,
+                Err(c) => return c,
+            };
+            let options = ac_options(tol, max_iter, flat_start, enforce_q_limits);
+            let (doc, found) = diagnosis::run_diagnosis(&net, &options);
+            let text = match format {
+                DiagnosisFormat::Json => {
+                    serde_json::to_string_pretty(&doc).expect("serializable") + "\n"
+                }
+                DiagnosisFormat::Text => report::diagnosis(&found),
+            };
+            if let Err(e) = write_out(None, &text) {
+                eprintln!("error: {e}");
+                return ExitCode::from(1);
+            }
+            found
+                .result
+                .map_or_else(|e| failure_code(&e), |_| ExitCode::SUCCESS)
         }
         Command::Balance {
             case,

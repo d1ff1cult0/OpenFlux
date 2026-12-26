@@ -54,6 +54,7 @@ __all__ = [
     "check",
     "connection_capacity",
     "convert",
+    "diagnose",
     "load",
     "matrices",
     "maximum_loading",
@@ -1049,6 +1050,27 @@ def convert(
 def check(network: Network) -> dict[str, Any]:
     """Validate a network; ``ok`` is false if it has errors, all findings are in ``issues``."""
     return json.loads(_native(network).check())
+
+
+def diagnose(
+    network: Network,
+    *,
+    tolerance_pu: float = 1e-8,
+    max_iterations: int = 10,
+    flat_start: bool = False,
+    enforce_q_limits: bool = False,
+) -> dict[str, Any]:
+    """Look for the reason why the AC power flow of a network has no solution.
+
+    Takes the options of :func:`solve`. ``findings`` is a list, and empty if the power flow
+    converges or no reason was found. Each one has a ``message``, the ``buses`` and
+    ``branches`` it is about (branches from 1) and a ``certainty``: ``"shown"`` by a
+    calculation, or ``"suspected"`` for data that stand out and without which it converges.
+    ``loading_factor`` is the largest load with a solution as a part of the load, if that is
+    the limit. If there is a solution after all, ``start`` has its voltages.
+    """
+    text = _native(network).diagnose(tolerance_pu, max_iterations, flat_start, enforce_q_limits)
+    return json.loads(text)
 
 
 def balance(

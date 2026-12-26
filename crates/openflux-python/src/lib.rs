@@ -26,7 +26,9 @@ use openflux_io::screening::{
     check_overload_percent, run_screening, screen_scenarios,
 };
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, network_at, run_series};
-use openflux_io::{Import, IoError, api, continuation, examples, json, matpower, psse, results};
+use openflux_io::{
+    Import, IoError, api, continuation, diagnosis, examples, json, matpower, psse, results,
+};
 use openflux_solver::batch::{
     BranchChoice, BranchParameters, Outage, Scenarios, screen_outages, solve_scenarios,
 };
@@ -675,6 +677,27 @@ impl NativeNetwork {
     /// `openflux.check-report` document as JSON text.
     fn check(&self, py: Python<'_>) -> String {
         py.detach(|| results::check_to_json(&self.net).to_string())
+    }
+
+    /// `openflux.diagnosis` document as JSON text.
+    fn diagnose(
+        &self,
+        py: Python<'_>,
+        tolerance_pu: f64,
+        max_iterations: usize,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> PyResult<String> {
+        check_tolerance(tolerance_pu)?;
+        let options = AcOptions {
+            tolerance_pu,
+            max_iterations,
+            initialization: initialization(flat_start),
+            enforce_q_limits,
+        };
+        watched(py, || {
+            diagnosis::run_diagnosis(&self.net, &options).0.to_string()
+        })
     }
 
     /// `openflux.powerflow-result` document as JSON text.

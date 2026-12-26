@@ -24,6 +24,13 @@ pub fn solve_powerflow_json(request: &str) -> String {
     openflux_io::api::handle_powerflow_json(request)
 }
 
+/// Looks for the reason why the `openflux.powerflow-request` given as JSON text has
+/// no solution, and returns an `openflux.diagnosis` document as JSON text. Never
+/// panics on bad input; errors are reported in the document.
+pub fn diagnose_powerflow_json(request: &str) -> String {
+    openflux_io::diagnosis::handle_diagnosis_json(request)
+}
+
 /// Runs an `openflux.continuation-request` given as JSON text and returns an
 /// `openflux.continuation-result` document as JSON text. Never panics on bad
 /// input; errors are reported in the result document.
@@ -131,6 +138,12 @@ mod bindings {
         super::solve_powerflow_json(request)
     }
 
+    /// JavaScript: `diagnosePowerflow(requestJson: string): string`.
+    #[wasm_bindgen(js_name = diagnosePowerflow)]
+    pub fn diagnose_powerflow(request: &str) -> String {
+        super::diagnose_powerflow_json(request)
+    }
+
     /// JavaScript: `solveContinuation(requestJson: string): string`.
     #[wasm_bindgen(js_name = solveContinuation)]
     pub fn solve_continuation(request: &str) -> String {
@@ -216,6 +229,8 @@ mod tests {
     #[test]
     fn bad_input_is_reported_not_panicking() {
         let out = super::solve_powerflow_json("not json");
+        assert!(out.contains("bad_request"));
+        let out = super::diagnose_powerflow_json("not json");
         assert!(out.contains("bad_request"));
         let out = super::screen_outages_json("not json");
         assert!(out.contains("bad_request"));

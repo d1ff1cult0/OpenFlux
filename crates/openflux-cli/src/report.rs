@@ -7,7 +7,7 @@ use openflux_io::balance;
 use openflux_io::capacity::{self, BusCapacity, Capacities, Study};
 use openflux_io::screening::{self, OutageRow, Screening};
 use openflux_io::series::{self, Series};
-use openflux_solver::{PowerFlowError, PowerFlowSolution};
+use openflux_solver::{Diagnosis, PowerFlowError, PowerFlowSolution, Remedy};
 
 pub fn summary(net: &Network, sol: &PowerFlowSolution, doc: &serde_json::Value) -> String {
     let s = &doc["summary"];
@@ -373,6 +373,40 @@ pub fn failure(net: &Network, err: &PowerFlowError) -> String {
              and the slack bus has to make up the difference; `openflux balance` shares it over \
              all generators\n"
         );
+    }
+    if unsolved {
+        out += "hint: `openflux diagnose` looks for the reason\n";
+    }
+    out
+}
+
+/// What a diagnosis found, one paragraph each.
+pub fn diagnosis(found: &Diagnosis) -> String {
+    let err = match &found.result {
+        Ok(sol) => {
+            let n = sol.convergence.iterations;
+            return format!("ok: the power flow converges in {n} iterations\n");
+        }
+        Err(e) => e,
+    };
+    let mut out = format!("{err}\n");
+    if found.findings.is_empty() {
+        out += "\nNo reason found.\n";
+    }
+    for f in &found.findings {
+        let _ = write!(
+            out,
+            "\n{}[{}]: {}\n",
+            f.certainty.as_str(),
+            f.code,
+            f.message
+        );
+        out += match f.remedy {
+            Some(Remedy::Balance) => "  try: openflux balance\n",
+            Some(Remedy::IgnoreReactiveLimits) => "  try: without --enforce-q-limits\n",
+            Some(Remedy::Start) => "  the voltages of the solution are in --format json\n",
+            None => "",
+        };
     }
     out
 }

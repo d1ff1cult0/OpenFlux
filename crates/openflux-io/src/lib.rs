@@ -13,6 +13,7 @@
 //! * [`results`]: machine-readable power-flow results (`openflux.powerflow-result`).
 //! * [`continuation`]: continuation power-flow requests and results
 //!   (`openflux.continuation-result`).
+//! * [`diagnosis`]: why a power flow has no solution (`openflux.diagnosis`).
 //! * [`screening`]: N-1 and N-2 outage screening (`openflux.screening-result`).
 //! * [`series`]: a power flow for every step of a load profile (`openflux.series-result`).
 //! * [`examples`]: a few networks that are part of the program.
@@ -26,6 +27,7 @@ pub mod balance;
 pub mod capacity;
 pub mod cdf;
 pub mod continuation;
+pub mod diagnosis;
 pub mod examples;
 pub mod json;
 pub mod matpower;

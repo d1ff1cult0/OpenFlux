@@ -24,6 +24,13 @@ class NativeNetwork:
     def to_json(self) -> str: ...
     def to_matpower(self, comment: str) -> tuple[str, list[str]]: ...
     def check(self) -> str: ...
+    def diagnose(
+        self,
+        tolerance_pu: float,
+        max_iterations: int,
+        flat_start: bool,
+        enforce_q_limits: bool,
+    ) -> str: ...
     def solve(
         self,
         method: str,
