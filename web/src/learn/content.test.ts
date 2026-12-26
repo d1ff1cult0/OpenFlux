@@ -15,10 +15,10 @@ import { assetPath, listCourses, loadChapter, openDir, subjects } from "./store"
 /** U+2014, built from its code point so this file does not contain the character itself. */
 const EM_DASH = String.fromCodePoint(0x2014);
 
-/** Case ids of the library: `npm run build:cases` writes one network per validation corpus case. */
-const CASES = new Set(
-  (JSON.parse(fs.readFileSync(path.join(__dirname, "../../../validation/corpus.json"), "utf8")) as { cases: { id: string }[] }).cases.map((c) => c.id),
-);
+/** Case ids of the library: `npm run build:cases` writes one network per validation corpus case and per case of `web/library`. */
+const read = (file: string) => JSON.parse(fs.readFileSync(path.resolve(file), "utf8"));
+const LIBRARY: { id: string }[] = [...read("../validation/corpus.json").cases, ...read("library/cases.json")];
+const CASES = new Set(LIBRARY.map((c) => c.id));
 const ROUTES = fs
   .readdirSync(path.resolve("src/app"), { recursive: true, encoding: "utf8" })
   .filter((f) => /^[\w/-]+\/page\.tsx$/.test(f))

@@ -30,7 +30,7 @@ t = 1.02056 at the 110 kV end, z = 0.01378 + j0.27563 pu at the 20 kV end
 ```
 
 The impedance in per cent belongs to the rating of the transformer, so it is converted to the base of the network, with the winding *without* the tap. It
-then stays the same when the tap moves. That is also how pandapower calculates it.
+then stays the same when the tap moves. pandapower gives the same voltages for this transformer.
 
 ## Four numbers
 

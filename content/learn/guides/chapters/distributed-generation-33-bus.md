@@ -71,8 +71,8 @@ bus 27: 2.27 MW, losses 108.16 kW, lowest voltage 0.9467 pu
 bus  8: 2.09 MW, losses 109.62 kW, lowest voltage 0.9475 pu
 ```
 
-One unit of 2.58 MW at bus 6 halves the losses, nearly: 48.7 % less. That is the optimum to 0.01 MW, as there is nothing left to try. The second column
-of the table matters less than it looks. The curve is flat at the bottom:
+One unit of 2.58 MW at bus 6 halves the losses, nearly: 48.7 % less. That is the optimum to 0.01 MW, as there is nothing left to try. The exact size
+matters little, because the curve is flat at the bottom:
 
 ```python
 six = losses[places == 6][0]
@@ -151,7 +151,7 @@ print(f"2.4908 MW at bus 6: {row:.3f} kW, {row - six.min():.2f} kW more than the
 
 The formula misses the best size by 0.09 MW, and that costs nothing worth mentioning. At a power factor of 0.85 they have 3.0139 MVA with 61.779 kW, and the search above 3.08 MVA with 61.66 kW.
 
-Other papers give 111 kW for the same bus and nearly the same size. A [recent comparison](https://arxiv.org/abs/2602.16565) lists 2.590 MW with 47.39 % less losses
+Others report the same bus and nearly the same size with a smaller saving. A [recent comparison](https://arxiv.org/abs/2602.16565) lists 2.590 MW with 47.39 % less losses
 for one method, and 2.575 MW with 50.72 % for another. A better search cannot explain that gap, because here every size was tried. The network can. MATPOWER has 0.7114 + j0.2351 ohm
 for the line from bus 7 to 8. [Another copy](https://www.torontomu.ca/content/dam/cue/research/reports/33bus%20test%20system.pdf) has 1.7114 + j1.2351 ohm:
 
@@ -184,7 +184,7 @@ losses of this file against the start of the other: 50.7 % less
 | 0.7114 + j0.2351 ohm (MATPOWER) | 202.68 kW | 2.58 MW at bus 6 | 103.97 kW | 48.7 % |
 | 1.7114 + j1.2351 ohm | 211.00 kW | 2.59 MW at bus 6 | 111.03 kW | 47.4 % |
 
-So look at the losses *without* a unit first: about 203 or about 211 kW. Results that start from different ones cannot be compared, also not as a percentage.
+So look at the losses *without* a unit first: about 203 kW, or about 211 kW as [here](https://doi.org/10.30521/jes.1527231). Results that start from different ones cannot be compared, also not as a percentage.
 The comparison also gives the lowest voltage for its two rows, 0.9425 and 0.9511 pu, and those are the values of the two versions. Its 50.72 % is what
 you get if you divide the losses of one version by the start of the other. We cannot see from the paper whether that is what happened, and
 we do not know which line values the original publication has.
@@ -225,4 +225,4 @@ To check the numbers, the best unit at each power factor was solved with PYPOWER
 The network is from M. E. Baran and F. F. Wu, *Network reconfiguration in distribution systems for loss reduction and load balancing*, IEEE Transactions on Power
 Delivery 4(2), 1989, as distributed with MATPOWER.
 
-::tool[Open the 33-bus feeder and add a generator yourself]{href="/engineer/grid?case=case33bw"}
+::tool[Open the feeder with 2.58 MW at bus 6, and move or change the unit]{href="/engineer/grid?case=case33bw&add=g6&set=g2p:2.58,g2q:0,n6k:1"}
