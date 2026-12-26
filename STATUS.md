@@ -74,6 +74,7 @@ Last updated: 2026-12-26. Version: 0.19.0.
 
 ## Log
 
+- 2026-12-26: Three guides that people ask for (RAW to pandapower, line ratings, QV curve); 46 guides. Found that `from_pypowsybl` of pandapower 3.5.6 drops tap ratios, shunts and ratings; not reported there.
 - 2026-12-26: Grid workbench on a phone: notes, legend and fitting; `web/e2e/workbench-phone.e2e.ts`.
 - 2026-12-26: Twenty pages reviewed at 768 and 1024 px; data-sources page rebuilt as lists.
 - 2026-12-26: Home page shortened: studies three to a row, five links per audience.

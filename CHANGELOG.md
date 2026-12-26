@@ -11,10 +11,15 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Guide with a notebook: from a PSS/E RAW file to a pandapower net, with a check of the voltages, and why the routes through MATPOWER and PowSyBl change them in pandapower 3.5.6.
+- Guide with a notebook: line ratings from kA to MVA and `s_nom` in PyPSA, loading in MVA or in current, and what a wrong factor hides in an N-1 study.
+- Guide with a notebook: QV curve and reactive margin in Python.
+- Guide on drawing: a single-line diagram from a PSS/E RAW file.
 - Guide with a notebook: how the IEEE test cases of the original files, MATPOWER, PGLib-OPF and pandapower differ, and what to write in a paper.
 
 ### Fixed
 
+- Guide on drawing: the versions of pandapower and PyPSA in its first line could not be installed together.
 - Grid workbench on a phone: the line about the selected bus no longer covers the diagram, labels at the right edge are complete, and the legend is smaller, with instructions for fingers.
 - Website: on touch screens the Copy button covered the last line of code.
 - Website: on screens wider than about 1,300 pixels the text of the pages Run it yourself, Python, API, Convert files, About, Privacy and Legal notice was too narrow, and at 1,920 pixels it had no width at all. The price pages were squeezed in the same way.
