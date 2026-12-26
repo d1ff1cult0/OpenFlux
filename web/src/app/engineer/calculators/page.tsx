@@ -9,6 +9,7 @@ export const metadata = pageMetadata("/engineer/calculators");
 const GROUPS: [title: string, pages: string[]][] = [
   ["Load flow", ["newton-raphson", "y-bus", "ptdf-lodf"]],
   ["Lines and transformers", ["per-unit", "transformer-tests", "transmission-line", "line-parameters"]],
+  ["Loads", ["power-factor"]],
   ["Faults and stability", ["short-circuit", "transient-stability"]],
   ["Dispatch and prices", ["economic-dispatch", "locational-prices"]],
 ];

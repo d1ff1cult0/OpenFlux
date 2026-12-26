@@ -76,6 +76,7 @@ export const TOPICS: Topic[] = [
       tex`$$Q_c = P\,(\tan\varphi_1 - \tan\varphi_2)$$`,
       tex`At the same power and voltage the current is proportional to $1/\cos\varphi$, and the losses to its square.`,
     ],
+    tool: { href: "/engineer/power-factor", label: "Power factor correction" },
   },
   {
     id: "line-geometry",

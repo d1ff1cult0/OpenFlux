@@ -101,6 +101,22 @@ export function Calculator<F extends Record<string, Field>>({ name, fields, pres
   );
 }
 
+/** A few options as buttons, among the inputs of a calculator. */
+export function Choice<T extends string | number | boolean>({ label, options, value, onChange }: { label: string; options: [T, string][]; value: T; onChange: (value: T) => void }) {
+  return (
+    <div className="calculator-choice">
+      <span>{label}</span>
+      <div className="segmented" role="group" aria-label={label}>
+        {options.map(([option, name]) => (
+          <button key={name} type="button" aria-pressed={value === option} onClick={() => onChange(option)}>
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Results({ rows }: { rows: [label: string, value: number | null, unit: string][] }) {
   const show = (value: number | null, unit: string) => (value === null ? "none" : `${short(value, 5)} ${unit}`);
   return (

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Announce } from "@/components/Announce";
 import { short } from "@/engine/parameters";
 import { baseOhm, bestShare, circuitAt, impossible, ratedCurrent, underLoad, type Circuit, type Load, type TestInput } from "@/engine/transformerTests";
-import { Calculator, type Field } from "./PerUnitTools";
+import { Calculator, Choice, type Field } from "./PerUnitTools";
 
 const FIELDS = {
   kva: { label: "Rated power", unit: "kVA", start: 4, heading: "Nameplate" },
@@ -22,21 +22,6 @@ const FIELDS = {
 
 const n = (x: number, digits: number) => (Number(x.toFixed(digits)) === 0 ? 0 : x).toFixed(digits).replace("-", "−");
 const four = (x: number) => short(x, 4);
-
-function Choice<T extends string | number | boolean>({ label, options, value, onChange }: { label: string; options: [T, string][]; value: T; onChange: (value: T) => void }) {
-  return (
-    <div className="calculator-choice">
-      <span>{label}</span>
-      <div className="segmented" role="group" aria-label={label}>
-        {options.map(([option, name]) => (
-          <button key={name} type="button" aria-pressed={value === option} onClick={() => onChange(option)}>
-            {name}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** The circuit seen from the high-voltage side, with its values. */
 function CircuitDrawing({ c }: { c: Circuit }) {

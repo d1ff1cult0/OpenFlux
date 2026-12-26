@@ -84,6 +84,9 @@ export default async function TeachPage() {
               <Link href="/engineer/per-unit">Per unit</Link>: lines, cables, transformers and changes of base.
             </li>
             <li>
+              <Link href="/engineer/power-factor">Power factor correction</Link>: kvar and µF of the capacitors, with the power triangle before and after.
+            </li>
+            <li>
               <Link href="/engineer/transformer-tests">Transformer tests</Link>: the equivalent circuit from the open-circuit and short-circuit test, regulation and efficiency.
             </li>
             <li>

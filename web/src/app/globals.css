@@ -2941,6 +2941,39 @@ table.data td.ok {
   stroke-width: 2;
 }
 
+/* ───────────── power factor ───────────── */
+
+.power-triangle {
+  display: block;
+  width: 100%;
+  max-width: 540px;
+  margin: 12px 0;
+}
+.power-triangle line {
+  stroke: var(--ink-2);
+  stroke-width: 2;
+}
+.power-triangle .before {
+  stroke: var(--ink-3);
+  stroke-dasharray: 6 4;
+}
+.power-triangle .after {
+  stroke: var(--accent);
+}
+.power-triangle .capacitors {
+  stroke: var(--warn);
+  stroke-width: 4;
+}
+.power-triangle text {
+  fill: var(--ink);
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  .power-triangle text {
+    font-size: 19px;
+  }
+}
+
 /* ───────────── line parameters from the geometry ───────────── */
 
 .line-examples {

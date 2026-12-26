@@ -35,6 +35,7 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 [PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf),
 [per-unit values](https://openflux.eu/engineer/per-unit),
 [transformer open-circuit and short-circuit tests](https://openflux.eu/engineer/transformer-tests),
+[power factor correction](https://openflux.eu/engineer/power-factor),
 [transmission line models](https://openflux.eu/engineer/transmission-line),
 [line parameters from the tower geometry](https://openflux.eu/engineer/line-parameters),
 [symmetrical and unsymmetrical faults](https://openflux.eu/engineer/short-circuit),
