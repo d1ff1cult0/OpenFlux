@@ -1183,7 +1183,7 @@
       "title": "Reactive limits: solutions with the slack bus at its own limit",
       "area": "solver",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "example:ieee14 with 1.09 times the load and generation, and with 21 Mvar more at bus 14, has a solution with all limits kept",
@@ -1191,7 +1191,7 @@
         "validation unchanged",
         "the guides pv-curve and qv-curve-python give the new results"
       ],
-      "notes": "Found 2026-12-26 by trying all 243 combinations of generators at a limit with SciPy: solutions exist up to 1.095 times the load and 21.1 Mvar; OpenFlux finds them up to 1.08 and 19.5. Spec, section 6a: the second way requires the slack within its limits."
+      "notes": "Found 2026-12-26 by trying all 243 combinations of generators at a limit with SciPy: solutions exist up to 1.095 times the load and 21.1 Mvar; OpenFlux finds them up to 1.08 and 19.5. Spec, section 6a: the second way required the slack within its limits. Done 2026-12-26: 130 of 132 newly solvable situations in a brute-force check are found; at least one bus must still hold its voltage."
     }
   ]
 }

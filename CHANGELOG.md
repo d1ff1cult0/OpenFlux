@@ -9,6 +9,15 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Reactive limits: if no other solution exists, the slack bus is held at its own limit too. It keeps its angle and the balance of active power, and its voltage moves (notice `slack_at_reactive_limit`). For the IEEE 14-bus example, solutions now reach 1.095 times the load (was 1.088) and 21.0 Mvar more at bus 14 (was 19.9). Validation before and after: 99 of 99 scored checks, the same largest errors.
+
+### Changed
+
+- Studies with reactive limits enforced are about twice as fast: N-1 of the 1,354-bus case takes 3.0 s instead of 6.7 s (6 threads), and 500 hours 6.9 s instead of 14.4 s (1 thread). Results are the same; values change by less than 1e-10 pu.
+- A power flow that fails only because reactive limits are enforced says so, in the error, the hints and `error.details.converges_without_reactive_limits`, and no longer suggests balancing the generation. Rust: new error `PowerFlowError::NoneWithinReactiveLimits`.
+
 ### Fixed
 
 - Grid workbench on a phone: the reason why a file does not open comes into view.
