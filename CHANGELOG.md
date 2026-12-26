@@ -15,10 +15,13 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Website: on touch screens the Copy button covered the last line of code.
 - Website: on screens wider than about 1,300 pixels the text of the pages Run it yourself, Python, API, Convert files, About, Privacy and Legal notice was too narrow, and at 1,920 pixels it had no width at all. The price pages were squeezed in the same way.
 
 ### Changed
 
+- Data sources: three lists (used, only on a private server, not used) instead of a table with six narrow columns; the status of the server folds open.
+- Simulation lab: the choice of experiment has even rows on tablets and phones.
 - Home page: shorter, with all six studies on one screen, five links for each kind of user, and a Python example that does not wrap on a phone.
 - Guides and lessons: on wide screens the list of chapters lines up with the rest of the page.
 - Simulation lab: the table of outages fits its panel. The order of severity is the first column; the highest voltage is in the details of an outage and in the CSV file.
