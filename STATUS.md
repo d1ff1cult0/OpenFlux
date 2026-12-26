@@ -74,6 +74,8 @@ Last updated: 2026-12-26. Version: 0.17.0.
 
 ## Log
 
+- 2026-12-26: Guide 38, economic dispatch in Python, with a notebook. Same results as the calculator, whose tests have the values of the textbook.
+
 - 2026-12-26: Guide 35, state estimation in Python, with a notebook. pandapower 3.5.6 gives the same voltages from the same 69 measurements (within 3e-11).
 
 - 2026-12-26: Elia was live for about an hour before the backlog item `elia-licence-check` ("Human verification required") was read. It is now off by default (`OPENFLUX_ELIA`). For the check: ods201, ods001 and ods026 all state "Elia Open Data Licence" with a link to https://opendata.elia.be/pages/licence/, which states CC BY 4.0.

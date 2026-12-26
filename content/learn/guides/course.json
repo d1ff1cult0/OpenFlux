@@ -62,7 +62,15 @@
     },
     { "id": "day-ahead-prices-python", "notebook": "examples/guides/day-ahead-prices-python.ipynb", "number": 36, "part": "Prices and markets", "title": "Day-ahead electricity prices in Python, without an API key", "summary": "Download a year of day-ahead electricity prices with pandas, look at the months, the daily shape and the hours below zero, and compute the most a battery could earn with a small linear program." },
     { "id": "price-forecast-python", "notebook": "examples/guides/price-forecast-python.ipynb", "number": 37, "part": "Prices and markets", "title": "Forecast day-ahead electricity prices in Python, and beat the naive forecast", "summary": "An honest rolling backtest of day-ahead price forecasts in Python: three naive forecasts, a ridge regression in a few lines of NumPy, a test for look-ahead, a Diebold-Mariano test, and why MAPE fails with negative prices." },
-    { "id": "dc-opf-python", "notebook": "examples/guides/dc-opf-python.ipynb", "number": 38, "part": "Prices and markets", "title": "DC optimal power flow and locational marginal prices in Python", "summary": "The cheapest dispatch with line limits as a linear program in SciPy, the price at every bus from its shadow prices, congestion rent, and the 118-bus cost that PGLib publishes, checked with an AC power flow." },
-    { "id": "home-assistant-electricity-prices", "number": 39, "part": "Prices and markets", "title": "Electricity prices in Home Assistant, without an API key", "summary": "Day-ahead prices of 15 European zones as sensors in Home Assistant, with the cheapest hours of the day and an automation that charges in them. One request, no account and no add-on." }
+    {
+      "id": "economic-dispatch-python",
+      "notebook": "examples/guides/economic-dispatch-python.ipynb",
+      "number": 38,
+      "part": "Prices and markets",
+      "title": "Economic dispatch in Python: lambda iteration with limits and losses",
+      "summary": "The cheapest way to share a demand over power plants: equal marginal cost by formula, lambda iteration with generation limits, penalty factors for losses, a check with SciPy, and which plants should run at all."
+    },
+    { "id": "dc-opf-python", "notebook": "examples/guides/dc-opf-python.ipynb", "number": 39, "part": "Prices and markets", "title": "DC optimal power flow and locational marginal prices in Python", "summary": "The cheapest dispatch with line limits as a linear program in SciPy, the price at every bus from its shadow prices, congestion rent, and the 118-bus cost that PGLib publishes, checked with an AC power flow." },
+    { "id": "home-assistant-electricity-prices", "number": 40, "part": "Prices and markets", "title": "Electricity prices in Home Assistant, without an API key", "summary": "Day-ahead prices of 15 European zones as sensors in Home Assistant, with the cheapest hours of the day and an automation that charges in them. One request, no account and no add-on." }
   ]
 }

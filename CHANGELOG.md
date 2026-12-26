@@ -14,6 +14,7 @@ Numerical-behaviour changes must state before/after validation numbers
 - Website: four more test networks, converted from pandapower: the 33-bus feeder of Baran and Wu with its tie lines, the CIGRE medium-voltage and high-voltage benchmarks, and the Oberrhein network.
 - Website: a diagram with numbered buses, loads, generators and transformers for every test network of up to 200 buses, as an SVG for a report or slide.
 
+- Guide with a notebook: economic dispatch in Python, with generation limits, losses and the choice of plants.
 - Guide with a notebook: state estimation in Python by weighted least squares, with the chi-square test and the largest normalized residual, equal to pandapower.
 - Website: drawings of six well-known networks above the list of test networks.
 - Website and API: while Energy-Charts does not answer, generation and load of Germany and Austria come from SMARD.de. A connector for Belgium (Elia) is ready and off until its licence is checked. The stored hours stay, and the answer names both sources.

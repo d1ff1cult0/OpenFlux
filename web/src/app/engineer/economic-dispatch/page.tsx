@@ -51,6 +51,9 @@ export default function Page() {
             <a href={`${REPO_URL}/blob/main/web/src/engine/economic.test.ts`}>The tests</a> shift output between every pair of plants in 800 random systems, which never makes a dispatch of this page cheaper. Everything is calculated in your browser.
           </p>
           <p>
+            <Link href="/learn/guides/economic-dispatch-python">A guide</Link> writes the same calculation in Python, and also finds which plants should run at all.
+          </p>
+          <p>
             <PracticeFor href="/engineer/economic-dispatch" />
           </p>
         </section>

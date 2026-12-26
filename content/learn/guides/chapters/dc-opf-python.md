@@ -1,7 +1,7 @@
 # DC optimal power flow and locational marginal prices in Python
 
 Which power plants should run when some lines are full, and what does electricity cost at each bus then? This is a linear program of a few lines with SciPy. This guide solves it for the
-PJM 5-bus system and for a network with 118 buses, takes the prices from the solution, checks the cost against a published value, and sees what the result is worth in an AC power flow. To
+PJM 5-bus system and for a network with 118 buses, takes the prices from the solution, checks the cost against a published value, and sees what the result is worth in an AC power flow. Without line limits it is an [economic dispatch](/learn/guides/economic-dispatch-python). To
 play with a small network first, use the [calculator for locational prices](/engineer/locational-prices).
 
 ```sh

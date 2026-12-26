@@ -25,6 +25,7 @@ command, and a website that runs the same engine in your browser.
 | Find the plants that relieve an overloaded line | | [`openflux.matrices.flow_sensitivities`](https://openflux.eu/learn/guides/redispatch-python) | |
 | Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators), for small networks | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | `openflux factors` (PTDF, LODF) |
 | Calculate a short circuit, balanced or not | [Short-circuit calculator](https://openflux.eu/engineer/short-circuit) | [With NumPy, and by IEC 60909](https://openflux.eu/learn/guides/short-circuit-python) | |
+| Share a demand over power plants at the lowest cost | [Economic dispatch calculator](https://openflux.eu/engineer/economic-dispatch) | [Lambda iteration with NumPy](https://openflux.eu/learn/guides/economic-dispatch-python) | |
 | Find the price at every bus when lines are full | [Locational marginal prices](https://openflux.eu/engineer/locational-prices) | [DC optimal power flow with SciPy](https://openflux.eu/learn/guides/dc-opf-python) | |
 | Find how fast a fault must be cleared | [Critical clearing time](https://openflux.eu/engineer/transient-stability) | [Three machines with NumPy](https://openflux.eu/learn/guides/transient-stability-python) | |
 | Find the voltages, and the bad meter, from measurements | | [State estimation with NumPy](https://openflux.eu/learn/guides/state-estimation-python) | |
@@ -35,7 +36,7 @@ command, and a website that runs the same engine in your browser.
 **To learn it**, there is a [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
 [practice problems](https://openflux.eu/learn/practice) with new numbers every time and checked answers,
 [calculators that show every step](https://openflux.eu/engineer/calculators), and
-[39 short guides](https://openflux.eu/learn/guides), most of them with a notebook.
+[40 short guides](https://openflux.eu/learn/guides), most of them with a notebook.
 
 **To teach it**, build an exercise in the [Grid workbench](https://openflux.eu/engineer/grid) and press "Copy link":
 the whole network is in the link, and nothing is uploaded. The [Teach page](https://openflux.eu/teach) turns that link
