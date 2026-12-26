@@ -115,7 +115,7 @@ export function OutageScreening({ net, screened, method, overload, rating, depth
           type: "bar",
           barWidth: "65%",
           data: top.map((r) => {
-            const label = r.lost_load_mw !== 0 ? `${fmt(r.lost_load_mw, 0)} MW lost` : r.missing_generation_mw ? `${fmt(r.missing_generation_mw, 0)} MW short` : null;
+            const label = amount(r);
             const over = r.max_loading_percent ?? 0;
             return {
               value: over,
@@ -214,16 +214,13 @@ export function OutageScreening({ net, screened, method, overload, rating, depth
               rowLabel={(r) => `Outage ${full(r)}`}
               selectedKey={chosen}
               columns={[
+                { key: "rank", label: "#", title: "place in the order of severity", align: "r", value: (r) => rank.get(r) ?? null },
                 { key: "br", label: "Outage", value: full, format: (_, r) => <Ends short={name(r)} names={named(r)} />, title: "taken out of service" },
-                { key: "out", label: "Outcome", value: (r) => [outcome(r), r.islands > parts && r.status === "converged" && "splits the network"].filter(Boolean).join(", "), format: (v, r) => <span className="status" style={{ color: COLOR[outcome(r)] }}>{v}</span> },
+                { key: "out", label: "Outcome", title: "splits: the network falls apart into separate parts, each with its own generation", value: (r) => [outcome(r), amount(r), r.islands > parts && r.status === "converged" && "splits"].filter(Boolean).join(", "), format: (v, r) => <span className="status" style={{ color: COLOR[outcome(r)], whiteSpace: "normal" }}>{v}</span> },
                 { key: "ml", label: "Highest loading", align: "r", value: (r) => r.max_loading_percent, format: (v, r) => (v === null ? "–" : `${fmt(v as number, 0)} % on ${ends(r.max_loading_branch)}`), className: (r) => ((r.max_loading_percent ?? 0) > overload ? "bad" : undefined) },
                 { key: "nov", label: "Overloads", align: "r", title: "branches overloaded by the outage, and those that were and are now more than 5 percentage points worse", value: (r) => (r.status === "converged" ? r.new_overloads + r.worse_overloads : null), className: (r) => (r.new_overloads + r.worse_overloads ? "bad" : undefined) },
                 { key: "vm", label: "V min", align: "r", value: (r) => r.vm_min_pu, format: pu },
-                { key: "vx", label: "V max", align: "r", value: (r) => r.vm_max_pu, format: pu },
                 { key: "vv", label: "V viol.", title: "buses that the outage takes outside their voltage limits", align: "r", value: (r) => (r.status === "converged" ? r.new_voltage_violations : null), className: (r) => (r.new_voltage_violations ? "bad" : undefined) },
-                ...(totals?.with_lost_load ? [{ key: "ll", label: "Lost MW", title: "load cut off from every generator", align: "r" as const, value: (r: OutageRow) => r.lost_load_mw, format: (v: number | string | null) => (v === 0 ? "–" : fmt(v as number, 1)) }] : []),
-                ...(totals?.with_missing_generation ? [{ key: "mg", label: "Short MW", title: "what the remaining generators would have to produce beyond their limits", align: "r" as const, value: (r: OutageRow) => r.missing_generation_mw, format: (v: number | string | null) => (v === 0 ? "–" : fmt(v as number, 1)) }] : []),
-                { key: "rank", label: "Rank", align: "r", value: (r) => rank.get(r) ?? null },
               ]}
             />
           </>
@@ -233,6 +230,12 @@ export function OutageScreening({ net, screened, method, overload, rating, depth
       </Figure>
     </div>
   );
+}
+
+/** The load that an outage cuts off, or what the other generators cannot supply. */
+function amount(r: OutageRow): string | null {
+  if (r.lost_load_mw !== 0) return `${fmt(r.lost_load_mw, 0)} MW lost`;
+  return r.missing_generation_mw ? `${fmt(r.missing_generation_mw, 0)} MW short` : null;
 }
 
 function describe(r: OutageRow, ends: (k: number | null) => string | null): string {

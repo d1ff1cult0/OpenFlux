@@ -204,7 +204,7 @@ test("screens the network of the workbench as it is, and names what an outage vi
   await expect(list.getByRole("row", { name: "Loading of 1–5" })).toContainText("126 %100 %");
   // As many as the row counts.
   const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Outage 2–4", exact: true }) });
-  const [overloads, voltages] = [await row.getByRole("cell").nth(3).textContent(), await row.getByRole("cell").nth(6).textContent()];
+  const [overloads, voltages] = [await row.getByRole("cell").nth(4).textContent(), await row.getByRole("cell").nth(6).textContent()];
   await expect(list.locator("tbody tr")).toHaveCount(Number(overloads) + Number(voltages));
 
   await page.getByRole("status").getByRole("link", { name: "Open in the workbench" }).click();
@@ -237,8 +237,8 @@ test("takes out generators, and shows such an outage with the output shared over
   const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Outage Generator at 69", exact: true }) });
   await page.getByRole("button", { name: "Outage Generator at 69", exact: true }).click();
   await expect(page.getByText(/the other generators take over [\d.,]+ MW/)).toBeVisible();
-  const lowest = (await row.getByRole("cell").nth(4).textContent())!;
-  const [loading, branch] = (await row.getByRole("cell").nth(2).textContent())!.split(" % on ");
+  const lowest = (await row.getByRole("cell").nth(5).textContent())!;
+  const [loading, branch] = (await row.getByRole("cell").nth(3).textContent())!.split(" % on ");
   await page.getByRole("button", { name: "Open in the workbench" }).click();
   await expect(page).toHaveURL(/case=pglib_case118_ieee&set=.*g\d+s:0.*&balance=1/);
   const inspector = page.locator(".inspector");

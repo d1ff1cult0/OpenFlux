@@ -16,6 +16,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Changed
 
 - Guides and lessons: on wide screens the list of chapters lines up with the rest of the page.
+- Simulation lab: the table of outages fits its panel. The order of severity is the first column; the highest voltage is in the details of an outage and in the CSV file.
 - Convert files: the tool has the full width, a table says which formats it reads and writes, and the details of each format fold open.
 
 ## [0.19.0] - 2026-12-26
