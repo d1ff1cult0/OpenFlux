@@ -2,9 +2,14 @@
 
 import contextlib
 import io
+import logging
 import math
+import os
 import re
 import shutil
+import subprocess
+import sys
+import urllib.request
 from pathlib import Path
 
 import openflux
@@ -12,36 +17,83 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 CHAPTERS = ROOT / "content/learn/guides/chapters"
-BLOCK = re.compile(r"^```python\n(.*?)^```\n(?:\n```text\n(.*?)^```\n)?", re.M | re.S)
+CLI = os.environ.get("OPENFLUX_CLI") or shutil.which("openflux", path=str(ROOT / "target/release"))
+BLOCK = re.compile(r"^```(python|sh)\n(.*?)^```\n(?:\n```text\n(.*?)^```\n)?", re.M | re.S)
 pytestmark = pytest.mark.skipif(not CHAPTERS.exists(), reason="needs the repository")
+
+# Not run here. Run them by hand after a change to the guide, or to what it uses.
+BY_HAND = {
+    # They download data that is not in the repository:
+    "day-ahead-prices-python",  # a year of prices from openflux.eu
+    "price-forecast-python",  # the same prices
+    "ieee-common-data-format",  # files of the University of Washington
+    "ieee-test-case-versions",  # the same files, and those of MATPOWER
+    "pypsa-ac-power-flow",  # the German network of PyPSA, from its first block on
+    "pypsa-n-1",  # the same network; the dispatch, and so the counts, depend on the version of the solver
+    # Four minutes on six cores:
+    "flexible-connection",
+}
+# Run up to the block that downloads the German network of PyPSA.
+DOWNLOADS_LATER = {"draw-network-python": "scigrid_de", "line-rating-ka-mva": "scigrid_de"}
+# Times and versions, and rounding errors in every guide, may differ from what is printed.
+VARIES = {
+    "fast-decoupled-python": r" +[\d.]+ ms",
+    "matpower-to-psse": r"OpenFlux [\d.]+",
+    "power-flow-dataset": r"in +[\d.]+ s",
+}
+# Lines of the output that may change places: two equal circuits have the same loading but for rounding.
+ANY_ORDER = {"n-1-every-hour"}
+ROUNDING = r"\d(\.\d+)?e-1\d"
+
+
+def stored(name):
+    """The file in the repository that a guide downloads under this name."""
+    if name.startswith("pglib"):
+        return ROOT / "validation/cases/pglib" / name.replace("pglib_case", "pglib_opf_case")
+    return ROOT / ("crates/openflux-io/tests/data/powermodels" if name.endswith(".raw") else "examples") / name
 
 
 def run(guide, folder, monkeypatch):
     """The names that a guide defines, after its blocks have run in order in `folder`."""
     text = (CHAPTERS / f"{guide}.md").read_text(encoding="utf-8")
-    for package in ("numpy", "scipy", "pandapower", "pypower", "matplotlib"):
-        if re.search(rf"^(import|from) {package}\b", text, re.M):
-            pytest.importorskip(package)
-    if "matplotlib" in text:
+    blocks = []
+    for block in BLOCK.finditer(text):
+        if guide in DOWNLOADS_LATER and DOWNLOADS_LATER[guide] in block[2]:
+            break
+        blocks.append((text[: block.start()].count("\n") + 1, *block.groups()))
+    monkeypatch.chdir(folder)  # before the imports: pypowsybl keeps the folder in which it is imported
+    code = "\n".join(block[2] for block in blocks if block[1] == "python")
+    for package in sorted(set(re.findall(r"^(?:import|from) (\w+)", code, re.M)) - sys.stdlib_module_names):
+        pytest.importorskip(package)
+    if "converter.matpower" in code:
+        pytest.importorskip("matpowercaseframes")
+    if "matplotlib" in code:
         import matplotlib
 
         matplotlib.use("Agg")
-    for url in re.findall(r"^curl -O (\S+)$", text, re.M):
-        name = url.rsplit("/", 1)[1]
-        stored = ROOT / "examples" / name
-        if name.startswith("pglib_case"):
-            stored = ROOT / "validation/cases/pglib" / name.replace("pglib_case", "pglib_opf_case")
-        shutil.copy(stored, folder / name)
-    monkeypatch.chdir(folder)
+    monkeypatch.setattr(urllib.request, "urlretrieve", lambda url, name: (shutil.copy(stored(name), name), None))
+    monkeypatch.setattr(logging.root.manager, "disable", 0)  # some guides change it: this puts it back
+
+    def comparable(output):
+        rows = [row.rstrip() for row in re.sub(f"{VARIES.get(guide, ROUNDING)}|{ROUNDING}", "~", output).splitlines()]
+        return sorted(rows) if guide in ANY_ORDER else rows
+
     names: dict = {}
-    for block in BLOCK.finditer(text):
-        code, expected = block.groups()
+    for line, language, code, expected in blocks:
         printed = io.StringIO()
-        line = text[: block.start()].count("\n") + 1
-        with contextlib.redirect_stdout(printed):
-            exec(compile("\n" * line + code, f"{guide}.md", "exec"), names)
-        shown = "".join(f"{row.rstrip()}\n" for row in printed.getvalue().splitlines())
-        assert shown == (expected or ""), f"{guide}.md, line {line}"
+        if language == "python":
+            with contextlib.redirect_stdout(printed):
+                exec(compile("\n" * line + code, f"{guide}.md", "exec"), names)
+        for command in code.splitlines() if language == "sh" else ():
+            if command.startswith("curl -O "):
+                name = command.rsplit("/", 1)[1]
+                shutil.copy(stored(name), name)
+            elif command.startswith("openflux ") and CLI:
+                done = subprocess.run([CLI, *command.split()[1:]], stdout=-1, stderr=-2, text=True, encoding="utf-8", check=True)
+                printed.write(done.stdout)
+            elif command.startswith("openflux "):
+                expected = None
+        assert comparable(printed.getvalue()) == comparable(expected or ""), f"{guide}.md, line {line}"
     return names
 
 
@@ -50,6 +102,20 @@ def says(guide, *phrases):
     text = " ".join((CHAPTERS / f"{guide}.md").read_text(encoding="utf-8").split())
     for phrase in phrases:
         assert phrase in text, f"{guide}.md does not say: {phrase}"
+
+
+def guides():
+    """The guides with Python code or a command, except those that have a test of their own below."""
+    own = ("distributed-slack-python", "distributed-generation-33-bus", "transformer-tap-y-bus")
+    names = [path.stem for path in sorted(CHAPTERS.glob("*.md")) if BLOCK.search(path.read_text(encoding="utf-8"))]
+    return [name for name in names if name not in own and name not in BY_HAND]
+
+
+@pytest.mark.parametrize("guide", guides())
+def test_guide(guide, tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    with np.printoptions():  # some guides change them
+        run(guide, tmp_path, monkeypatch)
 
 
 def test_distributed_slack(tmp_path, monkeypatch):
@@ -145,7 +211,7 @@ def test_transformer_taps(tmp_path, monkeypatch):
     says(guide, f"off by up to {abs(abs(upside_down) - abs(names['V'])).max():.2f} pu")
 
     # The same functions on the 57-bus network.
-    blocks = [block[1] for block in BLOCK.finditer((CHAPTERS / f"{guide}.md").read_text(encoding="utf-8"))]
+    blocks = [block[2] for block in BLOCK.finditer((CHAPTERS / f"{guide}.md").read_text(encoding="utf-8"))]
     small = {"np": np, "stamp": stamp}
     code = next(b for b in blocks if "def y_bus" in b).replace("pglib_case300_ieee.m", "example.m")
     shutil.copy(ROOT / "validation/cases/pglib/pglib_opf_case57_ieee.m", tmp_path / "example.m")
