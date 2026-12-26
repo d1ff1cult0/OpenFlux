@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -20,6 +20,7 @@ afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -64,6 +65,8 @@ const own = (from: string, hours: number, unit = "MW", id = "nuclear", name = "N
 const range = { start: Date.parse("2026-12-24T00:00Z"), end: Date.parse("2026-12-27T00:00Z") };
 const values = (f: { series: { key: string; values: (number | null)[] }[] }, key: string) => f.series.find((s) => s.key === key)!.values;
 
+beforeEach(() => vi.stubEnv("OPENFLUX_ELIA", "on"));
+
 describe("generation while Energy-Charts is down", () => {
   it("goes on from the stored hours with data of Elia, and names both", async () => {
     await at("2026-12-24T04:10:00Z");
@@ -103,6 +106,15 @@ describe("generation while Energy-Charts is down", () => {
     expect(asked.some((u) => u.includes("/1225/DE/"))).toBe(true);
     expect(asked.some((u) => u.includes("/1225/AT/"))).toBe(false);
   }, 40_000);
+
+  it("does not ask Elia unless it is switched on", async () => {
+    await at("2026-12-26T12:00:00Z");
+    vi.stubEnv("OPENFLUX_ELIA", undefined);
+    const asked = web({ until: "2026-12-26T00:00Z" });
+    await expect(charts.publicPower("be", range)).rejects.toThrow(/responded 503/);
+    await expect(charts.crossBorderFlows("be", range)).rejects.toThrow(/responded 503/);
+    expect(asked.some((u) => u.includes("elia"))).toBe(false);
+  }, 20_000);
 
   it("fails as before for a country without a substitute, or when the licence has changed", async () => {
     await at("2026-12-26T12:00:00Z");

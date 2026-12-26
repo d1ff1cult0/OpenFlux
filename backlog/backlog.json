@@ -606,7 +606,7 @@
       "acceptance": [
         "licence per dataset recorded in registry.ts with source URL and date checked"
       ],
-      "notes": "Human verification required."
+      "notes": "Human verification required. Prepared on 2026-12-26: ods201, ods001 and ods026 state the Elia Open Data Licence, whose page https://opendata.elia.be/pages/licence/ states CC BY 4.0. After the check, set OPENFLUX_ELIA=on and the entry elia in registry.ts to integrated."
     },
     {
       "id": "elia-connector",
@@ -622,7 +622,7 @@
         "withheld in public mode unless verified open",
         "unit tests for parsing"
       ],
-      "notes": "ROADMAP M10"
+      "notes": "ROADMAP M10. Written in web/src/platform/sources/publishers.ts, off until elia-licence-check is done."
     },
     {
       "id": "e2e-tests",

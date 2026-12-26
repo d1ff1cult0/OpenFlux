@@ -4,7 +4,8 @@
  *
  * - Belgium: Elia Open Data (opendata.elia.be). CC BY 4.0, stated on LICENCE_URL, which is read every day:
  *   without that statement the data is not used. Datasets ods201 (generation by fuel), ods001 (load) and ods026
- *   (physical flow by border), all updated once a day.
+ *   (physical flow by border), all updated once a day. Off until a person has read the licence (backlog item
+ *   elia-licence-check) and sets OPENFLUX_ELIA=on.
  * - Germany and Austria: SMARD.de, with the check of its terms in smard.ts. A file per series and week, in MWh per
  *   quarter-hour. The numbers of the series are those in the addresses of the charts on the website.
  *
@@ -164,6 +165,8 @@ function complete(rows: Map<number, Values>, given: Map<number, number>, series:
 const ELIA_NOTE = `Taken from Elia itself, as Energy-Charts did not answer. Elia updates it once a day. Terms: ${LICENCE_URL}`;
 const ELIA_SOURCE = { minutes: 15, source: "Elia Open Data", attribution: "Elia, opendata.elia.be (CC BY 4.0)" };
 
+const eliaOn = () => process.env.OPENFLUX_ELIA === "on";
+
 /** Generation by type and load in MW, or null for a country without such a source here. */
 export async function publishedPower(country: string, range: Range): Promise<Published | null> {
   const rows = new Map<number, Values>();
@@ -175,6 +178,7 @@ export async function publishedPower(country: string, range: Range): Promise<Pub
     given.set(t, (given.get(t) ?? 0) + 1);
   };
   if (country === "be") {
+    if (!eliaOn()) return null;
     const licence = await eliaLicence();
     const generation = await elia("ods201", "fueltypeentsoe,generatedpower", range);
     const load = await elia("ods001", "totalload", range);
@@ -223,7 +227,7 @@ export async function publishedPower(country: string, range: Range): Promise<Pub
 
 /** Physical flows over the borders in GW, positive for imports, or null for a country without such a source here. */
 export async function publishedFlows(country: string, range: Range): Promise<Published | null> {
-  if (country !== "be") return null;
+  if (country !== "be" || !eliaOn()) return null;
   const licence = await eliaLicence();
   const { rows: given, fetched } = await elia("ods026", "controlarea,physicalflowatborder", range);
   const rows = new Map<number, Values>();

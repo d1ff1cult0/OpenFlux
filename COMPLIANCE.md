@@ -93,8 +93,9 @@ against the provider's current terms):
   one at a time, and closed weeks are stored and not requested again.
   The same files, page and check serve for generation and load of Germany and
   Austria.
-- **Elia Open Data** (Belgium) is asked for generation, load and flows while
-  Energy-Charts does not answer. Its licence page
+- **Elia Open Data** (Belgium) can supply generation, load and flows while
+  Energy-Charts does not answer. It is off (`OPENFLUX_ELIA=on` turns it on)
+  until a person has checked the licence. Its licence page
   (https://opendata.elia.be/pages/licence/, read on 2026-12-26) puts the data
   under CC BY 4.0. `sources/publishers.ts` reads the page once a day and
   refuses the data without that statement.

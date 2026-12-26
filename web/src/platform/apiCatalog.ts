@@ -49,14 +49,14 @@ export const DATASETS = {
   generation: {
     id: "generation",
     changes: ALIGNED,
-    source: "Energy-Charts API (Fraunhofer ISE), public net generation and load; while that API does not answer, Elia Open Data (Belgium) and SMARD.de (Germany, Austria)",
+    source: "Energy-Charts API (Fraunhofer ISE), public net generation and load; while that API does not answer, SMARD.de (Germany, Austria)",
     licence: "CC BY 4.0, checked on every upstream response",
     attribution: "Energy-Charts.info, or the source named in the response",
   },
   flows: {
     id: "cross-border-flows",
     changes: `${ALIGNED} Converted from GW to MW where the source reports GW. Positive values are imports.`,
-    source: "Energy-Charts API (Fraunhofer ISE), cross-border physical flows; while that API does not answer, Elia Open Data (Belgium)",
+    source: "Energy-Charts API (Fraunhofer ISE), cross-border physical flows",
     licence: "CC BY 4.0, checked on every upstream response",
     attribution: "Energy-Charts.info, or the source named in the response",
   },
