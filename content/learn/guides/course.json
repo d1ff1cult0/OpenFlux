@@ -3,7 +3,7 @@
   "id": "guides",
   "title": "Guides: power-flow studies in practice",
   "subject": "power-systems",
-  "summary": "Short guides that each answer one practical question: outages and N-1 in Python, how much generation fits on a grid, working with MATPOWER, PSS/E, PyPSA and pandapower networks, short circuits, transient stability, and day-ahead prices, with code that runs and its output.",
+  "summary": "Each guide answers one practical question about power systems, from outages and load flow to electricity prices, with Python code that runs and its output. Most open as a notebook.",
   "level": "For people who know what a power flow is; the Python guides assume basic Python.",
   "authors": ["OpenFlux contributors"],
   "licence": { "id": "CC-BY-4.0", "name": "Creative Commons Attribution 4.0", "url": "https://creativecommons.org/licenses/by/4.0/" },

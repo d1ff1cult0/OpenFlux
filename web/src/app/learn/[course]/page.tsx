@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Fragment } from "react";
 import { StructuredData } from "@/components/StructuredData";
+import { Collection } from "@/learn/Collection";
 import { partsOf } from "@/learn/model";
 import { CourseProgress, ReadMark } from "@/learn/reader";
 import { chapterMinutes, findCourse, subjects } from "@/learn/store";
@@ -65,24 +66,22 @@ export default async function CoursePage({ params }: Params) {
         <CourseProgress course={m.id} chapters={m.chapters.map((c) => ({ id: c.id, title: c.title }))} inOrder={!loose} />
       </header>
 
-      <div className="course-body">
+      <div className={loose ? "course-body loose" : "course-body"}>
         <section aria-labelledby="chapters-h">
           <h2 id="chapters-h" className={m.chapters.some((c) => c.part) ? "sr-only" : undefined}>
             Chapters
           </h2>
           {loose && (
-            <nav className="part-links" aria-label="Parts">
-              {parts.map(
-                (part) =>
-                  part.title && (
-                    <a key={part.title} href={`#${anchor(part.title)}`}>
-                      {part.title} <span>({part.chapters.length})</span>
-                    </a>
-                  ),
-              )}
-            </nav>
+            <Collection
+              course={m.id}
+              parts={parts.map((part) => ({
+                title: part.title ?? "Other",
+                anchor: anchor(part.title ?? "Other"),
+                chapters: part.chapters.map((c) => ({ id: c.id, title: c.title, summary: c.summary, minutes: minutes[c.id], notebook: !!c.notebook })),
+              }))}
+            />
           )}
-          {parts.map((part) => (
+          {!loose && parts.map((part) => (
             <Fragment key={part.chapters[0].id}>
               {part.title && <h2 className="chapter-part" id={anchor(part.title)}>{part.title}</h2>}
               <ol className="chapter-list" aria-label={part.title}>

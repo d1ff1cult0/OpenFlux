@@ -281,6 +281,54 @@
   color: var(--ink-3);
   margin-top: 6px;
 }
+.course-body.loose {
+  grid-template-columns: minmax(0, 1fr);
+}
+.collection-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+.collection-find label {
+  font-weight: 600;
+}
+.collection-find input {
+  width: 320px;
+  max-width: 100%;
+}
+.collection {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 48px;
+  margin: 0 0 36px;
+  padding: 0;
+  list-style: none;
+}
+.collection li {
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--rule);
+}
+.collection h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: var(--fs-lg);
+}
+.collection h3 a {
+  color: var(--ink);
+}
+.collection p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.collection .chapter-meta {
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
 .read-mark {
   display: inline-flex;
   align-items: center;
@@ -1297,6 +1345,9 @@
     margin-right: calc(-1 * var(--page-pad) + 8px);
     padding-left: 14px;
     padding-right: 14px;
+  }
+  .collection {
+    grid-template-columns: minmax(0, 1fr);
   }
   .chapter-list li {
     grid-template-columns: 40px minmax(0, 1fr);

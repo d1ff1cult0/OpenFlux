@@ -26,6 +26,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Website: the list of guides is compact, and has a field to find one by the words in its title and summary.
 - Grid workbench: bus numbers show for networks of up to about 120 buses without zooming in.
 - Website: networks of up to 200 buses are drawn by stress majorization, as in the Python package. The IEEE 30-bus system has 4 crossing lines instead of 13.
 

@@ -89,6 +89,21 @@ test("a lesson prints without the navigation", async ({ page }) => {
   await expect(page.locator(".lesson-licence")).toBeVisible();
 });
 
+test("a guide is found by the words in its title and summary", async ({ page }) => {
+  await page.goto("/learn/guides");
+  const list = page.locator(".collection li");
+  const all = await list.count();
+  await expect(async () => {
+    await page.getByLabel("Find a guide").fill("gauss seidel");
+    expect(await list.count()).toBeLessThan(5);
+  }).toPass({ timeout: 15_000 });
+  await expect(page.getByRole("link", { name: "Gauss-Seidel load flow in Python" })).toBeVisible();
+  await page.getByLabel("Find a guide").fill("no such words");
+  await expect(page.getByRole("status").filter({ hasText: "No guide has these words" })).toBeVisible();
+  await page.getByLabel("Find a guide").fill("");
+  await expect(list).toHaveCount(all);
+});
+
 test("the list of guides has links to its parts", async ({ page }) => {
   await page.goto("/learn/guides");
   await page.getByRole("navigation", { name: "Parts" }).getByRole("link", { name: /^Prices and markets/ }).click();
