@@ -31,6 +31,7 @@ command, and a website that runs the same engine in your browser.
 | Find the voltages, and the bad meter, from measurements | | [State estimation with NumPy](https://openflux.eu/learn/guides/state-estimation-python) | |
 | See the electricity price of today and tomorrow, and the cheapest hours | [Prices per zone](https://openflux.eu/explore/prices), and [in Home Assistant](https://openflux.eu/learn/guides/home-assistant-electricity-prices) | | |
 | Get European day-ahead prices, without an API key | [Market explorer](https://openflux.eu/explore/markets) | [A year with pandas](https://openflux.eu/learn/guides/day-ahead-prices-python) | |
+| Find out which version of an IEEE test case you have | [Test networks](https://openflux.eu/engineer/networks) | [Original, MATPOWER, PGLib-OPF and pandapower compared](https://openflux.eu/learn/guides/ieee-test-case-versions) | |
 | Convert between PSS/E RAW and MATPOWER, [from pandapower](https://openflux.eu/learn/guides/pandapower-to-psse), and [from IEEE CDF](https://openflux.eu/learn/guides/ieee-common-data-format) | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
 
 **To learn it**, there is a [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,

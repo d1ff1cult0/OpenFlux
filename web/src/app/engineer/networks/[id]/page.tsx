@@ -153,6 +153,12 @@ export default async function NetworkPage({ params }: Params) {
               <p>
                 This is the version of the Power Grid Library, made for optimal power flow, with its own generator set points, limits and branch ratings. Voltages and flows
                 therefore differ from solutions published for the original data.
+                {/^pglib_case(14|30|57|118|300)_ieee$/.test(id) && (
+                  <>
+                    {" "}
+                    A guide <Link href="/learn/guides/ieee-test-case-versions">compares the versions</Link>.
+                  </>
+                )}
                 {ORIGINAL_CASES[id] && (
                   <>
                     {" "}

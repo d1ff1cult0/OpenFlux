@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Guide with a notebook: how the IEEE test cases of the original files, MATPOWER, PGLib-OPF and pandapower differ, and what to write in a paper.
+
 ### Fixed
 
 - Website: on screens wider than about 1,300 pixels the text of the pages Run it yourself, Python, API, Convert files, About, Privacy and Legal notice was too narrow, and at 1,920 pixels it had no width at all. The price pages were squeezed in the same way.

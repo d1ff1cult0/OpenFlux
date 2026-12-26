@@ -168,6 +168,7 @@ If you write your own reader: numbers can touch (`0.90431.10435` in the 300-bus 
 splitting a line at its blanks can put a value in the wrong field without an error. Read the columns. And do not trust the
 number of items in a header: the 118-bus file says 57.
 
-For which generator voltages belong to which version of the 14-bus system, see
+How the versions of MATPOWER, PGLib-OPF and pandapower differ from these files is in
+[Which IEEE 118-bus system?](/learn/guides/ieee-test-case-versions) For which generator voltages belong to which version of the 14-bus system, see
 [IEEE 14-bus system](/learn/guides/ieee-14-bus). How every field is translated is in the
 [format description](https://github.com/d1ff1cult0/OpenFlux/blob/main/spec/formats.md#ieee-cdf-import).
