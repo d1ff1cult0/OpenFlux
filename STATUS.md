@@ -74,6 +74,7 @@ Last updated: 2026-12-26. Version: 0.19.0.
 
 ## Log
 
+- 2026-12-26: Data pages reviewed and simplified; daily range with negative prices and a crash while loading fixed.
 - 2026-12-26: Standard lines, cables and transformers in the workbench. Course and practice checked by independent calculation; errors in chapter 5 and in 10 practice sets fixed.
 - 2026-12-26: Three guides that people ask for (RAW to pandapower, line ratings, QV curve); 46 guides. Found that `from_pypowsybl` of pandapower 3.5.6 drops tap ratios, shunts and ratings; not reported there.
 - 2026-12-26: Grid workbench on a phone: notes, legend and fitting; `web/e2e/workbench-phone.e2e.ts`.

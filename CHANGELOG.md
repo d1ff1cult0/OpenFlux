@@ -20,6 +20,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Market explorer: the daily price range was drawn from zero upwards when the lowest price was below zero. The chart by day and hour has the same height for a week and a year.
+- Data pages: using a control again while data were loading could break the page.
 - Course: chapter 5 drew a wrong conclusion from a screening with reactive limits. With an unlimited slack generator one outage of the 14-bus network has no solution, not nine. The lowest voltage at 160 % load is 0.923 pu (was given as 0.924).
 - Practice: the printed answer was judged wrong in 10 of 9,999 sets, because small resistances had too few digits.
 - Lessons: number fields in figures accept negative numbers and can be cleared.
@@ -31,6 +33,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Prices today: the price now for every zone, the cheapest hours first, the last 7 days against the 7 before, and the month so far.
+- Energy overview: time without data is marked in the charts and explained, and totals say which days they cover.
+- Forecasting lab: the result in one sentence, and which hours could not be scored.
+- Data pages say what to cite, and what could not be loaded.
 - Course: power factor, line losses and the voltage drop over a line are explained in chapter 2, and chapters 1 to 5 end with their practice problems.
 - Practice: Check answers every input, and points out rounding, units and radians.
 - Teach: a hint for Moodle, and the number of students above the answers.
