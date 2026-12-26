@@ -1399,8 +1399,8 @@
          },
          " of ",
          {
-          "code": "solve",
-          "to": "openflux.Network.solve"
+          "code": "openflux.solve",
+          "to": "openflux.solve"
          },
          ", lines have the colour of their loading and buses that of their voltage. Squares are buses with a generator, and dashed lines are out of service. Point at a bus or line to read its values."
         ]

@@ -490,3 +490,7 @@ def test_a_warning_points_at_the_line_that_asked(net):
         with pytest.warns(UserWarning, match="rating") as found:
             study()
         assert [w.filename for w in found] == [__file__]
+    for read in (openflux.load, openflux.Network.from_file):
+        with pytest.warns(UserWarning, match="three-winding") as found:
+            read(RAW_FILES / "three_winding_mag_test.raw")
+        assert {w.filename for w in found} == {__file__}

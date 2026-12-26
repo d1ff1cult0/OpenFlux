@@ -270,7 +270,7 @@ class Network:
     ) -> Drawing:
         """A picture of the network, for a notebook or a report. It needs no coordinates.
 
-        With the ``result`` of :func:`solve`, lines have the colour of their loading and buses that
+        With the ``result`` of :func:`openflux.solve`, lines have the colour of their loading and buses that
         of their voltage. Squares are buses with a generator, and dashed lines are out of service.
         Point at a bus or line to read its values.
 
@@ -330,7 +330,7 @@ class Network:
 
     def _with_warnings(self) -> Network:
         for note in self.notes:
-            warnings.warn(f"{self.name}: {note}", stacklevel=3)
+            _warn(f"{self.name}: {note}")
         return self
 
     @property
@@ -1607,13 +1607,17 @@ def _outage_choice(outages: Any) -> tuple[str, list[tuple[str | None, list[int],
 
 
 def _warn_without_ratings(result: _Result) -> None:
-    # The warning is about the line that called this package, through a function or a method.
+    for issue in result.document.get("validation", ()):
+        if issue["code"] == "no_branch_ratings":
+            _warn(issue["message"])
+
+
+def _warn(message: str) -> None:
+    """A warning about the line that called this package, through a function or a method."""
     level, frame = 2, sys._getframe(1)
     while frame.f_back and frame.f_globals.get("__name__", "").partition(".")[0] == "openflux":
         level, frame = level + 1, frame.f_back
-    for issue in result.document.get("validation", ()):
-        if issue["code"] == "no_branch_ratings":
-            warnings.warn(issue["message"], stacklevel=level)
+    warnings.warn(message, stacklevel=level)
 
 
 def solve_profile(
