@@ -102,7 +102,9 @@ export default function Page() {
       />
       <div className="content prose">
         <p>
-          The Python package installs with pip, and the command is a single file to download. File formats are at version 0 and can still change.
+          On this page: <a href="#python">Python</a>, <a href="#pandapower">pandapower</a>, <a href="#pypsa">PyPSA</a>, the <a href="#command-line">command line</a>,{" "}
+          <a href="#assistant">AI assistants</a>, <a href="#limits">what it cannot replace</a>, <a href="#cite">how to cite it</a> and <a href="#platform">your own copy of the platform</a>.
+          File formats are at version 0 and can still change.
         </p>
 
         <h2 id="python">Python</h2>

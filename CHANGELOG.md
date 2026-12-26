@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Fixed
+
+- Grid workbench on a phone: the reason why a file does not open comes into view.
+
 ## [0.21.0] - 2026-12-26
 
 ### Added

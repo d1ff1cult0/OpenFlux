@@ -760,6 +760,9 @@ interface Work {
   edits: number;
 }
 
+/** On a phone the messages are below the diagram, out of sight of somebody who has just chosen a file. */
+const intoView = (message: HTMLElement | null) => message?.scrollIntoView({ block: "nearest" });
+
 export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: string } }) {
   // Not from the server: for the Back button it has the address before edits changed it.
   const address = useSearchParams();
@@ -1421,7 +1424,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
             </div>
             {missing && <MissingNetwork />}
             {damaged && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>The network in this link cannot be read. Part of the link may be missing.</div>}
-            {error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{error}</div>}
+            {error && <div key={error} ref={intoView} className="notice bad" role="alert" style={{ marginTop: 6, scrollMarginBottom: 16 }}>{error}</div>}
             {s && (
               <div className="readings" style={{ gap: "2px 18px", marginTop: 8 }}>
                 <div className="reading"><span className="k">Load</span><span className="v">{fmt(s.load_mw, powerDigits(s.load_mw))}<small>MW</small></span>{was && <span className="was">was {fmt(was.load_mw, powerDigits(was.load_mw))}</span>}</div>

@@ -69,3 +69,11 @@ test("a search without a full match shows the nearest pages", async ({ page }) =
   await expect(dialog.getByRole("status")).toHaveText("No page has all these words. These have some of them:");
   await expect(dialog.getByRole("link").first()).toContainText("Simulation lab");
 });
+
+test("on a phone, a file that does not open says so in view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/engineer/grid?case=pglib_case14_ieee");
+  await expect(page.getByText("converged", { exact: true }).first()).toBeAttached();
+  await page.getByLabel("Import a network file").setInputFiles({ name: "net.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("PK") });
+  await expect(page.getByRole("alert").filter({ hasText: "pandapower.to_json" })).toBeInViewport({ ratio: 1 });
+});
