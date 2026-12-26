@@ -25,6 +25,9 @@ export function pairCount(net: Pick<NetworkDoc, "branches">): number {
   return (n * (n - 1)) / 2;
 }
 
+/** Whether a screening of single outages takes a moment: about 0.5 s on a desktop computer, a few seconds on a phone. */
+export const isQuick = (net: Pick<NetworkDoc, "buses">, outages: number) => net.buses.length * outages <= 300_000;
+
 /**
  * How to run a screening in the browser. Every chunk solves the base case
  * again, and every worker loads the engine again, so small studies use one

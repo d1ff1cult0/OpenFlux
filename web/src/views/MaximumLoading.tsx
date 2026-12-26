@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
-import { Figure, Placeholder } from "@/components/Figure";
+import { Figure } from "@/components/Figure";
 import { firstVoltageViolation, rankBuses, violatedAtBase, type CurveBus } from "@/engine/pvcurve";
 import { busNames } from "@/engine/names";
 import type { ContinuationResult, NetworkDoc } from "@/engine/types";
@@ -75,7 +75,7 @@ export function MaximumLoading({ net, result }: { net: NetworkDoc | null; result
             </div>
           </div>
         )}
-        {option ? <Chart option={option} height={400} ariaLabel="Voltage of the weakest buses versus total load, up to the maximum loading" /> : <Placeholder>Choose a network and run the experiment to trace the curve.</Placeholder>}
+        {option ? <Chart option={option} height={400} ariaLabel="Voltage of the weakest buses versus total load, up to the maximum loading" /> : null}
       </Figure>
       <Figure title="Bus voltages at the limit" sub="buses without a voltage set point; select one to draw its curve">
         {result?.buses ? (
@@ -97,9 +97,7 @@ export function MaximumLoading({ net, result }: { net: NetworkDoc | null; result
               { key: "d", label: "Direction", align: "r", value: (b) => b.dvm, format: (v) => (v as number).toFixed(3), title: "rate of change at the nose relative to the critical bus (-1)" },
             ]}
           />
-        ) : (
-          <Placeholder>No results yet</Placeholder>
-        )}
+        ) : null}
       </Figure>
     </div>
   );

@@ -320,7 +320,7 @@ test("the lab says that the engine is loading, and can be stopped", async ({ pag
   await page.getByRole("button", { name: "Cancel" }).click();
   deliver();
   await expect(loading).toHaveCount(0);
-  await expect(page.getByText("No results yet")).toBeVisible();
+  await expect(page.getByText("Press Run experiment to take out every line and transformer in turn: 20 power flows.")).toBeVisible();
   await page.getByRole("button", { name: "Run experiment" }).click();
   await expect(page.getByRole("row").filter({ hasText: "1–2" }).first()).toContainText("233");
 });
@@ -331,5 +331,36 @@ test("a first visit starts with a finished study, and another network starts afr
   await expect(page.getByLabel("Balance generation")).toBeChecked();
   await page.selectOption("#lab-case", CASE);
   await expect(page.getByLabel("Balance generation")).not.toBeChecked();
-  await expect(page.getByText("No results yet")).toBeVisible();
+  await expect(page.getByText("Press Run experiment")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Outages" })).toHaveCount(0);
+});
+
+test("a plain link to the lab shows a finished study of the network that is open, if that is quick", async ({ page }) => {
+  await page.goto("/engineer/grid?case=pglib_case30_ieee");
+  await expect(page.getByText("converged", { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("openflux.current"))).toContain("case30");
+  await page.goto("/engineer/lab");
+  await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 41 of 41 runs completed." })).toBeAttached();
+  await expect(page).toHaveURL(/case=pglib_case30_ieee&.*run=1$/);
+  // As it is: the numbers are those of the workbench.
+  await expect(page.getByLabel("Balance generation")).not.toBeChecked();
+
+  await page.evaluate(() => sessionStorage.setItem("openflux.current", JSON.stringify({ caseId: "pglib_case1354_pegase" })));
+  await page.goto("/engineer/lab");
+  await expect(page.getByText("Press Run experiment to take out every line and transformer in turn: 1,991 power flows.")).toBeVisible();
+  await expect(page).not.toHaveURL(/run=/);
+});
+
+test("the figures of the lab do not move while the first study comes", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { shift: number };
+    w.shift = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) w.shift += (e as unknown as { value: number }).value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto("/engineer/lab");
+  await expect(page.getByRole("status").filter({ hasText: "Experiment finished: 186 of 186 runs completed." })).toBeAttached();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.1);
 });

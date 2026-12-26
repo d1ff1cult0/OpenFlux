@@ -7,7 +7,7 @@ import { Chart } from "@/components/Chart";
 import { recordsTable } from "@/components/chartTable";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Ends } from "@/components/Ends";
-import { Figure, Placeholder } from "@/components/Figure";
+import { Figure } from "@/components/Figure";
 import { ViolationList } from "@/components/ViolationList";
 import { keep, refQuery, remember, type NetworkRef } from "@/engine/current";
 import { solve } from "@/engine/client";
@@ -177,16 +177,15 @@ export function OutageScreening({ net, screened, method, overload, rating, depth
             <div className="reading"><span className="k">No solution</span><span className="v">{fmt(totals.without_solution, 0)}</span></div>
             {base && <div className="reading"><span className="k">Base-case overloads</span><span className="v">{base.overloads}</span></div>}
           </div>
-        ) : (
-          <Placeholder>Press Run experiment to {depth === 2 ? "take out every pair of branches" : { branches: "take out every line and transformer in turn", generators: "take out every generator in turn", all: "take out every line, transformer and generator in turn" }[elements]}.</Placeholder>
-        )}
+        ) : null}
         {option && <p style={{ margin: "8px 0 0", fontSize: "var(--fs-sm)", color: "var(--text-2)" }}>Most severe outages with a solution, and the highest branch loading in each</p>}
         {option && <Chart option={option} height={460} ariaLabel="Most severe outages with a solution, by their highest branch loading" table={false} />}
       </Figure>
-      <Figure title="Outages" sub="most severe first; select one for details">
+      <Figure title="Outages" sub="most severe first">
         {rows ? (
           <>
             <div role="status" style={{ minHeight: 40, fontSize: "var(--fs-sm)" }}>
+              {!selected && "Select an outage to see what it does."}
               {selected && (
                 <>
                   <strong>{full(selected)}</strong>: {describe(selected, ends)}{" "}
@@ -225,9 +224,7 @@ export function OutageScreening({ net, screened, method, overload, rating, depth
               ]}
             />
           </>
-        ) : (
-          <Placeholder>No results yet</Placeholder>
-        )}
+        ) : null}
       </Figure>
     </div>
   );

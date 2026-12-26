@@ -4077,6 +4077,31 @@ table.price-hours tr:hover td[aria-current] {
   margin-top: 8px;
 }
 
+/* Lab: the network on its own row, so that the others do not jump when the font comes. */
+.toolbar .own-row {
+  flex: 1 1 100%;
+}
+.lab-actions {
+  margin-left: auto;
+}
+.run-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+/* The end of the page starts below the first screen, so that it does not jump when results come. */
+.lab-content {
+  min-height: 60vh;
+}
+.before-run {
+  max-width: 72ch;
+  margin: 0;
+}
+
 /* ───────────── forced colours (high contrast) ───────────── */
 
 @media (forced-colors: active) {

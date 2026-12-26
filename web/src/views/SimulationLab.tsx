@@ -7,7 +7,7 @@ import { Chart } from "@/components/Chart";
 import { loadEcharts } from "@/components/loadEcharts";
 import { useKeptFocus } from "@/components/useKeptFocus";
 import { DataTable, fmt } from "@/components/DataTable";
-import { Figure, Placeholder } from "@/components/Figure";
+import { Figure } from "@/components/Figure";
 import { DispatchNotice } from "@/components/DispatchNotice";
 import { ImportNotes } from "@/components/ImportNotes";
 import { MissingNetwork } from "@/components/MissingNetwork";
@@ -21,10 +21,11 @@ import { setPoints } from "@/engine/dispatch";
 import { applyChanges, scaleLoads } from "@/engine/gridLink";
 import { EXPERIMENTS, labQuery, OVERLOAD, parseLabQuery, ratingsOf, unrated, type Connect, type Experiment } from "@/engine/lab";
 import { ORIGINAL_CASES } from "@/engine/originalCases";
-import { bySeverity, ELEMENTS, outageList, pairCount, summarize, type Elements } from "@/engine/screening";
+import { bySeverity, ELEMENTS, isQuick, outageList, pairCount, summarize, type Elements } from "@/engine/screening";
 import type { CapacityResult, CapacityRow, CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Rating, Reproducibility, SeriesRequest } from "@/engine/types";
 import { bySeverity as byStepSeverity, exampleYear, finished, join, stepCount, summarize as summarizeSeries, type Profile, type SeriesRun } from "@/engine/series";
 import { LoadProfile } from "./LoadProfile";
+import { BeforeRun } from "./BeforeRun";
 import { MaximumLoading } from "./MaximumLoading";
 import { ConnectionCapacity } from "./ConnectionCapacity";
 import { OutageScreening } from "./OutageScreening";
@@ -48,6 +49,23 @@ interface Screening {
 /** What `caseId` is for a network that the tab keeps (engine/current.ts). */
 const KEPT = "upload:kept";
 
+/** Shows the results of a long study every half second: sooner, the rows would only jump. `end` shows the rest, also after Cancel. */
+function pace() {
+  let last = performance.now();
+  let waiting: (() => void) | null = null;
+  return {
+    show(results: () => void) {
+      waiting = results;
+      if (performance.now() - last > 500) this.end();
+    },
+    end() {
+      waiting?.();
+      waiting = null;
+      last = performance.now();
+    },
+  };
+}
+
 interface SweepRow {
   scale: number;
   status: string;
@@ -59,15 +77,15 @@ interface SweepRow {
   iterations: number | null;
 }
 
-/** The address can hold a complete experiment, and `run=1` starts it (engine/lab.ts). */
+/** The address can hold a complete experiment. `run=1` starts it (engine/lab.ts), and `run=quick` only if it takes a moment. */
 export function SimulationLabView() {
   // Not from the server: for the Back button it has the address before `run` changed it.
   const address = useSearchParams();
-  const [{ initial, autoRun, first }] = useState(() => {
+  const [{ initial, autoRun, ifQuick, first }] = useState(() => {
     const asked = parseLabQuery((name) => address.get(name) ?? undefined);
     // Who comes here for the first time sees a finished study, with generation that covers the load.
     const first = address.size === 0;
-    return { initial: first ? { ...asked, balance: true } : asked, autoRun: first || address.get("run") === "1", first };
+    return { initial: first ? { ...asked, balance: true } : asked, autoRun: first || ["1", "quick"].includes(address.get("run") ?? ""), ifQuick: address.get("run") === "quick", first };
   });
   const [cases, setCases] = useState<CaseInfo[]>([]);
   const [caseId, setCaseId] = useState(initial.from ? KEPT : (initial.caseId ?? LAB_CASE));
@@ -94,6 +112,8 @@ export function SimulationLabView() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   /** The first experiment waits for the engine, which takes seconds on a slow connection. */
   const [starting, setStarting] = useState(false);
+  /** The experiment that the address asks for still has to begin. */
+  const [awaited, setAwaited] = useState(autoRun);
   const [screening, setScreening] = useState<Record<"n-1" | "n-2", Screening | null>>({ "n-1": null, "n-2": null });
   const [base, setBase] = useState<PowerFlowResult | null>(null);
   const [sweep, setSweep] = useState<SweepRow[] | null>(null);
@@ -108,7 +128,7 @@ export function SimulationLabView() {
   const profileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [importNotes, setImportNotes] = useState<string[]>([]);
-  const [runMeta, setRunMeta] = useState<{ started: string; ms: number; engine: string } | null>(null);
+  const [runMeta, setRunMeta] = useState<{ started: string; ms: number; engine: string; stopped: boolean } | null>(null);
   const [linkNote, setLinkNote] = useState<string | null>(null);
   const cancel = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -144,6 +164,7 @@ export function SimulationLabView() {
     // The address may hold a link to an experiment on the other network.
     if (window.location.search || resuming) window.history.replaceState(null, "", window.location.pathname);
     start.current = false;
+    setAwaited(false);
     // The study that a first visit starts with may still run; its balanced generation was for that one.
     cancel.current?.abort();
     if (greeting.current) setBalance(false);
@@ -166,7 +187,8 @@ export function SimulationLabView() {
       const last = current(LAB_CASE);
       if (last) {
         const settings = new URLSearchParams(window.location.search).toString();
-        router.replace(`/engineer/lab?${refQuery(last, "scale")}${settings && `&${settings}`}`);
+        // Like a first visit, a plain link to the lab shows a finished study: of the network that is open.
+        router.replace(`/engineer/lab?${refQuery(last, "scale")}&${settings || "run=quick"}`);
         return;
       }
       resume.current = false;
@@ -250,6 +272,9 @@ export function SimulationLabView() {
   const tooMuch = !!net && kind === "capacity" && effort(net, net.buses.length, secure) > MAX_EFFORT;
   const hasResult = kind === "capacity" ? !!room?.result.buses?.length : kind === "maximum-loading" ? curve !== null : kind === "load-profile" ? series !== null : kind === "load-scaling" ? !!sweep?.length : !!screening[kind]?.rows.length;
 
+  /** An experiment runs, or is about to, and there is nothing to show yet. */
+  const toCome = (awaited || running) && !hasResult && !error;
+
   const run = async (balanced = balance) => {
     if (!net) return;
     const control = new AbortController();
@@ -265,6 +290,7 @@ export function SimulationLabView() {
     const engine = await engineVersion().catch(() => "unknown");
     setStarting(false);
     if (control.signal.aborted) return;
+    setProgress({ done: 0, total: 1 });
     try {
       const network = balanced ? await balanceGeneration(net) : net;
       if (kind === "maximum-loading") {
@@ -273,10 +299,12 @@ export function SimulationLabView() {
         const { result } = await solveContinuation({ network, direction });
         if (result.status !== "converged") throw new Error(`no maximum loading found (${result.status.replaceAll("_", " ")}): ${result.error?.message ?? "no details"}`);
         setCurve(result);
+        setProgress({ done: 1, total: 1 });
       } else if (kind === "capacity") {
         setRoom(null);
         const buses = connectable(network);
         const rows: CapacityRow[] = [];
+        const results = pace();
         setProgress({ done: 0, total: buses.length });
         // With the loads scaled down, still up to the load of the network itself.
         const most = changes.loadScale && changes.loadScale < 1 ? setPoints(network).load / changes.loadScale : undefined;
@@ -284,11 +312,12 @@ export function SimulationLabView() {
           { network, direction: connect, ...(most && { max_mw: most }), outages: secure ? "branches" : "none", outage_rating: secure ? rating : "a", buses },
           (part) => {
             rows.push(...(part.buses ?? []));
-            setRoom({ result: { ...part, buses: [...rows] }, network });
+            results.show(() => setRoom({ result: { ...part, buses: [...rows] }, network }));
             setProgress({ done: rows.length, total: buses.length });
           },
           control.signal,
         );
+        results.end();
       } else if (kind === "load-profile") {
         setSeries(null);
         const used = profile ?? (country ? await fetchCountryLoad(country, control.signal) : exampleYear());
@@ -311,16 +340,18 @@ export function SimulationLabView() {
         setScreening((all) => ({ ...all, [kind]: null }));
         const outages = outageList(net, kind === "n-1" ? 1 : 2, elements);
         const rows: OutageRow[] = [];
+        const results = pace();
         setProgress({ done: 0, total: outages.length });
         await screenOutages(
           { network, method, outages, overload_percent: overload, outage_rating: rating, options: { enforce_q_limits: method === "ac" && qLimits } },
           (part) => {
             rows.push(...(part.outages ?? []));
-            setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility, network, method, overload, rating, elements, qLimits } }));
+            results.show(() => setScreening((all) => ({ ...all, [kind]: { base: part.base!, rows: [...rows], reproducibility: part.reproducibility, network, method, overload, rating, elements, qLimits } })));
             setProgress({ done: rows.length, total: outages.length });
           },
           control.signal,
         );
+        results.end();
       } else {
         setSweep(null);
         const rows: SweepRow[] = [];
@@ -356,24 +387,30 @@ export function SimulationLabView() {
           prev = r;
         }
         setBase(prev);
-        setProgress({ done: maxSteps, total: maxSteps });
       }
     } catch (e) {
       setError((e as Error).message.replace(/\d+\.\d{4,}/g, (x) => Number(x).toFixed(3)));
       setProgress(null);
     } finally {
-      setProgress((p) => (p ? { done: p.total, total: p.total } : p));
-      setRunMeta({ started, ms: performance.now() - t0, engine });
+      // What was done: a sweep ends at the first failure, and Cancel ends the others early.
+      setProgress((p) => (p?.done ? { done: p.done, total: p.done } : null));
+      setRunMeta({ started, ms: performance.now() - t0, engine, stopped: control.signal.aborted });
     }
   };
 
-  const runNow = useEffectEvent(() => {
-    if (!start.current || missing) return;
+  const runNow = useEffectEvent(async () => {
+    if (!start.current) return;
     start.current = false;
-    void run();
+    setAwaited(false);
+    if (missing) return;
+    if (ifQuick && !isQuick(net!, outageList(net!, 1, elements).length)) {
+      window.history.replaceState(null, "", `/engineer/lab?${query()}`);
+      return;
+    }
+    await run();
   });
   useEffect(() => {
-    if (net) runNow();
+    if (net) void Promise.resolve().then(() => runNow());
   }, [net]);
 
   const copyLink = async () => {
@@ -466,7 +503,7 @@ export function SimulationLabView() {
         }
       />
       <div className="toolbar">
-        <div className="tool-group">
+        <div className="tool-group own-row">
           <label htmlFor="lab-case">Network</label>
           <select id="lab-case" value={caseId} onChange={(e) => chooseCase(e.target.value)} disabled={running} className="case-select">
             {uploaded && <option value={caseId}>{fileName}</option>}
@@ -681,7 +718,7 @@ export function SimulationLabView() {
           />
           Balance generation
         </label>
-        <div className="tool-group" style={{ marginLeft: "auto" }}>
+        <div className="tool-group lab-actions">
           {running && kind !== "maximum-loading" ? (
             <button onClick={() => cancel.current?.abort()}>Cancel</button>
           ) : (
@@ -692,7 +729,7 @@ export function SimulationLabView() {
           <span role="status" style={{ fontSize: "var(--fs-xs)", color: "var(--text-2)" }}>{linkNote}</span>
         </div>
       </div>
-      <div className="content">
+      <div className="content lab-content">
         {missing && <MissingNetwork />}
         {error && <div className="notice bad" role="alert">{error}</div>}
         <ImportNotes notes={importNotes} />
@@ -731,39 +768,45 @@ export function SimulationLabView() {
           </DispatchNotice>
         )}
         <span className="sr-only" role="status">
-          {starting ? "Loading the calculation engine" : running ? "Running experiment" : progress && runMeta ? `Experiment finished: ${progress.done} of ${progress.total} runs completed.` : ""}
+          {starting ? "Loading the calculation engine" : running ? "Running experiment" : progress && runMeta ? (runMeta.stopped ? `Experiment stopped after ${progress.done} runs.` : `Experiment finished: ${progress.done} of ${progress.total} runs completed.`) : ""}
         </span>
-        {starting && <p style={{ fontSize: 12, color: "var(--text-2)" }}>Loading the calculation engine…</p>}
-        {progress && !starting && (
-          <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "var(--text-2)" }}>
-            <div
-              role="progressbar"
-              aria-label="Experiment progress"
-              aria-valuemin={0}
-              aria-valuemax={progress.total}
-              aria-valuenow={progress.done}
-              style={{ flex: 1, height: 4, background: "var(--rule)" }}
-            >
-              <div className="progress-fill" style={{ width: `${(100 * progress.done) / Math.max(1, progress.total)}%`, height: 4, background: "var(--accent)" }} />
-            </div>
-            <span className="mono">
-              {progress.done}/{progress.total}
-              {runMeta && !running ? ` · ${(runMeta.ms / 1000).toFixed(2)} s · engine ${runMeta.engine} (WASM)` : ""}
-            </span>
+        {(toCome || running || (hasResult && progress && runMeta)) && (
+          <div className="run-line">
+            {starting ? (
+              "Loading the calculation engine…"
+            ) : running && progress ? (
+              <>
+                <div role="progressbar" aria-label="Experiment progress" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} style={{ flex: 1, height: 4, background: "var(--rule)" }}>
+                  <div className="progress-fill" style={{ width: `${(100 * progress.done) / Math.max(1, progress.total)}%`, height: 4, background: "var(--accent)" }} />
+                </div>
+                <span className="mono">
+                  {progress.done}/{progress.total}
+                </span>
+              </>
+            ) : (
+              hasResult && progress && runMeta && (
+                <span className="mono">
+                  {runMeta.stopped ? "stopped · " : ""}
+                  {progress.done > 1 ? `${fmt(progress.done, 0)} runs · ` : ""}
+                  {(runMeta.ms / 1000).toFixed(2)} s · engine {runMeta.engine} (WASM)
+                </span>
+              )
+            )}
           </div>
         )}
-        {(kind === "n-1" || kind === "n-2") && (
+        {net && !hasResult && !toCome && !error && !tooMuch && <BeforeRun kind={kind} net={net} elements={elements} step={step} connect={connect} />}
+        {(kind === "n-1" || kind === "n-2") && hasResult && (
           <OutageScreening key={`${caseId}|${kind}`} net={net} screened={screening[kind]?.network ?? null} method={screening[kind]?.method ?? method} overload={screening[kind]?.overload ?? overload} rating={screening[kind]?.rating ?? rating} depth={kind === "n-1" ? 1 : 2} elements={kind === "n-1" ? elements : "branches"} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} network={ref} balance={balance} qLimits={screening[kind]?.qLimits ?? qLimits} />
         )}
-        {kind === "load-profile" && <LoadProfile key={caseId} run={series?.run ?? null} request={series?.request ?? null} profile={series?.profile ?? null} />}
+        {kind === "load-profile" && hasResult && <LoadProfile key={caseId} run={series?.run ?? null} request={series?.request ?? null} profile={series?.profile ?? null} />}
         {kind === "capacity" && (
           <>
             {tooMuch && <div className="notice">This network is too large for this in a browser tab. The command does it: <code>openflux capacity case.m --n-1</code></div>}
-            <ConnectionCapacity key={`${caseId}|${connect}|${secure}|${rating}`} rating={rating} net={room?.network ?? null} result={room?.result ?? null} network={ref} balance={balance} running={running} />
+            {hasResult && <ConnectionCapacity key={`${caseId}|${connect}|${secure}|${rating}`} rating={rating} net={room?.network ?? null} result={room?.result ?? null} network={ref} balance={balance} running={running} />}
           </>
         )}
-        {kind === "maximum-loading" && <MaximumLoading net={net} result={curve} />}
-        {kind === "load-scaling" && (
+        {kind === "maximum-loading" && hasResult && <MaximumLoading net={net} result={curve} />}
+        {kind === "load-scaling" && hasResult && (
           <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)" }}>
             <Figure
               title="Load scaling: voltage versus total load"
@@ -777,7 +820,7 @@ export function SimulationLabView() {
                   <div className="reading"><span className="k">Lowest voltage</span><span className="v">{lastOk.vmMin?.toFixed(3)}<small>pu at bus {lastOk.vmMinBus}</small></span></div>
                 </div>
               )}
-              {sweepOption ? <Chart option={sweepOption} height={380} ariaLabel="Minimum voltage and losses versus total load" table={false} /> : <Placeholder>Run the experiment to trace the curve.</Placeholder>}
+              {sweepOption ? <Chart option={sweepOption} height={380} ariaLabel="Minimum voltage and losses versus total load" table={false} /> : null}
             </Figure>
             <Figure title="Sweep steps">
               {sweep ? (
@@ -795,9 +838,7 @@ export function SimulationLabView() {
                     { key: "i", label: "Iter.", align: "r", value: (r) => r.iterations },
                   ]}
                 />
-              ) : (
-                <Placeholder>No results yet</Placeholder>
-              )}
+              ) : null}
             </Figure>
           </div>
         )}

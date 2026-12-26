@@ -95,7 +95,7 @@ export function ConnectionCapacity({ rating, net, result, network, balance, runn
             )}
           </>
         ) : (
-          <Placeholder>{result ? "Drawing the network…" : "Run the experiment to see how much every bus can take."}</Placeholder>
+          <Placeholder>Drawing the network…</Placeholder>
         )}
       </Figure>
       <Figure title="Buses" sub="least room first">
@@ -119,9 +119,7 @@ export function ConnectionCapacity({ rating, net, result, network, balance, runn
               ...(secure ? [{ key: "out", label: "After outage of", value: (r: CapacityRow) => { const k = outageOf(result!, r); return k === null ? null : branches[k - 1]; } }] : []),
             ]}
           />
-        ) : (
-          <Placeholder>No results yet</Placeholder>
-        )}
+        ) : null}
       </Figure>
     </div>
   );

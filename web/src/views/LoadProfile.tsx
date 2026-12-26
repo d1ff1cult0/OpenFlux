@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Chart } from "@/components/Chart";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Ends } from "@/components/Ends";
-import { Figure, Placeholder } from "@/components/Figure";
+import { Figure } from "@/components/Figure";
 import { networkAtStep } from "@/engine/client";
 import { keep } from "@/engine/current";
 import { busNames, endNames } from "@/engine/names";
@@ -40,7 +40,7 @@ export function LoadProfile({ run, request, profile }: { run: SeriesRun | null; 
 
   const option = useMemo(() => {
     if (!run) return null;
-    const axis = (i: number, last: boolean) => ({ type: "category", gridIndex: i, data: run.steps.map((s) => s.time), boundaryGap: false, axisLabel: { show: last, hideOverlap: true }, axisTick: { show: last } });
+    const axis = (i: number, last: boolean) => ({ type: "category", gridIndex: i, data: run.steps.map((s) => s.time), boundaryGap: false, axisLabel: { show: last, hideOverlap: true, formatter: (time: string) => time.replace(/^(\d{4}-\d\d-\d\d) /, "$1\n") }, axisTick: { show: last } });
     const value = (i: number, name: string) => ({ type: "value", gridIndex: i, scale: true, splitNumber: 3, name, nameLocation: "end", nameTextStyle: { align: "left", padding: [0, 0, 0, -44] } });
     const line = (i: number, name: string, color: string, data: (number | null)[], extra: object = {}) => ({ name, type: "line", xAxisIndex: i, yAxisIndex: i, symbol: "none", sampling: "minmax", color, lineStyle: { width: 1.4 }, data, ...extra });
     const grid = (top: number, height: number) => ({ left: 56, right: 18, top, height });
@@ -101,18 +101,14 @@ export function LoadProfile({ run, request, profile }: { run: SeriesRun | null; 
               <div className="reading"><span className="k">No solution</span><span className="v">{fmt(totals.without_solution, 0)}</span></div>
               <div className="reading"><span className="k">Branch losses</span><span className="v">{fmt(totals.losses_percent_of_load, 2)}<small>% of load</small></span></div>
             </div>
-          ) : (
-            <Placeholder>
-              Run the experiment with the example year or the measured load of a country, or import a CSV file with a line per step: a <code>time</code> column, and <code>load</code> (a factor on all loads), <code>load_mw</code> (their total) or <code>load_mw@12</code> (at bus 12). The
-              same names with <code>generation</code> set generators.
-            </Placeholder>
-          )}
+          ) : null}
           {option && <Chart option={option} height={490} ariaLabel="Load, highest branch loading, and lowest and highest voltage in every step of the profile" table={false} credit={profile?.source?.attribution ?? (profile?.status === "synthetic" ? "synthetic load profile" : undefined)} />}
         </Figure>
-        <Figure title="Steps" sub="most severe first; select one for details">
+        <Figure title="Steps" sub="most severe first">
           {run ? (
             <>
               <div role="status" style={{ minHeight: 40, fontSize: "var(--fs-sm)" }}>
+                {!selected && "Select a step to see what happens then."}
                 {selected && (
                   <>
                     <strong>{selected.time}</strong>: {describe(selected, ends)}{" "}
@@ -147,9 +143,7 @@ export function LoadProfile({ run, request, profile }: { run: SeriesRun | null; 
                 ]}
               />
             </>
-          ) : (
-            <Placeholder>No results yet</Placeholder>
-          )}
+          ) : null}
         </Figure>
       </div>
       {run && (

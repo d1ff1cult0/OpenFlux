@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bySeverity, newViolations, outageList, pairCount, outcome, plan, summarize } from "./screening";
+import { bySeverity, isQuick, newViolations, outageList, pairCount, outcome, plan, summarize } from "./screening";
 import type { NetworkDoc, OutageRow, PowerFlowResult } from "./types";
 
 const net = { branches: [{}, { in_service: false }, {}, { in_service: true }], generators: [{ in_service: false }, {}] } as unknown as NetworkDoc;
@@ -92,5 +92,13 @@ describe("newViolations", () => {
   });
   it("uses the overload limit", () => {
     expect(newViolations(limited, before, after, 120).overloads.map((o) => o.branch.index)).toEqual([1]);
+  });
+});
+
+describe("isQuick", () => {
+  it("lets a small or medium network be screened unasked, and not a large one", () => {
+    const of = (buses: number) => ({ buses: Array.from({ length: buses }, (_, i) => ({ id: i + 1 })) }) as unknown as NetworkDoc;
+    expect(isQuick(of(300), 411)).toBe(true);
+    expect(isQuick(of(1354), 1991)).toBe(false);
   });
 });
