@@ -212,6 +212,7 @@ export function OutageScreening({ net, screened, method, overload, rating, depth
               maxRows={LISTED}
               onRowClick={(r) => setChosen(key(r))}
               rowLabel={(r) => `Outage ${full(r)}`}
+              rowButton="br"
               selectedKey={chosen}
               columns={[
                 { key: "rank", label: "#", title: "place in the order of severity", align: "r", value: (r) => rank.get(r) ?? null },

@@ -12,7 +12,9 @@ export function useKeptFocus() {
   const path = useRef<Element[]>([]);
   useEffect(() => {
     const [last, ...around] = path.current;
-    if (!last || (last.isConnected && !last.matches(":disabled")) || (document.activeElement && document.activeElement !== document.body)) return;
+    const at = document.activeElement;
+    // A button that has just been disabled still has the focus at this moment, and loses it right after.
+    if (!last || (last.isConnected && !last.matches(":disabled")) || (at && at !== document.body && at !== last)) return;
     const next = around.find((e): e is HTMLElement => e instanceof HTMLElement && e.isConnected);
     if (!next) return;
     if (next.tabIndex < 0) next.tabIndex = -1;

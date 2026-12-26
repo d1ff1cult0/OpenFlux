@@ -508,9 +508,10 @@ export function ForecastingView({ query }: { query: Query }) {
           sub={d ? `last ${d.forecasts[0]?.days.length ?? 0} days · bands: half, and 80 %, of the hours should fall inside · ${TZ_NOTE}` : res.loading ? `bands: half, and 80 %, of the hours should fall inside · ${TZ_NOTE}` : undefined}
           loading={res.loading}
           actions={
-            d && (
-              <select aria-label="Model shown" value={selectedModel} onChange={(e) => setModel(e.target.value)}>
-                {d.models.map((m) => (
+            (d || res.loading) && (
+              <select aria-label="Model shown" value={selectedModel} disabled={!d} onChange={(e) => setModel(e.target.value)}>
+                {!d && <option value="">Loading the models…</option>}
+                {d?.models.map((m) => (
                   <option key={m.name} value={m.name}>{m.label}</option>
                 ))}
               </select>

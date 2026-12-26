@@ -23,7 +23,8 @@ export interface Column<T> {
  * Keyboard: every header is a button (Enter or Space sorts). With
  * `onRowClick`, the first cell of each row holds a button that selects the
  * row, so rows can be selected without a pointer; `rowLabel` gives that
- * button a fuller accessible name (it must contain the cell's visible text).
+ * button a fuller accessible name (it must contain the cell's visible text) and
+ * `rowButton` is the column that holds it when that is not the first.
  */
 export function DataTable<T>({
   rows,
@@ -33,6 +34,7 @@ export function DataTable<T>({
   initialSort,
   onRowClick,
   rowLabel,
+  rowButton = columns[0]?.key,
   selectedKey,
   maxHeight,
   maxRows = Infinity,
@@ -46,6 +48,7 @@ export function DataTable<T>({
   initialSort?: { key: string; dir: "asc" | "desc" };
   onRowClick?: (r: T) => void;
   rowLabel?: (r: T) => string;
+  rowButton?: string;
   selectedKey?: string | null;
   maxHeight?: number;
   /** Draw at most this many rows after sorting and filtering; the count says so. */
@@ -149,7 +152,7 @@ export function DataTable<T>({
                     const content = c.format ? c.format(v, r) : v === null ? "–" : String(v);
                     return (
                       <td key={c.key} className={[c.align, c.className?.(r)].filter(Boolean).join(" ") || undefined}>
-                        {onRowClick && ci === 0 ? (
+                        {onRowClick && c.key === rowButton ? (
                           // The row's click handler receives the bubbled click (mouse, Enter or Space).
                           <button type="button" className="row-select" aria-label={rowLabel?.(r)} aria-current={selected || undefined}>
                             {content}

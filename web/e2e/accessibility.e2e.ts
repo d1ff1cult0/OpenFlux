@@ -178,6 +178,13 @@ test("with the colours of the system, chosen buttons and the page you are on sti
   await page.close();
 });
 
+test("the focus stays with the example of the converter while it is converted", async ({ page }) => {
+  await page.goto("/engineer/convert");
+  await page.getByRole("button", { name: "IEEE 118-bus system (.raw)" }).press("Enter");
+  await expect(page.getByRole("button", { name: /Download/ }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement!.closest("main") !== null && document.activeElement!.tagName !== "MAIN")).toBe(true);
+});
+
 test("nothing keeps moving on the home page", async ({ browser }) => {
   const page = await browser.newPage({ reducedMotion: "no-preference" });
   await page.goto("/");
