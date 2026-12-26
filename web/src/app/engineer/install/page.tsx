@@ -74,7 +74,7 @@ import pandas as pd
 import openflux
 from openflux.pandapower import from_pandapower, run_timeseries, runpp
 
-net = pn.case118()                     # or your own net
+net = pn.case118()                     # or your own: pandapower.from_json("net.json")
 result = runpp(net)
 print(result.res_bus.vm_pu)            # the same index as net.bus
 result.write_to(net)                   # fills net.res_bus and all other tables, as pp.runpp(net) does
@@ -98,41 +98,11 @@ export default function Page() {
     <>
       <PageHead
         title="Run it yourself"
-        lead="The engine behind this site as a command, a Python package or your own copy of the whole platform. Same code, same results, Apache License 2.0."
+        lead="The engine behind this site as a Python package, a command or your own copy of the whole platform. Same code, same results, Apache License 2.0."
       />
       <div className="content prose">
         <p>
           The Python package installs with pip, and the command is a single file to download. File formats are at version 0 and can still change.
-        </p>
-
-        <h2 id="command-line">Command line</h2>
-        <p>
-          Download the program for Linux, macOS or Windows from the <a href={`${REPO_URL}/releases/latest`}>latest release</a>, or build it with <a href="https://rustup.rs">Rust</a> 1.85 or
-          later in a minute or two:
-        </p>
-        <CopyCode label="install the command">{install}</CopyCode>
-        <p>
-          It reads MATPOWER <code>.m</code>, PSS/E <code>.raw</code> and OpenFlux <code>.json</code> files; <code>openflux help</code> lists everything it can do. To turn a RAW file into a MATPOWER case: <code>openflux convert grid.raw -o grid.m</code>.
-        </p>
-        <CopyCode label="first commands">{commands}</CopyCode>
-
-        <h2 id="assistant">With an AI assistant</h2>
-        <p>
-          <code>openflux mcp</code> offers the studies as tools to assistants that support the <a href="https://modelcontextprotocol.io">Model Context Protocol</a> and run on your
-          computer. Install the command first. In Claude Code, for all your folders:
-        </p>
-        <CopyCode label="add the tools to Claude Code">claude mcp add --scope user openflux -- /full/path/to/openflux mcp</CopyCode>
-        <p>
-          For Claude Desktop, open Settings, Developer, Edit Config, add this, and restart it. Many other programs take the same in their own settings:
-        </p>
-        <CopyCode label="settings for Claude Desktop and others">{`{ "mcpServers": { "openflux": { "command": "/full/path/to/openflux", "args": ["mcp"] } } }`}</CopyCode>
-        <p>
-          The steps for VS Code, Codex and Windows, and the extension for Claude Desktop, are in the{" "}
-          <a href={`${REPO_URL}/blob/main/crates/openflux-cli/README.md#with-an-ai-assistant`}>guide of the command</a>.
-        </p>
-        <p>
-          Then ask, for example: &ldquo;Use OpenFlux to take the line between buses 38 and 65 of example:ieee118 out of service. What is overloaded?&rdquo; For your own network, name the
-          file with its full path. The engine computes the answer on your computer and only reads the files it is given. What it returns is read by the assistant, so it reaches the company that runs the model.
         </p>
 
         <h2 id="python">Python</h2>
@@ -203,6 +173,36 @@ export default function Page() {
           <a href={`${REPO_URL}/blob/main/crates/openflux-python/benchmarks/pypsa_series.py`}>the script</a>).
         </p>
         <CopyCode label="PyPSA example">{pypsa}</CopyCode>
+
+        <h2 id="command-line">Command line</h2>
+        <p>
+          Download the program for Linux, macOS or Windows from the <a href={`${REPO_URL}/releases/latest`}>latest release</a>, or build it with <a href="https://rustup.rs">Rust</a> 1.85 or
+          later in a minute or two:
+        </p>
+        <CopyCode label="install the command">{install}</CopyCode>
+        <p>
+          It reads MATPOWER <code>.m</code>, PSS/E <code>.raw</code> and OpenFlux <code>.json</code> files; <code>openflux help</code> lists everything it can do. To turn a RAW file into a MATPOWER case: <code>openflux convert grid.raw -o grid.m</code>.
+        </p>
+        <CopyCode label="first commands">{commands}</CopyCode>
+
+        <h2 id="assistant">With an AI assistant</h2>
+        <p>
+          <code>openflux mcp</code> offers the studies as tools to assistants that support the <a href="https://modelcontextprotocol.io">Model Context Protocol</a> and run on your
+          computer. Install the command first. In Claude Code, for all your folders:
+        </p>
+        <CopyCode label="add the tools to Claude Code">claude mcp add --scope user openflux -- /full/path/to/openflux mcp</CopyCode>
+        <p>
+          For Claude Desktop, open Settings, Developer, Edit Config, add this, and restart it. Many other programs take the same in their own settings:
+        </p>
+        <CopyCode label="settings for Claude Desktop and others">{`{ "mcpServers": { "openflux": { "command": "/full/path/to/openflux", "args": ["mcp"] } } }`}</CopyCode>
+        <p>
+          The steps for VS Code, Codex and Windows, and the extension for Claude Desktop, are in the{" "}
+          <a href={`${REPO_URL}/blob/main/crates/openflux-cli/README.md#with-an-ai-assistant`}>guide of the command</a>.
+        </p>
+        <p>
+          Then ask, for example: &ldquo;Use OpenFlux to take the line between buses 38 and 65 of example:ieee118 out of service. What is overloaded?&rdquo; For your own network, name the
+          file with its full path. The engine computes the answer on your computer and only reads the files it is given. What it returns is read by the assistant, so it reaches the company that runs the model.
+        </p>
 
         <h2 id="limits">Can it replace pandapower, PyPSA or MATPOWER?</h2>
         <p>For power flows, outage screening, load profiles and PV curves of balanced transmission networks: yes, and the results are checked against theirs. For other work, no:</p>
