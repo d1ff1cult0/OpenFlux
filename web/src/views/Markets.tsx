@@ -281,6 +281,8 @@ export function MarketsView({ query }: { query: Query }) {
         </Figure>
         {zones.length > 0 && (
           <UseData
+            provenance={provenance}
+            path="/explore/markets"
             links={zones.map((z) => ({ label: z, path: `/api/v1/prices/day-ahead?zone=${z}&start=${range.start}&end=${range.end}` }))}
             python={(url) => `import pandas as pd
 

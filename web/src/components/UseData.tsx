@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import type { Provenance } from "@/platform/types";
+import { CiteData } from "./CiteData";
 import { CopyCode } from "./CopyCode";
 
 const noChange = () => () => {};
@@ -16,10 +18,15 @@ export interface DataLink {
 export function UseData({
   links,
   python,
+  provenance,
+  path,
   guide = { href: "/learn/guides/day-ahead-prices-python", label: "a year of prices, and what a battery could earn" },
 }: {
   links: DataLink[];
   python: (url: (path: string) => string) => string;
+  /** The sources of the figures on the page, and the page: what to cite. */
+  provenance: Provenance[];
+  path: string;
   guide?: { href: string; label: string };
 }) {
   const origin = useSyncExternalStore(noChange, () => window.location.origin, () => "https://openflux.eu");
@@ -41,6 +48,7 @@ export function UseData({
           <Link href={guide.href}>Guide: {guide.label}</Link>
         </p>
         <CopyCode label="reading this data in Python">{python((path) => origin + csv(path))}</CopyCode>
+        <CiteData provenance={provenance} path={path} />
       </div>
     </section>
   );

@@ -34,6 +34,7 @@ test("a link to the market explorer opens its zones and period, and follows chan
   await zones.getByRole("button", { name: "BE" }).click();
   await expect(page).toHaveURL(/zones=PL,SE4,BE&days=90$/);
   await expect(page.getByRole("link", { name: "SE4 (CSV)" })).toHaveAttribute("href", /zone=SE4&start=.*&format=csv$/);
+  await expect(page.getByText("To cite: Test data (CC BY 4.0). Through OpenFlux, ")).toContainText("/explore/markets, ");
 });
 
 test("the chart by day and hour is no higher for a year than for a month", async ({ page }) => {
@@ -108,6 +109,36 @@ test("a link to the forecasting lab opens its settings", async ({ page }) => {
   await page.goto("/engineer/forecasting?target=load&zone=NL&days=30&train=56");
   await asked;
   await expect(page.getByRole("button", { name: "30 d" })).toHaveAttribute("aria-pressed", "true");
+  // There is weather for Belgium alone.
+  await expect(page.getByLabel("Weather inputs")).toHaveCount(0);
   await page.getByRole("button", { name: "Price", exact: true }).click();
   await expect(page).toHaveURL(/\/engineer\/forecasting\?zone=NL&days=30&train=56$/);
+});
+
+test("the forecasting lab says which forecast came closest, and which hours could not be scored", async ({ page }) => {
+  const DAYS = 30;
+  const start = Math.floor(Date.now() / DAY) * DAY - DAY;
+  const metrics = (mae: number, skillMae: number | null) => ({ n: 710, mae, rmse: mae, bias: 0, pinball: 1, coverage50: 0.5, coverage80: 0.8, coverage90: 0.9, quantileHit: [0.1, 0.5, 0.9], skillMae, skillPinball: skillMae, maeByHorizon: Array(24).fill(mae) });
+  const model = (name: string, label: string, mae: number, skill: number | null) => ({ name, label, description: "", exogKeys: [], metrics: metrics(mae, skill) });
+  const [input] = provenance(new Date().toISOString());
+  const days = [{ issueTime: start, point: Array(24).fill(50), quantiles: Array(5).fill(Array(24).fill(50)) }];
+  const quality = { expectedPoints: 720, presentPoints: 710, missingPoints: 10, gaps: [], duplicateTimestamps: 0, implausibleValues: 0, notes: [] };
+  await page.route("**/api/forecast/backtest?*", (route) =>
+    route.fulfill({
+      json: {
+        target: "price", zone: "NL", country: "nl", unit: "EUR/MWh", period: { start: "2026-01-01", end: "2026-01-30", days: DAYS }, trainDays: 28, horizon: 24, calendarTimeZone: "Europe/Brussels",
+        weather: { requested: false, used: false, coverage: null }, quantiles: [0.1, 0.25, 0.5, 0.75, 0.9],
+        models: [model("naive-24h", "Naive 24 h", 20, null), model("ridge", "Ridge", 15, 0.25)],
+        actual: { start, stepMinutes: 60, values: Array.from({ length: 24 }, (_, i) => (i < 14 ? 50 : null)) },
+        forecasts: ["naive-24h", "ridge"].map((name) => ({ model: name, days })),
+        provenance: { inputs: [input], model: { ...input, status: "model" } }, quality: { target: quality, weather: null },
+        assumptions: [], warnings: [], generatedAt: "", computeMs: 1,
+      },
+    }),
+  );
+  await page.goto("/engineer/forecasting?zone=NL&days=30");
+  await expect(page.getByText("Ridge came closest: 15.0 EUR/MWh off on average, 25.0 % less than repeating the day before")).toBeVisible();
+  await expect(page.getByText("710 of the 720 hours are scored. For the others the day-ahead price, or what the forecasts need, is missing: the source has given no day-ahead price after")).toBeVisible();
+  await expect(page.getByText(/^To cite: /)).toHaveText(/^To cite: Test data \(CC BY 4\.0\)\. Through OpenFlux, /);
+  await expect(page.getByRole("button", { name: "Export JSON" })).toBeVisible();
 });

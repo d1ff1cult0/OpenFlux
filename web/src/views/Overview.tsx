@@ -317,8 +317,9 @@ function ZonePrice({ zone }: { zone: string }) {
   );
 }
 
-function MixFigures({ country, range }: { country: string; range: DayRange }) {
-  const mix = useApi<{ frame: FrameOrWithheld }>(`/api/data/mix?country=${country}&start=${range.start}&end=${range.end}`);
+type Mix = ReturnType<typeof useApi<{ frame: FrameOrWithheld }>>;
+
+function MixFigures({ country, range, mix }: { country: string; range: DayRange; mix: Mix }) {
   const flows = useApi<{ frame: FrameOrWithheld }>(`/api/data/flows?country=${country}&start=${range.start}&end=${range.end}`);
   const mf = mix.data?.frame;
   const ff = flows.data?.frame;
@@ -623,6 +624,8 @@ export function OverviewView({ query }: { query: Query }) {
     setCountryOnly(c);
     setZone(zoneOf(c) ?? zone);
   };
+  const mix = useApi<{ frame: FrameOrWithheld }>(`/api/data/mix?country=${country}&start=${range.start}&end=${range.end}`);
+  const provenance = mix.data?.frame && !isWithheld(mix.data.frame) ? mix.data.frame.provenance : [];
   useQueryInAddress({ country: country === "be" ? null : country, zone: zone === zoneOf(country) ? null : zone, ...rangeForLink(range, 7) });
   const selectZone = (code: string) => {
     setZone(code);
@@ -654,8 +657,10 @@ export function OverviewView({ query }: { query: Query }) {
           <PriceMap selected={zone} onSelect={selectZone} />
           <ZonePrice zone={zone} />
         </div>
-        <MixFigures country={country} range={range} />
+        <MixFigures country={country} range={range} mix={mix} />
         <UseData
+          path="/explore/overview"
+          provenance={provenance}
           links={[
             { label: "Generation and load", path: `/api/v1/generation?country=${country}&start=${range.start}&end=${range.end}` },
             { label: "Cross-border flows", path: `/api/v1/flows?country=${country}&start=${range.start}&end=${range.end}` },
