@@ -20,9 +20,14 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- A power flow no longer accepts a voltage of zero as a solution. This happened at buses without load in networks with large phase shifts.
+- Outages that split off a part of the network with its own slack bus start at the angle of that bus.
+- `to_pandapower`: shunts had the rated voltage of another bus, which gave voltages up to 0.07 pu wrong in networks with several voltage levels.
+- `from_pandapower`: closed switches may join both ends of a line or transformer.
+- Networks: `null` voltage limits, which the Grid workbench writes, mean no limit everywhere. A branch out of service from a bus to itself is a warning.
 - Market explorer: the daily price range was drawn from zero upwards when the lowest price was below zero. The chart by day and hour has the same height for a week and a year.
 - Data pages: using a control again while data were loading could break the page.
-- Course: chapter 5 drew a wrong conclusion from a screening with reactive limits. With an unlimited slack generator one outage of the 14-bus network has no solution, not nine. The lowest voltage at 160 % load is 0.923 pu (was given as 0.924).
+- Course: chapter 5 drew a wrong conclusion from a screening with reactive limits. Most outages of the 14-bus network that it called unsolvable have a solution. The lowest voltage at 160 % load is 0.923 pu (was given as 0.924).
 - Practice: the printed answer was judged wrong in 10 of 9,999 sets, because small resistances had too few digits.
 - Lessons: number fields in figures accept negative numbers and can be cleared.
 - Grid workbench: leaving a number field without typing no longer rounds its value, and a changed line charging fits in the short link of a library case.
@@ -33,6 +38,9 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Reactive limits: if holding generators at their limits, as MATPOWER does, finds no solution, a second way lets go of those whose limit no longer binds. Its solutions keep all limits and carry the notice `reactive_limits_released`. In the outages of the IEEE 14-bus network, 17 of 20 now have a solution (was 11). Results that were found before are the same. Validation before and after: 99 of 99 scored checks, the same largest errors.
+- MATPOWER and pandapower files that are cut off or lack values are refused. CDF files that are cut off give a note. Files with a byte-order mark are read.
+- Command line: tolerances must be positive and finite, and mistakes in the arguments exit with 1.
 - Prices today: the price now for every zone, the cheapest hours first, the last 7 days against the 7 before, and the month so far.
 - Energy overview: time without data is marked in the charts and explained, and totals say which days they cover.
 - Forecasting lab: the result in one sentence, and which hours could not be scored.

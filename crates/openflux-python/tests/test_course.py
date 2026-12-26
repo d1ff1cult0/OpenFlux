@@ -190,8 +190,13 @@ def test_screening_with_reactive_limits():
         unsolved = np.isnan(np.asarray(outages["vm_min_pu"], dtype=float))
         return outages, unsolved
 
-    _, unsolved = outcomes(case)
+    outages, unsolved = outcomes(case)
+    violated = np.asarray(outages["voltage_violations"]) + np.asarray(outages["overloads"]) > 0
     assert f"| No solution found | 0 | {unsolved.sum()} |" in text
+    assert f"| New violations | 3 | {(violated & ~unsolved).sum()} |" in text
+    assert f"| Secure | 17 | {(~violated & ~unsolved).sum()} |" in text
+    ends = [f"{case['branches'][i]['from']}-{case['branches'][i]['to']}" for i in np.flatnonzero(unsolved)]
+    assert f"outages of branches {', '.join(ends[:-1])} and {ends[-1]}." in text
     (slack,) = [b["id"] for b in case["buses"] if b["kind"] == "slack"]
     for generator in case["generators"]:
         if generator["bus"] == slack:

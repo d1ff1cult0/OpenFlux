@@ -81,15 +81,13 @@ solution then, but the screening changes completely. (The lab also holds the sla
 
 | Outcome of the 20 outages | Any reactive power | Limits enforced |
 |:--|--:|--:|
-| Secure | 17 | 7 |
-| New violations | 3 | 4 |
-| No solution found | 0 | 9 |
+| Secure | 17 | 9 |
+| New violations | 3 | 8 |
+| No solution found | 0 | 3 |
 
-Branch 1-2 is one of the nine. "No solution found" is a reason to look closer, not yet a verdict. It can mean that the
-generators cannot hold up the voltages, so that load would have to be shed. It can also mean that the
-calculation did not settle on which generators are at a limit. Here most are of the second kind: if the slack
-generator may supply any amount, as a strong grid would, only the outage of branch 1-2 is left without a solution, and nine others
-cause new violations. Always check which limits a study has enforced.
+The three are the outages of branches 1-2, 1-5 and 2-3. "No solution found" is a reason to look closer, not yet a verdict:
+always check which limits a study has enforced. If the slack generator may supply any amount, as a strong grid would, only
+the outage of branch 1-2 is left without a solution. The generators then cannot hold up the voltages, and load would have to be shed.
 
 ::tool[Screen the outages with the limits enforced]{href="/engineer/lab?case=pglib_case14_ieee&experiment=n-1&method=ac&qlimits=1&run=1"}
 
