@@ -131,6 +131,14 @@ impl Table {
                 table.columns.insert(column.to_owned(), k);
             }
         }
+        let whole = |row: &Value| row.as_array().is_none_or(|r| r.len() == columns.len());
+        if index.len() != data.len() || !data.iter().all(whole) {
+            return Err(unsupported(format!(
+                "the table {name} of this pandapower file lacks values: it has {} rows with {} columns, and not as many values",
+                index.len(),
+                columns.len()
+            )));
+        }
         for (row, id) in data.iter().zip(index) {
             let (Some(id), Some(row)) = (id.as_i64(), row.as_array()) else {
                 return Err(unsupported(format!(

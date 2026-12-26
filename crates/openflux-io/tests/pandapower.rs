@@ -209,3 +209,12 @@ fn coordinates_put_every_bus_in_its_place() {
     let star = named("star point of trafo3w 0");
     assert!((star[0] - 10000.0 / 3.0).abs() < 1e-9);
 }
+
+#[test]
+fn a_table_that_lacks_values_is_refused() {
+    let short = with(NET, "line", |_, rows| {
+        rows[1].as_array_mut().unwrap().pop();
+    });
+    let error = read(&short).unwrap_err().to_string();
+    assert!(error.contains("the table line"), "{error}");
+}
