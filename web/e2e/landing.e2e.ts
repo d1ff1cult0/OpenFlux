@@ -17,6 +17,8 @@ test("the experiments on the landing page run", async ({ page }) => {
 });
 
 test("every page of the sitemap exists and describes itself", async ({ request, baseURL }) => {
+  // More than 150 pages, one after another.
+  test.setTimeout(120_000);
   expect(await (await request.get("/robots.txt")).text()).toContain(`Sitemap: ${baseURL}/sitemap.xml`);
   const urls = [...(await (await request.get("/sitemap.xml")).text()).matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
   expect(urls).toContain(`${baseURL}/learn/power-flow-fundamentals/power-flow`);

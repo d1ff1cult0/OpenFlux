@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Grid workbench: fill in a branch from 25 standard lines, cables and transformers (values from pandapower, 50 Hz) with a length and a number of parallel circuits. The calculation is shown, and the per-unit calculator has the same list.
 - Guide with a notebook: from a PSS/E RAW file to a pandapower net, with a check of the voltages, and why the routes through MATPOWER and PowSyBl change them in pandapower 3.5.6.
 - Guide with a notebook: line ratings from kA to MVA and `s_nom` in PyPSA, loading in MVA or in current, and what a wrong factor hides in an N-1 study.
 - Guide with a notebook: QV curve and reactive margin in Python.
@@ -19,6 +20,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Course: chapter 5 drew a wrong conclusion from a screening with reactive limits. With an unlimited slack generator one outage of the 14-bus network has no solution, not nine. The lowest voltage at 160 % load is 0.923 pu (was given as 0.924).
+- Practice: the printed answer was judged wrong in 10 of 9,999 sets, because small resistances had too few digits.
+- Lessons: number fields in figures accept negative numbers and can be cleared.
+- Grid workbench: leaving a number field without typing no longer rounds its value, and a changed line charging fits in the short link of a library case.
 - Guide on drawing: the versions of pandapower and PyPSA in its first line could not be installed together.
 - Grid workbench on a phone: the line about the selected bus no longer covers the diagram, labels at the right edge are complete, and the legend is smaller, with instructions for fingers.
 - Website: on touch screens the Copy button covered the last line of code.
@@ -26,6 +31,9 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Course: power factor, line losses and the voltage drop over a line are explained in chapter 2, and chapters 1 to 5 end with their practice problems.
+- Practice: Check answers every input, and points out rounding, units and radians.
+- Teach: a hint for Moodle, and the number of students above the answers.
 - Data sources: three lists (used, only on a private server, not used) instead of a table with six narrow columns; the status of the server folds open.
 - Simulation lab: the choice of experiment has even rows on tablets and phones.
 - Home page: shorter, with all six studies on one screen, five links for each kind of user, and a Python example that does not wrap on a phone.
