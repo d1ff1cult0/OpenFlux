@@ -166,6 +166,13 @@ test("with the colours of the system, chosen buttons and the page you are on sti
   await page.goto("/engineer/short-circuit");
   const look = (name: string) => page.getByRole("button", { name, exact: true }).evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(await look("Three phases")).not.toBe(await look("One phase to ground"));
+  // The chosen one has the colour that the system gives to a choice.
+  const highlight = await page.evaluate(() => {
+    const e = document.body.appendChild(document.createElement("i"));
+    e.style.cssText = "forced-color-adjust: none; background: Highlight";
+    return getComputedStyle(e).backgroundColor;
+  });
+  expect(await look("One phase to ground")).toBe(highlight);
   const edge = (name: string) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name }).evaluate((e) => getComputedStyle(e).borderBottomColor);
   expect(await edge("Engineer")).not.toBe(await edge("Learn"));
   await page.close();

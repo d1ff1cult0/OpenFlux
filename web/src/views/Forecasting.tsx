@@ -479,9 +479,9 @@ export function ForecastingView({ query }: { query: Query }) {
 
         <Figure
           title={`Which forecast came closest: ${what} ${d?.zone ?? zone}`}
-          sub={d ? `${d.period.start} to ${d.period.end} · one forecast a day for 24 hours, from the ${d.trainDays} days before · ${d.unit}` : undefined}
+          sub={d ? `${d.period.start} to ${d.period.end} · one forecast a day for 24 hours, from the ${d.trainDays} days before · ${d.unit}` : res.loading ? `the last ${days} days · one forecast a day for 24 hours, from the ${trainDays} days before` : undefined}
           loading={res.loading}
-          actions={d && <button onClick={() => download(`openflux-backtest-${d.target}-${d.zone}-${d.period.start}-${d.period.end}.json`, d)}>Export JSON</button>}
+          actions={<button disabled={!d} onClick={() => d && download(`openflux-backtest-${d.target}-${d.zone}-${d.period.start}-${d.period.end}.json`, d)}>Export JSON</button>}
           foot={foot}
         >
           {d ? (
@@ -505,7 +505,7 @@ export function ForecastingView({ query }: { query: Query }) {
 
         <Figure
           title={selectedLabel ? `Actual vs forecast: ${selectedLabel}` : "Actual vs forecast"}
-          sub={d ? `last ${d.forecasts[0]?.days.length ?? 0} days · bands: half, and 80 %, of the hours should fall inside · ${TZ_NOTE}` : undefined}
+          sub={d ? `last ${d.forecasts[0]?.days.length ?? 0} days · bands: half, and 80 %, of the hours should fall inside · ${TZ_NOTE}` : res.loading ? `bands: half, and 80 %, of the hours should fall inside · ${TZ_NOTE}` : undefined}
           loading={res.loading}
           actions={
             d && (

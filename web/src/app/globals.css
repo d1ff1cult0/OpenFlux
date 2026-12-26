@@ -947,6 +947,7 @@ input[type="range"] {
 }
 
 .notice {
+  overflow-wrap: anywhere;
   border-left: 3px solid var(--rule-strong);
   background: var(--surface-2);
   padding: 10px 14px;
@@ -3129,9 +3130,12 @@ table.data td.ok {
   margin: 2px 0 8px;
   max-width: 80ch;
 }
-/* The room of the map and the readings above it, so that nothing below moves when they come. */
-.map-and-zones > .placeholder {
-  min-height: 570px;
+/* Where these wrap depends on the page alone, not on the names in them, so that the map does not move. */
+.map-readings .reading {
+  flex: 1 1 160px;
+}
+.map-readings .reading:last-child {
+  flex: 2 1 330px;
 }
 .use-data .figure-body > p:first-child {
   display: flex;
@@ -4061,8 +4065,8 @@ table.price-hours tr:hover td[aria-current] {
   }
   button:is([aria-pressed="true"], [aria-selected="true"]) {
     forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
+    background: Highlight !important;
+    color: HighlightText !important;
   }
   .segmented button:is([aria-pressed="true"], [aria-selected="true"]):focus-visible {
     outline-color: HighlightText;

@@ -175,7 +175,7 @@ test("a network of your own goes into a course page by its link, and not to the 
   const [workbench] = await Promise.all([context.waitForEvent("page"), frame.getByRole("link", { name: "Open in OpenFlux" }).click()]);
   await expect(workbench.locator(".inspector")).toContainText("loads × 1.10");
   await expect(workbench.locator(".inspector .readings")).toContainText(`Losses${losses.replace(" ", "")}`);
-  await expect(workbench.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
+  await expect(workbench.getByRole("application", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
   site.close();
   expect(seen.filter((u) => new URL(u.split("{")[0]).pathname.startsWith("/api/") || u.replace(/#.*/, "").includes("network="))).toEqual([]);
 

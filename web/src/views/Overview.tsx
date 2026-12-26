@@ -190,7 +190,7 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
         const lo = ranked[ranked.length - 1];
         const neg = withDay.filter((z) => z.day!.min < 0);
         return (
-          <div className="readings" style={{ paddingBottom: 8 }}>
+          <div className="readings map-readings" style={{ paddingBottom: 8 }}>
             <div className="reading"><span className="k">Most expensive</span><span className="v">{hi?.name} {fmt(hi ? value(hi) : null, 0)}<small>EUR/MWh</small></span></div>
             <div className="reading"><span className="k">Cheapest</span><span className="v">{lo?.name} {fmt(lo ? value(lo) : null, 0)}<small>EUR/MWh</small></span></div>
             <div className="reading"><span className="k">Below zero at some time that day</span><span className="v" style={{ color: neg.length ? "var(--bad)" : undefined }}>{latestDay ? neg.length : "–"}<small>{neg.length > 3 ? "zones" : neg.map((z) => z.name).join(", ") || "zones"}</small></span></div>

@@ -26,7 +26,7 @@ test("the Y-bus calculator shows the matrix, what it is made of, and which row i
 
   // On to a load flow with these lines, and from there back to the matrix.
   await page.getByRole("button", { name: "Use these lines in a load flow" }).click();
-  await expect(page.getByRole("img", { name: "Network diagram with 3 buses and 2 branches" })).toBeVisible();
+  await expect(page.getByRole("application", { name: "Network diagram with 3 buses and 2 branches" })).toBeVisible();
   await expect(page.locator(".inspector").getByText("converged", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Solver" }).click();
   await page.getByRole("button", { name: "Admittance matrix" }).click();
