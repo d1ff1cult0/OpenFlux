@@ -74,6 +74,7 @@ Last updated: 2026-12-26. Version: 0.19.0.
 
 ## Log
 
+- 2026-12-26: Fixed seven text pages that were unreadable at 1,920 pixels; `web/e2e/wide.e2e.ts` guards every kind of page.
 - 2026-12-26: Release 0.19.0.
 - 2026-12-26: Import of the IEEE Common Data Format (`crates/openflux-io/src/cdf.rs`) and a guide with a notebook. Found that `case300.m` of MATPOWER lacks a phase shift; not reported there yet.
 - 2026-12-26: Imported pandapower nets are drawn at their coordinates (`Import::places`, `web/src/engine/coordinates.ts`).

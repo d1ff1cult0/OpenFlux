@@ -1226,6 +1226,11 @@ table.data td.ok {
 /* Text sets its own distances; the gap of .content is for panels. */
 .content.prose {
   display: block;
+  max-width: none;
+}
+/* The measure is for the text, without the margins of the page. */
+.content.prose > * {
+  max-width: var(--measure);
 }
 .prose h2 {
   color: var(--ink);
@@ -1828,6 +1833,40 @@ table.data td.ok {
   padding: 26px 20px;
   border: 1px dashed var(--ink-3);
   background: var(--paper);
+}
+.converter-tool {
+  padding-bottom: 0;
+}
+.converter-formats {
+  overflow-x: auto;
+  margin-bottom: 14px;
+}
+.converter-formats table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.converter-formats :is(th, td) {
+  padding: 7px 14px 7px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  font-weight: 400;
+}
+.converter-formats thead th,
+.converter-formats tbody th {
+  color: var(--ink);
+  font-weight: 600;
+}
+.converter-formats td:last-child {
+  white-space: nowrap;
+}
+.converter-about details {
+  border-bottom: 1px solid var(--rule);
+}
+.converter-about summary {
+  padding: 10px 0;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
 }
 .converter-examples {
   margin: 10px 0;
