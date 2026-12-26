@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState, type ReactNode } from "react";
+import { noDataSince } from "@/platform/quality";
 import type { Frame, Provenance, Withheld } from "@/platform/types";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -61,21 +62,24 @@ export function SourceLine({ provenance }: { provenance: Provenance[] }) {
   );
 }
 
+const moment = (ms: number) => new Date(ms).toLocaleString("en-GB", { timeZone: "Europe/Brussels", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
 /** Data of a period that includes today is renewed every 15 minutes; older than this means that the source does not answer. */
 const OUTDATED_MS = 3 * 3_600_000;
 
 /** Says so when the figures of a current period rest on data that could not be renewed. */
-export function OutdatedNotice({ provenance: all, end }: { provenance: Provenance[]; end: string }) {
+export function OutdatedNotice({ provenance: all, end, frame }: { provenance: Provenance[]; end: string; frame?: Frame | null }) {
   const [now] = useState(() => Date.now());
   const age = (p: Provenance) => Date.parse(p.latestRetrievedAt ?? p.retrievedAt);
   // Of a dataset from two sources, the one that answered last has the current period.
   const provenance = all.filter((p) => !all.some((q) => q.dataset === p.dataset && age(q) > age(p)));
   const oldest = provenance.reduce<Provenance | null>((a, p) => (a && age(a) <= age(p) ? a : p), null);
   if (!oldest || Date.parse(`${end}T23:59:59Z`) < now || now - age(oldest) < OUTDATED_MS) return null;
-  const at = new Date(age(oldest)).toLocaleString("en-GB", { timeZone: "Europe/Brussels", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  const until = frame && noDataSince(frame, now);
   return (
     <div className="notice" role="status">
-      {oldest.source} is not answering at the moment. These are the data of {at} (Brussels), the last that OpenFlux received. New data appear here by themselves once the source is back.
+      {oldest.source} is not answering at the moment. OpenFlux last received data from it on {moment(age(oldest))}
+      {until ? `, and they end on ${moment(until.start)}. The time after that stays empty: nothing is estimated.` : "."} New data appear here by themselves once the source is back. Times are in Brussels.
     </div>
   );
 }
@@ -85,8 +89,8 @@ export function QualityLine({ frame }: { frame: Frame }) {
   if (q.expectedPoints === 0) return null;
   const pct = (100 * q.presentPoints) / q.expectedPoints;
   return (
-    <span title={q.notes.join("\n") || "complete"} style={{ color: pct < 99 ? "var(--warn)" : undefined }}>
-      completeness {pct.toFixed(pct === 100 ? 0 : 1)}%{q.gaps.length ? `, ${q.gaps.length} gap(s)` : ""}
+    <span title={q.notes.join("\n") || undefined} style={{ color: pct < 99 ? "var(--warn)" : undefined }}>
+      {q.missingPoints ? `${Math.min(99.9, pct).toFixed(1)}% of the values are there` : "complete"}
     </span>
   );
 }
@@ -130,6 +134,7 @@ export function Figure({
   );
 }
 
-export function Placeholder({ children }: { children: ReactNode }) {
-  return <div className="placeholder">{children}</div>;
+/** What stands where a chart will be: as high as that chart (`height`) and the line under it, so that nothing moves when it comes. */
+export function Placeholder({ children, height }: { children: ReactNode; height?: number }) {
+  return <div className="placeholder" style={height ? { minHeight: height + 34 } : undefined}>{children}</div>;
 }

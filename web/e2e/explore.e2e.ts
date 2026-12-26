@@ -67,6 +67,29 @@ test("the overview says that generation is old, also when the prices are current
   await expect(figure("Cross-border physical flows")).toContainText("Source of flows is not answering at the moment");
 });
 
+test("the overview says where the data of a silent source end, once for the figures of that source", async ({ page }) => {
+  const now = Date.now();
+  const end = Math.floor(now / 3_600_000) * 3_600_000 - 40 * 3_600_000;
+  const provenance = [{ source: "Silent source", dataset: "x", endpoint: "", retrievedAt: new Date(end).toISOString(), status: "delayed", license: { text: "CC BY 4.0", class: "open", attribution: "Silent source" } }];
+  const frame = (key: string) => ({
+    timestamps: Array.from({ length: 60 }, (_, i) => end + (i - 20) * 3_600_000),
+    resolutionMinutes: 60,
+    series: [{ key, label: key, unit: "MW", values: Array.from({ length: 60 }, (_, i) => (i < 20 ? 9000 : null)) }],
+    provenance,
+    quality: { expectedPoints: 60, presentPoints: 20, missingPoints: 40, gaps: [[end, now]], duplicateTimestamps: 0, implausibleValues: 0, notes: [] },
+  });
+  await page.route("**/api/data/latest-prices*", (route) => route.fulfill({ json: { generatedAt: "", zones: [] } }));
+  await page.route("**/api/data/prices?*", (route) => route.fulfill({ json: { frames: {}, errors: {} } }));
+  await page.route("**/api/data/mix?*", (route) => route.fulfill({ json: { frame: frame("Load") } }));
+  await page.route("**/api/data/flows?*", (route) => route.fulfill({ json: { frame: frame("sum") } }));
+  await page.goto("/explore/overview");
+  const until = new Date(end).toLocaleString("en-GB", { timeZone: "Europe/Brussels", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  const notice = page.getByText("Silent source is not answering at the moment");
+  await expect(notice).toHaveCount(1);
+  await expect(notice).toContainText(`they end on ${until}`);
+  await expect(page.getByText("33.3% of the values are there")).toHaveCount(2);
+});
+
 test("a link to the forecasting lab opens its settings", async ({ page }) => {
   await page.route("**/api/forecast/backtest?*", (route) => route.fulfill({ status: 503, json: { error: "not in this test" } }));
   const asked = page.waitForRequest(/\/api\/forecast\/backtest\?target=load&zone=NL&.*train_days=56/);

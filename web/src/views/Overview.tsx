@@ -11,11 +11,11 @@ import { useApi } from "@/components/useApi";
 import { UseData } from "@/components/UseData";
 import { READ_CSV } from "@/platform/examples";
 import { useQueryInAddress } from "@/components/useQuery";
-import { TZ_NOTE, pairs, timeTooltip } from "@/components/series";
+import { TZ_NOTE, noDataArea, pairs, timeTooltip } from "@/components/series";
 import { LUXEMBOURG_ISO, MIX_COUNTRIES, OPEN_PRICE_ZONES, PRODUCTION_TYPES, PUBLIC_POWER_SPECIAL, productionType } from "@/platform/catalog";
 import { carbonIntensity, finite, commonHours, mixTotals, summarize } from "@/platform/analytics";
 import { priceColors } from "@/platform/priceColors";
-import { resample } from "@/platform/quality";
+import { noDataSince, resample } from "@/platform/quality";
 import { DAY, deliveryDay, deliveryDayStart } from "@/platform/time";
 import { isWithheld, type Frame, type FrameOrWithheld, type Provenance, type Series, type Withheld } from "@/platform/types";
 
@@ -50,6 +50,8 @@ const laea = {
     return [(l * 180) / Math.PI, (p * 180) / Math.PI];
   },
 };
+
+const dayMonth = (ms: number) => new Date(ms).toLocaleString("en-GB", { timeZone: "Europe/Brussels", day: "numeric", month: "short" });
 
 /** Hourly means of every series (for readability of multi-day charts). */
 function toHourly(f: Frame): Frame {
@@ -98,7 +100,7 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
           const z = p.data.zone;
           const note = OPEN_PRICE_ZONES.find((m) => m.code === z.code)?.mapNote;
           return `<b>${z.name}</b> <span style="color:#63676d">${z.code}</span><br/>
-            ${metric === "day" ? `Daily mean ${z.day?.day ?? ""}` : "Current interval"}:
+            ${metric === "day" ? `Daily mean ${z.day?.day ?? ""}` : "Now"}:
             <span style="font-family:IBM Plex Mono">${fmt(p.data.value, 2)} EUR/MWh</span>
             ${z.day ? `<br/><span style="color:#63676d">range ${fmt(z.day.min, 1)} … ${fmt(z.day.max, 1)}</span>` : ""}
             ${note ? `<br/><i style="color:#63676d">${note}</i>` : ""}`;
@@ -154,11 +156,12 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
 
   const ranked = zones.filter((z) => value(z) !== null).sort((a, b) => (value(b) ?? 0) - (value(a) ?? 0));
   const provenance = zones.flatMap((z) => z.provenance ?? []);
+  const latestDay = zones.flatMap((z) => z.day?.day ?? []).sort().at(-1);
 
   return (
     <Figure
       title="Day-ahead prices across Europe"
-      sub={metric === "day" ? "daily mean of the latest delivery day" : "current market time unit"}
+      sub={metric === "day" ? `mean of ${latestDay ? dayMonth(Date.parse(latestDay)) : "the latest day"}` : "price at this moment"}
       loading={latest.loading || !ready}
       actions={
         <div className="segmented" role="group" aria-label="Map metric">
@@ -181,18 +184,16 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
       {latest.error && <div className="notice bad">Price data unavailable: {latest.error}</div>}
       {(() => {
         const withDay = zones.filter((z) => z.day);
-        if (withDay.length < 2) return null;
-        const hi = withDay.reduce((a, b) => (b.day!.mean > a.day!.mean ? b : a));
-        const lo = withDay.reduce((a, b) => (b.day!.mean < a.day!.mean ? b : a));
+        if (!latest.loading && withDay.length < 2) return null;
+        // While they load, the line is there with a dash for each number, so that the map does not move.
+        const hi = ranked[0];
+        const lo = ranked[ranked.length - 1];
         const neg = withDay.filter((z) => z.day!.min < 0);
-        const wide = withDay.reduce((a, b) => (b.day!.max - b.day!.min > a.day!.max - a.day!.min ? b : a));
         return (
           <div className="readings" style={{ paddingBottom: 8 }}>
-            <div className="reading"><span className="k">Most expensive ({hi.day!.day})</span><span className="v">{hi.name} {fmt(hi.day!.mean, 0)}<small>EUR/MWh</small></span></div>
-            <div className="reading"><span className="k">Cheapest</span><span className="v">{lo.name} {fmt(lo.day!.mean, 0)}<small>EUR/MWh</small></span></div>
-            <div className="reading"><span className="k">Spread between zones</span><span className="v">{fmt(hi.day!.mean - lo.day!.mean, 0)}<small>EUR/MWh</small></span></div>
-            <div className="reading"><span className="k">Widest intraday range</span><span className="v">{wide.name} {fmt(wide.day!.max - wide.day!.min, 0)}<small>EUR/MWh</small></span></div>
-            <div className="reading"><span className="k">Zones with negative prices</span><span className="v" style={{ color: neg.length ? "var(--bad)" : undefined }}>{neg.length}<small>{neg.map((z) => z.name).join(", ")}</small></span></div>
+            <div className="reading"><span className="k">Most expensive</span><span className="v">{hi?.name} {fmt(hi ? value(hi) : null, 0)}<small>EUR/MWh</small></span></div>
+            <div className="reading"><span className="k">Cheapest</span><span className="v">{lo?.name} {fmt(lo ? value(lo) : null, 0)}<small>EUR/MWh</small></span></div>
+            <div className="reading"><span className="k">Below zero at some time that day</span><span className="v" style={{ color: neg.length ? "var(--bad)" : undefined }}>{latestDay ? neg.length : "–"}<small>{neg.length > 3 ? "zones" : neg.map((z) => z.name).join(", ") || "zones"}</small></span></div>
           </div>
         );
       })()}
@@ -202,9 +203,9 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
             <Chart option={option} height={430} ariaLabel="Choropleth map of day-ahead electricity prices by bidding zone" onEvent={onEvent} table={false} credit={provenance} />
           </div>
         ) : (
-          <Placeholder>Loading the prices of {OPEN_PRICE_ZONES.length} zones…</Placeholder>
+          <Placeholder height={430}>Loading the prices of {OPEN_PRICE_ZONES.length} zones…</Placeholder>
         )}
-        <div className="table-wrap" style={{ maxHeight: 430 }}>
+        <div className="table-wrap" style={{ maxHeight: 430, minHeight: latest.loading ? 430 : undefined }}>
           <table className="data">
             <thead>
               <tr>
@@ -264,6 +265,7 @@ function ZonePrice({ zone }: { zone: string }) {
   // The last three days with prices: yesterday to tomorrow once the auction has cleared.
   const frame = useMemo(() => (f && !isWithheld(f) ? lastPart(f, 3) : null), [f]);
   const stats = frame ? summarize(frame.series[0].values) : null;
+  const current = frame && frame.series[0].values[frame.timestamps.findIndex((t) => t <= now && now < t + frame.resolutionMinutes * 60_000)];
   const option = useMemo(
     () =>
       frame && {
@@ -294,23 +296,23 @@ function ZonePrice({ zone }: { zone: string }) {
   return (
     <Figure
       title={`${name}: day-ahead price`}
-      sub="last three days with prices"
-      actions={<Link href={`/explore/prices/${zone.toLowerCase()}`}>Every hour, and the cheapest</Link>}
+      sub={frame ? `${dayMonth(frame.timestamps[0])} to ${dayMonth(frame.timestamps[frame.timestamps.length - 1])}` : "the last three days with prices"}
+      actions={<Link href={`/explore/prices/${zone.toLowerCase()}`}>When is it cheap?</Link>}
       loading={res.loading}
       foot={frame ? <><SourceLine provenance={frame.provenance} /><QualityLine frame={frame} /><span>{TZ_NOTE}</span></> : undefined}
     >
       {f && isWithheld(f) && <WithheldNotice w={f} />}
       {res.data?.errors[zone] && <div className="notice bad">{res.data.errors[zone]}</div>}
       {res.error && <div className="notice bad">{res.error}</div>}
-      {stats && (
+      {(stats || res.loading) && (
         <div className="readings">
-          <div className="reading"><span className="k">Mean</span><span className="v">{fmt(stats.mean, 1)}<small>EUR/MWh</small></span></div>
-          <div className="reading"><span className="k">Min</span><span className="v">{fmt(stats.min, 1)}</span></div>
-          <div className="reading"><span className="k">Max</span><span className="v">{fmt(stats.max, 1)}</span></div>
-          <div className="reading"><span className="k">Resolution</span><span className="v">{frame?.resolutionMinutes}<small>min</small></span></div>
+          <div className="reading"><span className="k">Now</span><span className="v">{fmt(current, 1)}<small>EUR/MWh</small></span></div>
+          <div className="reading"><span className="k">Mean</span><span className="v">{fmt(stats?.mean, 1)}</span></div>
+          <div className="reading"><span className="k">Min</span><span className="v">{fmt(stats?.min, 1)}</span></div>
+          <div className="reading"><span className="k">Max</span><span className="v">{fmt(stats?.max, 1)}</span></div>
         </div>
       )}
-      {option ? <Chart option={option} height={400} ariaLabel={`Day-ahead price in ${name}`} credit={frame?.provenance} /> : <Placeholder>{res.loading ? "Loading…" : "No data"}</Placeholder>}
+      {option ? <Chart option={option} height={400} ariaLabel={`Day-ahead price in ${name}`} credit={frame?.provenance} /> : <Placeholder height={400}>{res.loading ? "Loading…" : "No prices"}</Placeholder>}
     </Figure>
   );
 }
@@ -322,6 +324,12 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
   const ff = flows.data?.frame;
   const frame = mf && !isWithheld(mf) ? mf : null;
   const flowFrame = ff && !isWithheld(ff) ? ff : null;
+  const [now] = useState(() => Date.now());
+  const gap = useMemo(() => (frame ? noDataSince(frame, now) : null), [frame, now]);
+  // What the numbers cover when the data stop before the period does.
+  const covers = frame && gap ? `${dayMonth(frame.timestamps[0])} to ${dayMonth(gap.start - 1)}` : null;
+  // The notice above the generation then holds for the flows too.
+  const sameSource = !!frame && !!flowFrame && frame.provenance.map((p) => p.source).join() === flowFrame.provenance.map((p) => p.source).join();
   const countryName = MIX_COUNTRIES.find((c) => c.code === country)?.name ?? country;
 
   const gen = useMemo(() => {
@@ -349,7 +357,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
         yAxis: { type: "value", name: "MW", nameGap: 6, nameLocation: "end", nameTextStyle: { align: "left" } },
         dataZoom: [{ type: "inside" }, { type: "slider", height: 16, bottom: 6 }],
         series: [
-          ...gen.map((s) => ({
+          ...gen.map((s, i) => ({
             name: productionType(s.key)?.label ?? s.key,
             type: "line",
             stack: "gen",
@@ -357,13 +365,14 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
             lineStyle: { width: 0 },
             color: productionType(s.key)?.color ?? "#999",
             data: pairs(frame, s.key).map(([t, v]) => [t, v === null ? null : Math.max(0, v)]),
+            markArea: i === 0 ? noDataArea(gap) : undefined,
           })),
           ...(load
             ? [{ name: "Load", type: "line", color: "#1b1d1f", lineStyle: { width: 1.3, type: "solid" }, data: pairs(frame, "Load"), z: 10 }]
             : []),
         ],
       },
-    [frame, gen, load],
+    [frame, gen, load, gap],
   );
 
   const ciOption = useMemo(
@@ -381,10 +390,11 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
             color: "#5b5f66",
             areaStyle: { color: "rgba(91,95,102,0.08)" },
             data: frame.timestamps.map((t, i) => [t, ci.values[i]]),
+            markArea: noDataArea(gap),
           },
         ],
       },
-    [frame, ci],
+    [frame, ci, gap],
   );
 
   const flowOption = useMemo(() => {
@@ -415,11 +425,12 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
           color: "#1b1d1f",
           lineStyle: { width: 1.6 },
           data: pairs(hourly, "sum"),
+          markArea: noDataArea(noDataSince(flowFrame, now)),
           markLine: { symbol: "none", silent: true, label: { show: false }, lineStyle: { color: "#9a9a92" }, data: [{ yAxis: 0 }] },
         },
       ],
     };
-  }, [flowFrame]);
+  }, [flowFrame, now]);
 
   // One of the two can end earlier: only hours that both have can be in balance.
   const balance = useMemo(() => (frame && flowFrame ? commonHours(frame, "Load", flowFrame, "sum") : null), [frame, flowFrame]);
@@ -500,25 +511,22 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
     <>
       <Figure
         title={`${countryName}: electricity generation by source`}
-        sub="public net generation, stacked; black line: load"
+        sub={`public net generation, stacked; black line: load${covers ? `; numbers for ${covers}` : ""}`}
         loading={mix.loading}
         foot={frame ? <><SourceLine provenance={frame.provenance} /><QualityLine frame={frame} /><span>{TZ_NOTE}</span></> : undefined}
       >
         {mf && isWithheld(mf) && <WithheldNotice w={mf} />}
-        <OutdatedNotice provenance={frame?.provenance ?? []} end={range.end} />
+        <OutdatedNotice provenance={frame?.provenance ?? []} end={range.end} frame={frame} />
         {mix.error && <div className="notice bad">Generation data unavailable: {mix.error}</div>}
-        {frame && (
+        {(frame || mix.loading) && (
           <div className="readings">
-            <div className="reading"><span className="k">Generation</span><span className="v">{fmt(totals.reduce((a, t) => a + t.energyMWh, 0) / 1000, 1)}<small>GWh</small></span></div>
-            <div className="reading"><span className="k">Load</span><span className="v">{fmt(load ? finite(load.values).reduce((a, v) => a + (v * frame.resolutionMinutes) / 60, 0) / 1000 : NaN, 1)}<small>GWh</small></span></div>
+            <div className="reading"><span className="k">Generation</span><span className="v">{fmt(frame ? totals.reduce((a, t) => a + t.energyMWh, 0) / 1000 : null, 1)}<small>GWh</small></span></div>
+            <div className="reading"><span className="k">Load</span><span className="v">{fmt(load ? finite(load.values).reduce((a, v) => a + (v * (frame?.resolutionMinutes ?? 0)) / 60, 0) / 1000 : NaN, 1)}<small>GWh</small></span></div>
             <div className="reading"><span className="k">Peak load</span><span className="v">{fmt(load ? summarize(load.values).max : NaN, 0)}<small>MW</small></span></div>
-            <div className="reading"><span className="k">Renewable share of generation</span><span className="v">{fmt(100 * renShare, 1)}<small>%</small></span></div>
-            {totals.slice(0).sort((a, b) => b.share - a.share).slice(0, 3).map((t) => (
-              <div className="reading" key={t.key}><span className="k">{t.label}</span><span className="v">{fmt(100 * t.share, 1)}<small>%</small></span></div>
-            ))}
+            <div className="reading"><span className="k">Renewable share of generation</span><span className="v">{fmt(frame ? 100 * renShare : null, 1)}<small>%</small></span></div>
           </div>
         )}
-        {mixOption ? <Chart option={mixOption} height={340} ariaLabel={`Stacked generation by source in ${countryName}`} credit={frame?.provenance} /> : <Placeholder>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
+        {mixOption ? <Chart option={mixOption} height={340} ariaLabel={`Stacked generation by source in ${countryName}`} credit={frame?.provenance} /> : <Placeholder height={340}>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
       </Figure>
 
       <div className="grid cols-2">
@@ -535,7 +543,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
             ) : undefined
           }
         >
-          {sankeyOption ? <Chart option={sankeyOption} height={340} ariaLabel="Sankey diagram of the electricity balance" credit={[...(frame?.provenance ?? []), ...(flowFrame?.provenance ?? [])]} /> : <Placeholder>{mix.loading || flows.loading ? "Loading…" : "Needs generation and flow data"}</Placeholder>}
+          {sankeyOption ? <Chart option={sankeyOption} height={340} ariaLabel="Sankey diagram of the electricity balance" credit={[...(frame?.provenance ?? []), ...(flowFrame?.provenance ?? [])]} /> : <Placeholder height={340}>{mix.loading || flows.loading ? "Loading…" : "Needs generation and flow data"}</Placeholder>}
         </Figure>
         <Figure
           title="Cross-border physical flows"
@@ -544,16 +552,16 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
           foot={flowFrame ? <><SourceLine provenance={flowFrame.provenance} /><QualityLine frame={flowFrame} /></> : undefined}
         >
           {ff && isWithheld(ff) && <WithheldNotice w={ff} />}
-          <OutdatedNotice provenance={flowFrame?.provenance ?? []} end={range.end} />
+          {!sameSource && <OutdatedNotice provenance={flowFrame?.provenance ?? []} end={range.end} frame={flowFrame} />}
           {flows.error && <div className="notice bad">Flow data unavailable: {flows.error}</div>}
-          {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" credit={flowFrame?.provenance} /> : <Placeholder>{flows.loading ? "Loading…" : "No data"}</Placeholder>}
+          {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" credit={flowFrame?.provenance} /> : <Placeholder height={340}>{flows.loading ? "Loading…" : "No data"}</Placeholder>}
         </Figure>
       </div>
 
       <div className="grid cols-2">
         <Figure
           title="Carbon intensity of generation (estimate)"
-          sub="life-cycle gCO₂eq/kWh"
+          sub={covers ? `life cycle; numbers for ${covers}` : "life cycle"}
           loading={mix.loading}
           foot={
             frame ? (
@@ -567,16 +575,16 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
             ) : undefined
           }
         >
-          {ciStats && (
+          {(ciStats || mix.loading) && (
             <div className="readings">
-              <div className="reading"><span className="k">Mean</span><span className="v">{fmt(ciStats.mean, 0)}<small>g/kWh</small></span></div>
-              <div className="reading"><span className="k">Min</span><span className="v">{fmt(ciStats.min, 0)}</span></div>
-              <div className="reading"><span className="k">Max</span><span className="v">{fmt(ciStats.max, 0)}</span></div>
+              <div className="reading"><span className="k">Mean</span><span className="v">{fmt(ciStats?.mean, 0)}<small>g/kWh</small></span></div>
+              <div className="reading"><span className="k">Min</span><span className="v">{fmt(ciStats?.min, 0)}</span></div>
+              <div className="reading"><span className="k">Max</span><span className="v">{fmt(ciStats?.max, 0)}</span></div>
             </div>
           )}
-          {ciOption ? <Chart option={ciOption} height={240} ariaLabel="Estimated carbon intensity over time" credit={frame?.provenance} /> : <Placeholder>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
+          {ciOption ? <Chart option={ciOption} height={240} ariaLabel="Estimated carbon intensity over time" credit={frame?.provenance} /> : <Placeholder height={240}>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
         </Figure>
-        <Figure title="Generation shares" sub="share of total generation in the period" loading={mix.loading} foot={frame ? <SourceLine provenance={frame.provenance} /> : undefined}>
+        <Figure title="Generation shares" sub={covers ?? "over the whole period"} loading={mix.loading} foot={frame ? <SourceLine provenance={frame.provenance} /> : undefined}>
           <DataTable
             rows={totals}
             rowKey={(r) => r.key}
@@ -595,7 +603,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
                 ),
               },
               { key: "energy", label: "GWh", align: "r", value: (r) => r.energyMWh / 1000, format: (v) => fmt(v as number, 1) },
-              { key: "share", label: "Share %", align: "r", value: (r) => 100 * r.share, format: (v) => fmt(v as number, 1) },
+              { key: "share", label: "%", title: "Share of generation", align: "r", value: (r) => 100 * r.share, format: (v) => fmt(v as number, 1) },
               { key: "ren", label: "Renewable", value: (r) => (r.renewable ? "yes" : "no") },
             ]}
           />
@@ -625,7 +633,7 @@ export function OverviewView({ query }: { query: Query }) {
     <>
       <PageHead
         title="Energy overview"
-        lead="European day-ahead prices, generation mix, cross-border flows and carbon intensity, from openly licensed sources. Every figure states its source, licence and data status."
+        lead="What electricity costs across Europe, and for one country how it is generated, what crosses its borders, and an estimate of the carbon intensity."
       />
       <div className="toolbar">
         <div className="tool-group">

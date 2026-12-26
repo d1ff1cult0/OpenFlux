@@ -3,8 +3,8 @@
  * regular UTC grid.
  */
 
-import type { QualityReport, Series } from "./types";
-import { MINUTE } from "./time";
+import type { Frame, QualityReport, Series } from "./types";
+import { HOUR, MINUTE } from "./time";
 
 export interface RawPoint {
   t: number;
@@ -98,6 +98,19 @@ function mergeGaps(g: [number, number][]): [number, number][] {
     else out.push([x[0], x[1]]);
   }
   return out;
+}
+
+/** Publishers are some hours late; from this on it is a gap that a reader has to know about. */
+const LATE_MS = 12 * HOUR;
+
+/** The time up to now for which a frame has no value in any series, if that is longer than data are usually late. */
+export function noDataSince(frame: Frame, now: number): { start: number; end: number } | null {
+  const step = frame.resolutionMinutes * MINUTE;
+  const last = frame.timestamps.findLastIndex((_, i) => frame.series.some((s) => s.values[i] != null));
+  if (last < 0) return null;
+  const start = frame.timestamps[last] + step;
+  const end = Math.min(now, frame.timestamps[frame.timestamps.length - 1] + step);
+  return end - start > LATE_MS ? { start, end } : null;
 }
 
 /** Aggregates a regular series to a coarser resolution by averaging (power, prices). */

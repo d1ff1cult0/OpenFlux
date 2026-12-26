@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignToGrid, assess, resample } from "./quality";
+import { alignToGrid, assess, noDataSince, resample } from "./quality";
 import { HOUR, MINUTE } from "./time";
 import type { Series } from "./types";
 
@@ -9,6 +9,26 @@ const T0 = Date.UTC(2026, 0, 1);
 function series(values: (number | null)[], unit = "MW"): Series {
   return { key: "x", label: "x", unit, values };
 }
+
+describe("noDataSince", () => {
+  const frame = (values: (number | null)[]) => ({
+    timestamps: values.map((_, i) => T0 + i * HOUR),
+    resolutionMinutes: 60,
+    series: [series(values), series(values.map(() => null))],
+    provenance: [],
+    quality: assess([], []),
+  });
+  const stops = frame(Array.from({ length: 48 }, (_, i) => (i < 10 ? 1 : null)));
+
+  it("runs from the last value to now, or to the end of the period", () => {
+    expect(noDataSince(stops, T0 + 30 * HOUR)).toEqual({ start: T0 + 10 * HOUR, end: T0 + 30 * HOUR });
+    expect(noDataSince(stops, T0 + 300 * HOUR)).toEqual({ start: T0 + 10 * HOUR, end: T0 + 48 * HOUR });
+  });
+  it("is nothing for data that are a few hours late, for hours to come, or without any data", () => {
+    expect(noDataSince(stops, T0 + 20 * HOUR)).toBeNull();
+    expect(noDataSince(frame([null, null]), T0 + 30 * HOUR)).toBeNull();
+  });
+});
 
 describe("alignToGrid", () => {
   it("places points on a regular grid and leaves absent intervals empty", () => {
