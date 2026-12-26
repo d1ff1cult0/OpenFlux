@@ -76,7 +76,7 @@ fn a_session_with_a_handshake() {
     assert!(answers[0]["result"]["capabilities"]["tools"].is_object());
     assert_eq!(answers[1], json!({"jsonrpc": "2.0", "id": 2, "result": {}}));
     let tools = answers[2]["result"]["tools"].as_array().expect("tools");
-    assert_eq!(tools.len(), 6);
+    assert_eq!(tools.len(), 7);
     for tool in tools {
         assert_eq!(tool["inputSchema"]["type"], "object");
         assert_eq!(tool["annotations"]["readOnlyHint"], true);
@@ -214,6 +214,36 @@ fn every_study_answers() {
     assert!(text.contains("steps           2 (night to day)"), "{text}");
     let text = ok("solve_power_flow", json!({"case": case, "method": "dc"}));
     assert!(!text.contains("lowest voltages"), "{text}");
+}
+
+#[test]
+fn a_missing_solution_is_diagnosed() {
+    let case = "example:epri39";
+    fails(
+        "solve_power_flow",
+        json!({"case": case}),
+        "diagnose_power_flow looks for the reason",
+    );
+    let text = ok("diagnose_power_flow", json!({"case": case}));
+    assert!(text.contains("shown[generation_far_from_load]"), "{text}");
+    assert!(
+        text.contains("try: balance_generation in `changes`"),
+        "{text}"
+    );
+    // The advice works, and a case with a solution says so.
+    let balanced = json!({"case": case, "changes": {"balance_generation": true}});
+    ok("solve_power_flow", balanced.clone());
+    let text = ok("diagnose_power_flow", balanced);
+    assert!(text.contains("ok: the power flow converges"), "{text}");
+
+    // A load in kW: the data stand out, which is no proof.
+    let changes = json!({"add_load": [{"bus": 9, "p_mw": 90000, "q_mvar": 0}]});
+    let text = ok(
+        "diagnose_power_flow",
+        json!({"case": "example:ieee14", "changes": changes}),
+    );
+    assert!(text.contains("shown[too_much_load]"), "{text}");
+    assert!(text.contains("suspected[large_load]"), "{text}");
 }
 
 #[test]

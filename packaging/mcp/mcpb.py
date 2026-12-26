@@ -60,8 +60,8 @@ def manifest(program: str, system: str, version: str, tools: list[dict]) -> dict
         "version": version,
         "description": "Power-flow studies on electricity networks: what-if questions, outages, loading limits.",
         "long_description": (
-            "Lets an assistant describe a network, solve its AC or DC power flow with changes, screen outages, "
-            "find how much every bus can take and the maximum loading, and run a load profile. The numbers come "
+            "Lets an assistant describe a network, solve its AC or DC power flow with changes, look for the "
+            "reason if there is no solution, screen outages, find how much every bus can take and the maximum loading, and run a load profile. The numbers come "
             "from the OpenFlux engine, on your computer.\n\n"
             "Give the full path of a MATPOWER, PSS/E, IEEE CDF, pandapower or OpenFlux file, or use a built-in "
             "example: `example:ieee14`, `example:epri39` or `example:ieee118`. Files are read and never changed. "

@@ -460,8 +460,8 @@ If the limits of the generators leave no balanced dispatch, `status` is
 
 Why an AC power flow has no solution (spec/power-flow.md section 6e), defined in
 `crates/openflux-io/src/diagnosis.rs`. The request is an `openflux.powerflow-request`
-without `method: "dc"`. Accepted by the WebAssembly function `diagnosePowerflow`; written by
-`openflux diagnose --format json` and returned by `openflux.diagnose` in Python.
+without `method: "dc"`. Accepted by `POST /v0/diagnosis` (`openflux-server`) and the WebAssembly
+function `diagnosePowerflow`; written by `openflux diagnose --format json` and returned by `openflux.diagnose` in Python.
 
 | Field | Meaning |
 |---|---|

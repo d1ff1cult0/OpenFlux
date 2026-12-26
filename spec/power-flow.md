@@ -380,7 +380,8 @@ transformer; with them, capacities that a transformer limits came out up to 0.4 
 and, if that fails, looks for the reason. Every finding rests on a calculation, and one
 without a result is not reported. A finding is *shown* if the calculation establishes
 it, and *suspected* if data stand out and the power flow converges once they are replaced:
-that shows that they matter, not that they are wrong.
+that shows that they matter, not that they are wrong. The tool `diagnose_power_flow` of
+`openflux mcp` and `POST /v0/diagnosis` of `openflux-server` give the same findings.
 
 | Order | Test | Code |
 |---|---|---|

@@ -8,6 +8,7 @@
 //! | POST   | `/v0/powerflow`           | `openflux.powerflow-request` → result document     |
 //! | POST   | `/v0/continuation`        | `openflux.continuation-request` → result document  |
 //! | POST   | `/v0/balance`             | `openflux.balance-request` → result document       |
+//! | POST   | `/v0/diagnosis`           | `openflux.powerflow-request` → diagnosis document  |
 //! | POST   | `/v0/validation/run`      | runs the validation corpus, returns the report     |
 //! | GET    | `/v0/benchmarks/baseline` | stored benchmark baseline                          |
 //!
@@ -136,6 +137,14 @@ fn handle(root: &Path, mut req: Request) {
             Ok(body) => respond(req, 200, openflux_io::balance::handle_balance_json(&body)),
             Err(e) => error(req, 413, &e),
         },
+        (Method::Post, "/v0/diagnosis") => match read_body(&mut req) {
+            Ok(body) => respond(
+                req,
+                200,
+                openflux_io::diagnosis::handle_diagnosis_json(&body),
+            ),
+            Err(e) => error(req, 413, &e),
+        },
         (Method::Post, "/v0/validation/run") => match run_validation(root) {
             Ok(text) => respond(req, 200, text),
             Err(e) => error(req, 500, &e),
@@ -167,8 +176,8 @@ fn setting(value: Option<String>, default: &str) -> String {
 }
 
 const HELP: &str = "\
-OpenFlux engine over HTTP: power flow, maximum loading, balancing and the
-case library, as JSON.
+OpenFlux engine over HTTP: power flow, maximum loading, balancing, the
+reason why there is no solution, and the case library, as JSON.
 
 Usage: openflux-server [--help | --version]
 
@@ -235,7 +244,38 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{answer, setting};
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+    use std::path::Path;
+
+    use super::{Server, answer, handle, setting};
+
+    #[test]
+    fn a_missing_solution_is_diagnosed() {
+        let server = Server::http("127.0.0.1:0").unwrap();
+        let address = server.server_addr().to_ip().unwrap();
+        let case = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../validation/cases/pglib/pglib_opf_case39_epri.m");
+        let net = openflux_io::load_network(&case).unwrap();
+        let network = openflux_io::json::to_json_string(&net);
+        let ask = |body: String| {
+            let mut stream = TcpStream::connect(address).unwrap();
+            write!(
+                stream,
+                "POST /v0/diagnosis HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+            handle(Path::new("."), server.recv().unwrap());
+            let mut text = String::new();
+            stream.read_to_string(&mut text).unwrap();
+            text
+        };
+        let text = ask(format!("{{\"network\": {network}}}"));
+        assert!(text.starts_with("HTTP/1.1 200"), "{text}");
+        assert!(text.contains("generation_far_from_load") && text.contains("\"shown\""));
+        assert!(ask("{".into()).contains("bad_request"));
+    }
 
     #[test]
     fn arguments_get_an_answer_instead_of_a_server() {

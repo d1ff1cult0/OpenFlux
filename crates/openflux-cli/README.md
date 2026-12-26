@@ -127,7 +127,8 @@ example:ieee118 out of service. What is overloaded, and does it help to run gene
 150 MW?"* For your own network, name the file with its full path, such as
 `/Users/you/grid.m`: the tools open files on your computer, not files attached to a chat.
 
-The assistant can describe a network, solve it with changes, screen outages, find the
-connection capacity and the maximum loading, and run a load profile. The numbers come from the
+The assistant can describe a network, solve it with changes, look for the reason if there is no
+solution, screen outages, find the connection capacity and the maximum loading, and run a load
+profile. The numbers come from the
 engine, on your computer; the tools read the case files they are given and write none. What a
 tool returns is read by the assistant, so it reaches the company that runs the model.

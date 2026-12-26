@@ -14,7 +14,7 @@ use openflux_io::json::LoadDoc;
 use openflux_io::screening::{self, LostGeneration, OutageSet, Rules};
 use openflux_io::series::{Profile, SeriesError, SeriesOptions, run_series};
 use openflux_io::{api, balance, capacity, continuation, json as network_json};
-use openflux_solver::{AcOptions, CpfDirection, CpfOptions, Method};
+use openflux_solver::{AcOptions, CpfDirection, CpfOptions, Method, PowerFlowError, diagnose};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -37,7 +37,8 @@ const INSTRUCTIONS: &str = "Power-flow studies on electricity networks, computed
 engine. Start with describe_case. A case is the path of a MATPOWER (.m), PSS/E (.raw) or OpenFlux \
 (.json) file, or a built-in example: example:ieee14, example:epri39, example:ieee118. Answer \
 what-if questions with the `changes` argument; the file itself is never changed and every call \
-starts from it again. Results are steady-state power flows of the model in the file: report a \
+starts from it again. If a power flow has no solution, diagnose_power_flow looks for the reason. \
+Results are steady-state power flows of the model in the file: report a \
 missing solution as such, and do not estimate values the tools did not return.";
 
 struct RpcError {
@@ -231,6 +232,16 @@ struct SolveArgs {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct DiagnoseArgs {
+    case: PathBuf,
+    #[serde(default)]
+    changes: Changes,
+    #[serde(default)]
+    enforce_q_limits: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ScreenArgs {
     case: PathBuf,
     #[serde(default)]
@@ -403,6 +414,15 @@ fn tools() -> Value {
             }),
         ),
         tool(
+            "diagnose_power_flow",
+            "Find out why there is no solution",
+            "Look for the reason why the AC power flow of a network has no solution: too much load, set points far from the load, reactive limits, a bad start, parts without supply or data that look wrong. Every finding is marked: `shown` is established by a calculation; `suspected` is a value that stands out and without which the power flow converges, which does not prove that it is wrong, so report it as something to check.",
+            json!({
+                "case": case, "changes": changes,
+                "enforce_q_limits": {"type": "boolean", "default": false, "description": "As in the power flow without a solution"},
+            }),
+        ),
+        tool(
             "screen_outages",
             "Screen outages (N-1, N-2)",
             "Take every branch or every generator out of service in turn (N-1), every pair of branches (N-2), or the outages of a list, and solve each case in full: which outages cause overloads, voltages outside their limits, lost load or no solution, worst first.",
@@ -484,6 +504,7 @@ fn call(params: &Value) -> Result<Value, RpcError> {
     let outcome = match name {
         "describe_case" => with(arguments, describe),
         "solve_power_flow" => with(arguments, solve),
+        "diagnose_power_flow" => with(arguments, diagnosis),
         "screen_outages" => with(arguments, screen),
         "connection_capacity" => with(arguments, connection_capacity),
         "maximum_loading" => with(arguments, loading),
@@ -590,7 +611,7 @@ fn altered(case: &std::path::Path, changes: &Changes) -> Result<(Network, String
         let (_, result) = balance::run_balance(&net, &options(20, false));
         net = match result {
             Ok(b) => b.network,
-            Err(e) => return Err(said + &report::failure(&net, &e)),
+            Err(e) => return Err(said + &failure(&net, &e)),
         };
         said += "changed: generation shared over all generators to cover load and losses\n";
     }
@@ -624,6 +645,26 @@ fn find_branch(net: &Network, branch: &BranchRef) -> Result<usize, String> {
             "several branches connect {ends}: numbers {found:?}; give one of them, or all"
         )),
     }
+}
+
+/// A text of the command line with the names of the tools in place of the commands.
+fn for_tools(text: &str) -> String {
+    [
+        ("`openflux diagnose`", "diagnose_power_flow"),
+        ("`openflux balance`", "balance_generation in `changes`"),
+        ("openflux balance", "balance_generation in `changes`"),
+        ("without --enforce-q-limits", "without enforce_q_limits"),
+        (
+            "the voltages of the solution are in --format json",
+            "these tools cannot start from that solution; `openflux diagnose CASE --format json` in a terminal has its voltages",
+        ),
+    ]
+    .iter()
+    .fold(text.to_string(), |t, (command, tool)| t.replace(command, tool))
+}
+
+fn failure(net: &Network, err: &PowerFlowError) -> String {
+    for_tools(&report::failure(net, err))
 }
 
 fn options(max_iterations: usize, enforce_q_limits: bool) -> AcOptions {
@@ -696,7 +737,7 @@ fn solve(args: SolveArgs) -> Result<String, String> {
     let (net, said) = altered(&args.case, &args.changes)?;
     let solver = options(20, args.enforce_q_limits);
     let (doc, result) = api::run_powerflow(&net, args.method.into(), &solver);
-    let solution = result.map_err(|e| format!("{said}{}", report::failure(&net, &e)))?;
+    let solution = result.map_err(|e| format!("{said}{}", failure(&net, &e)))?;
     let mut out = said + &report::summary(&net, &solution, &doc);
     let none = Vec::new();
     let table = |name: &str| doc[name].as_array().unwrap_or(&none);
@@ -782,6 +823,12 @@ fn solve(args: SolveArgs) -> Result<String, String> {
     Ok(out)
 }
 
+fn diagnosis(args: DiagnoseArgs) -> Result<String, String> {
+    let (net, said) = altered(&args.case, &args.changes)?;
+    let found = diagnose(&net, &options(20, args.enforce_q_limits));
+    Ok(said + &for_tools(&report::diagnosis(&found)))
+}
+
 fn screen(args: ScreenArgs) -> Result<String, String> {
     let (net, said) = altered(&args.case, &args.changes)?;
     let in_service = net.branches().iter().filter(|b| b.in_service).count();
@@ -822,7 +869,7 @@ fn screen(args: ScreenArgs) -> Result<String, String> {
     );
     match result {
         Ok(s) => Ok(said + &report::screening_summary(&net, &doc, &s, args.top)),
-        Err(e) => Err(said + &report::failure(&net, &e)),
+        Err(e) => Err(said + &failure(&net, &e)),
     }
 }
 
@@ -862,7 +909,7 @@ fn connection_capacity(args: CapacityArgs) -> Result<String, String> {
     let (_, result) = capacity::run_capacity(&net, &study, &options(20, false), 0);
     match result {
         Ok(c) => Ok(said + &report::capacity_summary(&net, &study, &c, args.top)),
-        Err(e) => Err(said + &report::failure(&net, &e)),
+        Err(e) => Err(said + &failure(&net, &e)),
     }
 }
 
@@ -880,7 +927,7 @@ fn loading(args: LoadingArgs) -> Result<String, String> {
     let (doc, result) = continuation::run_continuation(&net, &solver);
     match result {
         Ok(_) => Ok(said + &report::curve_summary(&doc)),
-        Err(e) => Err(said + &report::failure(&net, &e)),
+        Err(e) => Err(said + &failure(&net, &e)),
     }
 }
 
@@ -904,6 +951,6 @@ fn profile(args: ProfileArgs) -> Result<String, String> {
     match result {
         Ok(s) => Ok(said + &report::series_summary(&net, &doc, &s, args.top)),
         Err(SeriesError::Profile(e)) => Err(format!("profile: {e}")),
-        Err(SeriesError::Network(e)) => Err(said + &report::failure(&net, &e)),
+        Err(SeriesError::Network(e)) => Err(said + &failure(&net, &e)),
     }
 }
