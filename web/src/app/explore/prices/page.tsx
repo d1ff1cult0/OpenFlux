@@ -35,7 +35,7 @@ export default async function PricesPage() {
             <span className="sub">€/MWh, before taxes and grid costs; times in Brussels</span>
           </div>
           <div className="figure-body table-wrap">
-            <table className="data">
+            <table className="data zone-prices">
               <thead>
                 <tr>
                   <th scope="col">Zone</th>

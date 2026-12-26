@@ -4,5 +4,6 @@ export const powerDigits = (mw: number | null | undefined) => ((mw ?? 1000) < 10
 export function fmt(v: number | string | null | undefined, digits = 1): string {
   if (v === null || v === undefined || (typeof v === "number" && !Number.isFinite(v))) return "–";
   if (typeof v === "string") return v;
-  return v.toLocaleString("en-GB", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  // Rounded to nothing, a small negative number has no minus sign.
+  return (Number(v.toFixed(digits)) === 0 ? 0 : v).toLocaleString("en-GB", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }

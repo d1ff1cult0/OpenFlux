@@ -74,8 +74,11 @@ export function OutdatedNotice({ provenance: all, end, frame }: { provenance: Pr
   // Of a dataset from two sources, the one that answered last has the current period.
   const provenance = all.filter((p) => !all.some((q) => q.dataset === p.dataset && age(q) > age(p)));
   const oldest = provenance.reduce<Provenance | null>((a, p) => (a && age(a) <= age(p) ? a : p), null);
-  if (!oldest || Date.parse(`${end}T23:59:59Z`) < now || now - age(oldest) < OUTDATED_MS) return null;
   const until = frame && noDataSince(frame, now);
+  if (!oldest || Date.parse(`${end}T23:59:59Z`) < now || now - age(oldest) < OUTDATED_MS) {
+    // The source answers, but it has nothing newer.
+    return until ? <div className="notice" role="status">There are no data after {moment(until.start)} (Brussels) yet. That time stays empty: nothing is estimated.</div> : null;
+  }
   return (
     <div className="notice" role="status">
       {oldest.source} is not answering at the moment. OpenFlux last received data from it on {moment(age(oldest))}

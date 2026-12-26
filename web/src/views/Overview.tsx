@@ -181,7 +181,7 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
       }
     >
       <OutdatedNotice provenance={provenance} end={lastDays(1).end} />
-      {latest.error && <div className="notice bad">Price data unavailable: {latest.error}</div>}
+      {latest.error && <div className="notice bad">The prices could not be loaded: {latest.error}</div>}
       {(() => {
         const withDay = zones.filter((z) => z.day);
         if (!latest.loading && withDay.length < 2) return null;
@@ -302,8 +302,8 @@ function ZonePrice({ zone }: { zone: string }) {
       foot={frame ? <><SourceLine provenance={frame.provenance} /><QualityLine frame={frame} /><span>{TZ_NOTE}</span></> : undefined}
     >
       {f && isWithheld(f) && <WithheldNotice w={f} />}
-      {res.data?.errors[zone] && <div className="notice bad">{res.data.errors[zone]}</div>}
-      {res.error && <div className="notice bad">{res.error}</div>}
+      {res.data?.errors[zone] && <div className="notice bad">The prices could not be loaded: {res.data.errors[zone]}</div>}
+      {res.error && <div className="notice bad">The prices could not be loaded: {res.error}</div>}
       {(stats || res.loading) && (
         <div className="readings">
           <div className="reading"><span className="k">Now</span><span className="v">{fmt(current, 1)}<small>EUR/MWh</small></span></div>
@@ -312,7 +312,7 @@ function ZonePrice({ zone }: { zone: string }) {
           <div className="reading"><span className="k">Max</span><span className="v">{fmt(stats?.max, 1)}</span></div>
         </div>
       )}
-      {option ? <Chart option={option} height={400} ariaLabel={`Day-ahead price in ${name}`} credit={frame?.provenance} /> : <Placeholder height={400}>{res.loading ? "Loading…" : "No prices"}</Placeholder>}
+      {option ? <Chart option={option} height={400} ariaLabel={`Day-ahead price in ${name}`} credit={frame?.provenance} /> : <Placeholder height={res.loading ? 400 : undefined}>{res.loading ? "Loading…" : "No prices"}</Placeholder>}
     </Figure>
   );
 }
@@ -518,7 +518,7 @@ function MixFigures({ country, range, mix }: { country: string; range: DayRange;
       >
         {mf && isWithheld(mf) && <WithheldNotice w={mf} />}
         <OutdatedNotice provenance={frame?.provenance ?? []} end={range.end} frame={frame} />
-        {mix.error && <div className="notice bad">Generation data unavailable: {mix.error}</div>}
+        {mix.error && <div className="notice bad">The generation could not be loaded: {mix.error}</div>}
         {(frame || mix.loading) && (
           <div className="readings">
             <div className="reading"><span className="k">Generation</span><span className="v">{fmt(frame ? totals.reduce((a, t) => a + t.energyMWh, 0) / 1000 : null, 1)}<small>GWh</small></span></div>
@@ -527,7 +527,7 @@ function MixFigures({ country, range, mix }: { country: string; range: DayRange;
             <div className="reading"><span className="k">Renewable share of generation</span><span className="v">{fmt(frame ? 100 * renShare : null, 1)}<small>%</small></span></div>
           </div>
         )}
-        {mixOption ? <Chart option={mixOption} height={340} ariaLabel={`Stacked generation by source in ${countryName}`} credit={frame?.provenance} /> : <Placeholder height={340}>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
+        {mixOption ? <Chart option={mixOption} height={340} ariaLabel={`Stacked generation by source in ${countryName}`} credit={frame?.provenance} /> : <Placeholder height={mix.loading ? 340 : undefined}>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
       </Figure>
 
       <div className="grid cols-2">
@@ -544,7 +544,7 @@ function MixFigures({ country, range, mix }: { country: string; range: DayRange;
             ) : undefined
           }
         >
-          {sankeyOption ? <Chart option={sankeyOption} height={340} ariaLabel="Sankey diagram of the electricity balance" credit={[...(frame?.provenance ?? []), ...(flowFrame?.provenance ?? [])]} /> : <Placeholder height={340}>{mix.loading || flows.loading ? "Loading…" : "Needs generation and flow data"}</Placeholder>}
+          {sankeyOption ? <Chart option={sankeyOption} height={340} ariaLabel="Sankey diagram of the electricity balance" credit={[...(frame?.provenance ?? []), ...(flowFrame?.provenance ?? [])]} /> : <Placeholder height={mix.loading || flows.loading ? 340 : undefined}>{mix.loading || flows.loading ? "Loading…" : "Needs generation and flow data"}</Placeholder>}
         </Figure>
         <Figure
           title="Cross-border physical flows"
@@ -554,8 +554,8 @@ function MixFigures({ country, range, mix }: { country: string; range: DayRange;
         >
           {ff && isWithheld(ff) && <WithheldNotice w={ff} />}
           {!sameSource && <OutdatedNotice provenance={flowFrame?.provenance ?? []} end={range.end} frame={flowFrame} />}
-          {flows.error && <div className="notice bad">Flow data unavailable: {flows.error}</div>}
-          {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" credit={flowFrame?.provenance} /> : <Placeholder height={340}>{flows.loading ? "Loading…" : "No data"}</Placeholder>}
+          {flows.error && <div className="notice bad">The flows could not be loaded: {flows.error}</div>}
+          {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" credit={flowFrame?.provenance} /> : <Placeholder height={flows.loading ? 340 : undefined}>{flows.loading ? "Loading…" : "No data"}</Placeholder>}
         </Figure>
       </div>
 
@@ -583,7 +583,7 @@ function MixFigures({ country, range, mix }: { country: string; range: DayRange;
               <div className="reading"><span className="k">Max</span><span className="v">{fmt(ciStats?.max, 0)}</span></div>
             </div>
           )}
-          {ciOption ? <Chart option={ciOption} height={240} ariaLabel="Estimated carbon intensity over time" credit={frame?.provenance} /> : <Placeholder height={240}>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
+          {ciOption ? <Chart option={ciOption} height={240} ariaLabel="Estimated carbon intensity over time" credit={frame?.provenance} /> : <Placeholder height={mix.loading ? 240 : undefined}>{mix.loading ? "Loading…" : "No data"}</Placeholder>}
         </Figure>
         <Figure title="Generation shares" sub={covers ?? "over the whole period"} loading={mix.loading} foot={frame ? <SourceLine provenance={frame.provenance} /> : undefined}>
           <DataTable

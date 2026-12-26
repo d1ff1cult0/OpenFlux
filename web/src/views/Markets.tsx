@@ -236,16 +236,16 @@ export function MarketsView({ query }: { query: Query }) {
         <OutdatedNotice provenance={provenance} end={range.end} />
         {withheld.map((w, i) => <WithheldNotice key={i} w={w} />)}
         {Object.entries(data.data?.errors ?? {}).map(([z, e]) => (
-          <div key={z} className="notice bad">{z}: {e}</div>
+          <div key={z} className="notice bad">The prices of {z} could not be loaded: {e}</div>
         ))}
-        {data.error && <div className="notice bad">{data.error}</div>}
+        {data.error && <div className="notice bad">The prices could not be loaded: {data.error}</div>}
         <Figure
           title="Day-ahead prices"
           sub={res === "native" ? "as traded: per quarter-hour since 1 October 2025" : res === "60" ? "hourly means" : "daily means"}
           loading={data.loading}
           foot={frames.length ? <><SourceLine provenance={provenance.slice(0, 1)} />{frames.filter(([, f]) => f.quality.missingPoints > 0).map(([z, f]) => <span key={z}>{z}: <QualityLine frame={f} /></span>)}<span>{TZ_NOTE}</span></> : undefined}
         >
-          {frames.length ? <Chart option={priceOption} height={360} ariaLabel="Day-ahead price time series by bidding zone" credit={provenance} /> : <Placeholder height={360}>{data.loading ? "Loading prices…" : zones.length ? "No prices" : "Choose at least one zone"}</Placeholder>}
+          {frames.length ? <Chart option={priceOption} height={360} ariaLabel="Day-ahead price time series by bidding zone" credit={provenance} /> : <Placeholder height={data.loading ? 360 : undefined}>{data.loading ? "Loading prices…" : zones.length ? "No prices" : "Choose at least one zone"}</Placeholder>}
         </Figure>
         <Figure title="The zones in numbers" sub={`EUR/MWh, ${range.start} to ${range.end}`} loading={data.loading}>
           <DataTable
@@ -270,14 +270,14 @@ export function MarketsView({ query }: { query: Query }) {
         </Figure>
         <div className="grid cols-2">
           <Figure title="Price duration curve" sub="how much of the time the price was at least this high" loading={data.loading}>
-            {frames.length ? <Chart option={durationOption} height={300} ariaLabel="Price duration curves" credit={provenance} /> : <Placeholder height={300}>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
+            {frames.length ? <Chart option={durationOption} height={300} ariaLabel="Price duration curves" credit={provenance} /> : <Placeholder height={data.loading ? 300 : undefined}>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
           </Figure>
           <Figure title={`${focusZone ?? focus}: price per day`} sub="mean, and lowest to highest price" loading={data.loading}>
-            {dailyOption ? <Chart option={dailyOption} height={300} ariaLabel="Mean price per day with the range from lowest to highest" credit={provenance} /> : <Placeholder height={300}>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
+            {dailyOption ? <Chart option={dailyOption} height={300} ariaLabel="Mean price per day with the range from lowest to highest" credit={provenance} /> : <Placeholder height={data.loading ? 300 : undefined}>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
           </Figure>
         </div>
         <Figure title={`${focusZone ?? focus}: price by day and hour`} sub="hourly means, Brussels time" loading={data.loading}>
-          {heatOption ? <Chart option={heatOption} height={HEAT_HEIGHT} ariaLabel="Heatmap of price by day and hour" credit={provenance} /> : <Placeholder height={HEAT_HEIGHT}>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
+          {heatOption ? <Chart option={heatOption} height={HEAT_HEIGHT} ariaLabel="Heatmap of price by day and hour" credit={provenance} /> : <Placeholder height={data.loading ? HEAT_HEIGHT : undefined}>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
         </Figure>
         {zones.length > 0 && (
           <UseData

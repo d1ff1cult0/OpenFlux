@@ -404,7 +404,7 @@ export function ForecastingView({ query }: { query: Query }) {
   // From the first training day on.
   const pricePath = d ? `/api/v1/prices/day-ahead?zone=${encodeURIComponent(zone)}&start=${isoDay(Date.parse(d.period.start) - d.trainDays * 86_400_000)}&end=${d.period.end}` : "";
   const provenance = d ? [d.provenance.model, ...d.provenance.inputs] : [];
-  const foot = d ? <SourceLine provenance={provenance} /> : undefined;
+  const foot = d ? <SourceLine provenance={provenance} /> : res.loading ? <span>Sources follow with the result</span> : undefined;
   const what = target === "price" ? "day-ahead price" : "load";
   const loadingNote = "Running the backtest…";
 
@@ -469,7 +469,7 @@ export function ForecastingView({ query }: { query: Query }) {
       </div>
       <div className="content">
         {withheld && <WithheldNotice w={withheld} />}
-        {res.error && <div className="notice bad">Backtest failed: {res.error}</div>}
+        {res.error && <div className="notice bad">The forecasts could not be tested: {res.error}</div>}
         {d?.warnings.map((w, i) => (
           <div key={i} className="notice warn">{w}</div>
         ))}
@@ -496,7 +496,7 @@ export function ForecastingView({ query }: { query: Query }) {
               </div>
             </>
           ) : (
-            <Placeholder height={270}>{res.loading ? loadingNote : withheld ? "Input data withheld" : "No result"}</Placeholder>
+            <Placeholder height={res.loading ? 290 : undefined}>{res.loading ? loadingNote : withheld ? "Input data withheld" : "No result"}</Placeholder>
           )}
         </Figure>
 
@@ -518,7 +518,7 @@ export function ForecastingView({ query }: { query: Query }) {
           {fan ? (
             <Chart option={fan} height={340} credit={provenance} ariaLabel={`Actual ${what} and ${selectedLabel} forecast with 25–75 % and 10–90 % quantile bands`} />
           ) : (
-            <Placeholder height={340}>{res.loading ? loadingNote : "No forecasts"}</Placeholder>
+            <Placeholder height={res.loading ? 340 : undefined}>{res.loading ? loadingNote : "No forecasts"}</Placeholder>
           )}
         </Figure>
 
@@ -535,10 +535,10 @@ export function ForecastingView({ query }: { query: Query }) {
             }
             foot={foot}
           >
-            {cov ? <Chart option={cov} height={300} credit={provenance} ariaLabel="Reliability diagram: nominal versus observed coverage per model" /> : <Placeholder height={300}>{res.loading ? loadingNote : "No data"}</Placeholder>}
+            {cov ? <Chart option={cov} height={300} credit={provenance} ariaLabel="Reliability diagram: nominal versus observed coverage per model" /> : <Placeholder height={res.loading ? 300 : undefined}>{res.loading ? loadingNote : "No data"}</Placeholder>}
           </Figure>
           <Figure title="Error by hour ahead" sub="mean absolute error" loading={res.loading} foot={foot}>
-            {hor ? <Chart option={hor} height={300} credit={provenance} ariaLabel="Mean absolute error by forecast horizon per model" /> : <Placeholder height={300}>{res.loading ? loadingNote : "No data"}</Placeholder>}
+            {hor ? <Chart option={hor} height={300} credit={provenance} ariaLabel="Mean absolute error by forecast horizon per model" /> : <Placeholder height={res.loading ? 300 : undefined}>{res.loading ? loadingNote : "No data"}</Placeholder>}
           </Figure>
         </div>
 
