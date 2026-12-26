@@ -42,6 +42,20 @@ export const TOPICS: Topic[] = [
     tool: { href: "/engineer/per-unit", label: "Per-unit calculator" },
   },
   {
+    id: "transformer-tests",
+    title: "Transformer tests",
+    search: "Transformer open and short circuit test: solved problems",
+    summary: "The series resistance and reactance of a transformer from its short-circuit test, and its efficiency with the iron losses of the open-circuit test.",
+    method: [
+      tex`In the short-circuit test the voltage is low, so there are nearly no iron losses. The meters show the resistance and the impedance, seen from the side where they are:`,
+      tex`$$R = \frac{P_\text{sc}}{I_\text{sc}^2}, \qquad Z = \frac{V_\text{sc}}{I_\text{sc}}, \qquad X = \sqrt{Z^2 - R^2}$$`,
+      tex`In the open-circuit test the current is low, so the power is that of the iron. Together, at a share $k$ of the rated current:`,
+      tex`$$\eta = \frac{k S \cos\varphi}{k S \cos\varphi + k^2 P_\text{sc} + P_\text{oc}}$$`,
+      tex`Here $P_\text{sc}$ is measured at the rated current, and $P_\text{oc}$ at the rated voltage.`,
+    ],
+    tool: { href: "/engineer/transformer-tests", label: "Transformer tests" },
+  },
+  {
     id: "current",
     title: "Three-phase power and losses",
     search: "Three-phase power practice problems with solutions",

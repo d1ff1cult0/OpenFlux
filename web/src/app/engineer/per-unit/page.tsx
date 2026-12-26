@@ -92,6 +92,9 @@ export default function Page() {
               You only know the tower and the conductor: <Link href="/engineer/line-parameters">line parameters from the geometry</Link>.
             </li>
             <li>
+              A transformer from its open-circuit and short-circuit test: <Link href="/engineer/transformer-tests">the transformer calculator</Link>.
+            </li>
+            <li>
               Voltage drop, regulation and efficiency of the same line: <Link href="/engineer/transmission-line">the transmission line calculator</Link>.
             </li>
             <li>

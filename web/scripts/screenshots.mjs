@@ -43,6 +43,7 @@ const SHOTS = [
   { ...TOOL, file: "tool-transient-stability", path: "/engineer/transient-stability", at: ".swing .ybus-head", margin: 20, width: 980 },
   { ...TOOL, file: "tool-ptdf-lodf", path: "/engineer/ptdf-lodf", at: ".ybus .ybus-head", margin: 20, width: 760 },
   { ...TOOL, file: "tool-line-parameters", path: "/engineer/line-parameters", at: ".tower", margin: 16, width: 560 },
+  { ...TOOL, file: "tool-transformer-tests", path: "/engineer/transformer-tests", at: ".transformer-circuit", margin: 16, width: 600 },
   { ...TOOL, file: "tool-transmission-line", path: "/engineer/transmission-line", at: ".phasors", margin: 16, width: 600 },
   { ...TOOL, file: "tool-api", path: "/engineer/api" },
   { ...TOOL, file: "tool-install", path: "/engineer/install" },
@@ -54,7 +55,7 @@ const SHOTS = [
   // Link previews: the top of the page as somebody sees it who opens the link.
   { ...SHARE, file: "share-grid", path: "/engineer/grid?case=pglib_case118_ieee", window: 630 },
   { ...SHARE, file: "share-lab", path: `${LAB}load-profile&case=pglib_case39_epri&balance=1`, at: ".content" },
-  ...["networks", "forecasting", "convert", "calculators", "newton-raphson", "per-unit", "y-bus", "short-circuit", "economic-dispatch", "locational-prices", "transient-stability", "ptdf-lodf", "line-parameters", "transmission-line", "api", "install", "python"].map((page) => ({ ...SHARE, file: `share-${page}`, path: `/engineer/${page}` })),
+  ...["networks", "forecasting", "convert", "calculators", "newton-raphson", "per-unit", "y-bus", "short-circuit", "economic-dispatch", "locational-prices", "transient-stability", "ptdf-lodf", "line-parameters", "transformer-tests", "transmission-line", "api", "install", "python"].map((page) => ({ ...SHARE, file: `share-${page}`, path: `/engineer/${page}` })),
 ].filter((s) => s.file.includes(process.argv[3] ?? ""));
 
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));

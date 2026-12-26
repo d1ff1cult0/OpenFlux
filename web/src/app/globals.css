@@ -2898,6 +2898,49 @@ table.data td.ok {
   }
 }
 
+/* ───────────── transformer tests ───────────── */
+
+.calculator-in h3 {
+  margin: 14px 0 0;
+  font-size: var(--fs-sm);
+}
+.transformer-circuit {
+  display: block;
+  width: 100%;
+  max-width: 540px;
+  margin: 12px 0;
+}
+.transformer-circuit path,
+.transformer-circuit rect,
+.transformer-circuit circle {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1.6;
+}
+.transformer-circuit circle {
+  fill: var(--paper);
+}
+.transformer-circuit text {
+  fill: var(--ink);
+  font-size: 14px;
+}
+.transformer-circuit .side {
+  fill: var(--ink-3);
+}
+@media (max-width: 640px) {
+  .transformer-circuit text {
+    font-size: 19px;
+  }
+}
+.transformer-page .swing-charts {
+  margin-top: 16px;
+}
+.swing-charts .point {
+  fill: var(--accent);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
 /* ───────────── line parameters from the geometry ───────────── */
 
 .line-examples {

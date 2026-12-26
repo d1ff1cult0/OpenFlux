@@ -11,6 +11,7 @@ import { lineParameters, type LineGeometry } from "../engine/lineGeometry";
 import { lineData, transformerData } from "../engine/parameters";
 import { dcFlow, newton, parseBuses, problem } from "../engine/steps";
 import { study } from "../engine/swing";
+import { circuitAt, impossible, underLoad } from "../engine/transformerTests";
 import { degrees, loadOf, sendingEnd, size } from "../engine/transmission";
 import { parseLines, ybus } from "../engine/ybus";
 import { abs, argDeg, iBaseKA, pvVoltages } from "./physics";
@@ -40,6 +41,20 @@ describe("practice problems, solved again by the calculators", () => {
       const trafo = transformerData({ sbase, sn, vn1: v1, vn2: v2, vb1: v1, vb2: v2, uk, pk: 0, p0: 0, i0: 0, tapPos: 0, tapStep: 0 });
       close(trafo.x, t.a[0]);
       close(trafo.z1Ohm, t.a[1]);
+    }
+  });
+
+  it("transformers from their tests", () => {
+    for (const set of SETS) {
+      const { n: [kva, high, low, , openP, , shortV, shortI, shortP, , pf], a } = read(set, "transformer-tests");
+      // The current of the open-circuit test is not needed, so it is not in the question.
+      const t = { kva, high, low, phases: 1 as const, openV: low, openI: openP / low, openP, shortV, shortI, shortP };
+      expect(impossible(t)).toBeNull();
+      const circuit = circuitAt(t, "high");
+      close(circuit.r, a[0]);
+      close(circuit.x, a[1]);
+      // The current in the question is rounded to 0.01 A, up to 0.2 % off, so the copper losses are too.
+      expect(Math.abs(underLoad(t, { share: 1, pf, leading: false }).efficiency - a[2])).toBeLessThan(0.01);
     }
   });
 

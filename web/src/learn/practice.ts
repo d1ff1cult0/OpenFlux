@@ -105,6 +105,54 @@ function transformer({ from, of }: Draw): Omit<Problem, "id"> {
   };
 }
 
+function transformerTest({ from, of }: Draw): Omit<Problem, "id"> {
+  const [high, low] = of([[2400, 240], [2000, 200], [1000, 200], [400, 200]] as const);
+  const kva = of([5, 10, 20, 25]);
+  const amps = Number(((1000 * kva) / high).toFixed(2));
+  const shortV = Math.round(high * from(0.03, 0.05, 0.002));
+  const shortP = Math.round(1000 * kva * from(0.012, 0.02, 0.001));
+  const openP = 5 * Math.round((1000 * kva * from(0.004, 0.008, 0.001)) / 5);
+  const pf = of([0.8, 0.85, 0.9]);
+  const z = shortV / amps;
+  const r = shortP / amps ** 2;
+  const x = Math.sqrt(z ** 2 - r ** 2);
+  const output = 1000 * kva * pf;
+  const efficiency = (100 * output) / (output + shortP + openP);
+  const digits = z < 10 ? 4 : 3;
+  const a = high / low;
+  return {
+    title: "A transformer from its tests",
+    chapter: "/engineer/transformer-tests",
+    text: [
+      tex`A single-phase transformer of ${kva} kVA, ${high}/${low} V, is tested. Open circuit, at the ${low} V side at the rated voltage: ${openP} W. Short circuit, at the ${high} V side at the rated current: ${shortV} V, ${amps} A, ${shortP} W.`,
+      tex`What are the series resistance and reactance seen from the ${high} V side, and the efficiency at the rated current and voltage with a power factor of ${pf}?`,
+    ],
+    ask: [
+      { label: "Resistance", unit: "Ω", value: r, digits, traps: [{ value: r / a ** 2, hint: `This is the value seen from the ${low} V side. The test was done at the ${high} V side.` }] },
+      { label: "Reactance", unit: "Ω", value: x, digits, traps: [{ value: z, hint: "This is the impedance. Take the resistance out of it, with squares." }, { value: x / a ** 2, hint: `This is the value seen from the ${low} V side. The test was done at the ${high} V side.` }] },
+      {
+        label: "Efficiency",
+        unit: "%",
+        value: efficiency,
+        digits: 2,
+        tolerance: 0.0005,
+        traps: [
+          { value: (100 * output) / (output + shortP), hint: "The iron losses are missing: they are there at every load." },
+          { value: (100 * output) / (output + openP), hint: "The copper losses are missing: the short-circuit test gives them." },
+          { value: (100000 * kva) / (1000 * kva + shortP + openP), hint: `The load takes ${pf} times ${kva} kVA, not all of it.` },
+        ],
+      },
+    ],
+    solution: [
+      tex`In the short-circuit test nearly all power goes to the resistance, and the voltage is that over the impedance:`,
+      tex`$$R = \frac{P}{I^2} = \frac{${shortP}}{${amps}^2} = ${f(r, digits)}\ \Omega, \qquad Z = \frac{V}{I} = \frac{${shortV}}{${amps}} = ${f(z, digits)}\ \Omega$$`,
+      tex`$$X = \sqrt{Z^2 - R^2} = ${f(x, digits)}\ \Omega$$`,
+      tex`At the rated current the copper losses are those of the short-circuit test, and at the rated voltage the iron losses are those of the open-circuit test:`,
+      tex`$$\eta = \frac{${kva * 1000} \cdot ${pf}}{${kva * 1000} \cdot ${pf} + ${shortP} + ${openP}} = ${f(efficiency, 2)}\ \%$$`,
+    ],
+  };
+}
+
 function current({ from, of }: Draw): Omit<Problem, "id"> {
   const v = of([10, 15, 20, 36]);
   const p = from(2, 9, 0.5);
@@ -465,6 +513,7 @@ function lineGeometry({ from, of }: Draw): Omit<Problem, "id"> {
 const KINDS = {
   "per-unit": lineInPerUnit,
   transformer,
+  "transformer-tests": transformerTest,
   current,
   compensation,
   "line-geometry": lineGeometry,

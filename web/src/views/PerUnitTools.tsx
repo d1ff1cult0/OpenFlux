@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { Fragment, useId, useState, type ReactNode } from "react";
 import { Announce } from "@/components/Announce";
 import { CopyCode } from "@/components/CopyCode";
 import { StandardTypeSource } from "@/components/StandardType";
@@ -14,6 +14,8 @@ export interface Field {
   start: number;
   /** What the value must be: above 0, 0 or more, a whole number above 0, or any number. */
   must?: "positive" | "zero" | "count" | "any" | "share";
+  /** Heading above this field, for the fields from here on. */
+  heading?: string;
 }
 
 type Values<F> = { [K in keyof F]: number };
@@ -70,18 +72,21 @@ export function Calculator<F extends Record<string, Field>>({ name, fields, pres
           </div>
         )}
         {Object.entries(fields).map(([k, f]) => (
-          <div key={k}>
-            <label htmlFor={`${id}${k}`}>{f.label}</label>
-            <input
-              id={`${id}${k}`}
-              type="number"
-              step="any"
-              value={texts[k]}
-              aria-invalid={wrong(f, texts[k]) !== null}
-              onChange={(e) => setTexts({ ...texts, [k]: e.target.value })}
-            />
-            <span>{f.unit}</span>
-          </div>
+          <Fragment key={k}>
+            {f.heading && <h3>{f.heading}</h3>}
+            <div>
+              <label htmlFor={`${id}${k}`}>{f.label}</label>
+              <input
+                id={`${id}${k}`}
+                type="number"
+                step="any"
+                value={texts[k]}
+                aria-invalid={wrong(f, texts[k]) !== null}
+                onChange={(e) => setTexts({ ...texts, [k]: e.target.value })}
+              />
+              <span>{f.unit}</span>
+            </div>
+          </Fragment>
         ))}
         {extra}
       </div>
