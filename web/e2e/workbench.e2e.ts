@@ -25,7 +25,7 @@ test("solves a case in the browser with the reference voltages", async ({ page }
   const calls: string[] = [];
   page.on("request", (r) => r.url().includes("/api/") && calls.push(r.url()));
   await open(page, "pglib_case14_ieee");
-  await expect(inspector(page)).toContainText("browser (WASM)");
+  await expect(inspector(page)).toContainText("ms in your browser");
   await page.getByRole("tab", { name: "Buses" }).click();
   const { bus } = readJson(ROOT, "validation/references/pglib_case14_ieee.json").ac;
   expect(bus.id).toHaveLength(14);
@@ -621,4 +621,29 @@ test("the 33-bus feeder can be reconfigured from its page, with the losses of th
   await page.getByRole("link", { name: "Reconfigure it" }).click();
   await expect(page.locator(".reading", { hasText: "Losses" })).toContainText("0.140");
   await expect(page.locator(".reading", { hasText: "V min" })).toContainText("0.938");
+});
+
+test("the place of the results stays when the network changes, without the numbers of the last one", async ({ page }) => {
+  await page.goto("/engineer/grid?case=pglib_case118_ieee");
+  await expect(page.getByText("converged", { exact: true })).toBeVisible();
+  // Every frame: which network, which load, and where the tabs are.
+  await page.evaluate(() => {
+    const seen: [string, string, number][] = ((window as unknown as { seen: unknown }).seen = []);
+    const look = () => {
+      const at = document.querySelector(".inspector")!;
+      seen.push([at.querySelector("strong")!.textContent!, at.querySelector(".reading .v")!.textContent!, Math.round(at.querySelector("[role=tablist]")!.getBoundingClientRect().top)]);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.selectOption("#case", "cigre_mv");
+  await expect(page.locator(".inspector strong").first()).toContainText("CIGRE");
+  await expect(page.getByText("converged", { exact: true })).toBeVisible();
+  const seen = await page.evaluate(() => (window as unknown as { seen: [string, string, number][] }).seen);
+  const first = seen[0];
+  const last = seen.at(-1)!;
+  const allowed = new Set([[first[0], first[1]], [last[0], "–MW"], [last[0], last[1]]].map(String));
+  expect(seen.map(([name, load]) => String([name, load])).filter((s) => !allowed.has(s))).toEqual([]);
+  // One step from the old place to the new one, and nothing in between.
+  expect([...new Set(seen.map((s) => s[2]))].filter((y) => y !== first[2] && y !== last[2])).toEqual([]);
 });

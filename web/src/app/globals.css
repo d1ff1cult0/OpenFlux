@@ -4052,9 +4052,29 @@ table.price-hours tr:hover td[aria-current] {
   }
 }
 
-/* "Details" on the diagram leads here, below the header that stays in view. */
-#inspector-panel {
-  scroll-margin-top: 8px;
+.inspector-views {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+}
+/* On a phone, "Details" on the diagram leads to the views below it, and "Diagram" leads back. */
+.inspector-views .to-diagram {
+  display: none;
+}
+@media (max-width: 860px) {
+  .inspector-views .to-diagram {
+    display: inline-block;
+    padding: 6px 2px;
+  }
+}
+
+/* The five results next to each other, or in even columns. */
+.inspector .results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(98px, 1fr));
+  gap: 2px 14px;
+  margin-top: 8px;
 }
 
 /* ───────────── forced colours (high contrast) ───────────── */

@@ -19,6 +19,9 @@ test("on a phone a tapped bus is described on the diagram, and Details leads to 
 
   await note.getByRole("link", { name: "Details" }).tap();
   await expect(page.getByRole("button", { name: "Add connected bus" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Selection" })).toBeInViewport({ ratio: 0.9 });
+  await page.getByRole("link", { name: "Diagram", exact: true }).tap();
+  await expect(note).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Add connected bus" }).tap();
   await expect(page.getByText(/Modified: 1 edit/)).toBeAttached();
 });

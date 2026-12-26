@@ -330,7 +330,7 @@ function NetworkCanvas({
             <span className="mono">{chosen}</span>
             {selection.type === "branch" && <SwitchButton out={net.branches[selection.index].in_service === false} onClick={() => onSwitch(selection.index)} />}
             {selection.type === "bus" && <button className="add-bus" onClick={() => onAddBus(selection.id)} title="A new bus with a line from this one">Add connected bus</button>}
-            <a className={onDetails ? "btn" : "btn details"} href="#inspector-panel" onClick={onDetails ?? undefined}>Details</a>
+            <a className={onDetails ? "btn" : "btn details"} href="#inspector-views" onClick={onDetails ?? undefined}>Details</a>
           </div>
         )}
         {hover && hover !== chosen && <div className="canvas-note mono">{hover}</div>}
@@ -808,6 +808,9 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   /** What is typed in the box for the load, until it loses the focus. */
   const [loadText, setLoadText] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const header = useRef<HTMLElement>(null);
+  /** How high the results at the top of the inspector were; the next network keeps that place free until it is solved. */
+  const [headerHeight, setHeaderHeight] = useState(0);
 
   useEffect(() => {
     fetch("/cases/index.json")
@@ -844,6 +847,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     setSelection(null);
     setBaseline(null);
     setResult(null);
+    setSolvedFor(null);
     setLoadScale(1);
     setImportNotes([]);
     setLinkNote("");
@@ -1188,7 +1192,18 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const s = result?.summary;
   const changed = (edits > 0 || loadScale !== 1) && !!baseline && result !== baseline;
   const was = changed ? baseline.summary : null;
-  const info = cases.find((c) => c.id === caseId);
+  useEffect(() => {
+    if (!result || busy || !header.current) return;
+    const el = header.current;
+    const size = new ResizeObserver(() => setHeaderHeight(el.offsetHeight));
+    size.observe(el);
+    return () => size.disconnect();
+  }, [busy, result]);
+  /** Another network is there and not solved yet: what is said about it comes together with its results, in one step. */
+  const between = busy && !solvedFor && headerHeight > 0;
+  /** The network that is shown: after a choice in the list, the last one until the new one is there. */
+  const shown = loaded ?? caseId;
+  const info = cases.find((c) => c.id === shown);
   const overloaded = (result?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > (net?.branches[b.index - 1]?.max_loading_percent ?? 100));
   const limits = useMemo(() => new Map(net?.buses.map((b) => [b.id, b])), [net]);
   const vViol = useMemo(
@@ -1214,8 +1229,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     download(`${net.name ?? "network"}-experiment.json`, {
       format: "openflux.experiment/v0",
       created_at: new Date().toISOString(),
-      description: `Power flow on ${net.name ?? caseId} with ${edits} edit(s), load scale ${loadScale}`,
-      case: info ? { id: info.id, source: info.source, license: info.license } : { id: caseId, import_notes: importNotes },
+      description: `Power flow on ${net.name ?? shown} with ${edits} edit(s), load scale ${loadScale}`,
+      case: info ? { id: info.id, source: info.source, license: info.license } : { id: shown, import_notes: importNotes },
       request: { network: effective, method },
       result,
     });
@@ -1404,8 +1419,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
         </div>
       </div>
       <div className="workbench">
-        <div className="canvas-area">
-          {busy && <div className="loading-bar" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 }} />}
+        <div className="canvas-area" id="diagram">
+          {(busy || (loaded !== null && loaded !== caseId && !error)) && <div className="loading-bar" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 }} />}
           {net && layout.size > 0 ? (
             <NetworkCanvas figure={drawFigure} net={net} layout={layout} arranged={arranged} onMove={onMove} onArrange={() => { arrange(net); setPlacing("arranged"); }} result={result} baseline={baseline} colorMode={colorMode} values={values} onSwitch={onSwitch} onAddBus={onAddBus} onDetails={tab === "inspect" ? null : () => setTab("inspect")} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
           ) : (
@@ -1413,9 +1428,9 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           )}
         </div>
         <aside className="inspector" aria-label="Inspector">
-          <section style={{ paddingBottom: 8 }}>
+          <section ref={header} style={{ paddingBottom: 8, boxSizing: "border-box", minHeight: busy && !result ? headerHeight : undefined }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-              <strong style={{ fontSize: 15 }}>{cases.find((c) => c.id === loaded)?.description ?? net?.name ?? "–"}</strong>
+              <strong style={{ fontSize: 15 }}>{info?.description ?? net?.name ?? "–"}</strong>
               {result && (
                 <span className="status" style={{ color: result.status === "converged" ? "var(--ok)" : "var(--bad)", marginLeft: "auto" }}>
                   {result.status.replace("_", " ")}
@@ -1425,19 +1440,20 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
             {missing && <MissingNetwork />}
             {damaged && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>The network in this link cannot be read. Part of the link may be missing.</div>}
             {error && <div key={error} ref={intoView} className="notice bad" role="alert" style={{ marginTop: 6, scrollMarginBottom: 16 }}>{error}</div>}
-            {s && (
-              <div className="readings" style={{ gap: "2px 18px", marginTop: 8 }}>
-                <div className="reading"><span className="k">Load</span><span className="v">{fmt(s.load_mw, powerDigits(s.load_mw))}<small>MW</small></span>{was && <span className="was">was {fmt(was.load_mw, powerDigits(was.load_mw))}</span>}</div>
-                <div className="reading"><span className="k">Losses</span><span className="v">{fmt(s.branch_losses_mw, powerDigits(s.load_mw) + 1)}<small>MW</small></span>{was && <span className="was">was {fmt(was.branch_losses_mw, powerDigits(was.load_mw) + 1)}</span>}</div>
+            {/* Dashes until there is a result: never the numbers of the network before. */}
+            {(s || !result) && (
+              <div className="readings results">
+                <div className="reading"><span className="k">Load</span><span className="v">{fmt(s?.load_mw, powerDigits(s?.load_mw))}<small>MW</small></span>{was && <span className="was">was {fmt(was.load_mw, powerDigits(was.load_mw))}</span>}</div>
+                <div className="reading"><span className="k">Losses</span><span className="v">{fmt(s?.branch_losses_mw, powerDigits(s?.load_mw) + 1)}<small>MW</small></span>{was && <span className="was">was {fmt(was.branch_losses_mw, powerDigits(was.load_mw) + 1)}</span>}</div>
+                <div className="reading"><span className="k">Overloads</span><span className="v" style={{ color: overloaded.length ? "var(--bad)" : undefined }}>{result ? overloaded.length : "–"}</span>{was && <span className="was">was {(baseline?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > 100).length}</span>}</div>
                 {method === "ac" && ([["V min", "vm_min_pu", extremes[0]], ["V max", "vm_max_pu", extremes[1]]] as const).map(([label, field, bus]) => (
-                  <div key={field} className="reading"><span className="k">{label}</span><span className="v" style={{ color: bus && violated.has(bus) ? "var(--bad)" : undefined }}>{fmt(s[field], 3)}<small>{bus ? `bus ${bus.id}` : ""}</small></span>{was && <span className="was">was {fmt(was[field], 3)}</span>}</div>
+                  <div key={field} className="reading"><span className="k">{label}</span><span className="v" style={{ color: bus && violated.has(bus) ? "var(--bad)" : undefined }}>{fmt(s?.[field], 3)}<small>{bus ? `bus ${bus.id}` : ""}</small></span>{was && <span className="was">was {fmt(was[field], 3)}</span>}</div>
                 ))}
-                <div className="reading"><span className="k">Overloads</span><span className="v" style={{ color: overloaded.length ? "var(--bad)" : undefined }}>{overloaded.length}</span>{was && <span className="was">was {(baseline?.branches ?? []).filter((b) => (b.loading_percent ?? 0) > 100).length}</span>}</div>
               </div>
             )}
-            {solveInfo && result?.convergence && (
+            {(result ? solveInfo && result.convergence : method === "ac") && (
               <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }} className="mono">
-                {result.convergence.iterations} it · ‖F‖ {result.convergence.max_mismatch_pu.toExponential(1)} · {solveInfo.ms.toFixed(1)} ms in {solveInfo.where === "browser" ? "browser (WASM)" : "server"}
+                {result?.convergence && solveInfo ? `${result.convergence.iterations} it · ‖F‖ ${result.convergence.max_mismatch_pu.toExponential(1)} · ${solveInfo.ms.toFixed(1)} ms in ${solveInfo.where === "browser" ? "your browser" : "the server"}` : "\u00a0"}
               </div>
             )}
             {(edits > 0 || loadScale !== 1) && <div style={{ fontSize: 11, color: "var(--warn)", marginTop: 4 }}>Modified: {edits} edit(s){loadScale !== 1 ? `, loads × ${loadScale.toFixed(2)}` : ""}</div>}
@@ -1459,15 +1475,15 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
               />
             )}
             {/* The reasons found above say it too. */}
-            <DispatchNotice net={unsolved ? null : effective} open={!!result && result.status !== "converged"}>
+            <DispatchNotice net={unsolved || between ? null : effective} open={!!result && result.status !== "converged"}>
               <button onClick={onBalance} title="Raises or lowers every generator in proportion to the room it has left within its limits, until they cover the load and the losses">Balance generation</button>
             </DispatchNotice>
-            {ORIGINAL_CASES[caseId] && !edits && (
+            {ORIGINAL_CASES[shown] && !edits && !between && (
               <Caution
                 plain
                 title="Not the textbook case"
                 action={
-                  <button onClick={() => startFrom((n) => applyOriginal(n, caseId))} title="Generator voltages and outputs as published, to compare with a textbook">
+                  <button disabled={!net} onClick={() => startFrom((n) => applyOriginal(n, shown))} title="Generator voltages and outputs as published, to compare with a textbook">
                     Use the original set points
                   </button>
                 }
@@ -1475,22 +1491,22 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                 The generators have the set points of the Power Grid Library (PGLib), not those of the original IEEE case, so the voltages differ from those in a textbook.
               </Caution>
             )}
-            {info && (
+            {info && !between && (
               <details className="about-network">
                 <summary>About this network</summary>
                 <p>
-                  {net?.name}: {info.source} · {info.license}
+                  {net?.name ?? info.name}: {info.source} · {info.license}
                 </p>
                 {info.tags.includes("pglib") && <p>PGLib cases are optimal-power-flow benchmarks; the stored dispatch is not an OPF solution, so overloads at base case are expected.</p>}
               </details>
             )}
           </section>
           {/* WAI-ARIA tabs: one tab stop, arrow keys (and Home/End) move between tabs. */}
+          <div className="inspector-views" id="inspector-views">
           <div
             className="segmented"
             role="tablist"
             aria-label="Inspector views"
-            style={{ margin: "8px 14px", alignSelf: "flex-start" }}
             onKeyDown={(e) => {
               const i = INSPECTOR_TABS.findIndex(([t]) => t === tab);
               const n = INSPECTOR_TABS.length;
@@ -1516,6 +1532,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                 {label}
               </button>
             ))}
+          </div>
+          <a className="to-diagram" href="#diagram">Diagram</a>
           </div>
           <div id="inspector-panel" role="tabpanel" aria-labelledby={`inspector-tab-${tab}`}>
           {tab === "inspect" && net && (
