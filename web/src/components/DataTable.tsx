@@ -99,7 +99,7 @@ export function DataTable<T>({
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             aria-label={filterPlaceholder}
-            style={{ width: 220 }}
+            style={{ flex: "1 1 130px", minWidth: 0, maxWidth: 220 }}
           />
           <span style={{ color: "var(--text-3)", fontSize: "var(--fs-xs)" }}>
             {shown.length} of {rows.length} rows{shown.length > maxRows ? `, first ${maxRows} listed` : ""}

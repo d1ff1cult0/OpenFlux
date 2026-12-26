@@ -225,7 +225,7 @@ export function FaultTool() {
                 <option key={b}>{b}</option>
               ))}
             </select>
-            <div className="segmented" role="group" aria-label="Kind of fault">
+            <div className="segmented in-pairs" role="group" aria-label="Kind of fault">
               {FAULTS.map((f) => (
                 <button key={f.kind} type="button" aria-pressed={f.kind === s.kind} onClick={() => set({ kind: f.kind })}>
                   {f.label}

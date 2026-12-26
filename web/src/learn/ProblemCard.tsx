@@ -4,12 +4,33 @@ import { Answers } from "./Answers";
 import { TeX } from "./math";
 import { lessonOf, type Problem } from "./practice";
 
+/** A formula with at most this much LaTeX fits on a line of a phone. */
+const SHORT = 20;
+
 /** A paragraph with formulas between $ and $$. */
 export function Text({ children }: { children: string }) {
   return children.split(/(\$\$[^$]+\$\$)/).map((block, i) => {
     if (block.startsWith("$$")) return <TeX key={i} math={block.slice(2, -2)} display />;
     if (!block.trim()) return null;
-    return <p key={i}>{block.split("$").map((part, k) => (k % 2 ? <TeX key={k} math={part} /> : <Fragment key={k}>{part}</Fragment>))}</p>;
+    const parts = block.split("$");
+    /** What follows a short formula without a space, such as a comma or "/km", stays on its line. */
+    const tied = (k: number) => (k % 2 && parts[k].length <= SHORT ? /^\S*/.exec(parts[k + 1] ?? "")![0] : "");
+    return (
+      <p key={i}>
+        {parts.map((part, k) =>
+          k % 2 === 0 ? (
+            <Fragment key={k}>{k ? part.slice(tied(k - 1).length) : part}</Fragment>
+          ) : tied(k) ? (
+            <span key={k} className="nowrap">
+              <TeX math={part} />
+              {tied(k)}
+            </span>
+          ) : (
+            <TeX key={k} math={part} />
+          ),
+        )}
+      </p>
+    );
   });
 }
 

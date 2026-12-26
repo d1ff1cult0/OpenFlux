@@ -34,10 +34,10 @@ export default function Page() {
             </li>
             <li>Connect the three networks as the kind of fault requires:</li>
           </ol>
-          <TeX display math={String.raw`\text{three phases: } I_1 = \frac{V_f}{Z_1 + Z_f}`} />
-          <TeX display math={String.raw`\text{one phase to ground: } I_1 = I_2 = I_0 = \frac{V_f}{Z_1 + Z_2 + Z_0 + 3Z_f}`} />
-          <TeX display math={String.raw`\text{two phases: } I_1 = -I_2 = \frac{V_f}{Z_1 + Z_2 + Z_f}`} />
-          <TeX display math={String.raw`\text{two phases to ground: } I_1 = \frac{V_f}{Z_1 + \dfrac{Z_2 (Z_0 + 3Z_f)}{Z_2 + Z_0 + 3Z_f}}`} />
+          <TeX display math={String.raw`\text{three phases:}\quad I_1 = \frac{V_f}{Z_1 + Z_f}`} />
+          <TeX display math={String.raw`\text{one phase to ground:}\quad I_1 = I_2 = I_0 = \frac{V_f}{Z_1 + Z_2 + Z_0 + 3Z_f}`} />
+          <TeX display math={String.raw`\text{two phases:}\quad I_1 = -I_2 = \frac{V_f}{Z_1 + Z_2 + Z_f}`} />
+          <TeX display math={String.raw`\text{two phases to ground:}\quad I_1 = \frac{V_f}{Z_1 + \dfrac{Z_2 (Z_0 + 3Z_f)}{Z_2 + Z_0 + 3Z_f}}`} />
           <p>
             Behind a star-delta transformer the positive sequence turns by the clock number times 30°, and the negative sequence by the same angle the other way. That is why a
             fault of one phase to ground shows up as current in two phases on the delta side.

@@ -615,7 +615,7 @@ export function StepsTool() {
       ) : (
         <>
           <div className="ybus-head">
-            <div className="segmented" role="group" aria-label="Method">
+            <div className="segmented in-pairs" role="group" aria-label="Method">
               {(Object.keys(METHODS) as Method[]).map((m) => (
                 <button
                   key={m}

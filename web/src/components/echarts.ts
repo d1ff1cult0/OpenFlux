@@ -55,7 +55,7 @@ echarts.registerTheme("openflux", {
   valueAxis: {
     axisLine: { show: false },
     axisTick: { show: false },
-    axisLabel: { ...AXIS, fontFamily: "IBM Plex Mono" },
+    axisLabel: { ...AXIS, fontFamily: "IBM Plex Mono", hideOverlap: true },
     splitLine: { lineStyle: { color: "#e6eaee" } },
     nameTextStyle: AXIS,
   },
