@@ -1,0 +1,47 @@
+name: Publish to the MCP registry
+
+# Sends server.json of a published release to https://registry.modelcontextprotocol.io.
+# It names the .mcpb files of that release with their checksums. The registry gives
+# the name io.github.d1ff1cult0/... to workflows of this account, so there is no token
+# to keep. Published releases are sent by themselves only when the repository variable
+# MCP_REGISTRY_READY is "true" (gh variable set MCP_REGISTRY_READY --body true).
+# Started by hand, it always runs. See packaging/README.md.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to send, for example v0.20.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    name: MCP registry
+    if: github.event_name == 'workflow_dispatch' || vars.MCP_REGISTRY_READY == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download server.json of the release and compare its checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern server.json --pattern SHA256SUMS
+          sha256sum --check --ignore-missing --strict SHA256SUMS
+      - name: Download the program of the registry
+        env:
+          VERSION: v1.8.42
+          SHA256: f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694
+        run: |
+          curl -fsSL -o publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/$VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$SHA256  publisher.tar.gz" | sha256sum --check --strict
+          tar -xzf publisher.tar.gz mcp-publisher
+      - run: ./mcp-publisher login github-oidc
+      # --skip-existing: a second run for the same release is not an error.
+      - run: ./mcp-publisher publish --skip-existing server.json

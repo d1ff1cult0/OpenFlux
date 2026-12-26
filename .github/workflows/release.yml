@@ -1,8 +1,8 @@
 name: Release
 
-# A tag v<version> builds the programs and the Python wheels and puts them in a
-# DRAFT release; a person checks and publishes it. Started by hand, it only
-# builds (the files are attached to the run).
+# A tag v<version> builds the programs, the bundles of the MCP server and the Python
+# wheels and puts them in a DRAFT release; a person checks and publishes it. Started
+# by hand, it only builds (the files are attached to the run).
 on:
   push:
     tags: ["v*"]
@@ -76,6 +76,12 @@ jobs:
           cd dist
           if [ "$RUNNER_OS" = Windows ]; then 7z a "$folder.zip" "$folder" > /dev/null; else tar -czf "$folder.tar.gz" "$folder"; fi
           rm -r "$folder"
+      # The same program for assistants, with its version and tools in a manifest.
+      - name: Pack the MCP server, and solve a case with it
+        run: |
+          python=python3 file="target/${{ matrix.target }}/dist/openflux"
+          if [ "$RUNNER_OS" = Windows ]; then python=python file="$file.exe"; fi
+          "$python" packaging/mcp/mcpb.py bundle "$file" ${{ matrix.name }} dist
       - uses: actions/upload-artifact@v4
         with:
           name: programs-${{ matrix.name }}
@@ -106,6 +112,8 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           awk -v head="## [$version]" 'index($0, "## [") == 1 { on = index($0, head) == 1; next } on' CHANGELOG.md > notes.md
+          python3 packaging/mcp/mcpb.py server dist "$GITHUB_REF_NAME" > server.json
+          mv server.json dist/
           cd dist
           sha256sum -- * > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "OpenFlux $version" --notes-file ../notes.md -- *
