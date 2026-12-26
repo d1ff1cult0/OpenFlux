@@ -449,7 +449,7 @@ export function SimulationLabView() {
   const lastOk = sweep?.filter((r) => r.status === "converged").at(-1);
 
   return (
-    <div className="as-if-absent" {...focus}>
+    <div className="view" {...focus}>
       <PageHead
         title="Simulation lab"
         lead={

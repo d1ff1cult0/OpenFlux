@@ -450,9 +450,12 @@ a:hover {
   font-weight: 600;
   border-bottom-color: var(--accent);
 }
-/* An element for its event handlers only. */
-.as-if-absent {
-  display: contents;
+/* A view with one element around it, laid out as its parts are in .main. Not display: contents: a new page then opens where the last one was scrolled to. */
+.view {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .main {
   flex: 1;

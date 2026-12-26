@@ -76,9 +76,9 @@ const AUDIENCES = [
     text: "Theory with figures that compute, next to the tool that solves the same network.",
     links: [
       { href: "/learn/power-flow-fundamentals", label: "Course: power flow fundamentals" },
+      { href: "/engineer/newton-raphson", label: "Check your own exercise, step by step" },
       { href: "/engineer/grid?case=pglib_case14_ieee", label: "Solve the IEEE 14-bus system" },
       { href: "/learn/practice", label: "Practice problems with new numbers" },
-      { href: "/engineer/newton-raphson", label: "Your own load flow, every step" },
       { href: "/engineer/calculators", label: "Calculators for faults and stability" },
     ],
   },
@@ -99,7 +99,7 @@ const AUDIENCES = [
     links: [
       { href: "/engineer/lab", label: "Screen N-1 and N-2 outages" },
       { href: "/engineer/convert", label: "Convert PSS/E and IEEE CDF files" },
-      { href: "/engineer/lab?case=pglib_case118_ieee&experiment=capacity&connect=generation&run=1", label: "How much can each bus take?" },
+      { href: "/engineer/lab?case=cigre_mv&experiment=capacity&connect=generation&run=1", label: "Does a solar park fit on a feeder?" },
       { href: "/learn/guides/flexible-connection", label: "What curtailment costs a wind farm" },
       { href: "/learn/guides/n-1-every-hour", label: "N-1 for every hour of a year" },
     ],
