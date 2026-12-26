@@ -2160,6 +2160,16 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
     # OpenFlux; as shunts at the two buses they are exactly the same circuit.
     y_from = on * base * branch[:, _G] / 2 / tap**2 + 0j
     y_to = on * base * (branch[:, _G] + branch[:, _G_ASYM] + 1j * branch[:, _B_ASYM]) / 2
+    # What a branch still draws if closed switches join its two ends is a shunt too: its
+    # charging, and the current that a tap drives around.
+    loop = on & (f == t)
+    if loop.any():
+        series, half = 1 / (branch[loop, _R] + 1j * branch[loop, _X]), 0.5j * branch[loop, _B]
+        ratio = tap[loop] * np.exp(1j * np.radians(branch[loop, _SHIFT]))
+        y_from[loop] += base * ((series + half) / tap[loop] ** 2 - series / np.conj(ratio))
+        y_to[loop] += base * (series + half - series / ratio)
+        on = on & ~loop
+        notes.append(f"branches between two ends that closed switches join, which are shunts: {loop.sum()}")
     rating = _ratings(net, bus[:, _BASE_KV], f, lookup["branch"], len(branch))
     transformer = np.zeros(len(branch), dtype=bool)
     for element in ("trafo", "trafo3w"):
@@ -2192,7 +2202,7 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
     shunts = [
         {"bus": numbers[i], "g_mw": y.real, "b_mvar": y.imag} for i, y in enumerate(y_bus) if y != 0
     ]
-    if np.any(y_from) or np.any(y_to):
+    if np.any(y_from[~loop]) or np.any(y_to[~loop]):
         notes.append("transformer iron losses are represented as bus shunts")
 
     generators = [
@@ -2583,14 +2593,17 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
         columns = _columns(transformers)
         pp.create_transformers_from_parameters(net, pfe_kw=0.0, i0_percent=0.0, **columns)
 
+    # With the rated voltages, as by default pandapower takes those of other buses.
     if doc["shunts"]:
         c = _columns(doc["shunts"])
         on = c["in_service"]
-        pp.create_shunts(net, c["bus"], q_mvar=-c["b_mvar"], p_mw=c["g_mw"], in_service=on)
+        rated = [kv[bus] for bus in c["bus"]]
+        pp.create_shunts(net, c["bus"], q_mvar=-c["b_mvar"], p_mw=c["g_mw"], vn_kv=rated, in_service=on)
     charging = {number: y for number, y in charging.items() if y}
     if charging:
         q = [-y.imag * base for y in charging.values()]
-        pp.create_shunts(net, list(charging), q_mvar=q, name="transformer charging")
+        rated = [kv[bus] for bus in charging]
+        pp.create_shunts(net, list(charging), q_mvar=q, vn_kv=rated, name="transformer charging")
     return net
 
 

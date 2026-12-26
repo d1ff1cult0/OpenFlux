@@ -829,3 +829,52 @@ def test_a_saved_net_is_drawn_at_its_coordinates(tmp_path):
     assert len(ours) == 18
     for bus in net.bus.index:
         assert ours[bus] == pytest.approx(theirs[bus])
+
+
+def test_export_gives_every_shunt_the_voltage_of_its_own_bus():
+    """Also with two shunts at a bus, and for the charging of transformers, which becomes shunts."""
+    bus = {"kind": "pq", "vm_pu": 1.0, "va_deg": 0.0}
+    transformer = {"r_pu": 0.001, "x_pu": 0.05, "b_pu": 0.04, "tap_ratio": 1.0}
+    document = {
+        "format": "openflux.network",
+        "version": 0,
+        "base_mva": 100.0,
+        "buses": [
+            bus | {"id": 1, "kind": "slack", "base_kv": 380.0},
+            bus | {"id": 2, "base_kv": 110.0},
+            bus | {"id": 3, "base_kv": 11.0},
+        ],
+        "branches": [transformer | {"from": 1, "to": 2}, transformer | {"from": 2, "to": 3}],
+        "generators": [{"bus": 1, "p_mw": 0.0, "vm_setpoint_pu": 1.02}],
+        "loads": [{"bus": 3, "p_mw": 20.0, "q_mvar": 5.0}],
+        "shunts": [{"bus": b, "g_mw": 0.0, "b_mvar": q} for b, q in ((3, 4.0), (3, 6.0), (2, -8.0))],
+    }
+    ours = openflux.solve(openflux.Network.from_dict(document))
+    net = to_pandapower(openflux.Network.from_dict(document))
+    assert net.shunt.vn_kv.tolist() == net.bus.vn_kv.loc[net.shunt.bus].tolist()
+    solve_pandapower(net)
+    np.testing.assert_allclose(net.res_bus.vm_pu, ours.buses["vm_pu"], atol=1e-9)
+
+
+@pytest.mark.parametrize("trafo_model", ["t", "pi"])
+def test_a_branch_whose_ends_closed_switches_join(trafo_model):
+    """It still draws its charging, and the current that a tap drives around."""
+    net = pp.create_empty_network()
+    for kv in (20.0, 20.0, 20.0, 20.0):
+        pp.create_bus(net, kv)
+    pp.create_ext_grid(net, 0, vm_pu=1.01)
+    for a, b in ((0, 1), (1, 2), (2, 3)):
+        pp.create_line_from_parameters(net, a, b, 2.0, 0.2, 0.3, 250.0, 0.4, g_us_per_km=3.0)
+    pp.create_switch(net, 1, 2, "b")
+    regulator = {"vk_percent": 6.0, "vkr_percent": 0.5, "pfe_kw": 5.0, "i0_percent": 0.2, "sn_mva": 10.0}
+    tap = {"tap_pos": 1, "tap_neutral": 0, "tap_step_percent": 1.5, "tap_step_degree": 90.0, "tap_side": "hv"}
+    pp.create_transformer_from_parameters(
+        net, 1, 2, vn_hv_kv=20.0, vn_lv_kv=20.0, tap_changer_type="Ratio", **regulator, **tap
+    )
+    pp.create_load(net, 3, 3.0, 1.0)
+    ours = runpp(net, trafo_model=trafo_model, tolerance_pu=1e-10)
+    solve_pandapower(net, trafo_model=trafo_model)
+    for table in ("res_bus", "res_line", "res_trafo", "res_ext_grid"):
+        theirs = net[table]
+        for column in getattr(ours, table).columns.intersection(theirs.columns):
+            np.testing.assert_allclose(getattr(ours, table)[column], theirs[column], atol=1e-6, err_msg=column)
