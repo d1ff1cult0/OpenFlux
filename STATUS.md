@@ -74,6 +74,7 @@ Last updated: 2026-12-26. Version: 0.20.0.
 
 ## Log
 
+- 2026-12-26: Methods on `Network`, more `to_pandas`, diagnosis in the MCP server and `openflux-server`. In main, not in a release: the live site shows them after 0.21.0.
 - 2026-12-26: Three guides (distributed slack, generation on the 33-bus feeder, taps in the Y-bus), 50 in total. Their code and output are tested (`test_guides.py`); the older guides are only checked against their notebooks.
 - 2026-12-26: Own supernodal LU for matrices with heavy fill (ADR-012), replacing that of faer; validation 99 of 99. The macOS benchmark baseline is still from before ADR-011.
 - 2026-12-26: 0.20.0 published; `packaging/conda-forge` follows it.

@@ -14,6 +14,15 @@ Numerical-behaviour changes must state before/after validation numbers
 - Guide with a notebook: slack bus and distributed slack in Python, with participation factors, compared with pandapower.
 - Guide with a notebook: the best place and size for one generator on the 33-bus feeder by trying all of them, and why published results fall into two groups.
 - Guide with a notebook: transformer tap ratio and phase shift in the Y-bus, seven common mistakes measured on 300 buses, and two tests that find them.
+- Python: `net.solve()`, `net.diagnose()`, `net.screen()`, `net.connection_capacity()` and `net.maximum_loading()` do the same as the functions.
+- Python: `to_pandas()` for the results of `solve_scenarios`, `solve_outages`, `screen_scenarios` and `capacity_scenarios`.
+- Python: a snapshot converted with `from_pypsa` has `solve`, `screen` and `capacity`; the last two answer with the names of PyPSA.
+- `openflux mcp`: the tool `diagnose_power_flow` looks for the reason why a power flow has no solution, and says what is shown and what is suspected. `openflux-server` has it as `POST /v0/diagnosis`.
+
+### Fixed
+
+- `net.draw`: numbers and values no longer cover each other on the IEEE 14, 30 and 118-bus networks. Parallel circuits with the same loading have one number.
+- Python: warnings about a file or missing ratings point at the line that called the package, and the type stub is complete again.
 
 ### Changed
 
