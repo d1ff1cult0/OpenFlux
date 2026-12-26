@@ -3775,3 +3775,54 @@ table.price-hours tr:hover td[aria-current] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.canvas-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  margin-top: 4px;
+}
+.canvas-help button {
+  padding: 0 4px;
+  font-size: 11px;
+}
+.inspector .add-bus-here,
+.canvas-help .with-finger {
+  display: none;
+}
+/* On a touch screen the notes on the diagram leave room for the diagram. */
+@media (pointer: coarse) {
+  .canvas-help .with-mouse {
+    display: none;
+  }
+  .canvas-help .with-finger {
+    display: inline;
+  }
+  .canvas-note button,
+  .canvas-note .btn,
+  .canvas-help button {
+    min-height: 32px;
+    padding: 2px 10px;
+  }
+}
+@media (max-width: 600px) {
+  /* This action moves from the diagram to the details. */
+  .canvas-note .add-bus {
+    display: none;
+  }
+  .inspector .add-bus-here {
+    display: inline-block;
+  }
+  .canvas-overlay {
+    padding: 4px 10px;
+  }
+  .canvas-overlay .legend-scale {
+    line-height: 1.2;
+  }
+}
+
+/* "Details" on the diagram leads here, below the header that stays in view. */
+#inspector-panel {
+  scroll-margin-top: calc(var(--topbar-h) + 8px);
+}

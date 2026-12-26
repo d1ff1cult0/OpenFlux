@@ -15,6 +15,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Grid workbench on a phone: the line about the selected bus no longer covers the diagram, labels at the right edge are complete, and the legend is smaller, with instructions for fingers.
 - Website: on touch screens the Copy button covered the last line of code.
 - Website: on screens wider than about 1,300 pixels the text of the pages Run it yourself, Python, API, Convert files, About, Privacy and Legal notice was too narrow, and at 1,920 pixels it had no width at all. The price pages were squeezed in the same way.
 

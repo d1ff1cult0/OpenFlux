@@ -74,6 +74,7 @@ Last updated: 2026-12-26. Version: 0.19.0.
 
 ## Log
 
+- 2026-12-26: Grid workbench on a phone: notes, legend and fitting; `web/e2e/workbench-phone.e2e.ts`.
 - 2026-12-26: Twenty pages reviewed at 768 and 1024 px; data-sources page rebuilt as lists.
 - 2026-12-26: Home page shortened: studies three to a row, five links per audience.
 - 2026-12-26: Guide 19 compares the versions of the IEEE test cases. The 57-bus network of pandapower 3.5.6 has 15 tap ratios at the wrong winding (known upstream as issue 3185).

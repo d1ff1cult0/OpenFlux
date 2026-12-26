@@ -128,8 +128,10 @@ function NetworkCanvas({
     const w = el.clientWidth;
     const h = Math.max(el.clientHeight / 2, el.clientHeight - (overlay.current?.offsetHeight ?? 0) - TOP - 10);
     const margin = 16;
-    const k = Math.min((w - 2 * margin) / Math.max(x1 - x0, 1), (h - 2 * margin) / Math.max(y1 - y0, 1), 6);
-    const t = zoomIdentity.translate(w / 2 - (k * (x0 + x1)) / 2, TOP + h / 2 - (k * (y0 + y1)) / 2).scale(k);
+    // The number and voltage of a bus are to the right of it; in a large network they show only after zooming in.
+    const labels = net.buses.length <= SMALL ? 30 : 0;
+    const k = Math.min((w - 2 * margin - labels) / Math.max(x1 - x0, 1), (h - 2 * margin) / Math.max(y1 - y0, 1), 6);
+    const t = zoomIdentity.translate((w - labels) / 2 - (k * (x0 + x1)) / 2, TOP + h / 2 - (k * (y0 + y1)) / 2).scale(k);
     select(el).call(zoomRef.current.transform, t);
   }, [layout, net]);
   const fitted = useRef<number | null>(null);
@@ -300,7 +302,7 @@ function NetworkCanvas({
           <div className="canvas-note">
             <span className="mono">{chosen}</span>
             {selection.type === "branch" && <SwitchButton out={net.branches[selection.index].in_service === false} onClick={() => onSwitch(selection.index)} />}
-            {selection.type === "bus" && <button onClick={() => onAddBus(selection.id)} title="A new bus with a line from this one">Add connected bus</button>}
+            {selection.type === "bus" && <button className="add-bus" onClick={() => onAddBus(selection.id)} title="A new bus with a line from this one">Add connected bus</button>}
             <a className="btn details" href="#inspector-panel">Details</a>
           </div>
         )}
@@ -308,9 +310,11 @@ function NetworkCanvas({
       </div>
       <div className="canvas-overlay" ref={overlay}>
         <Legend mode={colorMode} />
-        <div style={{ marginTop: 4 }}>
-          Scroll to zoom · drag to pan, or to move a bus · click to select · <button className="ghost" style={{ padding: "0 4px", fontSize: 11 }} onClick={fit}>fit</button>
-          <button className="ghost" style={{ padding: "0 4px", fontSize: 11 }} onClick={onArrange} title="Give all buses a new place, for example after adding some">arrange</button>
+        <div className="canvas-help">
+          <span className="with-mouse">Scroll to zoom · drag to pan, or to move a bus · click to select</span>
+          <span className="with-finger">Pinch to zoom · tap to select</span>
+          <button className="ghost" onClick={fit}>fit</button>
+          <button className="ghost" onClick={onArrange} title="Give all buses a new place, for example after adding some">arrange</button>
         </div>
       </div>
     </>
@@ -462,7 +466,7 @@ function Prop({ k, v, cls }: { k: string; v: React.ReactNode; cls?: string }) {
   );
 }
 
-function BusInspector({ net, id, result, baseline, edit, build }: { net: NetworkDoc; id: number; result: PowerFlowResult | null; baseline: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void; build: Build }) {
+function BusInspector({ net, id, result, baseline, edit, build, onAddBus }: { net: NetworkDoc; id: number; result: PowerFlowResult | null; baseline: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void; build: Build; onAddBus: (id: number) => void }) {
   const [other, setOther] = useState("");
   const at = net.buses.findIndex((b) => b.id === id);
   const bus = net.buses[at];
@@ -587,6 +591,7 @@ function BusInspector({ net, id, result, baseline, edit, build }: { net: Network
       <section className="build">
         <h3>Build</h3>
         <div>
+          <button className="add-bus-here" onClick={() => onAddBus(id)}>Add connected bus</button>
           <button onClick={() => edit((n) => addLoad(n, id))}>Add load</button>
           <button onClick={() => edit((n) => addGenerator(n, id))}>Add generator</button>
           <button onClick={() => edit((n) => addShunt(n, id))} title="A capacitor, or a reactor with a negative value">Add shunt</button>
@@ -1475,7 +1480,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                   )}
                 </section>
               )}
-              {selection?.type === "bus" && <BusInspector key={selection.id} net={net} id={selection.id} result={result} baseline={baseline} edit={edit} build={build} />}
+              {selection?.type === "bus" && <BusInspector key={selection.id} net={net} id={selection.id} result={result} baseline={baseline} edit={edit} build={build} onAddBus={onAddBus} />}
               {selection?.type === "branch" && <BranchInspector net={net} index={selection.index} result={result} baseline={baseline} edit={edit} build={build} />}
               {changed && result?.status === "converged" && <Changes before={baseline} now={result} onSelect={setSelection} />}
             </>
