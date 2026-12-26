@@ -2,11 +2,13 @@
 
 import re
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import numpy as np
 import openflux
 import pytest
 
+CASES = Path(__file__).parents[3] / "validation/cases/pglib"
 SVG = "{http://www.w3.org/2000/svg}"
 
 
@@ -129,3 +131,36 @@ def test_small_and_large_networks():
 def test_solve_says_how_to_read_a_file():
     with pytest.raises(TypeError, match=r"openflux\.load\("):
         openflux.solve("grid.m")
+
+
+@pytest.mark.parametrize("case, values", [("example:ieee14", 48), ("pglib_opf_case30_ieee.m", 101), ("example:ieee118", 118)])
+def test_numbers_and_values_do_not_cover_each_other(case, values):
+    net = openflux.load(case if case.startswith("example:") else CASES / case)
+    root = ET.fromstring(net.draw(openflux.solve(net)).svg)
+    boxes = []
+    for e in root.iter(SVG + "text"):
+        if e.get("stroke") is None:
+            continue  # the legend
+        x, y, size = (float(e.get(k)) for k in ("x", "y", "font-size"))
+        wide = 0.56 * size * len(e.text)
+        x -= {"start": 0, "middle": wide / 2, "end": wide}[e.get("text-anchor")]
+        boxes.append((x, y - 0.72 * size, x + wide, y, e.text))
+    assert len(boxes) == values
+    for e in root.iter(SVG + "circle"):
+        if e.find(f"{SVG}title") is not None:
+            x, y, r = (float(e.get(k)) for k in ("cx", "cy", "r"))
+            boxes.append((x - r, y - r, x + r, y + r, "a bus"))
+    for k, a in enumerate(boxes):
+        for b in boxes[:k]:
+            apart = min(a[2], b[2]) <= max(a[0], b[0]) or min(a[3], b[3]) <= max(a[1], b[1])
+            assert apart or a[4] == b[4] == "a bus", (a, b)
+
+
+def test_parallel_circuits_have_one_number_unless_they_differ():
+    document = chain(2)
+    document["branches"] = [{**document["branches"][0], "rate_a_mva": mva} for mva in (20, 20, 8)]
+    document["branches"][1] |= {"from": 6, "to": 1}
+    net = openflux.Network.from_dict(document)
+    svg = net.draw(openflux.solve(net)).svg
+    found = {text: x for x, text in re.findall(r'<text x="([\d.]+)"[^>]*>(\d+ %)</text>', svg)}
+    assert len(re.findall(r">\d+ %</text>", svg)) == len(set(found.values())) == 2

@@ -226,6 +226,10 @@ def draw(document: Mapping[str, Any], result: Any, positions: Mapping[int, tuple
     flow = result.branches["p_from_mw"] if result is not None else None
 
     lines, marks, texts = [], [], []
+    radius = [(7.5 if bus.get("kind") == "slack" else 5.5) * small for bus in buses]
+    # Two pixels around a bus stay free, so that no number seems to be that of another bus.
+    taken = [(x - r - 2, y - r - 2, x + r + 2, y + r + 2) for (x, y), r in zip(px.tolist(), radius, strict=True)] if n <= _NUMBERS else []
+    percents: dict[Any, Any] = {}  # what is on the lines goes where the buses leave room
     for k in sorted(range(len(branches)), key=lambda k: -1.0 if np.isnan(loading[k]) else loading[k]):
         branch = branches[k]
         a, b = px[row[branch["from"]]], px[row[branch["to"]]]
@@ -246,16 +250,20 @@ def draw(document: Mapping[str, Any], result: Any, positions: Mapping[int, tuple
         )
         middle = (a + b) / 2
         if branch.get("kind") == "transformer" and n <= _NUMBERS:
+            taken.append((middle[0] - 5.6, middle[1] - 3.4, middle[0] + 5.6, middle[1] + 3.4))
             for side in (-2.2, 2.2):
                 marks.append(f'<circle cx="{middle[0] + side:.1f}" cy="{middle[1]:.1f}" r="3.4" fill="none" stroke="{colour}"/>')
         if n <= _VALUES and not np.isnan(loading[k]) and np.hypot(*(a - b)) > 46:
-            y = middle[1] + (14 if branch.get("kind") == "transformer" else 3.5)
-            texts.append(_text(middle[0], y, f"{loading[k]:.0f} %", "middle", "#b3261e" if loading[k] > 100 else "#4d5156"))
+            down = 14 if branch.get("kind") == "transformer" else 3.5
+            style = (f"{loading[k]:.0f} %", "middle", "#b3261e" if loading[k] > 100 else "#4d5156")
+            choices = [[(*(a + t * (b - a) + (0, down)), *style)] for t in (0.5, 0.4, 0.6, 0.3, 0.7)]
+            # Once for parallel circuits with the same loading.
+            percents.setdefault((min(branch["from"], branch["to"]), max(branch["from"], branch["to"]), *style), choices)
 
     machines = {g["bus"] for g in document.get("generators", []) if g.get("in_service", True) is not False}
     for k, bus in enumerate(buses):
         x, y = px[k]
-        r = (7.5 if bus.get("kind") == "slack" else 5.5) * small
+        r = radius[k]
         fill, edge, title = "#63676d", "#ffffff", f"bus {bus['id']}" + (f" ({bus['name']})" if bus.get("name") else "")
         outside = False
         if live[k]:
@@ -274,9 +282,17 @@ def draw(document: Mapping[str, Any], result: Any, positions: Mapping[int, tuple
             marks.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" {style}</circle>')
         if n <= _NUMBERS:
             size = 11 if n <= 60 else 9
-            texts.append(_text(x + r + 2, y - r, str(bus["id"]), "start", "#1b1d1f", size, True))
-            if n <= _VALUES and live[k]:
-                texts.append(_text(x + r + 2, y + r + 8, f"{voltage[k]:.3f}", "start", "#b3261e" if outside else "#4d5156"))
+            choices = []
+            for at, anchor in ((x + r + 2, "start"), (x - r - 2, "end")):
+                number = (str(bus["id"]), anchor, "#1b1d1f", size, True)
+                if n <= _VALUES and live[k]:
+                    value = (at, y + r + 8, f"{voltage[k]:.3f}", anchor, "#b3261e" if outside else "#4d5156")
+                    choices.append([(at, y - r, *number), value])
+                else:
+                    choices += [[(at, y - r, *number)], [(at, y + r + 0.7 * size, *number)]]
+            texts += _place(choices, taken)
+    for choices in percents.values():
+        texts += _place(choices, taken)
 
     legend, height = _legend(w, h, result is not None and not np.isnan(loading).all(), voltage is not None)
     name = escape(str(document.get("name") or "network"))
@@ -285,6 +301,23 @@ def draw(document: Mapping[str, Any], result: Any, positions: Mapping[int, tuple
         f'role="img" aria-label="Diagram of {name}, {n} buses" font-family="Helvetica, Arial, sans-serif">'
         f'<rect width="100%" height="100%" fill="#ffffff"/>{"".join(lines)}{"".join(marks)}{"".join(texts)}{legend}</svg>'
     )
+
+
+def _place(choices: Sequence[Sequence[tuple[Any, ...]]], taken: list[tuple[float, float, float, float]]) -> list[str]:
+    """The first of these choices of texts that covers nothing in ``taken``, or the one that covers least."""
+
+    def box(x: float, y: float, text: str, anchor: str, _colour: str, size: int = 10, _bold: bool = False) -> tuple[float, float, float, float]:
+        wide = 0.56 * size * len(text) + 3  # a digit of Helvetica is 0.56 of its size
+        left = x - {"start": 0.0, "middle": 0.5, "end": 1.0}[anchor] * wide
+        return left, y - 0.74 * size, left + wide, y
+
+    def covered(texts: Sequence[tuple[Any, ...]]) -> float:
+        boxes = [(box(*text), other) for text in texts for other in taken]
+        return sum(max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1])) for a, b in boxes)
+
+    best = min(choices, key=covered)
+    taken += [box(*text) for text in best]
+    return [_text(*text) for text in best]
 
 
 def _text(x: float, y: float, text: str, anchor: str, colour: str, size: int = 10, bold: bool = False) -> str:
