@@ -140,6 +140,66 @@
     ]
    },
    {
+    "id": "openflux.diagnose",
+    "name": "diagnose",
+    "signature": "diagnose(\n    network: Network,\n    *,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 10,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> dict[str, Any]",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "Look for the reason why the AC power flow of a network has no solution."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "Takes the options of ",
+       {
+        "code": "solve",
+        "to": "openflux.solve"
+       },
+       ". ",
+       {
+        "code": "findings"
+       },
+       " is a list, and empty if the power flow converges or no reason was found. Each one has a ",
+       {
+        "code": "message"
+       },
+       ", the ",
+       {
+        "code": "buses"
+       },
+       " and ",
+       {
+        "code": "branches"
+       },
+       " it is about (branches from 1) and a ",
+       {
+        "code": "certainty"
+       },
+       ": ",
+       {
+        "code": "\"shown\""
+       },
+       " by a calculation, or ",
+       {
+        "code": "\"suspected\""
+       },
+       " for data that stand out and without which it converges. ",
+       {
+        "code": "loading_factor"
+       },
+       " is the largest load with a solution as a multiple of the load, if that is the limit. If there is a solution after all, ",
+       {
+        "code": "start"
+       },
+       " has its voltages."
+      ]
+     }
+    ]
+   },
+   {
     "id": "openflux.balance",
     "name": "balance",
     "signature": "balance(\n    network: Network,\n    *,\n    tolerance_pu: float = 1e-08,\n    max_iterations: int = 20,\n    flat_start: bool = False,\n    enforce_q_limits: bool = False,\n) -> Network",

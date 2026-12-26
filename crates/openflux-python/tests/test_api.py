@@ -444,3 +444,27 @@ def test_a_series_is_a_profile():
 def test_an_unknown_bus_is_named():
     with pytest.raises(ValueError, match="^load 1 refers to unknown bus 99$"):
         openflux.Network.from_dict({**DOCUMENT, "loads": [{"bus": 99, "p_mw": 1}]})
+
+
+def test_a_failed_solve_can_be_diagnosed():
+    net = openflux.load("example:ieee14")
+    assert openflux.diagnose(net)["findings"] == []
+    document = net.to_dict()
+    document["loads"][3]["p_mw"] *= 1000
+    broken = openflux.Network.from_dict(document)
+    with pytest.raises(openflux.NotConvergedError, match="openflux.diagnose"):
+        openflux.solve(broken).buses
+    answer = openflux.diagnose(broken)
+    assert 0 < answer["loading_factor"] < 1
+    assert [(f["code"], f["buses"]) for f in answer["findings"] if f["certainty"] == "suspected"] == [("large_load", [5])]
+
+
+def test_the_start_of_a_diagnosis_can_be_used():
+    document = openflux.load("example:ieee14").to_dict()
+    for k, bus in enumerate(document["buses"]):
+        bus |= {"vm_pu": 0.5, "va_deg": 97.0 * k}
+    net = openflux.Network.from_dict(document)
+    assert not openflux.solve(net).converged
+    for bus, voltage in zip(document["buses"], openflux.diagnose(net)["start"], strict=True):
+        bus |= voltage
+    assert openflux.solve(openflux.Network.from_dict(document)).iterations == 0
