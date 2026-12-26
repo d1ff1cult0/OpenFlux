@@ -367,6 +367,10 @@ struct Builder {
     /// Buses out of service.
     off: Vec<bool>,
     next_id: u64,
+    /// Where the buses are, if the net says so.
+    known: HashMap<usize, Point>,
+    /// Added buses at an open switch, and where the bus on its other side is.
+    toward: HashMap<usize, Point>,
     open_ends: usize,
     /// Branches with both ends at one bus.
     loops: usize,
@@ -446,7 +450,11 @@ impl Builder {
                     if branch.in_service {
                         self.open_ends += 1;
                         let kv = self.kv(at);
-                        self.add_bus(format!("open end of {what}"), kv)
+                        let added = self.add_bus(format!("open end of {what}"), kv);
+                        if let Some(&there) = self.known.get(&at) {
+                            self.toward.insert(added, there);
+                        }
+                        added
                     } else {
                         at
                     }
@@ -544,6 +552,8 @@ impl Builder {
 }
 
 type Complex = (f64, f64);
+/// East and north, or x and y upwards.
+type Point = [f64; 2];
 
 fn add(a: Complex, b: Complex) -> Complex {
     (a.0 + b.0, a.1 + b.1)
@@ -708,6 +718,8 @@ pub fn parse(text: &str, name: &str) -> Result<Import, IoError> {
         place: HashMap::new(),
         off: Vec::new(),
         next_id: 0,
+        known: HashMap::new(),
+        toward: HashMap::new(),
         open_ends: 0,
         loops: 0,
     };
@@ -762,7 +774,103 @@ pub fn parse(text: &str, name: &str) -> Result<Import, IoError> {
             network.update_bus(BusId::new(i), |b| b.va_init_rad = va);
         }
     }
-    Ok(Import { network, notes })
+    Ok(Import {
+        network,
+        notes,
+        places: places(&b),
+    })
+}
+
+/// The coordinates in a GeoJSON point, which is how pandapower 3 keeps them.
+fn geo_point(text: &str) -> Option<Point> {
+    let point: Value = serde_json::from_str(text).ok()?;
+    let at = point.get("coordinates")?;
+    let point = [at.get(0)?.as_f64()?, at.get(1)?.as_f64()?];
+    (point.iter().all(|v| v.is_finite())).then_some(point)
+}
+
+/// Places for all buses from the coordinates of some, or `None` if there are
+/// too few for that. A bus at an open switch lies on its line, just before the
+/// bus on the other side; any other goes between its neighbours, or next to
+/// one. The same as `from_coordinates` in the Python package.
+fn places(b: &Builder) -> Option<Vec<Point>> {
+    let all: Vec<Point> = b.known.values().chain(b.toward.values()).copied().collect();
+    let first = *all.first()?;
+    if b.known.len() < 2 || all.iter().all(|p| *p == first) {
+        return None;
+    }
+    // Coordinates that are all degrees count as longitude and latitude.
+    let degrees = all
+        .iter()
+        .all(|p| p[0].abs() <= 180.0 && p[1].abs() <= 85.0);
+    #[expect(clippy::cast_precision_loss, reason = "a number of buses")]
+    let mean = |v: &mut dyn Iterator<Item = f64>, n: usize| v.sum::<f64>() / n as f64;
+    let narrower = if degrees {
+        mean(&mut all.iter().map(|p| p[1]), all.len())
+            .to_radians()
+            .cos()
+    } else {
+        1.0
+    };
+    let map = |p: &Point| [p[0] * narrower, p[1]];
+
+    let number: HashMap<u64, usize> = b.doc.buses.iter().map(|x| x.id).zip(0..).collect();
+    let mut near = vec![Vec::new(); b.doc.buses.len()];
+    for line in &b.doc.branches {
+        let (from, to) = (number[&line.from], number[&line.to]);
+        near[from].push(to);
+        near[to].push(from);
+    }
+    for list in &mut near {
+        list.sort_unstable();
+        list.dedup();
+    }
+    let mut at: Vec<Option<Point>> = (0..near.len()).map(|k| b.known.get(&k).map(map)).collect();
+    let mut lengths: Vec<f64> = b
+        .doc
+        .branches
+        .iter()
+        .filter_map(|l| {
+            let (a, b) = (at[number[&l.from]]?, at[number[&l.to]]?);
+            Some((a[0] - b[0]).hypot(a[1] - b[1]))
+        })
+        .filter(|&length| length > 0.0)
+        .collect();
+    lengths.sort_unstable_by(f64::total_cmp);
+    let extent = all
+        .iter()
+        .fold(0f64, |m, p| m.max((p[0] - first[0]).hypot(p[1] - first[1])));
+    let aside = 0.4
+        * lengths
+            .get(lengths.len() / 2)
+            .copied()
+            .unwrap_or(0.05 * extent);
+    while at.iter().any(Option::is_none) {
+        let mut found = Vec::new();
+        for (k, bus) in (0..at.len()).filter(|&k| at[k].is_none()).enumerate() {
+            let beside: Vec<Point> = near[bus].iter().filter_map(|&n| at[n]).collect();
+            if beside.is_empty() {
+                continue;
+            }
+            let mut p = [0, 1].map(|i| mean(&mut beside.iter().map(|p| p[i]), beside.len()));
+            if let Some(end) = b.toward.get(&bus).map(map) {
+                p = [0, 1].map(|i| p[i] + 0.8 * (end[i] - p[i]));
+            } else if beside.len() == 1 {
+                // Directions that differ from bus to bus: the golden angle.
+                #[expect(clippy::cast_precision_loss, reason = "a number of buses")]
+                let (sin, cos) = (k as f64 * 2.399_963).sin_cos();
+                p = [p[0] + aside * cos, p[1] + aside * sin];
+            }
+            found.push((bus, p));
+        }
+        if found.is_empty() {
+            return None;
+        }
+        for (bus, p) in found {
+            at[bus] = Some(p);
+        }
+    }
+    at.into_iter().collect()
 }
 
 /// Buses, with those that closed switches join made one.
@@ -792,6 +900,11 @@ fn read_buses(
             group.insert(one.max(other), one.min(other));
         }
     }
+    let geodata = Table::read(net, "bus_geodata")?;
+    let older: HashMap<i64, Point> = geodata
+        .rows()
+        .filter_map(|r| Some((r.id(), [r.get("x")?, r.get("y")?])))
+        .collect();
     // Base voltage of a group is that of its bus with a source, as in pandapower.
     let mut source_kv: HashMap<i64, f64> = HashMap::new();
     let kv: HashMap<i64, f64> = buses
@@ -825,6 +938,9 @@ fn read_buses(
             b.place[&first]
         };
         b.place.insert(id, place);
+        if let Some(point) = geo_point(row.text("geo")).or_else(|| older.get(&id).copied()) {
+            b.known.entry(place).or_insert(point);
+        }
         b.next_id = b.next_id.max(number + 1);
         // Of joined buses the tightest limits count.
         let [low, high] = &mut limits[place];

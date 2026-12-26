@@ -68,16 +68,18 @@ pub fn series_step_json(request: &str) -> String {
 
 /// Converts the text of a network file into an `openflux.network` JSON
 /// document. The extension of `file_name` picks the format: `.m` (MATPOWER),
-/// `.raw` (PSS/E) or `.json`. Returns `{"ok":true,"network":{...},"notes":[...]}`,
-/// where the notes say what the network could not represent, or
+/// `.raw` (PSS/E) or `.json`. Returns `{"ok":true,"network":{...},"notes":[...],"places":null}`,
+/// where the notes say what the network could not represent and `places` is `null` or
+/// `[x, y]` for every bus, with y upwards, or
 /// `{"ok":false,"error":"..."}`; never panics on bad input. This lets the
 /// browser import user networks with the same parsers the CLI uses.
 pub fn import_network_json(text: &str, file_name: &str) -> String {
     match openflux_io::import_text(text, file_name) {
         Ok(import) => format!(
-            "{{\"ok\":true,\"network\":{},\"notes\":{}}}",
+            "{{\"ok\":true,\"network\":{},\"notes\":{},\"places\":{}}}",
             openflux_io::json::to_json_string(&import.network),
-            serde_json::json!(import.notes)
+            serde_json::json!(import.notes),
+            serde_json::json!(import.places)
         ),
         Err(e) => serde_json::json!({ "ok": false, "error": e.to_string() }).to_string(),
     }

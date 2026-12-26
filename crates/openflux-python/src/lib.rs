@@ -576,12 +576,19 @@ struct NativeNetwork {
     /// What the file it was read from holds and `net` does not.
     #[pyo3(get)]
     notes: Vec<String>,
+    /// Where the buses are, in the order of the network, if the file says so; y upwards.
+    #[pyo3(get)]
+    places: Option<Vec<[f64; 2]>>,
 }
 
 impl From<Network> for NativeNetwork {
     fn from(net: Network) -> Self {
         let notes = Vec::new();
-        Self { net, notes }
+        Self {
+            net,
+            notes,
+            places: None,
+        }
     }
 }
 
@@ -590,6 +597,7 @@ impl From<Import> for NativeNetwork {
         Self {
             net: import.network,
             notes: import.notes,
+            places: import.places,
         }
     }
 }
@@ -1112,6 +1120,7 @@ impl NativeNetwork {
         Ok(Self {
             net,
             notes: self.notes.clone(),
+            places: None,
         })
     }
 

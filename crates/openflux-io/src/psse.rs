@@ -574,6 +574,7 @@ impl RawCase {
         Ok(Import {
             network: net,
             notes: notes.finish(),
+            places: None,
         })
     }
 

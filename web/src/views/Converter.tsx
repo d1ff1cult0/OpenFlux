@@ -5,12 +5,15 @@ import { useRef, useState } from "react";
 import { ImportNotes } from "@/components/ImportNotes";
 import { download, matpowerCase, NETWORK_FILES, psseCase, readNetworkFile } from "@/engine/client";
 import { keep } from "@/engine/current";
+import { packPlaces } from "@/engine/sharedNetwork";
 import type { NetworkDoc } from "@/engine/types";
 
 interface Converted {
   file: string;
   network: NetworkDoc;
   notes: string[];
+  /** Where the buses are drawn, if the file has coordinates. */
+  places?: string;
   matpower: { name: string; text: string; notes: string[] };
   /** The PSS/E file, or why there is none. */
   psse: { text: string; notes: string[] } | string;
@@ -46,10 +49,11 @@ export function ConverterView() {
     setError(null);
     setDone(null);
     try {
-      const { network, notes } = await readNetworkFile(file);
+      const { network, notes, layout } = await readNetworkFile(file);
       const matpower = await matpowerCase(network, [`Converted from ${file.name}`, ...notes.map((n) => `Import: ${n}`)].join("\n"));
       const psse = await psseCase(network, `Converted from ${file.name}`).catch((e: Error) => e.message);
-      setDone({ file: file.name, network, notes, matpower, psse });
+      const places = layout ? packPlaces(layout, network) : undefined;
+      setDone({ file: file.name, network, notes, places, matpower, psse });
     } catch (e) {
       setError(`${file.name}: ${(e as Error).message}`);
     } finally {
@@ -81,7 +85,7 @@ export function ConverterView() {
   const openInWorkbench = () => {
     if (!done) return;
     try {
-      router.push(`/engineer/grid?from=${keep(done)}`);
+      router.push(`/engineer/grid?from=${keep({ network: done.network, notes: done.notes, places: done.places })}`);
     } catch {
       setError("This network is too large to hand over; download it and use Import in the Grid workbench.");
     }

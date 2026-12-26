@@ -11,6 +11,7 @@ import { ImportNotes } from "@/components/ImportNotes";
 import { MissingNetwork } from "@/components/MissingNetwork";
 import { PageHead } from "@/components/Shell";
 import { balanceGeneration, connectionCapacity, download, engineVersion, NETWORK_FILES, readNetworkFile, readText, screenOutages, solve, solveContinuation, solveSeries } from "@/engine/client";
+import { packPlaces } from "@/engine/sharedNetwork";
 import { connectable, effort, MAX_EFFORT } from "@/engine/capacity";
 import { COUNTRIES, countryName, fetchCountryLoad, monthName, pastMonths, type CountryMonth } from "@/engine/countryLoad";
 import { current, LAB_CASE, isChanged, keep, kept, refQuery, remember, type NetworkRef } from "@/engine/current";
@@ -214,11 +215,11 @@ export function SimulationLabView() {
 
   const onUpload = async (file: File) => {
     try {
-      const { network, notes } = await readNetworkFile(file);
+      const { network, notes, layout } = await readNetworkFile(file);
       chooseCase(`upload:${file.name}`, network);
       setImportNotes(notes);
       try {
-        setFrom(keep({ network, notes }));
+        setFrom(keep({ network, notes, places: layout ? packPlaces(layout, network) : undefined }));
       } catch {
         // Too large to keep in the tab: it stays here only.
       }

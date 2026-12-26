@@ -1090,7 +1090,11 @@
          {
           "code": "positions"
          },
-         ". Without them a network can have 3000 buses, which takes about half a minute; 300 buses take less than a second. ",
+         ". Without them a network can have 3000 buses, which takes about half a minute; 300 buses take less than a second. The coordinates in a file of ",
+         {
+          "code": "pandapower.to_json"
+         },
+         " are used if there are any. ",
          {
           "code": "width"
          },

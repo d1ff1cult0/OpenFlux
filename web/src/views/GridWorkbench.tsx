@@ -1112,10 +1112,10 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
 
   const onUpload = async (file: File) => {
     try {
-      const { network, notes } = await readNetworkFile(file);
+      const { network, notes, layout: drawn } = await readNetworkFile(file);
       leave();
       setCaseId(`upload:${file.name}`);
-      loadNetwork(`upload:${file.name}`, network);
+      loadNetwork(`upload:${file.name}`, network, undefined, drawn);
       setImportNotes(notes);
     } catch (e) {
       setError(`import ${file.name}: ${(e as Error).message}`);

@@ -106,7 +106,8 @@ net if a controller should set it.
 
 - **Costs.** `poly_cost` and `pwl_cost` are not converted, so the case is for power flow and not for optimal power flow.
 - **Short-circuit and zero-sequence data.** Neither file has them.
-- **Coordinates and profiles.** They have no place in either format.
+- **Coordinates and profiles.** They have no place in either format. The Grid workbench does use coordinates: import `net.json` there to see
+  the network on its map.
 - **SVCs, converters and transformers with a tap table.** The converter names them and stops, because results without them would be wrong. Take
   them out of service to convert the rest.
 

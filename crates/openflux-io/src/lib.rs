@@ -81,6 +81,9 @@ pub struct Import {
     /// What the file holds and the network does not, or only approximately, in
     /// sentences for the user. Show them: they can change the results.
     pub notes: Vec<String>,
+    /// Where every bus is, in the order of the network, if the file says so: x
+    /// to the right and y upwards, in units that only this file has.
+    pub places: Option<Vec<[f64; 2]>>,
 }
 
 /// Reads a network from the text of a file. The extension of `file_name` picks
@@ -102,6 +105,7 @@ pub fn import_text(text: &str, file_name: &str) -> Result<Import, IoError> {
         Some("json") => Ok(Import {
             network: json::from_json_str(text)?,
             notes: Vec::new(),
+            places: None,
         }),
         other => Err(IoError::Unsupported(format!(
             "cannot infer the format of {file_name} from extension {:?} (expected .m, .raw or .json)",

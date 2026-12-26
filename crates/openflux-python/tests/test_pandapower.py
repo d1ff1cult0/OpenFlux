@@ -817,3 +817,15 @@ def test_draws_no_auxiliary_buses_without_a_branch():
     connected = {b[side] for b in case.network.to_dict()["branches"] for side in ("from", "to")}
     assert drawn == set(case.buses) | connected
     assert len(drawn) < len(case.network.to_dict()["buses"])
+
+
+def test_a_saved_net_is_drawn_at_its_coordinates(tmp_path):
+    net = nw.create_cigre_network_mv()
+    pp.to_json(net, str(tmp_path / "net.json"))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        network = openflux.load(tmp_path / "net.json")
+    ours, theirs = network.draw().positions, from_pandapower(net).draw().positions
+    assert len(ours) == 18
+    for bus in net.bus.index:
+        assert ours[bus] == pytest.approx(theirs[bus])

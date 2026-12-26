@@ -220,6 +220,8 @@ them. With `S` the `sn_mva` of the net and `Vb` the `vn_kv` of a bus:
   a generator at each end with its transfer as set point.
 - Buses that no external grid (or generator with `slack`) supplies are `isolated`.
 - The initial angles are those of the DC power flow.
+- Coordinates (`bus.geo` or `bus_geodata`) are not part of the network. The import returns them next to it, with places
+  for the added buses, and drawings use them. Values that are all degrees count as longitude and latitude.
 
 SVC, SSC, TCSC, VSC and DC networks, transformers with a tap table or an impedance that
 depends on the tap, shunts with a table of steps and impedances that differ in the two

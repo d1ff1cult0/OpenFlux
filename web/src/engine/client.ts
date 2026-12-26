@@ -1,6 +1,8 @@
 "use client";
 
 import { plan as capacityPlan } from "./capacity";
+import { layoutOnMap, type Places } from "./coordinates";
+import type { Layout } from "./forceLayout";
 import { plan } from "./screening";
 import type { BalanceResult, CapacityRequest, CapacityResult, ContinuationRequest, ContinuationResult, NetworkDoc, Outage, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult, SeriesRequest, SeriesResult } from "./types";
 
@@ -202,13 +204,13 @@ export async function readText(file: File): Promise<string> {
 /**
  * Reads a network the user picked: a MATPOWER `.m` case, a PSS/E `.raw` file, a net of
  * `pandapower.to_json` or an `openflux.network` document. `notes` say what the file holds and the network does not;
- * they can change the results, so show them.
+ * they can change the results, so show them. `layout` has the coordinates of the file, if any.
  */
-export async function readNetworkFile(file: File): Promise<{ network: NetworkDoc; notes: string[] }> {
+export async function readNetworkFile(file: File): Promise<{ network: NetworkDoc; notes: string[]; layout: Layout | null }> {
   const text = await readText(file);
-  const { result } = await call<{ ok: boolean; network?: NetworkDoc; notes?: string[]; error?: string }>({ op: "import", text, fileName: file.name });
+  const { result } = await call<{ ok: boolean; network?: NetworkDoc; notes?: string[]; places?: Places | null; error?: string }>({ op: "import", text, fileName: file.name });
   if (!result.ok || !result.network) throw new Error(result.error ?? "import failed");
-  return { network: result.network, notes: result.notes ?? [] };
+  return { network: result.network, notes: result.notes ?? [], layout: result.places ? layoutOnMap(result.network, result.places) : null };
 }
 
 /**

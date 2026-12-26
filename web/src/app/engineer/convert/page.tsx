@@ -59,6 +59,7 @@ export default function Page() {
           <li>Buses joined by a closed switch become one, with the lowest of their numbers. A line with one open end keeps its charging, at an added bus.</li>
           <li>Transformers get their tap position, and iron losses become shunts. Three windings become an added star bus and three branches.</li>
           <li>Storage, motors, wards and loads per phase become loads. DC lines become a generator at each end.</li>
+          <li>Coordinates are not in the converted files, but the Grid workbench draws the network with them.</li>
           <li>Controllers are not run: taps and set points are as in the file.</li>
           <li>FACTS devices, converters and transformers with a tap table are not supported. The page then says which elements to take out of service first.</li>
         </ul>

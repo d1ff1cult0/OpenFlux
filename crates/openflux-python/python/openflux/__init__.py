@@ -208,7 +208,8 @@ class Network:
         Buses that are few lines apart are drawn close to each other. Give ``positions``, such as
         ``{1: (x, y), 2: (x, y)}`` with y upwards, for a map or a layout of your own; those of an
         earlier drawing are in its ``positions``. Without them a network can have 3000 buses, which
-        takes about half a minute; 300 buses take less than a second.
+        takes about half a minute; 300 buses take less than a second. The coordinates in a file of
+        ``pandapower.to_json`` are used if there are any.
         ``width`` is the largest width in pixels.
         """
         return self._draw(result, positions, width)
@@ -227,7 +228,9 @@ class Network:
         if result is not None and (list(result.buses["id"]) != ids or list(zip(result.branches["from"], result.branches["to"], strict=True)) != lines):
             raise ValueError("this result is of a network with other buses or branches")
         ids = [bus for bus in ids if bus not in hidden]
-        if positions is None:
+        if positions is None and not hidden and self._native.places:
+            at = {bus: (x, y) for bus, (x, y) in zip(ids, self._native.places, strict=True)}
+        elif positions is None:
             at = _drawing.places(ids, lines)
         else:
             missing = [bus for bus in ids if bus not in positions]

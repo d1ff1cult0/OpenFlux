@@ -74,6 +74,8 @@ Last updated: 2026-12-26. Version: 0.18.0.
 
 ## Log
 
+- 2026-12-26: Imported pandapower nets are drawn at their coordinates (`Import::places`, `web/src/engine/coordinates.ts`).
+
 - 2026-12-26: Version 0.18.0 with the pandapower import. Guide 17, pandapower to PSS/E or MATPOWER: VeraGrid and ANDES find the same voltages in the RAW files of ten pandapower networks with a base of 100 MVA (ANDES does not with 1 MVA). The MATPOWER writer no longer writes a bus 0.
 
 - 2026-12-26: Files of `pandapower.to_json` open in the browser, every command, `openflux.load` and the MCP server (`crates/openflux-io/src/pandapower.rs`). The 59 networks of pandapower 3.5.6 that `runpp` solves agree within 1e-9 pu, and so do about 640 random variants; example files of versions 2.0 to 2.13 within 2e-8 pu. Files of version 1 are refused with advice.

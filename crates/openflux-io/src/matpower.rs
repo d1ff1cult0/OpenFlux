@@ -695,7 +695,11 @@ impl MatpowerCase {
     pub fn to_import(&self, fallback_name: &str) -> Result<Import, IoError> {
         let network = self.to_network(fallback_name)?;
         let notes = Vec::new();
-        Ok(Import { network, notes })
+        Ok(Import {
+            network,
+            notes,
+            places: None,
+        })
     }
 }
 

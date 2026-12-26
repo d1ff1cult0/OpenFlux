@@ -181,3 +181,31 @@ fn with_constant_power(net: &openflux_core::Network) -> openflux_core::Network {
     }
     openflux_io::json::from_doc(&doc).unwrap()
 }
+
+#[test]
+fn coordinates_put_every_bus_in_its_place() {
+    assert!(read(NET).unwrap().places.is_none(), "this net has none");
+    let text = with(NET, "bus", |columns, rows| {
+        let geo = at(columns, "geo");
+        for (k, row) in rows.iter_mut().enumerate() {
+            // Metres, so that they are not taken for degrees.
+            let point = json!({ "type": "Point", "coordinates": [1000 * k, 500] });
+            row[geo] = point.to_string().into();
+        }
+    });
+    let import = read(&text).unwrap();
+    let places = import.places.unwrap();
+    let place = |id| places[import.network.bus_by_external_id(id).unwrap().index()];
+    assert_eq!(place(0), [0.0, 500.0]);
+    assert_eq!(place(8), [8000.0, 500.0]);
+    // The open end at bus 4 of the line from bus 5 is four fifths of the way.
+    let named = |name: &str| {
+        let bus = |b: &openflux_core::Bus| b.name.as_deref() == Some(name);
+        places[import.network.buses().iter().position(bus).unwrap()]
+    };
+    let open = named("open end of line 2");
+    assert!((open[0] - 4200.0).abs() < 1e-9 && open[1] == 500.0);
+    // Between buses 1, 2 and 7.
+    let star = named("star point of trafo3w 0");
+    assert!((star[0] - 10000.0 / 3.0).abs() < 1e-9);
+}

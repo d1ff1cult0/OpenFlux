@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- A pandapower net with coordinates is drawn at its place on the map, in the Grid workbench and by `openflux.load("net.json").draw()`. "arrange" in the workbench gives the calculated layout instead.
+
 ## [0.18.0] - 2026-12-26
 
 ### Added
