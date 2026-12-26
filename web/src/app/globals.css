@@ -936,6 +936,7 @@ input[type="range"] {
 }
 .status::before {
   content: "";
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -1015,6 +1016,9 @@ input[type="range"] {
     linear-gradient(to left, var(--paper) 40%, transparent) right / 36px 100% no-repeat local,
     linear-gradient(to right, rgb(20 30 40 / 0.2), transparent) left / 12px 100% no-repeat scroll,
     linear-gradient(to left, rgb(20 30 40 / 0.2), transparent) right / 12px 100% no-repeat scroll;
+}
+.figure > .table-wrap:last-child {
+  border-radius: 0 0 7px 7px;
 }
 table.data {
   width: 100%;
