@@ -21,7 +21,7 @@ CLI = os.environ.get("OPENFLUX_CLI") or shutil.which("openflux", path=str(ROOT /
 BLOCK = re.compile(r"^```(python|sh)\n(.*?)^```\n(?:\n```text\n(.*?)^```\n)?", re.M | re.S)
 pytestmark = pytest.mark.skipif(not CHAPTERS.exists(), reason="needs the repository")
 
-# Not run here. Run them by hand after a change to the guide, or to what it uses.
+# Not run here. Run them with content/learn/run_notebooks.py after a change to the guide, or to what it uses.
 BY_HAND = {
     # They download data that is not in the repository:
     "day-ahead-prices-python",  # a year of prices from openflux.eu
@@ -111,6 +111,17 @@ def guides():
     own = ("distributed-slack-python", "distributed-generation-33-bus", "transformer-tap-y-bus", "reactive-limits-python", "unit-commitment-python", "ac-opf-python")
     names = [path.stem for path in sorted(CHAPTERS.glob("*.md")) if BLOCK.search(path.read_text(encoding="utf-8"))]
     return [name for name in names if name not in own and name not in BY_HAND]
+
+
+def test_packages_are_installed_before_they_are_used():
+    """In a notebook the cells run from top to bottom, in an environment that may have nothing yet."""
+    late = []
+    for path in sorted(CHAPTERS.glob("*.md")):
+        blocks = BLOCK.findall(path.read_text(encoding="utf-8"))
+        kinds = [kind for kind, code, _ in blocks if "pip install" in code or (kind == "python" and set(re.findall(r"^ *(?:import|from) (\w+)", code, re.M)) - sys.stdlib_module_names)]
+        if "python" in kinds and kinds[0] == "python":
+            late.append(path.stem)
+    assert late == []
 
 
 @pytest.mark.parametrize("guide", guides())

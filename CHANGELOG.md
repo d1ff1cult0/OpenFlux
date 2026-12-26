@@ -18,6 +18,10 @@ Numerical-behaviour changes must state before/after validation numbers
 - Market explorer: the prices of tomorrow, as soon as they are out (about 13 h in Brussels), a period of two days, and a line at the present moment.
 - Tables that are wider than the screen have a shadow at the side where there are more columns.
 
+### Fixed
+
+- The 3-bus load flow guide installed NumPy only after its first use, so its notebook stopped in an empty environment. All notebooks were run as a reader does (`content/learn/run_notebooks.py`).
+
 ### Changed
 
 - The calculators for per-unit values, transmission lines, line parameters, transformer tests and power factor have a link with your values in it, as the others already had.

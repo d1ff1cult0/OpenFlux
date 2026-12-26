@@ -32,12 +32,16 @@ workbench starts a network of your own, and *Copy link* puts it in a link for a 
 
 ::tool[Do your own exercise with every step]{href="/engineer/newton-raphson"}
 
-The rest of this page calculates the same with NumPy.
+The rest of this page calculates the same with NumPy. That comes with the OpenFlux package, which checks the answer at the end.
 
 ## 1. The admittance matrix
 
 A line between two buses adds its admittance $y = 1/(r + jx)$ to both diagonal elements, and $-y$ to the
 two elements between them.
+
+```sh
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
+```
 
 ```python
 import numpy as np
@@ -223,10 +227,6 @@ It arrives at the same answer in many more, but simpler, steps. The number depen
 the tolerance: [Gauss-Seidel load flow in Python](/learn/guides/gauss-seidel-python) measures it on 5 to 118 buses.
 
 ## Check it with a program
-
-```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
-```
 
 ```python
 import openflux

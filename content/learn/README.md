@@ -22,7 +22,8 @@ content/learn/
 `related` (links to tools), `updated` and `chapters`, each with `id`,
 `number`, `title` and `summary`. With `"notebook": "examples/guides/<id>.ipynb"` a chapter also becomes
 a Jupyter notebook, opened with a button on its page: run `python content/learn/notebooks.py` after every
-change to it. With `"part": "Outages and limits"` on consecutive chapters, lists show that heading above them. Copy
+change to it. `python content/learn/run_notebooks.py <id>` runs one as a reader does, from an empty
+environment and with real downloads. With `"part": "Outages and limits"` on consecutive chapters, lists show that heading above them. Copy
 [power-flow-fundamentals/course.json](power-flow-fundamentals/course.json) as
 a starting point.
 
