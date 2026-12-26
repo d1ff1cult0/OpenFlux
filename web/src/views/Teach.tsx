@@ -36,7 +36,7 @@ function CaseSelect({ id, cases, value, onChange }: { id: string; cases: TeachCa
 function LinkField({ id, value, onChange }: { id: string; value: string; onChange: (link: string) => void }) {
   return (
     <div className="tool-group">
-      <label htmlFor={id}>or the link of your own network</label>
+      <label htmlFor={id}>or the link of your own</label>
       <input id={id} type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Paste it here" autoComplete="off" spellCheck={false} />
     </div>
   );
