@@ -9,6 +9,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-26
+
 ### Added
 
 - Guide with a notebook: slack bus and distributed slack in Python, with participation factors, compared with pandapower.
@@ -29,6 +31,8 @@ Numerical-behaviour changes must state before/after validation numbers
 - Python: warnings about a file or missing ratings point at the line that called the package, and the type stub is complete again.
 - Links to the Simulation lab opened the page scrolled down, on a phone sometimes at the footer.
 - Grid workbench: "Add generator" and "Add load" suit the size of the network; 50 MW on a feeder of 4 MW had no solution. On a feeder of medium voltage a new generator has a fixed reactive power, so that its effect on the voltage shows.
+- Guides: the `pip install` lines of the Gauss-Seidel, redispatch, voltage sensitivity and transformer tap guides missed a package.
+- Guides: the PV curve and QV curve guides give the results with reactive limits of version 0.20.0 (1.08 times the load, was 1.04; 19.5 Mvar, was 10.5), and say how far a solution exists.
 
 ### Changed
 
@@ -36,6 +40,7 @@ Numerical-behaviour changes must state before/after validation numbers
 - The engine that the browser downloads is 7 % smaller.
 - Grid workbench and lesson networks: the load goes down to 10 % (was 50 %).
 - Run it yourself: Python comes first.
+- Tests: the Python code of every guide that can run offline is run, and its output compared with what the guide prints.
 
 ## [0.20.0] - 2026-12-26
 

@@ -10,7 +10,7 @@ and shares the difference with a few lines around an ordinary power flow.
 ## What the slack bus does
 
 ```sh
-pip install openflux-engine pandapower --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.20.0
+pip install openflux-engine pandapower --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.21.0
 ```
 
 At every other bus the active power is given. The losses are only known after the solution, so the powers can never all be given:

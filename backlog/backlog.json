@@ -1177,6 +1177,21 @@
         "answers are checked, common mistakes get a hint, and every problem has a worked solution"
       ],
       "notes": "Done 2026-12-25: `/learn/practice`, `web/src/learn/practice.ts`."
+    },
+    {
+      "id": "qlim-slack-at-limit",
+      "title": "Reactive limits: solutions with the slack bus at its own limit",
+      "area": "solver",
+      "priority": 2,
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "example:ieee14 with 1.09 times the load and generation, and with 21 Mvar more at bus 14, has a solution with all limits kept",
+        "the message for a missing solution names the reactive limits and not only the balance of active power",
+        "validation unchanged",
+        "the guides pv-curve and qv-curve-python give the new results"
+      ],
+      "notes": "Found 2026-12-26 by trying all 243 combinations of generators at a limit with SciPy: solutions exist up to 1.095 times the load and 21.1 Mvar; OpenFlux finds them up to 1.08 and 19.5. Spec, section 6a: the second way requires the slack within its limits."
     }
   ]
 }

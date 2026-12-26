@@ -6,7 +6,7 @@ equations for every outage, and for a pandapower net it answers with the names o
 own lines and transformers.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.20.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.21.0
 pip install "pandapower==3.5.6"
 ```
 

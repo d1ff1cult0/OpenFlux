@@ -7,7 +7,7 @@ in a report or thesis at any size. For a PSS/E file, go to
 [a single-line diagram from a RAW file](#a-single-line-diagram-from-a-psse-raw-file).
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.20.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.21.0
 pip install matplotlib "pandapower==3.5.6" "pypsa==1.2.0"
 ```
 

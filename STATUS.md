@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-26. Version: 0.20.0.
+Last updated: 2026-12-26. Version: 0.21.0.
 
 ## What works
 
@@ -74,8 +74,9 @@ Last updated: 2026-12-26. Version: 0.20.0.
 
 ## Log
 
+- 2026-12-26: Release 0.21.0. Every guide that can run offline is run by the tests; 7 are run by hand (`BY_HAND` in `test_guides.py`).
 - 2026-12-26: The site walked as five kinds of first-time visitor, and what stopped them fixed (`web/e2e/first-visit.e2e.ts`). Open: the plain lab link reopens the last network without results; an import error on a phone is below the diagram.
-- 2026-12-26: Methods on `Network`, more `to_pandas`, diagnosis in the MCP server and `openflux-server`. In main, not in a release: the live site shows them after 0.21.0.
+- 2026-12-26: Methods on `Network`, more `to_pandas`, diagnosis in the MCP server and `openflux-server`.
 - 2026-12-26: Three guides (distributed slack, generation on the 33-bus feeder, taps in the Y-bus), 50 in total. Their code and output are tested (`test_guides.py`); the older guides are only checked against their notebooks.
 - 2026-12-26: Own supernodal LU for matrices with heavy fill (ADR-012), replacing that of faer; validation 99 of 99. The macOS benchmark baseline is still from before ADR-011.
 - 2026-12-26: 0.20.0 published; `packaging/conda-forge` follows it.
