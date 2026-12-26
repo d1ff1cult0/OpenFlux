@@ -61,7 +61,7 @@ to_pandapower         0.00001 pu at bus 19
 ```
 
 The file has five decimals in its voltages, so there is nothing left to explain. If yours differs, look first at the reactive limits: `runpp` ignores them unless you pass
-`enforce_q_lims=True`. Next, the notes.
+`enforce_q_lims=True`, and [then leaves out the slack bus](/learn/guides/reactive-limits-python). Next, the notes.
 
 ## The trap: RAW to MATPOWER to pandapower
 

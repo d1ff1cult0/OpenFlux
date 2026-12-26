@@ -105,7 +105,8 @@ with the limits of the generators:  21.0 Mvar
 
 The first number confirms the curve. The second is the one to remember: **the usual QV curve lets all other generators supply any reactive power.** In this version of
 the network their limits are narrow, and a fifth of the margin is left. At 21 Mvar four of the five generators are at their limit, the slack bus included, and only the one at bus 8
-still holds its voltage. Trying every combination of generators at a limit gives the same end.
+still holds its voltage. Trying every combination of generators at a limit gives the same end. How a power flow finds out which ones are at a limit
+is in [Generator reactive limits](/learn/guides/reactive-limits-python).
 
 ## QV curve or PV curve?
 

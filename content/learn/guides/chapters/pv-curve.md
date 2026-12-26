@@ -96,7 +96,7 @@ State the direction next to every result.
 - **The nose is not the operating limit.** In this network the lowest voltage falls
   below its limit of 0.94 pu just above 1.36 times the load, long before the nose.
 - **Reactive limits are not enforced along the curve.** Generators hold their voltage
-  with any amount of reactive power. Real ones cannot, so the true limit is lower.
+  with any amount of reactive power. Real ones cannot, so the true limit is lower ([with an example](/learn/guides/reactive-limits-python)).
 - **It is a steady-state result.** Tap changers, load dynamics and protection are not
   in it.
 

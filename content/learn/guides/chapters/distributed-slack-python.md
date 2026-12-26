@@ -242,6 +242,7 @@ below 40   losses 145.66 MW, highest loading  96.7 % on 69-75 , 0 overloaded
 - **By cost** is no longer a power flow but a dispatch: see [economic dispatch](/learn/guides/economic-dispatch-python).
 
 The loop above does not look at limits. If a share takes a plant beyond its maximum, fix it there, set its factor to zero, and share again.
+The limits of the [reactive power](/learn/guides/reactive-limits-python) need a loop of their own.
 
 ## When it matters
 

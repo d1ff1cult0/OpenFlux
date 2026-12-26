@@ -277,7 +277,8 @@ load can grow is the subject of chapter 5.
 The power flow above assumes constant-power loads, a balanced network and
 fixed transformer taps. By default OpenFlux reports generators that exceed their
 reactive power limits. With "Q limits" in the workbench it switches their buses
-from PV to PQ, as commercial tools do. The [engine specification](https://github.com/d1ff1cult0/OpenFlux/blob/main/spec/power-flow.md#8-assumptions-and-limitations)
+from PV to PQ, as commercial tools do. When to switch, and when to switch back, is in
+[Generator reactive limits](/learn/guides/reactive-limits-python). The [engine specification](https://github.com/d1ff1cult0/OpenFlux/blob/main/spec/power-flow.md#8-assumptions-and-limitations)
 lists every assumption.
 :::
 

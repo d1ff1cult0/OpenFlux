@@ -87,7 +87,8 @@ solution then, but the screening changes completely. (The lab also holds the sla
 
 The three are the outages of branches 1-2, 1-5 and 2-3. "No solution found" is a reason to look closer, not yet a verdict:
 always check which limits a study has enforced. If the slack generator may supply any amount, as a strong grid would, only
-the outage of branch 1-2 is left without a solution. The generators then cannot hold up the voltages, and load would have to be shed.
+the outage of branch 1-2 is left without a solution. The generators then cannot hold up the voltages, and load would have to be shed. The guide
+[Generator reactive limits](/learn/guides/reactive-limits-python) writes the loop that enforces them.
 
 ::tool[Screen the outages with the limits enforced]{href="/engineer/lab?case=pglib_case14_ieee&experiment=n-1&method=ac&qlimits=1&run=1"}
 

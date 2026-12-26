@@ -106,7 +106,7 @@ def says(guide, *phrases):
 
 def guides():
     """The guides with Python code or a command, except those that have a test of their own below."""
-    own = ("distributed-slack-python", "distributed-generation-33-bus", "transformer-tap-y-bus")
+    own = ("distributed-slack-python", "distributed-generation-33-bus", "transformer-tap-y-bus", "reactive-limits-python")
     names = [path.stem for path in sorted(CHAPTERS.glob("*.md")) if BLOCK.search(path.read_text(encoding="utf-8"))]
     return [name for name in names if name not in own and name not in BY_HAND]
 
@@ -218,6 +218,35 @@ def test_transformer_taps(tmp_path, monkeypatch):
     exec(code + next(b for b in blocks if "def newton_raphson" in b), small)
     V, W = (small["newton_raphson"](small["y_bus"](s)) for s in (stamp, mistakes["no square in Yff"]))
     says(guide, f"does converge, with voltages up to {abs(abs(V) - abs(W)).max():.3f} pu wrong")
+
+
+def test_reactive_limits(tmp_path, monkeypatch):
+    guide = "reactive-limits-python"
+    names = run(guide, tmp_path, monkeypatch)
+    solve, wrong_side = names["solve"], names["wrong_side"]
+
+    def lowest(factor, back):
+        network = names["grown"]("pglib_case118_ieee.m", factor)
+        V, _ = solve(network, back=back)
+        assert bool(wrong_side(network, V)) == (not back)
+        return abs(V).min()
+
+    held, released = lowest(1.5, False), lowest(1.5, True)
+    says(guide, f"the lowest voltage comes out at {held:.3f} instead of {released:.3f} pu")
+    says(guide, f"falls to {lowest(1.62, True):.2f} pu at 1.62 times the load", "the last solution is at 1.51")
+    lowest(1.51, False)
+    for factor, back in ((1.52, False), (1.63, True)):
+        with pytest.raises(RuntimeError, match="no solution"):
+            lowest(factor, back)
+    free = openflux.solve(names["grown"]("pglib_case118_ieee.m", 1.5)).buses["vm_pu"].min()
+    figure = (CHAPTERS.parent / "figures/reactive-limits-118.svg").read_text(encoding="utf-8")
+    assert f"is {free:.3f} pu without limits, {released:.3f} pu with limits and {held:.3f} pu if no" in figure
+
+    # PYPOWER solves its own case only if no generator is over a limit without them.
+    api = names["api"]
+    for case, over in ((api.case9, 0), (api.case14, 1), (api.case30, 0), (api.case57, 0), (api.case118, 1)):
+        units = api.runpf(case(), api.ppoption(VERBOSE=0, OUT_ALL=0))[0]["gen"]
+        assert ((units[:, 2] > units[:, 3] + 1e-6) | (units[:, 2] < units[:, 4] - 1e-6)).any() == over
 
 
 def test_transformer_nameplate_with_pandapower():

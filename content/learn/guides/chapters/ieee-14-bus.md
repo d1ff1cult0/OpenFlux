@@ -45,7 +45,7 @@ because the case sets an upper voltage limit of 1.06 pu.
   little: 1.019 pu at bus 4, where the solved value is 1.0177 pu.
 - **Reactive limits.** The solution above does not enforce them. The slack generator absorbs
   16.5 Mvar, while its lower limit in MATPOWER's `case14` is 0, so a program that enforces
-  limits finds another solution.
+  limits finds another solution, and [not all find the same one](/learn/guides/reactive-limits-python).
 - **The shunt.** The capacitor at bus 9 is 19 Mvar at 1 pu. Leave it out and the
   voltages around bus 9 drop.
 

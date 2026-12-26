@@ -217,7 +217,8 @@ It takes the same `nminus1_cases`, returns the same dictionary, and fills the sa
   remedial actions. The slack bus supplies any change in losses.
 - Security here is about loadings, voltages and supply in the steady state. A secure
   outage can still be unstable.
-- Reactive limits of generators are ignored unless you pass `enforce_q_limits=True`.
+- Reactive limits of generators are ignored unless you pass `enforce_q_limits=True`. See
+  [what that changes, and how to check it](/learn/guides/reactive-limits-python).
 - `case.screen` compares currents with `max_i_ka`, as pandapower's `res_line` does.
   `openflux.screen` compares apparent power with a rating in MVA, as MATPOWER does, unless you
   pass `loading="current"`. The two differ where the voltage is not 1 pu: at 0.95 pu a current
