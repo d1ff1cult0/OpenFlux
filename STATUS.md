@@ -74,6 +74,7 @@ Last updated: 2026-12-26. Version: 0.22.0.
 
 ## Log
 
+- 2026-12-26: Transformer test calculator with practice problems; AC optimal power flow and unit commitment guides; an overview of all guides beside the notebooks. A web search still finds only the GitHub pages, not openflux.eu: waits for the owner (Google Search Console).
 - 2026-12-26: Release 0.22.0: slack bus at its own reactive limit, notice `held_on_wrong_side`, calmer workbench and lab. Waits for the owner: whether reactive limits release generators by default (backlog `qlim-release-by-default`).
 - 2026-12-26: Release 0.21.0. Every guide that can run offline is run by the tests; 7 are run by hand (`BY_HAND` in `test_guides.py`).
 - 2026-12-26: The site walked as five kinds of first-time visitor, and what stopped them fixed (`web/e2e/first-visit.e2e.ts`). Open: the plain lab link reopens the last network without results.
