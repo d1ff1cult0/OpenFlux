@@ -153,3 +153,13 @@ fn errors_name_the_line() {
         Err(IoError::Unsupported(_))
     ));
 }
+
+#[test]
+fn a_file_that_is_cut_off_has_a_note() {
+    let cut = "stops before its last section";
+    let noted = |text: &str| read(text).notes.iter().any(|n| n.contains(cut));
+    assert!(!noted(CASE));
+    let line = CASE.find("   3 9004  1  1 1 2").unwrap();
+    assert_eq!(read(&CASE[..line]).network.branches().len(), 3);
+    assert!(noted(&CASE[..line]) && noted(&CASE[..line + 40]));
+}

@@ -286,7 +286,14 @@ pub fn parse(text: &str, name: &str) -> Result<Import, IoError> {
         }
     }
 
-    for &(line, record) in records(section("BRANCH DATA FOLLOW")?) {
+    let branch_start = section("BRANCH DATA FOLLOW")?;
+    if !lines[branch_start..].iter().any(|(_, l)| starts(l, "-9")) {
+        notes.add(
+            "the file stops before its last section, so equipment may be missing; it stops in",
+            "the BRANCH data".into(),
+        );
+    }
+    for &(line, record) in records(branch_start) {
         let error = |message: String| IoError::Parse { line, message };
         let [
             tap,
