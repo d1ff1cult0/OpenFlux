@@ -20,7 +20,7 @@
 //! * bus `GS`/`BS` (MW/MVAr at 1 pu) → one [`Shunt`] per bus with non-zero values;
 //! * branch `TAP = 0` means a line (ratio 1); a non-zero ratio or shift makes
 //!   the branch a [`BranchKind::Transformer`];
-//! * branch `RATE_A = 0` means unlimited; generator `±Inf` limits are kept.
+//! * branch `RATE_A` of 0 or `Inf` means unlimited; generator `±Inf` limits are kept.
 
 use openflux_core::units::deg_to_rad;
 use openflux_core::{Branch, BranchKind, Bus, BusKind, Generator, Load, Network, Shunt};
@@ -54,6 +54,8 @@ pub struct MatpowerCase {
     pub branch: Matrix,
     /// `mpc.bus_name`, one name per row of `bus`.
     pub bus_name: Vec<String>,
+    /// Whether the file has `mpc.gen` and `mpc.branch`, also if they are empty.
+    pub given: [bool; 2],
 }
 
 struct Scanner<'a> {
@@ -76,7 +78,30 @@ impl<'a> Scanner<'a> {
         Some(c)
     }
 
+    /// Skips a comment to the end of its line, or a block between `%{` and `%}`, which
+    /// stand alone on their lines, to the end of the block.
     fn skip_comment(&mut self) {
+        let alone = |marker: &[u8], line: &[u8]| line.trim_ascii() == marker;
+        let end = |from: usize| {
+            let rest = self.src[from..].iter();
+            rest.take_while(|c| **c != b'\n').count() + from
+        };
+        let begin = self.src[..self.pos].iter().rposition(|c| *c == b'\n');
+        let line = &self.src[begin.map_or(0, |i| i + 1)..end(self.pos)];
+        if alone(b"%{", line) {
+            let (mut depth, mut from) = (0, self.pos);
+            loop {
+                let to = end(from);
+                let line = &self.src[from..to];
+                depth += i32::from(alone(b"%{", line)) - i32::from(alone(b"%}", line));
+                self.pos = to;
+                if depth == 0 || to == self.src.len() {
+                    return;
+                }
+                from = to + 1;
+                self.line += 1;
+            }
+        }
         while let Some(c) = self.peek() {
             if c == b'\n' {
                 break;
@@ -246,10 +271,26 @@ impl<'a> Scanner<'a> {
         let mut row: Vec<f64> = Vec::new();
         let mut row_line = self.line;
         let finish_row = |m: &mut Matrix, row: &mut Vec<f64>, line: usize| {
+            // As in MATLAB. A row that lacks a value would have the others in wrong columns.
+            if let Some(first) = m
+                .rows
+                .first()
+                .filter(|f| !row.is_empty() && f.len() != row.len())
+            {
+                return Err(IoError::Parse {
+                    line,
+                    message: format!(
+                        "this row has {} columns, but the first row of the table has {}",
+                        row.len(),
+                        first.len()
+                    ),
+                });
+            }
             if !row.is_empty() {
                 m.rows.push(core::mem::take(row));
                 m.lines.push(line);
             }
+            Ok(())
         };
         loop {
             self.skip_blank(false);
@@ -257,11 +298,11 @@ impl<'a> Scanner<'a> {
                 None => return Err(self.err("unterminated matrix")),
                 Some(b']') => {
                     self.bump();
-                    finish_row(&mut m, &mut row, row_line);
+                    finish_row(&mut m, &mut row, row_line)?;
                     return Ok(m);
                 }
                 Some(b';') | Some(b'\n') => {
-                    finish_row(&mut m, &mut row, row_line);
+                    finish_row(&mut m, &mut row, row_line)?;
                     self.bump();
                     row_line = self.line;
                 }
@@ -464,8 +505,8 @@ fn read_field(
             let m = s.matrix()?;
             match field {
                 "bus" => case.bus = m,
-                "gen" => case.gen_data = m,
-                _ => case.branch = m,
+                "gen" => (case.gen_data, case.given[0]) = (m, true),
+                _ => (case.branch, case.given[1]) = (m, true),
             }
         }
         ("bus_name", Some(b'{')) => case.bus_name = s.cell_strings()?,
@@ -591,6 +632,17 @@ impl MatpowerCase {
         need_cols(&self.bus, "bus", 13)?;
         need_cols(&self.gen_data, "gen", 10)?;
         need_cols(&self.branch, "branch", 11)?;
+        for (name, given) in ["gen", "branch"].into_iter().zip(self.given) {
+            if !given {
+                return Err(IoError::Parse {
+                    line: self.bus.lines[self.bus.lines.len() - 1],
+                    message: format!(
+                        "mpc.{name} is missing after the buses; the file may be cut off \
+                         (a case without any has 'mpc.{name} = [];')"
+                    ),
+                });
+            }
+        }
 
         let name = self
             .name
@@ -670,7 +722,7 @@ impl MatpowerCase {
             } else {
                 BranchKind::Line
             };
-            let rating = |r: f64| (r > 0.0).then_some(r);
+            let rating = |r: f64| (r > 0.0 && r.is_finite()).then_some(r);
             net.add_branch(Branch {
                 from,
                 to,
@@ -723,6 +775,7 @@ mod tests {
             ratings("100 120 140"),
             (Some(100.0), Some(120.0), Some(140.0))
         );
+        assert_eq!(ratings("Inf 120 Inf"), (None, Some(120.0), None));
     }
 
     #[test]
@@ -783,10 +836,43 @@ mpc.bus_name = { 'A; [weird]'; 'B' };
     }
 
     #[test]
+    fn a_file_that_is_cut_off_or_lacks_a_value_is_refused() {
+        let error = |text: &str| match parse(text).and_then(|c| c.to_network("x")) {
+            Err(IoError::Parse { line, message }) => (line, message),
+            other => panic!("unexpected {other:?}"),
+        };
+        for (table, line) in [("mpc.gen", 7), ("mpc.branch", 7)] {
+            let cut = &CASE[..CASE.find(table).unwrap()];
+            let (at, message) = error(cut);
+            assert!(at == line && message.contains(table), "{at}: {message}");
+        }
+        // Without its reactive demand, all other values of bus 7 are one column off.
+        let (at, message) = error(&CASE.replace("1\t50\t20", "1\t50"));
+        assert!(at == 7 && message.contains("12 columns"), "{message}");
+        // MATPOWER files have 21 columns of generators, of which 10 are read.
+        let short = CASE.replace(
+            "200, 0 ]",
+            "200, 0, 1; 1, 60, Inf, -Inf, 1.02, 100, 1, 200, 0, 1 ]",
+        );
+        assert!(error(&short).1.contains("10 columns"));
+    }
+
+    #[test]
+    fn a_block_comment_is_skipped() {
+        let old = "%{\nmpc.bus = [\n%{\n%}\n9 3 0 0 0 0 1 1 0 230 1 1.1 0.9\n];\n  %}\n";
+        let raw = parse(&format!("{CASE}{old}")).unwrap();
+        assert_eq!((raw.bus.rows.len(), raw.bus.rows[0][0]), (2, 1.0));
+        // Line numbers go on, and text after the marker makes it one line.
+        let bad = format!("{old}%{{ one line\nmpc.bus = [ x ];");
+        let error = parse(&bad).unwrap_err().to_string();
+        assert!(error.starts_with("line 9:"), "{error}");
+    }
+
+    #[test]
     fn reports_line_numbers() {
         let bad =
             "mpc.baseMVA = 100;\nmpc.bus = [\n 1 3 0 0 0 0 1 1 0 230 1 1.1 0.9;\n 2 1 0 0;\n];\n";
-        let err = parse(bad).unwrap().to_network("x").unwrap_err();
+        let err = parse(bad).and_then(|c| c.to_network("x")).unwrap_err();
         match err {
             IoError::Parse { line, message } => {
                 assert_eq!(line, 4, "{message}");
