@@ -7,6 +7,8 @@
 export interface NetworkNote {
   about: string;
   cite?: string[];
+  /** Something to do with this network: a link to the workbench with changes, and what one sees. */
+  example?: { query: string; link: string; text: string };
 }
 
 const UW = "The data goes back to the Power Systems Test Case Archive of the University of Washington, converted there from the IEEE Common Data Format.";
@@ -22,6 +24,24 @@ const GO = "It was made for the Grid Optimization Competition of ARPA-E.";
 export const PGLIB_PAPER = "S. Babaeinejadsarookolaee et al., “The Power Grid Library for Benchmarking AC Optimal Power Flow Algorithms”, arXiv:1908.02788.";
 
 export const NETWORK_NOTES: Record<string, NetworkNote> = {
+  case33bw: {
+    about:
+      "The feeder with which most papers on distribution networks compare: 33 buses at 12.66 kV, 32 lines in service and five open tie lines (33 to 37) for reconfiguration. As published it loses 202.7 kW, and the lowest voltage is 0.913 pu at bus 18.",
+    example: { query: "&set=b7s:0,b9s:0,b14s:0,b32s:0,b33s:1,b34s:1,b35s:1,b36s:1", link: "Reconfigure it", text: ": the best of all radial layouts opens lines 7, 9, 14, 32 and 37, and loses 139.6 kW instead of 202.7" },
+    cite: ["M. E. Baran and F. F. Wu, “Network reconfiguration in distribution systems for loss reduction and load balancing”, IEEE Transactions on Power Delivery 4(2), 1401–1407, 1989. https://doi.org/10.1109/61.25627"],
+  },
+  cigre_mv: {
+    about:
+      "The European medium-voltage benchmark of CIGRE task force C6.04.02, for studies of distributed generation: two 20 kV feeders on two 110/20 kV transformers. This version has no distributed generation, and its three open lines are out of service. Bus 0, the 110 kV grid, has number 100 here.",
+    cite: ["CIGRE Task Force C6.04.02, “Benchmark Systems for Network Integration of Renewable and Distributed Energy Resources”, Technical Brochure 575, 2014."],
+  },
+  cigre_hv: {
+    about: "The high-voltage benchmark of CIGRE task force C6.04.02: a transmission grid at 220 and 380 kV, with generators behind transformers from 22 kV. The bus numbers are those of pandapower plus one.",
+    cite: ["CIGRE Task Force C6.04.02, “Benchmark Systems for Network Integration of Renewable and Distributed Energy Resources”, Technical Brochure 575, 2014."],
+  },
+  mv_oberrhein: {
+    about: "A generic 20 kV network that comes with pandapower: two separate feeder groups, each with a 110/20 kV transformer. This is its high-load scenario, in which the 153 distributed generators produce nothing. Six lines are open.",
+  },
   of_2bus: { about: "One line and one load: small enough to solve by hand. The exact solution is known in closed form, which is how the engine is checked on it." },
   of_3bus_xfmr: { about: "A loop with an off-nominal transformer tap and a phase shift, the two details of the branch model that are easiest to get wrong." },
   of_5bus_edge: { about: "An isolated bus, a branch out of service and generators at their limits, in one small network." },

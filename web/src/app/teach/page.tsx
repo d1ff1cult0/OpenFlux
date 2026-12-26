@@ -39,7 +39,7 @@ const OUTCOMES = [
 
 export default async function TeachPage() {
   const cases = (await caseIndex())
-    .filter((c) => c.tier === "core" && c.dispatch && c.buses <= PLAY_BUSES)
+    .filter((c) => c.tier !== "difficult" && c.dispatch && c.buses <= PLAY_BUSES)
     .map((c) => ({ id: c.id, title: caseTitle(c), balance: c.dispatch === "balanced" }));
   return (
     <>

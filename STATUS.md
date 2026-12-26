@@ -74,6 +74,8 @@ Last updated: 2026-12-26. Version: 0.17.0.
 
 ## Log
 
+- 2026-12-26: `web/library/` has four networks from pandapower (`make.py` writes them and compares with pandapower, within 1e-8 pu). They are in the case library with tier `distribution`, but not in the validation corpus, so its numbers do not change.
+
 - 2026-12-26: Places of networks up to 200 buses come from `web/src/engine/stressLayout.ts`; above that the multilevel forces have fewer crossings (300 buses: 61 against 98). `/engineer/networks/<id>/diagram.svg` is a static diagram (`networkDiagram.ts`), and is in the sitemap as an image.
 
 - 2026-12-26: Version 0.17.0: `net.draw` in Python (`python/openflux/_drawing.py`: stress majorization with NumPy, SVG in the colours of the website), `case.draw` for pandapower and PyPSA at their coordinates, and guide 20 about it. Places take 0.02 s for 118 buses and 21 s for 2,853. The engine itself is unchanged.

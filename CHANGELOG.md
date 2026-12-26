@@ -11,10 +11,12 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Website: four more test networks, converted from pandapower: the 33-bus feeder of Baran and Wu with its tie lines, the CIGRE medium-voltage and high-voltage benchmarks, and the Oberrhein network.
 - Website: a diagram with numbered buses, loads, generators and transformers for every test network of up to 200 buses, as an SVG for a report or slide.
 
 ### Changed
 
+- Grid workbench: bus numbers show for networks of up to about 120 buses without zooming in.
 - Website: networks of up to 200 buses are drawn by stress majorization, as in the Python package. The IEEE 30-bus system has 4 crossing lines instead of 13.
 
 ## [0.17.0] - 2026-12-26

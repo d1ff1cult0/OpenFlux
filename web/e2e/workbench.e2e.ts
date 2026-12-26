@@ -597,3 +597,11 @@ test("on a phone the diagram is on the first screen, and the other controls behi
   await page.getByRole("button", { name: "DC", exact: true }).click();
   await expect(page.getByRole("button", { name: "DC", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("the 33-bus feeder can be reconfigured from its page, with the losses of the literature", async ({ page }) => {
+  await page.goto("/engineer/networks/case33bw");
+  await expect(page.locator(".network-play")).toContainText("0.203 MW");
+  await page.getByRole("link", { name: "Reconfigure it" }).click();
+  await expect(page.locator(".reading", { hasText: "Losses" })).toContainText("0.140");
+  await expect(page.locator(".reading", { hasText: "V min" })).toContainText("0.938");
+});

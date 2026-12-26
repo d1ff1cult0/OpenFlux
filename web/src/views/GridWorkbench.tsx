@@ -9,6 +9,7 @@ import { Changes } from "@/components/Changes";
 import { Chart } from "@/components/Chart";
 import { recordsTable } from "@/components/chartTable";
 import { DataTable, fmt } from "@/components/DataTable";
+import { powerDigits } from "@/components/format";
 import { BeyondLimits } from "@/components/BeyondLimits";
 import { Caution } from "@/components/Caution";
 import { DispatchNotice } from "@/components/DispatchNotice";
@@ -253,7 +254,7 @@ function NetworkCanvas({
     const b = net.branches[s.index];
     const r = result?.branches?.[s.index];
     const ends = endNames(names, b.from, b.to);
-    return `Branch ${s.index + 1} (${b.from}–${b.to})${ends ? ` ${ends}` : ""}${b.in_service === false ? " · out of service" : r ? ` · ${fmt(r.p_from_mw, 1)} MW${r.loading_percent != null ? ` · ${fmt(r.loading_percent, 0)}%` : ""}` : ""}`;
+    return `Branch ${s.index + 1} (${b.from}–${b.to})${ends ? ` ${ends}` : ""}${b.in_service === false ? " · out of service" : r ? ` · ${fmt(r.p_from_mw, 2)} MW${r.loading_percent != null ? ` · ${fmt(r.loading_percent, 0)}%` : ""}` : ""}`;
   };
 
   const chosen = describe(selection);
@@ -1364,8 +1365,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
             {error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{error}</div>}
             {s && (
               <div className="readings" style={{ gap: "2px 18px", marginTop: 8 }}>
-                <div className="reading"><span className="k">Load</span><span className="v">{fmt(s.load_mw, 0)}<small>MW</small></span>{was && <span className="was">was {fmt(was.load_mw, 0)}</span>}</div>
-                <div className="reading"><span className="k">Losses</span><span className="v">{fmt(s.branch_losses_mw, 1)}<small>MW</small></span>{was && <span className="was">was {fmt(was.branch_losses_mw, 1)}</span>}</div>
+                <div className="reading"><span className="k">Load</span><span className="v">{fmt(s.load_mw, powerDigits(s.load_mw))}<small>MW</small></span>{was && <span className="was">was {fmt(was.load_mw, powerDigits(was.load_mw))}</span>}</div>
+                <div className="reading"><span className="k">Losses</span><span className="v">{fmt(s.branch_losses_mw, powerDigits(s.load_mw) + 1)}<small>MW</small></span>{was && <span className="was">was {fmt(was.branch_losses_mw, powerDigits(was.load_mw) + 1)}</span>}</div>
                 {method === "ac" && ([["V min", "vm_min_pu", extremes[0]], ["V max", "vm_max_pu", extremes[1]]] as const).map(([label, field, bus]) => (
                   <div key={field} className="reading"><span className="k">{label}</span><span className="v" style={{ color: bus && violated.has(bus) ? "var(--bad)" : undefined }}>{fmt(s[field], 3)}<small>{bus ? `bus ${bus.id}` : ""}</small></span>{was && <span className="was">was {fmt(was[field], 3)}</span>}</div>
                 ))}
@@ -1497,7 +1498,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                   { key: "kind", label: "Type", value: (r) => r.kind },
                   { key: "vm", label: "V pu", value: (r) => r.vm_pu, align: "r", format: (v) => (v as number).toFixed(4), className: (r) => (violated.has(r) ? "bad" : undefined) },
                   { key: "va", label: "θ °", value: (r) => r.va_deg, align: "r", format: (v) => (v as number).toFixed(2) },
-                  { key: "p", label: "P MW", value: (r) => r.p_injection_mw, align: "r", format: (v) => fmt(v as number, 1) },
+                  { key: "p", label: "P MW", value: (r) => r.p_injection_mw, align: "r", format: (v) => fmt(v as number, powerDigits(result.summary?.load_mw) + 1) },
                 ]}
               />
             </section>
@@ -1523,7 +1524,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                 columns={[
                   { key: "idx", label: "#", value: (r) => r.index, align: "r" },
                   { key: "ft", label: "From–to", value: (r) => [`${r.from}–${r.to}`, endNames(names, r.from, r.to)].filter(Boolean).join(" "), format: (_, r) => <Ends short={`${r.from}–${r.to}`} names={endNames(names, r.from, r.to)} /> },
-                  { key: "p", label: "P MW", value: (r) => r.p_from_mw, align: "r", format: (v) => fmt(v as number, 1) },
+                  { key: "p", label: "P MW", value: (r) => r.p_from_mw, align: "r", format: (v) => fmt(v as number, powerDigits(result.summary?.load_mw) + 1) },
                   { key: "load", label: "Load %", value: (r) => r.loading_percent, align: "r", format: (v) => fmt(v as number | null, 0), className: (r) => ((r.loading_percent ?? 0) > 100 ? "bad" : (r.loading_percent ?? 0) > 90 ? "warn" : undefined) },
                 ]}
               />

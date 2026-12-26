@@ -5,7 +5,7 @@ import { NetworkPlay } from "@/components/NetworkPlay";
 import { NetworkSketch } from "@/components/NetworkSketch";
 import { PageHead } from "@/components/Shell";
 import { StructuredData } from "@/components/StructuredData";
-import { fmt } from "@/components/format";
+import { fmt, powerDigits } from "@/components/format";
 import { ORIGINAL_CASES, originalPath } from "@/engine/originalCases";
 import { PRINT_BUSES } from "@/engine/networkDiagram";
 import { PLAY_BUSES, placeNetwork } from "@/engine/placing";
@@ -30,6 +30,9 @@ export async function generateStaticParams() {
 /** "a, b and c" */
 const list = (items: string[]) => items.join(", ").replace(/, ([^,]*)$/, " and $1");
 
+/** 380, 20 or 12.66 */
+const kilovolts = (kv: number) => String(Number(kv.toFixed(2)));
+
 const count = (n: number, one: string, many = `${one}s`) => `${fmt(n, 0)} ${n === 1 ? one : many}`;
 
 function facts(net: NetworkDoc) {
@@ -42,8 +45,8 @@ function facts(net: NetworkDoc) {
 
 function sentence(net: NetworkDoc): string {
   const f = facts(net);
-  const kv = f.levels.length > 0 && f.levels.length <= 6 ? ` at ${list(f.levels.map((l) => fmt(l, l % 1 ? 1 : 0)))} kV` : "";
-  return `${count(net.buses.length, "bus", "buses")}${kv}, ${count(f.lines, "line")}, ${f.transformers ? `${count(f.transformers, "transformer")}, ` : ""}${count(net.generators.length, "generator")} and ${fmt(f.load, 0)} MW of load.`;
+  const kv = f.levels.length > 0 && f.levels.length <= 6 ? ` at ${list(f.levels.map((l) => kilovolts(l)))} kV` : "";
+  return `${count(net.buses.length, "bus", "buses")}${kv}, ${count(f.lines, "line")}, ${f.transformers ? `${count(f.transformers, "transformer")}, ` : ""}${count(net.generators.length, "generator")} and ${fmt(f.load, powerDigits(f.load))} MW of load.`;
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -97,6 +100,7 @@ export default async function NetworkPage({ params }: Params) {
   const cite = [...(note?.cite ?? []), ...(pglib ? [PGLIB_PAPER] : [])];
   const licence = caseLicence(c);
   const f = facts(net);
+  const digits = powerDigits(f.load) + 1;
   const balanced = c.dispatch === "balanced";
   const link = (path: string, query = "") => `/engineer/${path}?case=${id}${query}${balanced ? "&balance=1" : ""}`;
 
@@ -140,7 +144,7 @@ export default async function NetworkPage({ params }: Params) {
                 {balanced
                   ? `The generators in the file are set to ${fmt(f.generation, 0)} MW for ${fmt(f.load, 0)} MW of load, and the AC power flow has no solution with that. With the difference shared over all generators it has one, shown here: `
                   : "The AC power flow with the set points of the file: "}
-                losses of {fmt(s.branch_losses_mw, 1)} MW, voltages from {fmt(s.vm_min_pu, 3)} to {fmt(s.vm_max_pu, 3)} pu and{" "}
+                losses of {fmt(s.branch_losses_mw, digits)} MW, voltages from {fmt(s.vm_min_pu, 3)} to {fmt(s.vm_max_pu, 3)} pu and{" "}
                 {s.overloaded_branches ? `${count(s.overloaded_branches, "overloaded branch", "overloaded branches")}.` : "no overloaded branch."}
               </p>
             )}
@@ -168,6 +172,12 @@ export default async function NetworkPage({ params }: Params) {
               <li>
                 <Link href={link("grid")}>Solve and change it</Link>: take lines out, scale the load, move generation
               </li>
+              {note?.example && (
+                <li>
+                  <Link href={link("grid", note.example.query)}>{note.example.link}</Link>
+                  {note.example.text}
+                </li>
+              )}
               <li>
                 <Link href={link("lab", "&experiment=n-1&run=1")}>Screen every outage</Link> (N-1)
               </li>
@@ -183,7 +193,7 @@ export default async function NetworkPage({ params }: Params) {
             <h2>Download</h2>
             <ul>
               <li>
-                <a href={`/cases/${id}.m`} download>{`${id}.m`}</a>: the original MATPOWER case
+                <a href={`/cases/${id}.m`} download>{`${id}.m`}</a>: the {c.tier === "distribution" ? "" : "original "}MATPOWER case
               </li>
               <li>
                 <a href={`/cases/${id}.raw`} download>{`${id}.raw`}</a>: PSS/E RAW data, version 33 (<Link href="/learn/guides/matpower-to-psse">what is written in another way</Link>)
@@ -246,10 +256,10 @@ export default async function NetworkPage({ params }: Params) {
                     <tr key={b.id}>
                       <td>{b.id}</td>
                       <td>{b.kind}</td>
-                      <td className="r">{b.base_kv ? fmt(b.base_kv, b.base_kv % 1 ? 1 : 0) : ""}</td>
-                      <td className="r">{loads.has(b.id) ? fmt(loads.get(b.id), 1) : ""}</td>
-                      <td className="r">{reactive.has(b.id) ? fmt(reactive.get(b.id), 1) : ""}</td>
-                      <td className="r">{generators.has(b.id) ? fmt(generators.get(b.id), 1) : ""}</td>
+                      <td className="r">{b.base_kv ? kilovolts(b.base_kv) : ""}</td>
+                      <td className="r">{loads.has(b.id) ? fmt(loads.get(b.id), digits) : ""}</td>
+                      <td className="r">{reactive.has(b.id) ? fmt(reactive.get(b.id), digits) : ""}</td>
+                      <td className="r">{generators.has(b.id) ? fmt(generators.get(b.id), digits) : ""}</td>
                       <td className="r">{v ? fmt(v.vm_pu, 4) : ""}</td>
                       <td className="r">{v ? fmt(v.va_deg, 2) : ""}</td>
                     </tr>
@@ -295,7 +305,7 @@ export default async function NetworkPage({ params }: Params) {
                       <td className="r">{b.b_pu ?? 0}</td>
                       <td className="r">{(b.tap_ratio ?? 1) !== 1 ? b.tap_ratio : ""}</td>
                       <td className="r">{b.rate_a_mva ? fmt(b.rate_a_mva, 0) : ""}</td>
-                      <td className="r">{flow ? fmt(flow.p_from_mw, 1) : ""}</td>
+                      <td className="r">{flow ? fmt(flow.p_from_mw, digits) : ""}</td>
                       <td className={(flow?.loading_percent ?? 0) > 100 ? "r bad" : "r"}>{flow?.loading_percent != null ? fmt(flow.loading_percent, 0) : ""}</td>
                     </tr>
                   );
@@ -308,7 +318,7 @@ export default async function NetworkPage({ params }: Params) {
         <section className="prose" aria-labelledby="source">
           <h2 id="source">Source and licence</h2>
           <p>
-            {licence.url ? <a href={licence.url}>{licence.name}</a> : licence.name}. {licence.attribution.join("; ")}. The MATPOWER file is unchanged; the RAW and JSON files are conversions.
+            {licence.url ? <a href={licence.url}>{licence.name}</a> : licence.name}. {licence.attribution.join("; ")}. {c.tier === "distribution" ? licence.changes : "The MATPOWER file is unchanged; the RAW and JSON files are conversions."}
           </p>
           {cite.length > 0 && (
             <>

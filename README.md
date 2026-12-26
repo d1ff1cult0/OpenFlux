@@ -40,7 +40,7 @@ command, and a website that runs the same engine in your browser.
 the whole network is in the link, and nothing is uploaded. The [Teach page](https://openflux.eu/teach) turns that link
 into an assignment with a different case for every student and an answer key, or into a live network for Moodle or Canvas.
 
-**For data**, there are [34 test networks](https://openflux.eu/engineer/networks) with their solutions,
+**For data**, there are [38 test networks](https://openflux.eu/engineer/networks) with their solutions, from IEEE cases to distribution feeders,
 [European prices, generation and flows](https://openflux.eu/explore/overview), and an
 [HTTP API](https://openflux.eu/engineer/api) without a key.
 

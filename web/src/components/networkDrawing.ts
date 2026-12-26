@@ -11,8 +11,10 @@ const GREY = [150, 150, 142];
 const BLUE = [13, 94, 166];
 function voltageColor(vm: number, lo = 0.94, hi = 1.06): string {
   if (!Number.isFinite(vm)) return "#c9c9c1";
-  if (vm < 1) return `rgb(${lerp(GREY, RED, Math.min(1, (1 - vm) / (1 - lo))).join(",")})`;
-  return `rgb(${lerp(GREY, BLUE, Math.min(1, (vm - 1) / (hi - 1))).join(",")})`;
+  // A bus that must be at exactly 1 pu has no range of its own.
+  const range = (limit: number) => Math.max(Math.abs(limit - 1), 1e-3);
+  if (vm < 1) return `rgb(${lerp(GREY, RED, Math.min(1, (1 - vm) / range(lo))).join(",")})`;
+  return `rgb(${lerp(GREY, BLUE, Math.min(1, (vm - 1) / range(hi))).join(",")})`;
 }
 function deltaColor(d: number, span = 0.03): string {
   if (!Number.isFinite(d)) return "#c9c9c1";
@@ -125,9 +127,9 @@ export function drawNetwork(ctx: Pen, { net, layout, result, busRes, baseRes, co
       ctx.arc(p[0], p[1], r + 6, 0, 2 * Math.PI);
       ctx.stroke();
     }
-    if (!big && k > 2.2) labels.push({ text: String(bus.id), x: p[0] + r + 2, y: p[1] - r - 1, color: "#1b1d1f", needed: true });
+    if (!big && k > 0.9) labels.push({ text: String(bus.id), x: p[0] + r + 2, y: p[1] - r - 1, color: "#1b1d1f", needed: true });
     // Where the numbers would only cover each other, the diagram stays without.
-    if (!big && values && res && k > 3) labels.push({ text: res.vm_pu.toFixed(3), x: p[0] + r + 2, y: p[1] + r + 9, color: violated ? "#b3261e" : "#4d5156" });
+    if (!big && values && res && k > 1.7) labels.push({ text: res.vm_pu.toFixed(3), x: p[0] + r + 2, y: p[1] + r + 9, color: violated ? "#b3261e" : "#4d5156" });
   }
 
   if (values && !big && k > 3) {
@@ -137,8 +139,8 @@ export function drawNetwork(ctx: Pen, { net, layout, result, busRes, baseRes, co
       const length = Math.hypot(c[0] - a[0], c[1] - a[1]);
       if (length < MIN_LABELLED) continue;
       const color = (r.loading_percent ?? 0) > 100 ? "#b3261e" : "#4d5156";
-      if (Math.abs(r.p_from_mw) >= 0.05) arrow(ctx, r.p_from_mw > 0 ? a : c, r.p_from_mw > 0 ? c : a, length, color);
-      const flow = `${Math.abs(r.p_from_mw).toFixed(Math.abs(r.p_from_mw) < 10 ? 1 : 0)} MW${r.loading_percent == null ? "" : ` ${r.loading_percent.toFixed(0)}%`}`;
+      if (Math.abs(r.p_from_mw) >= 0.005) arrow(ctx, r.p_from_mw > 0 ? a : c, r.p_from_mw > 0 ? c : a, length, color);
+      const flow = `${Math.abs(r.p_from_mw).toFixed(Math.abs(r.p_from_mw) < 1 ? 2 : Math.abs(r.p_from_mw) < 10 ? 1 : 0)} MW${r.loading_percent == null ? "" : ` ${r.loading_percent.toFixed(0)}%`}`;
       // The middle of a transformer has its symbol.
       const at = b.kind === "transformer" ? [0.68, 0.32] : [0.5, 0.62, 0.38];
       const places = at.map((t) => [a[0] + t * (c[0] - a[0]) - (flow.length * CHAR) / 2, a[1] + t * (c[1] - a[1]) + 3]);

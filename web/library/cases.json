@@ -1,0 +1,6 @@
+[
+  { "id": "case33bw", "description": "33-bus distribution feeder (Baran and Wu)", "tags": ["pandapower", "radial"] },
+  { "id": "cigre_mv", "description": "CIGRE medium-voltage network", "tags": ["pandapower", "radial"] },
+  { "id": "cigre_hv", "description": "CIGRE high-voltage network", "tags": ["pandapower"] },
+  { "id": "mv_oberrhein", "description": "Oberrhein medium-voltage network, 179 buses", "tags": ["pandapower", "radial"] }
+]

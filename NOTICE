@@ -11,6 +11,9 @@ Third-party material distributed with this repository keeps its own licence:
   validation/cases/difficult/ have the same licence; one of them is modified, as
   its header says. crates/openflux-io/cases/ has copies of three PGLib-OPF files,
   which are part of the command and of the Python package.
+- web/library/: distribution networks converted from pandapower, Copyright (c)
+  2016-2026 University of Kassel and Fraunhofer Institute for Energy Economics
+  (BSD 3-Clause, see web/library/LICENSE.pandapower).
 - crates/openflux-io/tests/data/powermodels/: test files of PowerModels.jl,
   Copyright (c) 2016, Los Alamos National Security, LLC (BSD licence, see
   LICENSE.md in that directory).

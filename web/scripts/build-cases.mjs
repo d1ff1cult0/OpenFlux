@@ -4,7 +4,8 @@
 //   node scripts/build-cases.mjs [path/to/openflux-cli] [repo-root]
 // Next to every network go the original MATPOWER file, a PSS/E RAW file and its AC power
 // flow, as JSON for the page of the network and as CSV.
-// Every case keeps its source and licence; PGLib-OPF cases are CC BY 4.0.
+// Every case keeps its source and licence; PGLib-OPF cases are CC BY 4.0. The distribution
+// networks of web/library come from pandapower (BSD-3-Clause) and are not part of the validation.
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -80,13 +81,16 @@ function psse(c, src) {
   if (status !== 0) throw new Error(`${c.id}: no RAW file`);
   const lines = stdout.split("\n");
   const change = c.source.includes("scaled") ? "loads scaled" : "converted";
-  lines[2] = c.license === "CC-BY-4.0" ? `From PGLib-OPF, CC BY 4.0, ${change} by OpenFlux` : `From OpenFlux, ${c.license}`;
+  lines[2] = c.license === "CC-BY-4.0" ? `From PGLib-OPF, CC BY 4.0, ${change} by OpenFlux` : c.tier === "distribution" ? `From ${c.source}, ${c.license}, converted by OpenFlux` : `From OpenFlux, ${c.license}`;
   return lines.join("\n");
 }
 
+const library = path.join(import.meta.dirname, "..", "library");
+const extra = JSON.parse(fs.readFileSync(path.join(library, "cases.json"), "utf8")).map((c) => ({ ...c, file: path.join(library, `${c.id}.m`), tier: "distribution", source: "pandapower 3.5.6", license: "BSD-3-Clause" }));
+
 const index = [];
-for (const c of corpus.cases) {
-  const src = path.join(root, "validation", c.path);
+for (const c of [...corpus.cases, ...extra]) {
+  const src = c.file ?? path.join(root, "validation", c.path);
   const json = execFileSync(cli, ["convert", src], { maxBuffer: 64 << 20 }).toString();
   const net = JSON.parse(json);
   fs.writeFileSync(path.join(out, `${c.id}.json`), JSON.stringify(net));
@@ -102,7 +106,7 @@ for (const c of corpus.cases) {
   index.push({
     id: c.id,
     name: net.name,
-    description: DESCRIPTIONS[c.id] ?? null,
+    description: c.description ?? DESCRIPTIONS[c.id] ?? null,
     tier: c.tier,
     // Why a case outside the core tier is there, for example "heavily loaded".
     reason: c.reason ?? null,

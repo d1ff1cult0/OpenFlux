@@ -7,7 +7,7 @@ import { LOAD_SCALE } from "@/engine/current";
 import type { Placing } from "@/engine/placing";
 import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
 import { CopyCode } from "./CopyCode";
-import { fmt } from "./format";
+import { fmt, powerDigits } from "./format";
 import { NetworkKey } from "./NetworkSketch";
 
 /** As many as a link to the workbench takes. */
@@ -185,11 +185,11 @@ export function NetworkPlay({ caseId, own, title, placing, balance, outages = []
           <>
             <div>
               <dt>Load</dt>
-              <dd>{fmt(solved.summary?.load_mw, 0)} MW</dd>
+              <dd>{fmt(solved.summary?.load_mw, powerDigits(solved.summary?.load_mw))} MW</dd>
             </div>
             <div>
               <dt>Losses</dt>
-              <dd>{fmt(solved.summary?.branch_losses_mw, 1)} MW</dd>
+              <dd>{fmt(solved.summary?.branch_losses_mw, powerDigits(solved.summary?.load_mw) + 1)} MW</dd>
             </div>
             <div>
               <dt>Lowest voltage</dt>

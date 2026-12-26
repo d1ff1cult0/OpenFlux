@@ -60,6 +60,14 @@ export function caseLicence(c: CaseMeta) {
       changes: "Converted from MATPOWER format to an openflux.network v0 document by OpenFlux (per-unit and sign conventions in spec/formats.md); network data unchanged.",
     };
   }
+  if (c.license === "BSD-3-Clause") {
+    return {
+      name: "BSD 3-Clause",
+      url: "https://github.com/d1ff1cult0/OpenFlux/blob/main/web/library/LICENSE.pandapower",
+      attribution: [`${c.source}, © University of Kassel and Fraunhofer IEE`],
+      changes: "Converted from a pandapower net to MATPOWER by OpenFlux (web/library/make.py). Lines with an open switch are out of service.",
+    };
+  }
   return {
     name: c.license,
     url: c.license === "Apache-2.0" ? "https://www.apache.org/licenses/LICENSE-2.0" : undefined,
