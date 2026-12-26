@@ -3035,6 +3035,14 @@ table.data td.ok {
   grid-template-columns: minmax(0, 1fr) 262px;
   gap: 12px;
 }
+.zone-name {
+  color: var(--ink-3);
+}
+@media (max-width: 640px) {
+  .zone-name {
+    display: none;
+  }
+}
 .use-data .figure-body > p {
   display: flex;
   flex-wrap: wrap;

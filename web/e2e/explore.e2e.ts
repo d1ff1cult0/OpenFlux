@@ -36,6 +36,18 @@ test("a link to the market explorer opens its zones and period, and follows chan
   await expect(page.getByRole("link", { name: "SE4 (CSV)" })).toHaveAttribute("href", /zone=SE4&start=.*&format=csv$/);
 });
 
+test("the chart by day and hour is no higher for a year than for a month", async ({ page }) => {
+  await prices(page, 60_000);
+  await page.goto("/explore/markets?days=365");
+  const chart = page.getByRole("img", { name: "Heatmap of price by day and hour" });
+  await expect(chart).toBeVisible();
+  expect((await chart.boundingBox())!.height).toBe(400);
+  const figure = page.locator("section.figure").filter({ has: chart });
+  await figure.getByText("Data table").click();
+  // A row per day, with its hours.
+  await expect(figure.getByRole("columnheader", { name: "23:00" })).toBeVisible();
+});
+
 test("old data is shown with its age when the source does not answer", async ({ page }) => {
   await prices(page, 40 * 3_600_000);
   await page.goto("/explore/markets");

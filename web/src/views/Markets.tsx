@@ -11,7 +11,7 @@ import { useApi } from "@/components/useApi";
 import { UseData } from "@/components/UseData";
 import { READ_CSV } from "@/platform/examples";
 import { useQueryInAddress } from "@/components/useQuery";
-import { timeTooltip } from "@/components/series";
+import { TZ_NOTE, timeTooltip } from "@/components/series";
 import { OPEN_PRICE_ZONES } from "@/platform/catalog";
 import { dailyAggregates, dayHourMatrix, durationCurve, negativePrices, summarize, volatility } from "@/platform/analytics";
 import { priceColors } from "@/platform/priceColors";
@@ -21,6 +21,10 @@ import { isWithheld, type Frame, type FrameOrWithheld } from "@/platform/types";
 
 const ZONE_COLORS = ["#0d5ea6", "#d9853b", "#2d7a4a", "#7a5195", "#b3261e", "#3b8ea5", "#8a6d1f", "#5b5f66"];
 const TZ = "Europe/Brussels";
+const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
+const HEAT_HEIGHT = 400;
+/** "Sat 26 Dec" */
+const dayLabel = (day: string) => new Date(parseDay(day)).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).replace(",", "");
 
 type Res = "native" | "60" | "1440";
 
@@ -83,7 +87,7 @@ export function MarketsView({ query }: { query: Query }) {
 
   const priceOption = useMemo(
     () => ({
-      grid: { left: 56, right: 16, top: 46, bottom: 58 },
+      grid: { left: 56, right: 16, top: shown.length > 5 ? 64 : 46, bottom: 58 },
       legend: { top: 0, left: 0 },
       tooltip: { trigger: "axis", formatter: timeTooltip("EUR/MWh", 2) },
       xAxis: { type: "time" },
@@ -105,7 +109,7 @@ export function MarketsView({ query }: { query: Query }) {
 
   const durationOption = useMemo(
     () => withTable({
-      grid: { left: 56, right: 16, top: 46, bottom: 40 },
+      grid: { left: 56, right: 16, top: frames.length > 5 ? 64 : 46, bottom: 40 },
       legend: { top: 0, left: 0 },
       tooltip: { trigger: "axis", valueFormatter: (v: number) => `${fmt(v, 1)} EUR/MWh` },
       xAxis: { type: "value", name: "share of time (%)", nameLocation: "middle", nameGap: 26, min: 0, max: 100 },
@@ -126,41 +130,54 @@ export function MarketsView({ query }: { query: Query }) {
     const highest = sorted[sorted.length - 1];
     const usual = Math.ceil(sorted[Math.floor(0.99 * (sorted.length - 1))] / 10) * 10;
     const hi = highest > 1.2 * usual && usual > 0 ? usual : highest;
-    return {
-      grid: { left: 78, right: 70, top: 10, bottom: 30 },
-      tooltip: { formatter: (p: { value: [number, number, number] }) => `${heat.days[p.value[1]]} ${String(p.value[0]).padStart(2, "0")}:00<br/><b>${fmt(p.value[2], 1)} EUR/MWh</b>` },
-      xAxis: { type: "category", data: Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0")), splitArea: { show: false }, name: "hour (Brussels)", nameLocation: "middle", nameGap: 22 },
-      yAxis: { type: "category", data: heat.days, inverse: true, axisLabel: { fontSize: 10 } },
+    // As a table, with a row per day.
+    const rows = heat.days.map((day) => [day, ...HOURS.map(() => null)] as (string | number | null)[]);
+    for (const [h, d, v] of heat.cells) rows[d][h + 1] = v;
+    return withTable({
+      animation: false,
+      grid: { left: 44, right: 8, top: 10, bottom: 66 },
+      tooltip: { formatter: (p: { value: [number, number, number] }) => `${dayLabel(heat.days[p.value[0]])}, ${HOURS[p.value[1]]}<br/><b>${fmt(p.value[2], 1)} EUR/MWh</b>` },
+      // A column per day: as high for a year as for a week.
+      xAxis: { type: "category", data: heat.days.map((d) => (heat.days.length > 100 ? dayLabel(d).slice(4) : dayLabel(d))) },
+      yAxis: { type: "category", data: HOURS, inverse: true, axisLabel: { fontSize: 10, interval: 2 } },
       visualMap: {
         min: Math.min(0, lo),
         max: hi,
-        right: 0,
-        top: "middle",
+        orient: "horizontal",
+        left: "center",
+        bottom: 0,
         itemHeight: 160,
         itemWidth: 10,
-        calculable: true,
-        formatter: (v: number) => `${v >= hi && highest > hi ? "≥ " : ""}${fmt(v, 0)}`,
+        text: [`${highest > hi ? "≥ " : ""}${fmt(hi, 0)}`, `${fmt(Math.min(0, lo), 0)} EUR/MWh`],
         textStyle: { fontSize: 10, fontFamily: "IBM Plex Mono" },
         inRange: { color: priceColors(Math.min(0, lo), hi) },
       },
-      series: [{ type: "heatmap", data: heat.cells, progressive: 0, itemStyle: { borderColor: "#fff", borderWidth: 0.5 } }],
-    };
+      series: [{ type: "heatmap", data: heat.cells.map(([h, d, v]) => [d, h, v]), progressive: 0, itemStyle: { borderColor: "#fff", borderWidth: heat.days.length > 100 ? 0 : 0.5 } }],
+    }, { columns: ["Day", ...HOURS], rows });
   }, [heat]);
 
   const dailyOption = useMemo(() => {
     if (!focusFrame) return null;
     const d = dailyAggregates(focusFrame.timestamps, focusFrame.series[0].values, TZ);
-    const table = { columns: ["Day", "Mean (EUR/MWh)", "Min", "Max"], rows: d.map((x) => [x.day, x.mean, x.min, x.max]) };
+    const table = { columns: ["Day", "Mean (EUR/MWh)", "Lowest", "Highest"], rows: d.map((x) => [x.day, x.mean, x.min, x.max]) };
+    // Stacked whatever the sign: by default a range on top of a lowest price below zero would be drawn from zero.
+    const band = { type: "line", stack: "band", stackStrategy: "all", lineStyle: { opacity: 0 }, symbol: "none" };
     return withTable({
       grid: { left: 56, right: 16, top: 46, bottom: 30 },
-      tooltip: { trigger: "axis", valueFormatter: (v: number) => `${fmt(v, 1)} EUR/MWh` },
-      legend: { top: 0, left: 0, data: ["daily mean", "daily range"] },
-      xAxis: { type: "category", data: d.map((x) => x.day.slice(5)) },
+      tooltip: {
+        trigger: "axis",
+        formatter: (ps: { dataIndex: number }[]) => {
+          const x = d[ps[0]?.dataIndex];
+          return x ? `${dayLabel(x.day)}<br/>mean <b>${fmt(x.mean, 1)} EUR/MWh</b><br/>from ${fmt(x.min, 1)} to ${fmt(x.max, 1)}` : "";
+        },
+      },
+      legend: { top: 0, left: 0, data: ["mean", "lowest to highest"] },
+      xAxis: { type: "category", data: d.map((x) => dayLabel(x.day)) },
       yAxis: { type: "value", name: "EUR/MWh", nameLocation: "end", nameGap: 8, nameTextStyle: { align: "left" } },
       series: [
-        { name: "min", type: "line", stack: "band", data: d.map((x) => x.min), lineStyle: { opacity: 0 }, symbol: "none", tooltip: { show: true } },
-        { name: "daily range", type: "line", stack: "band", color: "#b9d0e4", data: d.map((x) => x.max - x.min), lineStyle: { opacity: 0 }, areaStyle: { color: "rgba(13,94,166,0.14)" }, symbol: "none", tooltip: { show: false } },
-        { name: "daily mean", type: "line", data: d.map((x) => x.mean), color: "#0d5ea6", symbol: "none" },
+        { ...band, name: "lowest", data: d.map((x) => x.min) },
+        { ...band, name: "lowest to highest", color: "#b9d0e4", data: d.map((x) => x.max - x.min), areaStyle: { color: "rgba(13,94,166,0.14)" } },
+        { name: "mean", type: "line", data: d.map((x) => x.mean), color: "#0d5ea6", symbol: "none" },
       ],
     }, table);
   }, [focusFrame]);
@@ -170,14 +187,14 @@ export function MarketsView({ query }: { query: Query }) {
     const s = summarize(v);
     const neg = negativePrices(v, f.resolutionMinutes);
     const vol = volatility(f.timestamps, v, TZ);
-    return { zone: z, res: f.resolutionMinutes, s, neg, vol };
+    return { zone: z, s, neg, vol };
   });
 
   const provenance = frames.flatMap(([, f]) => f.provenance);
 
   return (
     <>
-      <PageHead title="Market explorer" lead="Day-ahead prices for bidding zones whose data is openly licensed. Compare zones, study price formation by hour, negative prices and volatility, and export what you see as CSV with attribution." />
+      <PageHead title="Market explorer" lead="Compare the day-ahead prices of up to eight price zones: over time, by hour of the day, and how often they are below zero." />
       <div className="toolbar">
         <div className="tool-group" style={{ flexWrap: "wrap" }}>
           <label>Zones</label>
@@ -206,7 +223,7 @@ export function MarketsView({ query }: { query: Query }) {
         <div className="tool-group">
           <label>Resolution</label>
           <div className="segmented" role="group" aria-label="Resolution">
-            <button aria-pressed={res === "native"} onClick={() => setRes("native")}>Native</button>
+            <button aria-pressed={res === "native"} onClick={() => setRes("native")}>As traded</button>
             <button aria-pressed={res === "60"} onClick={() => setRes("60")}>Hourly</button>
             <button aria-pressed={res === "1440"} onClick={() => setRes("1440")}>Daily</button>
           </div>
@@ -224,13 +241,13 @@ export function MarketsView({ query }: { query: Query }) {
         {data.error && <div className="notice bad">{data.error}</div>}
         <Figure
           title="Day-ahead prices"
-          sub={res === "native" ? "native market time unit (15 min since 1 Oct 2025)" : res === "60" ? "hourly means" : "daily means"}
+          sub={res === "native" ? "as traded: per quarter-hour since 1 October 2025" : res === "60" ? "hourly means" : "daily means"}
           loading={data.loading}
-          foot={frames.length ? <><SourceLine provenance={provenance.slice(0, 1)} />{frames.map(([z, f]) => <span key={z}>{z}: <QualityLine frame={f} /></span>)}</> : undefined}
+          foot={frames.length ? <><SourceLine provenance={provenance.slice(0, 1)} />{frames.filter(([, f]) => f.quality.missingPoints > 0).map(([z, f]) => <span key={z}>{z}: <QualityLine frame={f} /></span>)}<span>{TZ_NOTE}</span></> : undefined}
         >
-          {frames.length ? <Chart option={priceOption} height={360} ariaLabel="Day-ahead price time series by bidding zone" credit={provenance} /> : <Placeholder>{data.loading ? "Loading prices…" : "Select at least one zone"}</Placeholder>}
+          {frames.length ? <Chart option={priceOption} height={360} ariaLabel="Day-ahead price time series by bidding zone" credit={provenance} /> : <Placeholder height={360}>{data.loading ? "Loading prices…" : zones.length ? "No prices" : "Choose at least one zone"}</Placeholder>}
         </Figure>
-        <Figure title="Statistics" sub={`${range.start} to ${range.end}; Brussels local days`} loading={data.loading}>
+        <Figure title="The zones in numbers" sub={`EUR/MWh, ${range.start} to ${range.end}`} loading={data.loading}>
           <DataTable
             rows={stats}
             rowKey={(r) => r.zone}
@@ -238,32 +255,29 @@ export function MarketsView({ query }: { query: Query }) {
             onRowClick={(r) => setFocus(r.zone)}
             selectedKey={focusZone ?? null}
             columns={[
-              { key: "zone", label: "Zone", value: (r) => r.zone, format: (v) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 9, height: 9, background: color(v as string) }} />{v}<span style={{ color: "var(--ink-3)" }}>{OPEN_PRICE_ZONES.find((z) => z.code === v)?.name}</span></span> },
+              { key: "zone", label: "Zone", value: (r) => r.zone, format: (v) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 9, height: 9, background: color(v as string) }} />{v}<span className="zone-name">{OPEN_PRICE_ZONES.find((z) => z.code === v)?.name}</span></span> },
               { key: "mean", label: "Mean", align: "r", value: (r) => r.s.mean, format: (v) => fmt(v as number, 1) },
-              { key: "p05", label: "P5", align: "r", value: (r) => r.s.p05, format: (v) => fmt(v as number, 1) },
+              { key: "p05", label: "P5", title: "5 % of the time the price is lower", align: "r", value: (r) => r.s.p05, format: (v) => fmt(v as number, 1) },
               { key: "p50", label: "Median", align: "r", value: (r) => r.s.p50, format: (v) => fmt(v as number, 1) },
-              { key: "p95", label: "P95", align: "r", value: (r) => r.s.p95, format: (v) => fmt(v as number, 1) },
+              { key: "p95", label: "P95", title: "5 % of the time the price is higher", align: "r", value: (r) => r.s.p95, format: (v) => fmt(v as number, 1) },
               { key: "min", label: "Min", align: "r", value: (r) => r.s.min, format: (v) => fmt(v as number, 1), className: (r) => (r.s.min < 0 ? "bad" : undefined) },
               { key: "max", label: "Max", align: "r", value: (r) => r.s.max, format: (v) => fmt(v as number, 1) },
               { key: "negh", label: "Hours below 0", align: "r", value: (r) => r.neg.hours, format: (v) => fmt(v as number, 1) },
-              { key: "negrun", label: "Longest run below 0 (h)", align: "r", value: (r) => r.neg.longestRunHours, format: (v) => fmt(v as number, 2) },
-              { key: "spread", label: "Mean daily spread", align: "r", value: (r) => r.vol.meanDailySpread, format: (v) => fmt(v as number, 1) },
-              { key: "sd", label: "Std. dev. of changes", align: "r", value: (r) => r.vol.stdOfChanges, format: (v) => fmt(v as number, 1) },
-              { key: "res", label: "Step (min)", align: "r", value: (r) => r.res },
+              { key: "spread", label: "Daily spread", title: "Highest minus lowest price of a day, averaged over the days", align: "r", value: (r) => r.vol.meanDailySpread, format: (v) => fmt(v as number, 1) },
             ]}
           />
-          <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 6 }}>All prices in EUR/MWh. Click a row to focus the charts below on that zone.</div>
+          <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 6 }}>P5 and P95: the price is lower, or higher, during 5 % of the time. Daily spread: highest minus lowest price of a day, on average. Choose a row to see that zone in the charts by day and by hour.</div>
         </Figure>
         <div className="grid cols-2">
-          <Figure title="Price duration curve" sub="share of time the price exceeds a level" loading={data.loading}>
-            {frames.length ? <Chart option={durationOption} height={300} ariaLabel="Price duration curves" credit={provenance} /> : <Placeholder>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
+          <Figure title="Price duration curve" sub="how much of the time the price was at least this high" loading={data.loading}>
+            {frames.length ? <Chart option={durationOption} height={300} ariaLabel="Price duration curves" credit={provenance} /> : <Placeholder height={300}>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
           </Figure>
-          <Figure title={`${focusZone ?? focus}: daily mean and range`} loading={data.loading}>
-            {dailyOption ? <Chart option={dailyOption} height={300} ariaLabel="Daily mean price with min–max band" credit={provenance} /> : <Placeholder>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
+          <Figure title={`${focusZone ?? focus}: price per day`} sub="mean, and lowest to highest price" loading={data.loading}>
+            {dailyOption ? <Chart option={dailyOption} height={300} ariaLabel="Mean price per day with the range from lowest to highest" credit={provenance} /> : <Placeholder height={300}>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
           </Figure>
         </div>
         <Figure title={`${focusZone ?? focus}: price by day and hour`} sub="hourly means, Brussels time" loading={data.loading}>
-          {heatOption ? <Chart option={heatOption} height={Math.max(260, (heat?.days.length ?? 10) * 13 + 50)} ariaLabel="Heatmap of price by day and hour" credit={provenance} /> : <Placeholder>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
+          {heatOption ? <Chart option={heatOption} height={HEAT_HEIGHT} ariaLabel="Heatmap of price by day and hour" credit={provenance} /> : <Placeholder height={HEAT_HEIGHT}>{data.loading ? "Loading prices…" : "No data"}</Placeholder>}
         </Figure>
         {zones.length > 0 && (
           <UseData
