@@ -27,7 +27,7 @@ export function DiagnosisNotice({ request, remedies, onShow }: { request: PowerF
   if (done?.request !== request) return <p className="diagnosis-busy" role="status">Looking for the reason…</p>;
   if (!found?.findings?.length) return null;
   return (
-    <section className="diagnosis" aria-label="Why it does not converge" role="status">
+    <section className="diagnosis" aria-label="Why it does not converge" aria-live="polite">
       <h2>Why it does not converge</h2>
       <ul>
         {found.findings.map((f) => (

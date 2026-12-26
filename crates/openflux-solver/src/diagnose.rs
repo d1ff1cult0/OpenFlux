@@ -552,9 +552,13 @@ fn dispatch(net: &Network, options: &AcOptions) -> Option<Finding> {
         initialization: Initialization::CaseData,
         ..*options
     };
-    let solved = [&started, net]
+    let flat = AcOptions {
+        initialization: Initialization::Flat,
+        ..options
+    };
+    let solved = [(&started, options), (net, flat), (net, options)]
         .into_iter()
-        .map(|n| balance_generation(n, &options))
+        .map(|(n, options)| balance_generation(n, &options))
         .find(|r| !matches!(r, Err(e) if !matches!(e, PowerFlowError::GenerationLimits { .. })));
     match solved? {
         Ok(_) => Some(
