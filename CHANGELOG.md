@@ -11,6 +11,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Python: tables of results and networks have `to_pandas()` and print as tables. `net.buses`, `net.branches`, `net.generators`, `net.loads` and `net.shunts` are new.
+- Python: `net.branches_between(bus, other)` finds branches by their buses, and `ContinuationResult.to_pandas()` is the PV curve.
+- Python: `print()` of a screening and of a maximum loading shows the main results, and `solve_profile` takes a named Series.
+- `to_pandapower` keeps the ids of loads, machines and circuits, and the areas and zones, of a PSS/E file.
 - Grid workbench: fill in a branch from 25 standard lines, cables and transformers (values from pandapower, 50 Hz) with a length and a number of parallel circuits. The calculation is shown, and the per-unit calculator has the same list.
 - Guide with a notebook: from a PSS/E RAW file to a pandapower net, with a check of the voltages, and why the routes through MATPOWER and PowSyBl change them in pandapower 3.5.6.
 - Guide with a notebook: line ratings from kA to MVA and `s_nom` in PyPSA, loading in MVA or in current, and what a wrong factor hides in an N-1 study.
@@ -38,6 +42,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Python: errors for networks of pandapower and PyPSA say which function to use.
 - Reactive limits: if holding generators at their limits, as MATPOWER does, finds no solution, a second way lets go of those whose limit no longer binds. Its solutions keep all limits and carry the notice `reactive_limits_released`. In the outages of the IEEE 14-bus network, 17 of 20 now have a solution (was 11). Results that were found before are the same. Validation before and after: 99 of 99 scored checks, the same largest errors.
 - MATPOWER and pandapower files that are cut off or lack values are refused. CDF files that are cut off give a note. Files with a byte-order mark are read.
 - Command line: tolerances must be positive and finite, and mistakes in the arguments exit with 1.

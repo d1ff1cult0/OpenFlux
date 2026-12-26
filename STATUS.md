@@ -74,6 +74,7 @@ Last updated: 2026-12-26. Version: 0.19.0.
 
 ## Log
 
+- 2026-12-26: Python package used as a newcomer: `Table.to_pandas`, tables of a network, `branches_between`, clearer errors.
 - 2026-12-26: 3,700 random networks compared with PYPOWER and the equations; 13 defects fixed, and a second way for reactive limits (spec, section 6a). Open question: outages solved the MATPOWER way still move the slack, so one list can mix both ways.
 - 2026-12-26: Data pages reviewed and simplified; daily range with negative prices and a crash while loading fixed.
 - 2026-12-26: Standard lines, cables and transformers in the workbench. Course and practice checked by independent calculation; errors in chapter 5 and in 10 practice sets fixed.

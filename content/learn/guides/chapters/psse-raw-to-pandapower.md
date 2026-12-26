@@ -131,17 +131,15 @@ The converter leaves out the tap ratios, the shunt at bus 6 and the ratings. Wit
 | Three-winding transformer | Three transformers and an extra bus |
 | Switched shunt | A shunt at its initial value |
 | Ratings B and C | Gone, `max_i_ka` is made from rating A |
-| Areas, zones and the ids of loads, machines and circuits | Gone, see below |
+| Areas and zones | Columns `area` and `zone` of `net.bus` |
+| Ids of loads, machines and circuits | In the `name` columns: `3-1` is load 1 at bus 3 |
 | Two-terminal DC line | A load at each end; a note says so |
 | VSC and multi-terminal DC, FACTS | Left out; a note says so |
 
-Loads and buses keep the order of the file, so you can add what you miss:
+So the load per area is one line:
 
 ```python
-data = case.to_dict()
-net.bus["zone"] = [str(bus.get("area", 1)) for bus in data["buses"]]
-net.load["name"] = [f"{load['bus']}-{load['id']}" for load in data["loads"]]
-print(net.res_load.p_mw.groupby(net.bus.zone.loc[net.load.bus].to_numpy()).sum())
+print(net.res_load.p_mw.groupby(net.bus.area.loc[net.load.bus].to_numpy()).sum())
 ```
 
 ```text
