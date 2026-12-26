@@ -2,7 +2,7 @@
 """The MCP server as files that assistants can install.
 
     python3 packaging/mcp/mcpb.py bundle target/dist/openflux linux-x86_64 dist
-    python3 packaging/mcp/mcpb.py server dist v0.21.0 > server.json
+    python3 packaging/mcp/mcpb.py server dist v0.22.0 > server.json
 
 `bundle` packs a program into dist/openflux-<version>-<platform>.mcpb
 (https://github.com/modelcontextprotocol/mcpb), and tests the result: it unpacks the

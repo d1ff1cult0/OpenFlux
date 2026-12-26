@@ -8,7 +8,7 @@ abstract: >-
   and a web application, validated against PYPOWER.
 authors:
   - name: The OpenFlux contributors
-version: 0.21.0
+version: 0.22.0
 date-released: 2026-12-26
 license: Apache-2.0
 repository-code: https://github.com/d1ff1cult0/OpenFlux

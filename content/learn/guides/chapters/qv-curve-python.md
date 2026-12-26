@@ -8,7 +8,7 @@ condenser without limits at the bus, step its voltage set point down, and note t
 ## Draw the curve
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.21.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
 pip install matplotlib
 ```
 

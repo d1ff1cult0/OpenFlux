@@ -42,7 +42,7 @@ and an answer key, or into a live figure for Moodle or Canvas.
 **Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.21.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
 ```
 
 `pip install openflux` is an unrelated project. To try it without installing anything, open

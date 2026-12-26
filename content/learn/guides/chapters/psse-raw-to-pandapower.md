@@ -6,7 +6,7 @@ example both give wrong voltages without a message.
 
 ```sh
 pip install "pandapower==3.5.6" matpowercaseframes "pypowsybl==1.18.0"
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.21.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
 curl -O https://raw.githubusercontent.com/lanl-ansi/PowerModels.jl/a4dc996/test/data/pti/case24.raw
 ```
 

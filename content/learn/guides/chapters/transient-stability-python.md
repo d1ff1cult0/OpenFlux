@@ -7,7 +7,7 @@ the [critical clearing time calculator](/engineer/transient-stability) shows the
 ## The network and its machines
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.21.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
 ```
 
 This is the system that Anderson and Fouad use in *Power System Control and Stability*, with three plants, three loads and a 230 kV ring, in per unit on 100 MVA:

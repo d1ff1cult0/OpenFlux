@@ -12,7 +12,7 @@ Without Python: open the network in the Grid workbench. If a power flow has no s
 
 ```sh
 pip install pandapower
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.21.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
 ```
 
 Every function changes one thing in `case14` of pandapower:

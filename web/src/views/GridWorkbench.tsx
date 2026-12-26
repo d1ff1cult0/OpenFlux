@@ -1453,7 +1453,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
             )}
             {(result ? solveInfo && result.convergence : method === "ac") && (
               <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }} className="mono">
-                {result?.convergence && solveInfo ? `${result.convergence.iterations} it · ‖F‖ ${result.convergence.max_mismatch_pu.toExponential(1)} · ${solveInfo.ms.toFixed(1)} ms in ${solveInfo.where === "browser" ? "your browser" : "the server"}` : "\u00a0"}
+                {result?.convergence && solveInfo ? `${result.convergence.iterations} it · ‖F‖ ${result.convergence.max_mismatch_pu.toExponential(1)} · ${solveInfo.ms.toFixed(1)} ms ${solveInfo.where === "browser" ? "in your browser" : "on the server"}` : "\u00a0"}
               </div>
             )}
             {(edits > 0 || loadScale !== 1) && <div style={{ fontSize: 11, color: "var(--warn)", marginTop: 4 }}>Modified: {edits} edit(s){loadScale !== 1 ? `, loads × ${loadScale.toFixed(2)}` : ""}</div>}

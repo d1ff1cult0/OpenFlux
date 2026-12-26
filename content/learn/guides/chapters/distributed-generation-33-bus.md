@@ -10,7 +10,7 @@ answer with published ones. They come in two groups, because two versions of the
 ## Read the network
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.21.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
 curl -O https://raw.githubusercontent.com/MATPOWER/matpower/master/data/case33bw.m
 ```
 

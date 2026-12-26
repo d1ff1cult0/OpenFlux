@@ -20,7 +20,7 @@ openflux capacity example:ieee118 --n-1
 openflux cpf example:ieee118`;
 
 const COLAB = (name: string) => `${REPO_URL.replace("https://github.com", "https://colab.research.google.com/github")}/blob/main/examples/${name}.ipynb`;
-const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.21.0`;
+const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.22.0`;
 const python = `import openflux
 import pandas as pd
 

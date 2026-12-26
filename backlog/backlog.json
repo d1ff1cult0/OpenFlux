@@ -859,7 +859,7 @@
       "title": "Responsive design pass on every page",
       "area": "web",
       "priority": 1,
-      "status": "in-progress",
+      "status": "done",
       "depends_on": [
         "ia-shell"
       ],
@@ -868,7 +868,7 @@
         "touch targets at least 24 px",
         "screenshots reviewed at 375, 390, 768, 1024 and 1440 px"
       ],
-      "notes": "2026-12-09: touch targets at least 24 px on touch devices (sort and row-select buttons, checkboxes, footer and breadcrumb links; hover anchors hidden); no horizontal scrolling at 375-1440 px on the pillar pages, Learn and a private chapter; workbench reviewed at 390 px. Open: below 768 px the workbench inspector stacks under the diagram instead of a bottom sheet; decide whether a bottom sheet is still wanted. 2026-12-25: 21 pages measured at 390 px, none scrolls sideways; workbench controls fold behind a button, so the diagram starts at 250 px instead of 450 px and the result is on the first screen; the current tab is scrolled into view. 2026-12-26: main tools, guides and data pages reviewed at 768 and 1024 px; none scrolls sideways. Open: only the bottom sheet."
+      "notes": "2026-12-09: touch targets at least 24 px on touch devices (sort and row-select buttons, checkboxes, footer and breadcrumb links; hover anchors hidden); no horizontal scrolling at 375-1440 px on the pillar pages, Learn and a private chapter; workbench reviewed at 390 px. Open: below 768 px the workbench inspector stacks under the diagram instead of a bottom sheet; decide whether a bottom sheet is still wanted. 2026-12-25: 21 pages measured at 390 px, none scrolls sideways; workbench controls fold behind a button, so the diagram starts at 250 px instead of 450 px and the result is on the first screen; the current tab is scrolled into view. 2026-12-26: main tools, guides and data pages reviewed at 768 and 1024 px; none scrolls sideways. Open: only the bottom sheet. 2026-12-26: a bottom sheet was judged at 390 px and not built: the voltage and angle of a tapped bus are on the diagram, Details leads to all values, and Diagram leads back."
     },
     {
       "id": "public-api",

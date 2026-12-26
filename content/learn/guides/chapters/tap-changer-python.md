@@ -9,7 +9,7 @@ The network is a rural 20 kV grid of SimBench with 96 buses, two transformers in
 profile for every load and generator.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.21.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
 pip install "pandapower==3.5.6" "simbench==1.6.3"
 ```
 

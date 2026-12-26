@@ -7,7 +7,7 @@ of a branch that moves to another branch when it trips. Both come from the linea
 (DC) power flow. For a small network, the [calculator](/engineer/ptdf-lodf) shows both in the browser.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.21.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
 ```
 
 ```python
