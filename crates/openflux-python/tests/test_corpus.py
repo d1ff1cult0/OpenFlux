@@ -81,7 +81,17 @@ def test_power_flow_matches_the_references(entry):
     compare(net, openflux.solve(net, "ac", **OPTIONS), ref["ac"], tol["ac"], ac=True)
     compare(net, openflux.solve(net, "dc"), ref["dc"], tol["dc"], ac=False)
     limited = openflux.solve(net, "ac", enforce_q_limits=True, **OPTIONS)
-    compare(net, limited, reference(entry, "qlim")["ac"], tol["ac"], ac=True)
+    expected = reference(entry, "qlim")["ac"]
+    if limited.converged and not expected["converged"]:
+        # MATPOWER's order of switching has no solution; the second way of OpenFlux may have
+        # one, and says so (spec/power-flow.md, section 6a).
+        assert "reactive_limits_released" in [n["code"] for n in limited.document["notices"]]
+        machines = net.to_dict()["generators"]
+        for q, g in zip(limited.generators["q_mvar"], machines, strict=True):
+            low, high = g.get("q_min_mvar"), g.get("q_max_mvar")
+            assert not g["in_service"] or (low is None or q >= low - 1e-5) and (high is None or q <= high + 1e-5)
+    else:
+        compare(net, limited, expected, tol["ac"], ac=True)
 
 
 @case
