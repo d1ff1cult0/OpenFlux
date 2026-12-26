@@ -5003,7 +5003,7 @@
    },
    {
     "kind": "code",
-    "text": ">>> from openflux.pypsa import from_pypsa, pf\n>>> info = pf(n)                      # instead of n.pf(): all snapshots at once\n>>> n.buses_t.v_mag_pu                # the same tables, filled in place\n>>> screen(n).outages                 # AC N-1 of every snapshot, as a DataFrame\n>>> case = from_pypsa(n, n.snapshots[0])\n>>> openflux.maximum_loading(case.network)   # any other study, for one snapshot"
+    "text": ">>> from openflux.pypsa import from_pypsa, pf\n>>> info = pf(n)                      # instead of n.pf(): all snapshots at once\n>>> n.buses_t.v_mag_pu                # the same tables, filled in place\n>>> screen(n).outages                 # AC N-1 of every snapshot, as a DataFrame\n>>> case = from_pypsa(n, n.snapshots[0])\n>>> case.capacity()                   # what can be connected at every bus in that snapshot\n>>> openflux.maximum_loading(case.network)   # any other study, for one snapshot"
    },
    {
     "kind": "text",
@@ -5264,6 +5264,34 @@
        },
        " has the voltages by name."
       ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "screen",
+        "to": "openflux.pypsa.PypsaCase.screen"
+       },
+       " and ",
+       {
+        "code": "capacity",
+        "to": "openflux.pypsa.PypsaCase.capacity"
+       },
+       " answer with the names of PyPSA. The functions of ",
+       {
+        "code": "openflux",
+        "to": "openflux"
+       },
+       " take ",
+       {
+        "code": "case.network"
+       },
+       ": ",
+       {
+        "code": "openflux.maximum_loading(case.network)"
+       },
+       "."
+      ]
      }
     ],
     "members": [
@@ -5290,6 +5318,180 @@
       "name": "notes",
       "signature": "notes: list[str]",
       "doc": []
+     },
+     {
+      "id": "openflux.pypsa.PypsaCase.solve",
+      "name": "solve",
+      "signature": "solve(method: str = \"ac\", **options: Any) -> PowerFlowResult",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The power flow of this snapshot, as ",
+         {
+          "code": "openflux.solve",
+          "to": "openflux.solve"
+         },
+         " with its options gives it."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "Its rows have the order of ",
+         {
+          "code": "buses"
+         },
+         " and ",
+         {
+          "code": "branches"
+         },
+         ". ",
+         {
+          "code": "pf",
+          "to": "openflux.pypsa.pf"
+         },
+         " solves all snapshots and writes the results into the tables of PyPSA."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.pypsa.PypsaCase.screen",
+      "name": "screen",
+      "signature": "screen(outages: Any = \"branches\", **options: Any) -> pd.DataFrame",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Screen the outage of every line and transformer in this snapshot (N-1)."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "outages"
+         },
+         " can be names of lines, or pairs such as ",
+         {
+          "code": "(\"Transformer\", \"T1\")"
+         },
+         ", and ",
+         {
+          "code": "options"
+         },
+         " are those of ",
+         {
+          "code": "openflux.screen",
+          "to": "openflux.screen"
+         },
+         ". The table is that of ",
+         {
+          "code": "PypsaScreening.outages",
+          "to": "openflux.pypsa.PypsaScreening.outages"
+         },
+         " for one snapshot, and ",
+         {
+          "code": "attrs[\"result\"]"
+         },
+         " has the ",
+         {
+          "code": "openflux.ScreeningResult",
+          "to": "openflux.ScreeningResult"
+         },
+         ". ",
+         {
+          "code": "openflux.pypsa.screen",
+          "to": "openflux.pypsa.screen"
+         },
+         " does it for all snapshots."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.pypsa.PypsaCase.capacity",
+      "name": "capacity",
+      "signature": "capacity(\n    direction: str = \"generation\",\n    *,\n    outages: Any = None,\n    **options: Any,\n) -> pd.DataFrame",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "How much generation or ",
+         {
+          "code": "\"load\""
+         },
+         " can be connected at every bus in this snapshot."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "The columns are those of ",
+         {
+          "code": "openflux.CapacityResult.buses",
+          "to": "openflux.CapacityResult.buses"
+         },
+         ", with the names of PyPSA: ",
+         {
+          "code": "max_mw"
+         },
+         ", the kind of ",
+         {
+          "code": "limit"
+         },
+         " that a little more would violate, the ",
+         {
+          "code": "branch"
+         },
+         " or ",
+         {
+          "code": "limit_bus"
+         },
+         " where that is, and the ",
+         {
+          "code": "outage"
+         },
+         " in which it happens; a branch is a pair such as ",
+         {
+          "code": "(\"Line\", \"12\")"
+         },
+         ". ",
+         {
+          "code": "outages=\"branches\""
+         },
+         " asks for N-1, and a list is as for ",
+         {
+          "code": "screen",
+          "to": "openflux.pypsa.PypsaCase.screen"
+         },
+         ". ",
+         {
+          "code": "options"
+         },
+         " are those of ",
+         {
+          "code": "openflux.connection_capacity",
+          "to": "openflux.connection_capacity"
+         },
+         ", with names of buses in ",
+         {
+          "code": "buses"
+         },
+         ". ",
+         {
+          "code": "attrs[\"result\"]"
+         },
+         " has the ",
+         {
+          "code": "openflux.CapacityResult",
+          "to": "openflux.CapacityResult"
+         },
+         "."
+        ]
+       }
+      ]
      },
      {
       "id": "openflux.pypsa.PypsaCase.draw",

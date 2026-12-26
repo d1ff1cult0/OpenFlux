@@ -5,6 +5,7 @@
 >>> n.buses_t.v_mag_pu                # the same tables, filled in place
 >>> screen(n).outages                 # AC N-1 of every snapshot, as a DataFrame
 >>> case = from_pypsa(n, n.snapshots[0])
+>>> case.capacity()                   # what can be connected at every bus in that snapshot
 >>> openflux.maximum_loading(case.network)   # any other study, for one snapshot
 
 Line and transformer types, the T model, tap sides, links, bus controls and
@@ -21,8 +22,9 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from . import Drawing, Network, PowerFlowResult, ScreeningResult, solve_scenarios
+from . import Drawing, Network, PowerFlowResult, ScreeningResult, connection_capacity, solve_scenarios
 from . import screen as _screen
+from . import solve as _solve_network
 from ._drawing import from_coordinates
 
 if TYPE_CHECKING:
@@ -47,6 +49,9 @@ class PypsaCase:
     voltage control. They are numbered 1, 2, 3, ... in the order of ``buses``, so
     ``case.buses.index[number - 1]`` is the name of a bus, and
     ``pd.Series(result.buses["vm_pu"], case.buses.index)`` has the voltages by name.
+
+    :meth:`screen` and :meth:`capacity` answer with the names of PyPSA. The functions of
+    :mod:`openflux` take ``case.network``: ``openflux.maximum_loading(case.network)``.
     """
 
     network: Network
@@ -54,6 +59,55 @@ class PypsaCase:
     branches: pd.MultiIndex
     notes: list[str]
     _places: dict[int, tuple[float, float]] = field(default_factory=dict, repr=False)
+
+    def solve(self, method: str = "ac", **options: Any) -> PowerFlowResult:
+        """The power flow of this snapshot, as :func:`openflux.solve` with its options gives it.
+
+        Its rows have the order of ``buses`` and ``branches``. :func:`pf` solves all snapshots and writes the results
+        into the tables of PyPSA.
+        """
+        return _solve_network(self.network, method, **options)
+
+    def screen(self, outages: Any = "branches", **options: Any) -> pd.DataFrame:
+        """Screen the outage of every line and transformer in this snapshot (N-1).
+
+        ``outages`` can be names of lines, or pairs such as ``("Transformer", "T1")``, and ``options`` are those of
+        :func:`openflux.screen`. The table is that of :attr:`PypsaScreening.outages` for one snapshot, and
+        ``attrs["result"]`` has the :class:`openflux.ScreeningResult`. :func:`openflux.pypsa.screen` does it for all snapshots.
+        """
+        entries = _outages(self.branches, outages)
+        result = _screen(self.network, entries, **options)
+        table = _named(result, self, self.branches[entries])
+        table.attrs["result"] = result
+        return table
+
+    def capacity(self, direction: str = "generation", *, outages: Any = None, **options: Any) -> pd.DataFrame:
+        """How much generation or ``"load"`` can be connected at every bus in this snapshot.
+
+        The columns are those of :attr:`openflux.CapacityResult.buses`, with the names of PyPSA: ``max_mw``, the kind
+        of ``limit`` that a little more would violate, the ``branch`` or ``limit_bus`` where that is, and the
+        ``outage`` in which it happens; a branch is a pair such as ``("Line", "12")``. ``outages="branches"`` asks for
+        N-1, and a list is as for :meth:`screen`. ``options`` are those of :func:`openflux.connection_capacity`, with
+        names of buses in ``buses``. ``attrs["result"]`` has the :class:`openflux.CapacityResult`.
+        """
+        import pandas as pd
+
+        wanted = self.buses if options.get("buses") is None else self.buses.loc[list(options["buses"])]
+        options["buses"] = wanted.tolist()
+        entries = [] if outages is None else _outages(self.branches, outages)
+        result = connection_capacity(self.network, direction, outages=entries or None, **options)
+        t = result.buses
+        names, buses = [*self.branches, None], self.buses.index  # None is for -1
+        columns = {
+            "max_mw": t["max_mw"],
+            "limit": t["limit"],
+            "branch": [names[k] for k in t["branch"]],
+            "limit_bus": [buses[b - 1] if b > 0 else None for b in t["limit_bus"]],
+            "outage": [names[entries[k]] if k >= 0 else None for k in t["outage"]],
+        }
+        table = pd.DataFrame({k: pd.Series(v, index=wanted.index) for k, v in columns.items()})
+        table.attrs["result"] = result
+        return table
 
     def draw(self, result: PowerFlowResult | None = None, *, coordinates: bool = True, width: float = 800) -> Drawing:
         """A picture of the network, for a notebook or a report, with the ``result`` of :func:`openflux.solve` if given.
@@ -296,7 +350,7 @@ def screen(
 
 def _outages(branches: pd.MultiIndex, outages: Iterable[Any] | None) -> list[int]:
     """The rows of the branches to take out."""
-    if outages is None:
+    if outages is None or (isinstance(outages, str) and outages == "branches"):
         return list(range(len(branches)))
     if isinstance(outages, str):
         raise ValueError(f"outages must be a list, such as [{outages!r}]")

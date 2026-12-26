@@ -307,6 +307,44 @@ def test_every_snapshot_is_that_of_the_converted_network():
     assert town.lost_buses == ("low 2",) and town.lost_load_mw == pytest.approx(20) and not town.secure
 
 
+def test_a_snapshot_has_the_main_studies():
+    n = build()
+    case = from_pypsa(n, n.snapshots[2])
+    assert case.solve().document == openflux.solve(case.network).document
+    assert case.solve("dc").converged
+
+    every = screen(n, n.snapshots[2]).outages.droplevel(0)
+    pd.testing.assert_frame_equal(case.screen(), every)
+    few = ["A0-1", ("Transformer", "t")]
+    table = case.screen(few, lost_generation="slack")
+    assert table.index.tolist() == [("Line", "A0-1"), ("Transformer", "t")]
+    assert table.attrs["result"].summary["outages"] == 2
+
+    room = case.capacity("load", buses=["B2", "A4", "low 2"], outages="branches", max_mw=2000)
+    assert room.index.tolist() == ["B2", "A4", "low 2"]
+    result = room.attrs["result"]
+    np.testing.assert_array_equal(room.max_mw, result.buses["max_mw"])
+    assert set(room.limit) & {"loading", "voltage"} and room.outage.notna().any()
+    for name, row in room.iterrows():
+        # A little more than that violates the limit named, in the outage named, and a little less none.
+        for factor, holds in ((0.99, True), (1.02, False)):
+            document = case.network.to_dict()
+            document["loads"].append({"bus": int(case.buses[name]), "p_mw": factor * row.max_mw})
+            if row.outage is not None:
+                document["branches"][case.branches.get_loc(row.outage)]["in_service"] = False
+            solved = openflux.solve(openflux.Network.from_dict(document), max_iterations=30)
+            if row.limit == "loading":
+                k = case.branches.get_loc(row.branch)
+                assert (solved.branches["loading_percent"][k] <= 100) == holds
+            elif row.limit == "voltage":
+                assert row.limit_bus in case.buses.index
+    assert len(case.capacity()) == len(case.buses)
+    with pytest.raises(KeyError):
+        case.capacity(buses=["nowhere"])
+    with pytest.raises(ValueError, match="no branch"):
+        case.screen(["nowhere"])
+
+
 def test_a_choice_of_outages_and_snapshots():
     n = build(4)
     before = n.lines_t.p0.copy()

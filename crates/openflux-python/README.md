@@ -341,6 +341,8 @@ outages.snapshots.secure                 # how many outages are secure, per snap
 outages.outages.query("new_overloads > 0")  # by snapshot, component and name
 
 case = from_pypsa(n, n.snapshots[0])   # one snapshot as a network, for the other studies
+case.solve()                           # as openflux.solve(case.network); also case.screen() for this snapshot
+case.capacity()                        # the largest plant at every bus, and the line that sets the limit
 limit = openflux.maximum_loading(case.network)
 case.buses.index[limit.critical_bus - 1]          # the name of the bus; case.buses has all numbers
 ```
