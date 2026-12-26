@@ -363,7 +363,8 @@ Converged documents:
   `p_loss_mw`, `q_loss_mvar`, `loading_percent` (max of both ends ÷
   `rate_a_mva`; omitted if unrated or out of service)
 - `notices[]`: `{code, message}`: `reactive_limit_violation`, and with
-  reactive limits enforced `reactive_limit_enforced`, `slack_reassigned`
+  reactive limits enforced `reactive_limit_enforced`, `slack_reassigned` and
+  `reactive_limits_released` (`spec/power-flow.md`, section 6a)
 - `validation[]`: warnings `{severity, code, message}` with stable codes
 
 **Reproducibility record.** Results produced through the request API (server,

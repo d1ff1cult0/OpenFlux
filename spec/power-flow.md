@@ -219,7 +219,26 @@ notice; `buses[].kind` reports the switched buses as `pq`.
 
 MATPOWER refuses to move the slack when there are several slack buses;
 OpenFlux applies step 4 per island, which is the same for one slack and
-well-defined for several. Validation: the `ac-qlim` checks compare with
+well-defined for several.
+
+This order never lets go of a generator, so it can end in `ReactiveLimitsInfeasible` or without
+convergence although a solution within the limits exists. A common case: the slack bus produces
+too little next to generators that produce too much, is held at its lower limit in the same pass, and
+has to supply more once the others are held. If the steps above fail, and only then, a second way
+is tried, from the solution of step 1:
+
+1. The slack buses keep their role: angle, set point and active balance.
+2. A PV bus whose generators together exceed their limits is held at that limit and becomes PQ.
+3. A held bus becomes PV again if its voltage is above the set point at the upper limit, or
+   below it at the lower limit, by more than $10^{-7}$ pu: the limit is then no reason to be there.
+4. Solve again, warm-started, and repeat. All buses change at once; if that returns to
+   a combination seen before, one bus at a time, first the largest violation.
+
+The result counts only if nothing changes any more and the slack buses are within their limits
+too; otherwise the error of the first way is reported. It has the notice `reactive_limits_released`.
+Solutions that the first way finds are not affected: they are those of MATPOWER.
+
+Validation: the `ac-qlim` checks compare with
 references from MATPOWER's loop around PYPOWER's Newton solver (see
 `validation/README.md`).
 

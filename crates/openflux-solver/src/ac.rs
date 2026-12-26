@@ -80,6 +80,12 @@
 //! new slack absorbs the change in losses. Each held generator and each moved
 //! slack is reported as a notice.
 //!
+//! This never lets go of a generator, so it can miss solutions that exist. If it
+//! fails, a second way is tried in which generators control their voltage again
+//! once their limit no longer binds, and in which the slack does not move
+//! (`spec/power-flow.md`, section 6a). Its solutions carry the notice
+//! `reactive_limits_released`.
+//!
 //! # Incremental use
 //!
 //! [`AcPowerFlow::new`] performs everything that depends only on the network
@@ -89,7 +95,7 @@
 //! can be warm-started from a previous solution.
 
 use num_complex::Complex64;
-use openflux_core::{BranchId, BusId, BusKind, GenId, Network};
+use openflux_core::{BranchId, BusId, BusKind, GenId, Generator, Network};
 
 use crate::error::PowerFlowError;
 use crate::lu::{LuFactors, SparseLu};
@@ -314,7 +320,8 @@ impl AcPowerFlow {
     ) -> Result<PowerFlowSolution, PowerFlowError> {
         let first = self.solve_fixed_types(net, options, warm_start, factors)?;
         if options.enforce_q_limits {
-            self.enforce_q_limits(net, options, first)
+            self.enforce_q_limits(net, options, first.clone())
+                .or_else(|e| self.settle_q_limits(net, options, first).ok_or(e))
         } else {
             Ok(first)
         }
@@ -530,22 +537,7 @@ impl AcPowerFlow {
                 ),
             });
         }
-        for (k, limit) in held.iter().enumerate() {
-            let Some(limit) = limit else { continue };
-            let g = &net.generators()[k];
-            let (name, value) = match limit {
-                QLimit::Upper => ("upper", g.q_max_pu),
-                QLimit::Lower => ("lower", g.q_min_pu),
-            };
-            sol.notices.push(Notice {
-                code: "reactive_limit_enforced",
-                message: format!(
-                    "generator {} at bus {} held at its {name} reactive limit Q = {value} pu; its bus is now PQ",
-                    k + 1,
-                    net.bus(g.bus).external_id
-                ),
-            });
-        }
+        push_held(net, &held, &mut sol);
         Ok(sol)
     }
 
@@ -594,6 +586,147 @@ impl AcPowerFlow {
         };
         let pq = self.partition.pq.iter().copied();
         pq.filter(|&i| vm[i] < 1e-3).find(|&i| off_balance(i))
+    }
+
+    /// Another way to a solution within the reactive limits, for when
+    /// [`Self::enforce_q_limits`] finds none: that one never lets go of a generator, and what
+    /// is over a limit at first may not be any more once others are held. Here the slack buses
+    /// keep their role. A PV bus is held at the limit of its generators when they exceed it,
+    /// and controls its voltage again when that has passed the set point to the side where the
+    /// limit is no reason to be there. All buses change at once until that repeats itself,
+    /// and from then on one at a time. `None` if this does not end, or ends outside a limit.
+    fn settle_q_limits(
+        &self,
+        net: &Network,
+        options: &AcOptions,
+        mut sol: PowerFlowSolution,
+    ) -> Option<PowerFlowSolution> {
+        const VOLTAGE_TOL_PU: f64 = 1e-7;
+        let tol = Q_LIMIT_ENFORCE_TOL_MVAR / net.base_mva();
+        let n = net.buses().len();
+        let units: Vec<usize> = (0..net.generators().len())
+            .filter(|&k| net.generators()[k].in_service)
+            .collect();
+        let mut range = vec![(0.0, 0.0); n];
+        for &k in &units {
+            let g = &net.generators()[k];
+            let (low, high) = &mut range[g.bus.index()];
+            *low += g.q_min_pu;
+            *high += g.q_max_pu;
+        }
+        let vset = voltage_setpoints(net, &self.partition.kinds);
+        let mut state: Vec<Option<QLimit>> = vec![None; n];
+        let mut seen = vec![state.clone()];
+        let mut one_by_one = false;
+        let mut iterations = sol.convergence.iterations;
+        let mut history = sol.convergence.mismatch_history.clone();
+        let mut work = net.clone();
+        for &s in &self.partition.slack {
+            work.update_bus(BusId::new(s), |b| b.kind = BusKind::Slack);
+        }
+        for _ in 0..4 * self.partition.pv.len() + 20 {
+            let mut load = vec![0.0; n];
+            for l in net.loads().iter().filter(|l| l.in_service) {
+                load[l.bus.index()] += l.power_at(sol.vm_pu[l.bus.index()]).1;
+            }
+            // How far each bus is on the wrong side, and what it becomes.
+            let mut changes: Vec<(f64, usize, Option<QLimit>)> = Vec::new();
+            for &i in &self.partition.pv {
+                let q = sol.q_injection_pu[i] + load[i];
+                let above = vset[i].map_or(0.0, |v| sol.vm_pu[i] - v);
+                match state[i] {
+                    None if q > range[i].1 + tol => {
+                        changes.push((q - range[i].1, i, Some(QLimit::Upper)));
+                    }
+                    None if q < range[i].0 - tol => {
+                        changes.push((range[i].0 - q, i, Some(QLimit::Lower)));
+                    }
+                    Some(QLimit::Upper) if above > VOLTAGE_TOL_PU => changes.push((above, i, None)),
+                    Some(QLimit::Lower) if -above > VOLTAGE_TOL_PU => {
+                        changes.push((-above, i, None));
+                    }
+                    _ => {}
+                }
+            }
+            if changes.is_empty() {
+                return self.settled(net, sol, &work, &state, iterations, history);
+            }
+            if one_by_one {
+                // First what is over a limit, then what no longer has to be held.
+                changes.sort_by(|a, b| b.2.is_some().cmp(&a.2.is_some()).then(b.0.total_cmp(&a.0)));
+                changes.truncate(1);
+            }
+            for (_, i, to) in changes {
+                state[i] = to;
+                work.update_bus(BusId::new(i), |b| {
+                    b.kind = if to.is_some() {
+                        BusKind::Pq
+                    } else {
+                        BusKind::Pv
+                    };
+                });
+                for &k in units
+                    .iter()
+                    .filter(|&&k| net.generators()[k].bus.index() == i)
+                {
+                    let g = &net.generators()[k];
+                    work.generator_mut(GenId::new(k)).q_pu = match to {
+                        Some(QLimit::Upper) => g.q_max_pu,
+                        Some(QLimit::Lower) => g.q_min_pu,
+                        None => g.q_pu,
+                    };
+                }
+            }
+            if seen.contains(&state) {
+                if one_by_one {
+                    return None;
+                }
+                one_by_one = true;
+                seen.clear();
+            }
+            seen.push(state.clone());
+            let start = sol.voltages();
+            sol = AcPowerFlow::new(&work)
+                .and_then(|s| s.solve_fixed_types(&work, options, Some(&start), &mut None))
+                .ok()?;
+            iterations += sol.convergence.iterations;
+            history.extend_from_slice(&sol.convergence.mismatch_history);
+        }
+        None
+    }
+
+    /// The end of [`Self::settle_q_limits`]: the solution with its notices, if the slack
+    /// buses, and generators that control no voltage, are within their limits too.
+    fn settled(
+        &self,
+        net: &Network,
+        mut sol: PowerFlowSolution,
+        work: &Network,
+        state: &[Option<QLimit>],
+        iterations: usize,
+        history: Vec<f64>,
+    ) -> Option<PowerFlowSolution> {
+        let tol = Q_LIMIT_ENFORCE_TOL_MVAR / net.base_mva();
+        let units = || net.generators().iter().enumerate();
+        let held: Vec<Option<QLimit>> = units()
+            .map(|(_, g)| state[g.bus.index()].filter(|_| g.in_service))
+            .collect();
+        let q = generator_q_shares(work, &sol.bus_kinds, &sol, &held);
+        let live =
+            |g: &Generator| g.in_service && sol.bus_kinds[g.bus.index()] != BusKind::Isolated;
+        if units().any(|(k, g)| {
+            live(g) && held[k].is_none() && !(g.q_min_pu - tol..=g.q_max_pu + tol).contains(&q[k])
+        }) {
+            return None;
+        }
+        sol.convergence.iterations = iterations;
+        sol.convergence.mismatch_history = history;
+        sol.notices.push(Notice {
+            code: "reactive_limits_released",
+            message: "holding every generator that reached a reactive limit led to no solution; in this one the generators whose limit no longer binds control their voltage again, and the slack buses are as given".into(),
+        });
+        push_held(net, &held, &mut sol);
+        Some(sol)
     }
 
     /// One Newton–Raphson solve with the bus types of this solver's structure.
@@ -887,6 +1020,26 @@ impl AcPowerFlow {
             },
             notices,
         }
+    }
+}
+
+/// A notice for every generator held at a reactive limit.
+fn push_held(net: &Network, held: &[Option<QLimit>], sol: &mut PowerFlowSolution) {
+    for (k, limit) in held.iter().enumerate() {
+        let Some(limit) = limit else { continue };
+        let g = &net.generators()[k];
+        let (name, value) = match limit {
+            QLimit::Upper => ("upper", g.q_max_pu),
+            QLimit::Lower => ("lower", g.q_min_pu),
+        };
+        sol.notices.push(Notice {
+            code: "reactive_limit_enforced",
+            message: format!(
+                "generator {} at bus {} held at its {name} reactive limit Q = {value} pu; its bus is now PQ",
+                k + 1,
+                net.bus(g.bus).external_id
+            ),
+        });
     }
 }
 
