@@ -254,7 +254,7 @@ fn search(net: &Network, given: &AcOptions, out: &mut Diagnosis) {
         Loading::Solved(sol) => {
             let start = "from the solution at a lower load";
             out.findings.push(bad_start(net, start, &sol));
-            out.start = Some(sol);
+            out.start = Some(*sol);
             return;
         }
         Loading::Nose { factor, critical } => {
@@ -420,7 +420,7 @@ fn reactive_limits(net: &Network, sol: &PowerFlowSolution) -> Finding {
 
 enum Loading {
     /// The path reaches the given load.
-    Solved(PowerFlowSolution),
+    Solved(Box<PowerFlowSolution>),
     /// It ends at this multiple of the load.
     Nose {
         factor: f64,
@@ -480,7 +480,7 @@ fn loading(net: &Network, options: &AcOptions) -> Loading {
             .collect();
         let solved = AcPowerFlow::new(net).and_then(|s| s.solve(net, options, Some(&start)));
         if let Ok(sol) = solved {
-            return Loading::Solved(sol);
+            return Loading::Solved(Box::new(sol));
         }
     }
     if factor >= 1.0 {

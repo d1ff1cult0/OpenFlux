@@ -30,11 +30,11 @@ export function DiagnosisNotice({ request, remedies, onShow }: { request: PowerF
     <section className="diagnosis" aria-label="Why it does not converge" aria-live="polite">
       <h2>Why it does not converge</h2>
       <ul>
-        {found.findings.map((f) => (
+        {found.findings.map((f, i, all) => (
           <li key={f.code}>
             {f.certainty === "suspected" && <b>Suspicion. </b>}
             {f.message}
-            <Actions f={f} act={() => f.remedy && remedies[f.remedy](found)} onShow={onShow} />
+            <Actions f={f} at={all.findIndex((g) => target(g) === target(f)) === i ? target(f) : null} act={() => f.remedy && remedies[f.remedy](found)} onShow={onShow} />
           </li>
         ))}
       </ul>
@@ -42,13 +42,18 @@ export function DiagnosisNotice({ request, remedies, onShow }: { request: PowerF
   );
 }
 
-function Actions({ f, act, onShow }: { f: Finding; act: () => void; onShow: (at: { bus: number } | { branch: number }) => void }) {
-  const at = f.buses.length ? { bus: f.buses[0] } : f.branches.length && f.branches.length <= 8 ? { branch: f.branches[0] } : null;
+/** What to look at in the network: `bus 4`, or null if it is about too many branches. */
+function target(f: Finding): string | null {
+  if (f.buses.length) return `bus ${f.buses[0]}`;
+  return f.branches.length && f.branches.length <= 8 ? `branch ${f.branches[0]}` : null;
+}
+
+function Actions({ f, at, act, onShow }: { f: Finding; at: string | null; act: () => void; onShow: (at: { bus: number } | { branch: number }) => void }) {
   if (!f.remedy && !at) return null;
   return (
     <span className="diagnosis-actions">
       {f.remedy && <button onClick={act}>{REMEDY[f.remedy]}</button>}
-      {at && <button onClick={() => onShow(at)}>{"bus" in at ? `Show bus ${at.bus}` : `Show branch ${at.branch}`}</button>}
+      {at && <button onClick={() => onShow(f.buses.length ? { bus: f.buses[0] } : { branch: f.branches[0] })}>Show {at}</button>}
     </span>
   );
 }

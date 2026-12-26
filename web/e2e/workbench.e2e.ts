@@ -176,7 +176,7 @@ test("says why a power flow has no solution", async ({ page }) => {
   await page.goto("/engineer/grid?case=pglib_case14_ieee&set=l3p:7600");
   await expect(why).toContainText("The network cannot carry this load and generation.");
   await expect(why).toContainText("Suspicion. Load that stands out: 7600 MVA at bus 4.");
-  await why.getByRole("button", { name: "Show bus 4" }).last().click();
+  await why.getByRole("button", { name: "Show bus 4" }).click();
   await expect(inspector(page)).toContainText("Bus 4");
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(why).toHaveCount(0);
