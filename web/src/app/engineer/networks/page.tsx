@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { fmt, powerDigits } from "@/components/format";
+import { NetworkMarks } from "@/components/NetworkSketch";
 import { PageHead } from "@/components/Shell";
-import { caseIndex, caseSolution, caseTitle, type CaseMeta } from "@/platform/caseLibrary";
+import { caseIndex, caseNetwork, caseSolution, caseTitle, type CaseMeta } from "@/platform/caseLibrary";
 import { pageMetadata } from "@/site";
 
 export const metadata = pageMetadata("/engineer/networks");
+
+/** The networks that most papers, courses and exercises use. */
+const WELL_KNOWN = ["pglib_case14_ieee", "pglib_case30_ieee", "pglib_case39_epri", "pglib_case118_ieee", "case33bw", "cigre_mv"];
 
 async function List({ cases, label }: { cases: CaseMeta[]; label: string }) {
   const rows = await Promise.all(cases.map(async (c) => ({ c, s: (await caseSolution(c))?.summary })));
@@ -47,6 +51,7 @@ export default async function NetworksPage() {
   const core = cases.filter((c) => c.tier === "core");
   const distribution = cases.filter((c) => c.tier === "distribution");
   const difficult = cases.filter((c) => c.tier === "difficult");
+  const known = await Promise.all(WELL_KNOWN.map(async (id) => ({ c: cases.find((c) => c.id === id), net: await caseNetwork(id) })));
   return (
     <>
       <PageHead
@@ -54,7 +59,18 @@ export default async function NetworksPage() {
         lead={`${cases.length} electricity networks for teaching, research and testing software, from 2 to ${fmt(Math.max(...cases.map((c) => c.buses)), 0)} buses. Each has its data, a solved AC power flow and downloads, and opens in the browser without an account.`}
       />
       <div className="content network-list">
-        <List cases={core} label="Test networks" />
+        <ul className="network-cards" aria-label="Well-known networks">
+          {known.map(({ c, net }) => c && net && (
+            <li key={c.id}>
+              <Link href={`/engineer/networks/${c.id}`}>
+                <NetworkMarks net={net} />
+                {caseTitle(c)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <h2>Transmission networks</h2>
+        <List cases={core} label="Transmission networks" />
         <h2 id="distribution">Distribution networks and CIGRE benchmarks</h2>
         <p>For studies of feeders, reconfiguration and distributed generation. The guides use the 33-bus feeder for a <Link href="/learn/guides/backward-forward-sweep">backward/forward sweep</Link> and for <Link href="/learn/guides/feeder-reconfiguration">all its radial layouts</Link>.</p>
         <List cases={distribution} label="Distribution networks" />

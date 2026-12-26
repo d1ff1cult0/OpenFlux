@@ -14,6 +14,7 @@ Numerical-behaviour changes must state before/after validation numbers
 - Website: four more test networks, converted from pandapower: the 33-bus feeder of Baran and Wu with its tie lines, the CIGRE medium-voltage and high-voltage benchmarks, and the Oberrhein network.
 - Website: a diagram with numbered buses, loads, generators and transformers for every test network of up to 200 buses, as an SVG for a report or slide.
 
+- Website: drawings of six well-known networks above the list of test networks.
 - Website and API: while Energy-Charts does not answer, generation and load of Belgium come from Elia, those of Germany and Austria from SMARD.de, and the flows of Belgium from Elia. The stored hours stay, and the answer names both sources.
 
 ### Fixed

@@ -1955,6 +1955,31 @@ table.data td.ok {
 .network-list h2 {
   margin: 14px 0 -10px;
 }
+.network-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.network-cards a {
+  display: block;
+  height: 100%;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.network-cards a:hover {
+  border-color: var(--accent);
+}
+.network-cards svg {
+  display: block;
+  width: 100%;
+  height: 150px;
+  margin-bottom: 10px;
+}
 .network-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1986,20 +2011,20 @@ table.data td.ok {
   width: 100%;
   max-height: 460px;
 }
-.network-sketch path {
+:is(.network-sketch, .network-cards) path {
   fill: none;
   stroke-linecap: round;
 }
-.network-sketch .line {
+:is(.network-sketch, .network-cards) .line {
   stroke: #7c8894;
 }
-.network-sketch .transformer {
+:is(.network-sketch, .network-cards) .transformer {
   stroke: #8a5a12;
 }
-.network-sketch .bus {
+:is(.network-sketch, .network-cards) .bus {
   stroke: #44505c;
 }
-.network-sketch .generator {
+:is(.network-sketch, .network-cards) .generator {
   stroke: #0b6e69;
 }
 .network-sketch figcaption {
@@ -2949,6 +2974,13 @@ table.data td.ok {
   .workbench-toolbar .actions {
     margin-left: 0;
     justify-content: flex-start;
+  }
+  .network-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .network-cards svg {
+    height: 110px;
   }
   .network-list table.data :is(td, th):first-child {
     min-width: 170px;

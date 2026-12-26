@@ -12,8 +12,8 @@ export function NetworkKey() {
   );
 }
 
-/** A still picture of a large network, drawn on the server: one path for each kind of mark. */
-export function NetworkSketch({ net, label }: { net: NetworkDoc; label: string }) {
+/** The lines, transformers and buses of a network, one path for each kind of mark. Without a label it is decoration. */
+export function NetworkMarks({ net, label }: { net: NetworkDoc; label?: string }) {
   const { viewBox, dot, buses, branches } = placeNetwork(net);
   const at = new Map(buses.map((b) => [b.id, `${b.x} ${b.y}`]));
   const lines = (transformer: boolean) =>
@@ -28,13 +28,20 @@ export function NetworkSketch({ net, label }: { net: NetworkDoc; label: string }
       .map((b) => `M${b.x} ${b.y}h0`)
       .join("");
   return (
+    <svg viewBox={viewBox} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
+      <path className="line" d={lines(false)} strokeWidth={dot / 5} />
+      <path className="transformer" d={lines(true)} strokeWidth={dot / 4} />
+      <path className="bus" d={dots(false)} strokeWidth={dot} />
+      <path className="generator" d={dots(true)} strokeWidth={1.5 * dot} />
+    </svg>
+  );
+}
+
+/** A still picture of a large network, drawn on the server. */
+export function NetworkSketch(props: { net: NetworkDoc; label: string }) {
+  return (
     <figure className="network-sketch">
-      <svg viewBox={viewBox} role="img" aria-label={label}>
-        <path className="line" d={lines(false)} strokeWidth={dot / 5} />
-        <path className="transformer" d={lines(true)} strokeWidth={dot / 4} />
-        <path className="bus" d={dots(false)} strokeWidth={dot} />
-        <path className="generator" d={dots(true)} strokeWidth={1.5 * dot} />
-      </svg>
+      <NetworkMarks {...props} />
       <figcaption>
         <NetworkKey />
       </figcaption>
