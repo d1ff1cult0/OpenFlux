@@ -76,12 +76,10 @@ const AUDIENCES = [
     text: "Theory with figures that compute, next to the tool that solves the same network.",
     links: [
       { href: "/learn/power-flow-fundamentals", label: "Course: power flow fundamentals" },
-      { href: "/learn/power-flow-fundamentals/power-flow", label: "How Newton-Raphson works" },
       { href: "/engineer/grid?case=pglib_case14_ieee", label: "Solve the IEEE 14-bus system" },
       { href: "/learn/practice", label: "Practice problems with new numbers" },
-      { href: "/learn/guides/three-bus-load-flow", label: "A 3-bus problem, step by step" },
       { href: "/engineer/newton-raphson", label: "Your own load flow, every step" },
-      { href: "/engineer/calculators", label: "Calculators: faults, stability, per unit, Y-bus" },
+      { href: "/engineer/calculators", label: "Calculators for faults and stability" },
     ],
   },
   {
@@ -89,12 +87,10 @@ const AUDIENCES = [
     text: "Test systems, bulk power flows from Python, and results that others can repeat.",
     links: [
       { href: "/engineer/networks", label: "Test networks with solutions" },
+      { href: "/learn/guides/ieee-test-case-versions", label: "Which version of an IEEE case?" },
       { href: "/engineer/install", label: "Python, pandapower and PyPSA" },
-      { href: "/learn/guides/pypsa-n-1", label: "Is 70 % line loading N-1 secure?" },
-      { href: "/learn/guides/pandapower-time-series", label: "A year on a pandapower net in seconds" },
       { href: "/learn/guides/hosting-capacity", label: "PV hosting capacity, 10,000 samples" },
-      { href: "/learn/guides", label: "Guides: PV curves, N-1, PTDF and LODF" },
-      { href: "/trust/validation", label: "Validation against PYPOWER" },
+      { href: "/learn/guides", label: "All guides, with Python notebooks" },
     ],
   },
   {
@@ -102,12 +98,10 @@ const AUDIENCES = [
     text: "Your own MATPOWER, PSS/E or pandapower case, screened in the browser. The file is not uploaded.",
     links: [
       { href: "/engineer/lab", label: "Screen N-1 and N-2 outages" },
-      { href: "/engineer/convert", label: "Convert a PSS/E file" },
+      { href: "/engineer/convert", label: "Convert PSS/E and IEEE CDF files" },
       { href: "/engineer/lab?case=pglib_case118_ieee&experiment=capacity&connect=generation&run=1", label: "How much can each bus take?" },
-      { href: "/learn/guides/connection-capacity", label: "Make a connection-capacity map" },
       { href: "/learn/guides/flexible-connection", label: "What curtailment costs a wind farm" },
       { href: "/learn/guides/n-1-every-hour", label: "N-1 for every hour of a year" },
-      { href: "/engineer/api", label: "HTTP API" },
     ],
   },
   {
@@ -124,18 +118,21 @@ const AUDIENCES = [
 
 const PYTHON = `import openflux
 
-net = openflux.load("example:ieee118")    # or your own file
+# an example, or your own file
+net = openflux.load("example:ieee118")
 result = openflux.solve(net)
 print(result)
 # generation  4486.1 MW, losses 244.1 MW
-# loading     at most 196.7 %, branch 69-77; 10 overloaded
 # ...
 
+# how far can the load grow?
 limit = openflux.maximum_loading(net)
-limit.lambda_max, limit.critical_bus      # 1.043, 38
+limit.lambda_max, limit.critical_bus
+# (1.043, 38)
 
-openflux.solve_outages(net)               # every N-1 outage, all cores
-# <openflux.BatchResult: 185 of 186 outages converged>`;
+# every N-1 outage, on all cores
+openflux.solve_outages(net)
+# 185 of 186 outages converged`;
 
 const time = (s: number) => {
   if (s >= 60) return `${(s / 60).toFixed(1)} min`;

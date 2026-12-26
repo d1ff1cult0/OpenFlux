@@ -74,6 +74,7 @@ Last updated: 2026-12-26. Version: 0.19.0.
 
 ## Log
 
+- 2026-12-26: Home page shortened: studies three to a row, five links per audience.
 - 2026-12-26: Guide 19 compares the versions of the IEEE test cases. The 57-bus network of pandapower 3.5.6 has 15 tap ratios at the wrong winding (known upstream as issue 3185).
 - 2026-12-26: Fixed seven text pages that were unreadable at 1,920 pixels; `web/e2e/wide.e2e.ts` guards every kind of page.
 - 2026-12-26: Release 0.19.0.

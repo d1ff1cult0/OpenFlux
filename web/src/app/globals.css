@@ -1656,8 +1656,8 @@ table.data td.ok {
 }
 .studies {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 40px 32px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 28px;
 }
 .studies li {
   position: relative;
@@ -1756,6 +1756,7 @@ table.data td.ok {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }
+  .studies,
   .audiences {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
