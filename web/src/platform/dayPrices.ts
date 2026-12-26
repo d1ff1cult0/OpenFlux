@@ -89,6 +89,12 @@ export function cheapestWindow({ step, points }: Prices, hours: number, from: nu
   return best;
 }
 
+/** The mean price of a period, or null when less than 90 % of it has a price. */
+export function meanOf({ step, points }: Prices, period: Range): number | null {
+  const values = points.filter(({ t }) => t >= period.start && t < period.end).map((p) => p.v);
+  return values.length && values.length * step >= 0.9 * (period.end - period.start) ? mean(values) : null;
+}
+
 export interface MonthSummary {
   month: string;
   mean: number;

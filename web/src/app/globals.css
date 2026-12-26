@@ -3647,6 +3647,17 @@ table.price-hours tr:hover td[aria-current] {
 .price-months td:nth-child(2) {
   min-width: 170px;
 }
+.older-months > summary {
+  cursor: pointer;
+  padding: 10px 8px 6px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.cite-data {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
 .price-text h2 {
   font-size: var(--fs-lg);
   margin: 0 0 8px;

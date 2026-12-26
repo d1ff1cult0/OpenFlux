@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, cheapestWindow, clock, dayOf, deliveryDay, deliveryMonth, hourly, monthsBefore, summarizeDay, summarizeMonth, type Prices } from "./dayPrices";
+import { addDays, cheapestWindow, clock, dayOf, deliveryDay, deliveryMonth, hourly, meanOf, monthsBefore, summarizeDay, summarizeMonth, type Prices } from "./dayPrices";
 import { HOUR } from "./time";
 import type { Frame } from "./types";
 
@@ -42,6 +42,15 @@ describe("prices of a day", () => {
     const p = quarters(day.start, day.end, () => 1);
     p.points.splice(5, 1);
     expect(hourly(p).map((h) => h.label)).not.toContain("01:00");
+  });
+});
+
+describe("the mean of a period", () => {
+  const [a, b] = [deliveryDay("2026-12-24"), deliveryDay("2026-12-25")];
+  it("takes only the prices of the period, and needs nearly all of them", () => {
+    const p = quarters(a.start, b.end, (i) => (i < 96 ? 10 : 20));
+    expect([meanOf(p, a), meanOf(p, b), meanOf(p, { start: a.start, end: b.end })]).toEqual([10, 20, 15]);
+    expect(meanOf(quarters(a.start, b.start, () => 10), { start: a.start, end: b.end })).toBeNull();
   });
 });
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { CiteData } from "@/components/CiteData";
 import { CopyCode } from "@/components/CopyCode";
 import { OutdatedNotice, SourceLine, WithheldNotice } from "@/components/Figure";
 import { breadcrumbs } from "@/components/PageData";
@@ -10,7 +11,7 @@ import { StructuredData } from "@/components/StructuredData";
 import { OPEN_PRICE_ZONES, pricePath, zoneOfPath, type Zone } from "@/platform/catalog";
 import { addDays, cheapestWindow, clock, dayOf, type DaySummary, type MonthSummary } from "@/platform/dayPrices";
 import { HOUR } from "@/platform/time";
-import { dayPrices, priceMonths } from "@/platform/zonePrices";
+import { dayPrices, priceMonths, recentPrices } from "@/platform/zonePrices";
 import { pageTitle, SITE_URL, TITLE_LENGTH } from "@/site";
 import { cents, dayName, euro, monthName } from "../format";
 
@@ -34,6 +35,9 @@ const scaleOf = (values: number[]) => {
   return { low, span: Math.max(0, ...values) - low || 1 };
 };
 type Scale = ReturnType<typeof scaleOf>;
+
+/** A year and the month before it: from this month back to the same month last year. */
+const MONTHS_SHOWN = 13;
 
 /** A price as a number and a bar from zero. */
 function Bar({ value, scale, mark }: { value: number; scale: Scale; mark?: "low" | "high" }) {
@@ -81,8 +85,7 @@ function Hours({ days, now }: { days: { name: string; summary: DaySummary | null
   );
 }
 
-function Months({ months }: { months: MonthSummary[] }) {
-  const scale = scaleOf(months.map((m) => m.mean));
+function Months({ months, scale, current }: { months: MonthSummary[]; scale: Scale; current: string }) {
   return (
     <table className="data price-months">
       <thead>
@@ -97,7 +100,7 @@ function Months({ months }: { months: MonthSummary[] }) {
       <tbody>
         {months.map((m) => (
           <tr key={m.month}>
-            <th scope="row">{monthName(m.month)}</th>
+            <th scope="row">{monthName(m.month)}{m.month === current && " so far"}</th>
             <td><Bar value={m.mean} scale={scale} /></td>
             <td className="r">{euro(m.min)}</td>
             <td className="r">{euro(m.max)}</td>
@@ -107,6 +110,13 @@ function Months({ months }: { months: MonthSummary[] }) {
       </tbody>
     </table>
   );
+}
+
+/** How a week compares with the one before it, in €/MWh: a share says little of a price that can be zero or less. */
+function comparedWith(week: number, before: number | null) {
+  if (before === null) return `${cents(week)} cents per kWh`;
+  const difference = euro(Math.abs(week - before));
+  return difference === "0.00" ? "the same as the 7 days before" : `${difference} ${week < before ? "less" : "more"} than the 7 days before`;
 }
 
 const Reading = ({ name, value, more }: { name: string; value: number; more: string }) => (
@@ -127,7 +137,12 @@ export default async function ZonePricesPage({ params }: Props) {
   const now = new Date().getTime();
   const today = dayOf(now);
   const tomorrow = addDays(today, 1);
-  const [a, b, months] = await Promise.all([dayPrices(zone, today), dayPrices(zone, tomorrow), priceMonths(zone, today)]);
+  const [a, b, closed] = await Promise.all([dayPrices(zone, today), dayPrices(zone, tomorrow), priceMonths(zone, today)]);
+  // After the prices of today, so that the store has them.
+  const { week, weekBefore, month } = await recentPrices(zone, today);
+  const months = month ? [month, ...closed] : closed;
+  const monthScale = scaleOf(months.map((m) => m.mean));
+  const thisMonth = today.slice(0, 7);
   const both = { step: a.prices.step, points: a.prices.step === b.prices.step ? [...a.prices.points, ...b.prices.points] : a.prices.points };
   const current = both.points.find((p) => p.t <= now && now < p.t + both.step);
   const windows = [1, 2, 3, 4].flatMap((hours) => {
@@ -137,6 +152,36 @@ export default async function ZonePricesPage({ params }: Props) {
   const quarters = both.step < HOUR;
   const path = pricePath(zone);
   const csv = `/api/v1/prices/day-ahead?zone=${zone.code}&start=${today}&end=${tomorrow}&format=csv`;
+  const cheapest = windows.length > 0 && (
+    <section className="figure" aria-labelledby="cheapest">
+      <div className="figure-head">
+        <h2 id="cheapest">Cheapest hours to come</h2>
+        <span className="sub">to charge a car, run a machine or heat water</span>
+      </div>
+      <div className="figure-body table-wrap">
+        <table className="data">
+          <thead>
+            <tr>
+              <th scope="col">In a row</th>
+              <th scope="col">When</th>
+              <th scope="col" className="r">€/MWh</th>
+              <th scope="col" className="r">c/kWh</th>
+            </tr>
+          </thead>
+          <tbody>
+            {windows.map((w) => (
+              <tr key={w.hours}>
+                <th scope="row">{w.hours} h</th>
+                <td>{dayOf(w.start) === today ? "Today" : "Tomorrow"} {clock(w.start)}–{clock(w.end)}</td>
+                <td className="r">{euro(w.mean)}</td>
+                <td className="r">{cents(w.mean)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
   return (
     <>
       <StructuredData
@@ -152,7 +197,9 @@ export default async function ZonePricesPage({ params }: Props) {
               {current && <Reading name="Now" value={current.v} more={`${cents(current.v)} cents per kWh, until ${clock(current.t + both.step)}`} />}
               <Reading name="Average today" value={a.summary.mean} more={`${cents(a.summary.mean)} cents per kWh`} />
               {b.summary && <Reading name="Average tomorrow" value={b.summary.mean} more={`${cents(b.summary.mean)} cents per kWh`} />}
+              {week !== null && <Reading name="Average of the last 7 days" value={week} more={comparedWith(week, weekBefore)} />}
             </div>
+            {cheapest}
             <section className="figure" aria-labelledby="hours">
               <div className="figure-head">
                 <h2 id="hours">Price per hour</h2>
@@ -180,36 +227,7 @@ export default async function ZonePricesPage({ params }: Props) {
             </p>
           )
         )}
-        {windows.length > 0 && (
-          <section className="figure" aria-labelledby="cheapest">
-            <div className="figure-head">
-              <h2 id="cheapest">Cheapest hours to come</h2>
-              <span className="sub">to charge a car, run a machine or heat water</span>
-            </div>
-            <div className="figure-body table-wrap">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th scope="col">In a row</th>
-                    <th scope="col">When</th>
-                    <th scope="col" className="r">€/MWh</th>
-                    <th scope="col" className="r">c/kWh</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {windows.map((w) => (
-                    <tr key={w.hours}>
-                      <th scope="row">{w.hours} h</th>
-                      <td>{dayOf(w.start) === today ? "Today" : "Tomorrow"} {clock(w.start)}–{clock(w.end)}</td>
-                      <td className="r">{euro(w.mean)}</td>
-                      <td className="r">{cents(w.mean)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
+        {!a.summary && cheapest}
         {months.length > 0 && (
           <section className="figure" aria-labelledby="months">
             <div className="figure-head">
@@ -217,7 +235,13 @@ export default async function ZonePricesPage({ params }: Props) {
               <span className="sub">€/MWh</span>
             </div>
             <div className="figure-body table-wrap">
-              <Months months={months} />
+              <Months months={months.slice(0, MONTHS_SHOWN)} scale={monthScale} current={thisMonth} />
+              {months.length > MONTHS_SHOWN && (
+                <details className="older-months">
+                  <summary>Earlier months</summary>
+                  <Months months={months.slice(MONTHS_SHOWN)} scale={monthScale} current={thisMonth} />
+                </details>
+              )}
             </div>
           </section>
         )}
@@ -235,6 +259,7 @@ export default async function ZonePricesPage({ params }: Props) {
           <p>
             Read on: <Link href="/learn/guides/day-ahead-prices-python">a year of prices in Python, and what a battery could earn</Link>, or <Link href="/learn/guides/price-forecast-python">how to forecast them</Link>. Compare zones in the <Link href={`/explore/markets?zones=${zone.code}`}>Market explorer</Link>.
           </p>
+          <CiteData provenance={a.provenance} path={path} />
         </section>
         <details className="price-embed">
           <summary>Put these prices on your own website or screen</summary>

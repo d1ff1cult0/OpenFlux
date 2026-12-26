@@ -2,7 +2,7 @@
 import type { Zone } from "./catalog";
 import { fromStore } from "./cache";
 import { archiveMonths } from "./ingest";
-import { deliveryDay, deliveryMonth, monthsBefore, pricesOf, summarizeDay, summarizeMonth, type DaySummary, type MonthSummary, type Prices } from "./dayPrices";
+import { addDays, deliveryDay, deliveryMonth, meanOf, monthsBefore, pricesOf, summarizeDay, summarizeMonth, type DaySummary, type MonthSummary, type Prices } from "./dayPrices";
 import { enforce } from "./licensing";
 import { dayAheadPrice } from "./sources/energyCharts";
 import { HOUR, type Range } from "./time";
@@ -35,6 +35,22 @@ async function monthOf(zone: Zone, month: string, range: Range): Promise<MonthSu
     return isWithheld(frame) ? null : summarizeMonth(month, frame);
   } catch {
     return null;
+  }
+}
+
+/** The mean of the seven days up to and including today and of the seven before them, and the month so far. Asks nothing of the source. */
+export async function recentPrices(zone: Zone, today: string): Promise<{ week: number | null; weekBefore: number | null; month: MonthSummary | null }> {
+  const { end } = deliveryDay(today);
+  const [week, weekBefore] = [6, 13].map((n) => deliveryDay(addDays(today, -n)).start);
+  const name = today.slice(0, 7);
+  const month = await monthOf(zone, name, { start: deliveryMonth(name).start, end });
+  try {
+    const frame = enforce(await fromStore(() => dayAheadPrice(zone.code, { start: weekBefore, end })), `Day-ahead price ${zone.code}`);
+    if (isWithheld(frame)) return { week: null, weekBefore: null, month };
+    const prices = pricesOf(frame);
+    return { week: meanOf(prices, { start: week, end }), weekBefore: meanOf(prices, { start: weekBefore, end: week }), month };
+  } catch {
+    return { week: null, weekBefore: null, month };
   }
 }
 

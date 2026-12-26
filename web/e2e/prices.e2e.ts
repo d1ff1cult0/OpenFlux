@@ -34,6 +34,11 @@ test("a zone has the prices of today and tomorrow, and its cheapest hours", asyn
   await page.goto("/explore/prices/pl");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Electricity price in Poland");
   const hours = page.getByRole("region", { name: "Price per hour" });
+  // Every day has the same made-up prices.
+  const week = page.locator(".reading").filter({ hasText: "Average of the last 7 days" });
+  await expect(week).toContainText("11.17€/MWhthe same as the 7 days before");
+  await expect(page.getByRole("region", { name: "Month by month" }).locator("tbody tr").first()).toContainText("so far");
+  await expect(page.getByText("To cite: ")).toContainText("/explore/prices/pl, ");
   await expect(hours.getByRole("columnheader", { name: "Tomorrow" })).toBeVisible();
   await expect(hours.getByRole("row", { name: "03:00" })).toHaveText(/^03:00−5\.00−5\.00$/);
   await expect(hours.locator('[aria-current="time"]')).toHaveCount(1);
@@ -46,6 +51,8 @@ test("a zone has the prices of today and tomorrow, and its cheapest hours", asyn
 test("the list leads to a zone, and says when prices are missing", async ({ page }) => {
   await page.goto("/explore/prices");
   await expect(page.getByRole("row", { name: "Poland" })).toContainText("03:00 (−5.00)");
+  const now = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Brussels", hour: "2-digit", hourCycle: "h23" }).format(Date.now()));
+  await expect(page.getByRole("row", { name: "Poland" }).getByRole("cell").nth(1)).toHaveText(`${now === 3 ? "−5" : now}.00`);
   await page.getByRole("link", { name: "Norway South-West (NO2)" }).click();
   await expect(page).toHaveTitle("Electricity price Norway NO2: today and tomorrow · OpenFlux");
   await expect(page.getByText("The prices of today are not available at the moment")).toBeVisible();
