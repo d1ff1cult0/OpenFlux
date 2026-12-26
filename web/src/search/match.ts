@@ -7,6 +7,8 @@ export interface Entry {
   /** The title in other words, which counts a little less. */
   also?: string;
   text: string;
+  /** What people type who need this page, and that is not on it. */
+  words?: string;
   /** Headings with their anchors. */
   sections?: [title: string, id: string][];
 }
@@ -33,7 +35,7 @@ const NAMES: [RegExp, string][] = [
 ];
 /** Where somebody goes who asks for only this: the tool that does it, before all pages about it. */
 const MAIN: Record<string, string> = { powerflow: "/engineer/grid", n1: "/engineer/lab", n2: "/engineer/lab", pvcurve: "/engineer/lab", psse: "/engineer/convert", electricityprice: "/explore/prices" };
-const FILLER = new Set(["a", "an", "and", "at", "by", "for", "how", "in", "is", "of", "on", "the", "to", "what", "with", "calculate", "calculation"]);
+const FILLER = new Set(["a", "an", "and", "at", "by", "for", "how", "in", "is", "of", "on", "the", "to", "what", "with", "calculate", "calculation", "i", "my", "own", "your", "do", "does", "can", "much", "many", "me"]);
 
 const plain = (text: string) =>
   text
@@ -62,22 +64,32 @@ function found(term: string, among: string[]): number {
   return term.length > 3 && among.some((w) => w.includes(term)) ? 1 : 0;
 }
 
-export type Index = { entry: Entry; title: string[]; also: string[]; text: string[]; sections: string[][] }[];
+export type Index = { entry: Entry; title: string[]; also: string[]; words: string[]; text: string[]; sections: string[][] }[];
 
 export const prepare = (entries: Entry[]): Index =>
-  entries.map((entry) => ({ entry, title: wordsOf(entry.title), also: wordsOf(entry.also ?? ""), text: wordsOf(`${entry.text} ${entry.kind}`), sections: (entry.sections ?? []).map(([title]) => wordsOf(title)) }));
+  entries.map((entry) => ({ entry, title: wordsOf(entry.title), also: wordsOf(entry.also ?? ""), words: wordsOf(entry.words ?? ""), text: wordsOf(`${entry.text} ${entry.kind}`), sections: (entry.sections ?? []).map(([title]) => wordsOf(title)) }));
 
 /** Pages with all words, the best first. */
 export function search(index: Index, query: string, most = 12): Hit[] {
+  return rank(index, terms(query), (missed) => missed === 0).slice(0, most);
+}
+
+/** For a query that no page has all words of: the pages with most of them. */
+export function near(index: Index, query: string, most = 6): Hit[] {
   const wanted = terms(query);
+  return rank(index, wanted, (missed) => missed < wanted.length).slice(0, most);
+}
+
+function rank(index: Index, wanted: string[], enough: (missed: number) => boolean): Hit[] {
   if (!wanted.length) return [];
-  const hits = index.flatMap(({ entry, title, also, text, sections }) => {
+  const hits = index.flatMap(({ entry, title, also, words: extra, text, sections }) => {
     let score = 0;
+    let missed = 0;
     const perSection = sections.map(() => 0);
     let elsewhere = false;
     for (const term of wanted) {
       const inTitle = Math.max(10 * found(term, title), 8 * found(term, also));
-      const inText = 3 * found(term, text);
+      const inText = Math.max(3 * found(term, text), 5 * found(term, extra));
       let inSections = 0;
       sections.forEach((s, i) => {
         const x = 4 * found(term, s);
@@ -85,19 +97,20 @@ export function search(index: Index, query: string, most = 12): Hit[] {
         inSections = Math.max(inSections, x);
       });
       const best = Math.max(inTitle, inText, inSections);
-      if (!best) return [];
+      if (!best) missed++;
+      if (!best) continue;
       if (inSections === best) elsewhere = true;
       score += best;
     }
+    if (!enough(missed)) return [];
     // With as good a match, first what does it and then what explains it. A short title says more with the same word.
     score += entry.kind === "Tool" || entry.kind === "Calculator" ? 3 : 0;
     score += 2 / words(entry.title).length;
     const top = perSection.indexOf(Math.max(...perSection));
-    return [{ score, hit: { entry, ...(elsewhere && top >= 0 && { section: entry.sections![top] }) } }];
+    return [{ score, missed, hit: { entry, ...(elsewhere && top >= 0 && { section: entry.sections![top] }) } }];
   });
   const main = wanted.length === 1 ? MAIN[wanted[0]] : undefined;
   return hits
-    .sort((a, b) => Number(b.hit.entry.href === main) - Number(a.hit.entry.href === main) || b.score - a.score)
-    .slice(0, most)
+    .sort((a, b) => Number(b.hit.entry.href === main) - Number(a.hit.entry.href === main) || a.missed - b.missed || b.score - a.score)
     .map((h) => h.hit);
 }

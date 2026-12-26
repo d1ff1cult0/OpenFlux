@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { entries } from "./entries";
-import { prepare, search, terms } from "./match";
+import { near, prepare, search, terms } from "./match";
 
 const index = prepare(await entries());
 const first = (query: string, n = 1) => search(index, query).slice(0, n).map((h) => h.entry.href);
@@ -51,6 +51,32 @@ describe("the search of the site", () => {
     expect(first("dispatch zebra")).toEqual([]);
     expect(first("  ")).toEqual([]);
     expect(terms("How to calculate the load flow")).toEqual(["powerflow"]);
+  });
+
+  it("knows the words of somebody who comes for the first time", () => {
+    const wanted: [string, string][] = [
+      ["install", "/engineer/install"],
+      ["pip install", "/engineer/install"],
+      ["import matpower", "/engineer/convert"],
+      ["open my file", "/engineer/grid"],
+      ["export svg", "/engineer/grid"],
+      ["homework", "/engineer/newton-raphson"],
+      ["check my answer", "/engineer/newton-raphson"],
+      ["3-bus problem", "/engineer/newton-raphson"],
+      ["solar park", "/engineer/lab"],
+      ["hosting capacity", "/learn/guides/hosting-capacity"],
+      ["voltage rise", "/learn/guides/hosting-capacity"],
+      ["teacher", "/teach"],
+    ];
+    const missed = wanted.filter(([query, href]) => !first(query, 4).includes(href)).map(([query]) => [query, first(query, 4)]);
+    expect(missed).toEqual([]);
+  });
+
+  it("offers pages with some of the words when no page has all", () => {
+    expect(first("2 MW windmill on my feeder")).toEqual([]);
+    expect(near(index, "2 MW windmill on my feeder")[0].entry.href).toBe("/engineer/lab");
+    expect(near(index, "dispatch zebra")[0].entry.href).toBe("/engineer/economic-dispatch");
+    expect(near(index, "zebra")).toEqual([]);
   });
 
   it("points to the heading", () => {

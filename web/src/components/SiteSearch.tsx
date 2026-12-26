@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { prepare, search, type Entry, type Hit, type Index } from "@/search/match";
+import { near, prepare, search, type Entry, type Hit, type Index } from "@/search/match";
 
 const IDEAS = ["load flow", "short circuit", "N-1", "PSS/E", "day-ahead prices", "IEEE 14-bus"];
 
@@ -19,7 +19,10 @@ export function SiteSearch() {
   const [index, setIndex] = useState<Index | null>(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
-  const hits = useMemo(() => (index ? search(index, query) : []), [index, query]);
+  const { hits, partly } = useMemo(() => {
+    const all = index ? search(index, query) : [];
+    return all.length || !index ? { hits: all, partly: false } : { hits: near(index, query), partly: true };
+  }, [index, query]);
 
   const open = () => {
     if (!dialog.current || dialog.current.open) return;
@@ -98,8 +101,8 @@ export function SiteSearch() {
             Close
           </button>
         </form>
-        <p className={query.trim() && index && !hits.length ? "search-none" : "sr-only"} role="status">
-          {query.trim() && index ? (hits.length ? `${hits.length} ${hits.length === 1 ? "result" : "results"}` : `Nothing found for “${query.trim()}”. Try fewer or other words.`) : ""}
+        <p className={query.trim() && index && (partly || !hits.length) ? "search-none" : "sr-only"} role="status">
+          {query.trim() && index ? (partly && hits.length ? "No page has all these words. These have some of them:" : hits.length ? `${hits.length} ${hits.length === 1 ? "result" : "results"}` : `Nothing found for “${query.trim()}”. Try fewer or other words.`) : ""}
         </p>
         {failed && <p className="search-none">The search could not be loaded. Close this and try again.</p>}
         {!query.trim() && (
