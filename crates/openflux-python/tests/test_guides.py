@@ -63,12 +63,18 @@ def run(guide, folder, monkeypatch):
         if guide in DOWNLOADS_LATER and DOWNLOADS_LATER[guide] in block[2]:
             break
         blocks.append((text[: block.start()].count("\n") + 1, *block.groups()))
-    monkeypatch.chdir(folder)  # before the imports: pypowsybl keeps the folder in which it is imported
+    monkeypatch.chdir(folder)
     code = "\n".join(block[2] for block in blocks if block[1] == "python")
     for package in sorted(set(re.findall(r"^(?:import|from) (\w+)", code, re.M)) - sys.stdlib_module_names):
         pytest.importorskip(package)
     if "converter.matpower" in code:
         pytest.importorskip("matpowercaseframes")
+    if "pypowsybl" in code:  # it keeps the folder in which it was imported, perhaps that of another guide
+        from pypowsybl import network
+
+        load, save = network.load, network.Network.save
+        monkeypatch.setattr(network, "load", lambda file, *a, **k: load(os.path.abspath(file), *a, **k))
+        monkeypatch.setattr(network.Network, "save", lambda self, file, *a, **k: save(self, os.path.abspath(file), *a, **k))
     if "matplotlib" in code:
         import matplotlib
 
