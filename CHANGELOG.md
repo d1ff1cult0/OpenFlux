@@ -12,6 +12,8 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Reactive limits: if no other solution exists, the slack bus is held at its own limit too. It keeps its angle and the balance of active power, and its voltage moves (notice `slack_at_reactive_limit`). For the IEEE 14-bus example, solutions now reach 1.095 times the load (was 1.088) and 21.0 Mvar more at bus 14 (was 19.9). Validation before and after: 99 of 99 scored checks, the same largest errors.
+- Reactive limits: the notice `held_on_wrong_side` names generators that are held at a limit although they have room to bring the voltage of their bus back to its set point. OpenFlux follows MATPOWER, which never releases a generator, so the numbers can then be far from a solution in which every limit is explained. No numbers change.
+- Guide with a notebook: generator reactive limits and PV to PQ switching in Python, with the step back to PV, a test that finds generators held on the wrong side of their set point, and a comparison of OpenFlux, pandapower and PYPOWER.
 
 ### Changed
 

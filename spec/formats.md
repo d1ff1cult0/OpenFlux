@@ -366,7 +366,8 @@ Converged documents:
   `rate_a_mva`; omitted if unrated or out of service)
 - `notices[]`: `{code, message}`: `reactive_limit_violation`, and with
   reactive limits enforced `reactive_limit_enforced`, `slack_reassigned`,
-  `reactive_limits_released` and `slack_at_reactive_limit` (`spec/power-flow.md`, section 6a)
+  `held_on_wrong_side`, `reactive_limits_released` and
+  `slack_at_reactive_limit` (`spec/power-flow.md`, section 6a)
 - `validation[]`: warnings `{severity, code, message}` with stable codes
 
 **Reproducibility record.** Results produced through the request API (server,

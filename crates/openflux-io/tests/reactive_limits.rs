@@ -143,3 +143,32 @@ fn a_solution_without_any_voltage_control_does_not_count() {
         assert!(error.to_string().contains("reactive limits"), "{error}");
     }
 }
+
+/// Two plants in a row: with both held, the first one keeps the voltage of its bus low
+/// although it could produce more.
+#[test]
+fn a_generator_held_on_the_wrong_side_of_its_set_point_is_named() {
+    let small = |q_max: f64| {
+        let text = format!(
+            r#"{{"format": "openflux.network", "version": 0, "name": "small", "base_mva": 100.0,
+            "buses": [{{"id": 1, "kind": "slack", "base_kv": 110.0}}, {{"id": 2, "kind": "pv", "base_kv": 110.0}},
+                      {{"id": 3, "kind": "pv", "base_kv": 110.0}}],
+            "branches": [{{"from": 1, "to": 2, "r_pu": 0.0, "x_pu": 0.1}}, {{"from": 2, "to": 3, "r_pu": 0.0, "x_pu": 0.05}}],
+            "generators": [{{"bus": 1, "p_mw": 0, "vm_setpoint_pu": 1.0, "q_min_mvar": -999, "q_max_mvar": 999}},
+                           {{"bus": 2, "p_mw": 50, "vm_setpoint_pu": 1.0, "q_min_mvar": -10, "q_max_mvar": 80}},
+                           {{"bus": 3, "p_mw": 50, "vm_setpoint_pu": 1.03, "q_min_mvar": -20, "q_max_mvar": {q_max}}}],
+            "loads": [{{"bus": 3, "p_mw": 200, "q_mvar": 80}}], "shunts": []}}"#
+        );
+        openflux_io::json::from_json_str(&text).unwrap()
+    };
+    let sol = solve_ac(&small(60.0), &options()).unwrap();
+    let notice = sol.notices.iter().find(|n| n.code == "held_on_wrong_side");
+    let message = &notice.expect("a notice").message;
+    assert!(message.contains("bus 2 (0.0510 pu below)"), "{message}");
+    assert!(!message.contains("bus 3"), "{message}");
+    // Within the limits, or without enforcing them, there is nothing to say.
+    let sol = solve_ac(&small(300.0), &options()).unwrap();
+    assert!(!codes(&sol).contains(&"held_on_wrong_side"));
+    let sol = solve_ac(&small(60.0), &AcOptions::default()).unwrap();
+    assert!(!codes(&sol).contains(&"held_on_wrong_side"));
+}

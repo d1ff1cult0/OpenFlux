@@ -242,6 +242,12 @@ The result counts if nothing changes any more and the slack buses are within the
 too. It has the notice `reactive_limits_released`. Solutions that the first way finds are not
 affected: they are those of MATPOWER.
 
+So a solution of the first way can hold a generator on the wrong side: below its set point with room to
+produce more, or above it with room to produce less (by more than $10^{-5}$ pu, both in voltage and in
+reactive power). Its regulator would leave the limit there, and the solution without that hold can be far
+away. The numbers stay those of MATPOWER, and the notice `held_on_wrong_side` names the buses, the largest
+deviation first.
+
 If nothing changes any more and only a slack bus is outside its limits, that bus is held as well. A slack
 bus has two roles: it fixes the angle, and it covers the balance of active power. Neither needs a
 fixed voltage magnitude. A held slack bus keeps both, and gives up the third thing that it did as a

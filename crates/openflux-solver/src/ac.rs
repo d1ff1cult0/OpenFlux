@@ -78,7 +78,9 @@
 //! its island are shifted so the original slack keeps its specified angle.
 //! The voltage at a switched bus then deviates from its set point, and the
 //! new slack absorbs the change in losses. Each held generator and each moved
-//! slack is reported as a notice.
+//! slack is reported as a notice. If a held generator ends on the wrong side of its set
+//! point, where releasing it would correct the voltage, the notice `held_on_wrong_side`
+//! names its bus.
 //!
 //! This never lets go of a generator, so it can miss solutions that exist. If it
 //! fails, a second way is tried in which generators control their voltage again
@@ -683,6 +685,7 @@ impl AcPowerFlow {
                 ),
             });
         }
+        push_wrong_side(net, &self.partition.kinds, &mut sol);
         push_held(net, &held, &mut sol);
         Ok(sol)
     }
@@ -1282,6 +1285,63 @@ fn push_held(net: &Network, held: &[Option<QLimit>], sol: &mut PowerFlowSolution
             ),
         });
     }
+}
+
+/// Distance from a set point, and room to a reactive limit, that count for the notice
+/// `held_on_wrong_side`, in pu.
+const WRONG_SIDE_TOL_PU: f64 = 1e-5;
+
+/// A notice if generators are held at a limit that no longer explains the voltage of their
+/// bus: below the set point with room to produce more, or above it with room to produce less.
+/// `kinds` are the bus kinds before any switch.
+fn push_wrong_side(net: &Network, kinds: &[BusKind], sol: &mut PowerFlowSolution) {
+    let vset = voltage_setpoints(net, kinds);
+    let mut found: Vec<(usize, f64)> = Vec::new();
+    for (i, set) in vset.iter().enumerate() {
+        let Some(set) = set else { continue };
+        let off = sol.vm_pu[i] - set;
+        if off.abs() <= WRONG_SIDE_TOL_PU {
+            continue;
+        }
+        let has_room = net.generators().iter().zip(&sol.gen_q_pu).any(|(g, &q)| {
+            g.in_service
+                && g.bus.index() == i
+                && if off < 0.0 {
+                    q < g.q_max_pu - WRONG_SIDE_TOL_PU
+                } else {
+                    q > g.q_min_pu + WRONG_SIDE_TOL_PU
+                }
+        });
+        if has_room {
+            found.push((i, off));
+        }
+    }
+    if found.is_empty() {
+        return;
+    }
+    found.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
+    let mut list: Vec<String> = found
+        .iter()
+        .take(5)
+        .map(|&(i, off)| {
+            let side = if off < 0.0 { "below" } else { "above" };
+            format!(
+                "bus {} ({:.4} pu {side})",
+                net.buses()[i].external_id,
+                off.abs()
+            )
+        })
+        .collect();
+    if found.len() > list.len() {
+        list.push(format!("and {} more", found.len() - list.len()));
+    }
+    sol.notices.push(Notice {
+        code: "held_on_wrong_side",
+        message: format!(
+            "generators are held at a reactive limit although they have room to bring the voltage back to its set point: {}. The method, that of MATPOWER, never releases a generator; with these released the solution can differ",
+            list.join(", ")
+        ),
+    });
 }
 
 /// Reactive output of every in-service generator that is not held at a limit,

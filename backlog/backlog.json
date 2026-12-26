@@ -1192,6 +1192,21 @@
         "the guides pv-curve and qv-curve-python give the new results"
       ],
       "notes": "Found 2026-12-26 by trying all 243 combinations of generators at a limit with SciPy: solutions exist up to 1.095 times the load and 21.1 Mvar; OpenFlux finds them up to 1.08 and 19.5. Spec, section 6a: the second way required the slack within its limits. Done 2026-12-26: 130 of 132 newly solvable situations in a brute-force check are found; at least one bus must still hold its voltage."
+    },
+    {
+      "id": "qlim-release-by-default",
+      "title": "Reactive limits: release generators that are held on the wrong side, by default",
+      "area": "solver",
+      "priority": 2,
+      "status": "blocked",
+      "depends_on": [
+        "qlim-slack-at-limit"
+      ],
+      "acceptance": [
+        "the owner decides whether the default stays that of MATPOWER",
+        "if it changes: an option for MATPOWER's order, which the ac-qlim references use, and before and after numbers in the changelog"
+      ],
+      "notes": "Found 2026-12-26. MATPOWER's order, the default, never releases a generator. The 118-bus case, balanced, at 1.5 times the load ends at a lowest voltage of 0.722 pu with bus 66 held at its lower limit, 0.08 pu below its set point; with the release it is 0.816 pu. pandapower does the same as MATPOWER. Since 0.22.0 the notice held_on_wrong_side says so. Needs a human decision because a change of the default leaves the agreement with the MATPOWER references."
     }
   ]
 }

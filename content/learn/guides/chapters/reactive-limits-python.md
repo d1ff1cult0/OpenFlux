@@ -3,7 +3,7 @@
 A generator holds the voltage of its bus by changing its reactive power, until it can give or take no more. Then the voltage moves, and the bus
 changes from PV to PQ. That takes a few lines around a Newton-Raphson power flow. The step back, from PQ to PV, is easily forgotten, and without it
 the result can be far off: at 1.5 times the load of the IEEE 118-bus network the lowest voltage comes out at 0.722 instead of 0.816 pu. OpenFlux
-and pandapower both print the wrong number there. This guide shows why, how to see it, and how to write a loop that gets it right.
+and pandapower both print the wrong number there, OpenFlux with a warning since version 0.22.0. This guide shows why, how to see it, and how to write a loop that gets it right.
 
 ![Lowest voltage of the 118-bus network against the load, from 0.8 to 1.7 times. With the limits ignored it stays above 0.92 pu. With the limits and the step back it falls to 0.72 pu at 1.62 times the load. Without the step back it falls faster from 1.4 times on, and the last solution is at 1.51.](reactive-limits-118.svg "Lowest voltage of the IEEE 118-bus network as load and generation grow, with the reactive limits ignored, enforced, and enforced without ever releasing a generator. A dot is the last solution, in steps of 0.01. Computed with the code of this guide.")
 
@@ -266,6 +266,17 @@ pandapower         [1.     0.949  0.9349]  wrong side: {2: -0.051}
 Both programs give the solution without the step back. That is no accident. They follow the loop of MATPOWER (`runpf.m` with `pf.enforce_q_lims`), which holds the generators that
 are over a limit (all of them, or with the value 2 the worst one), solves again, and stops when no other is over a limit. It never lets go. OpenFlux tries a second loop, with the step back, only if the first one ends without a
 solution. pandapower has no second loop.
+
+Since version 0.22.0 OpenFlux says when its result has a generator on the wrong side. The numbers are the same, and the notice names the buses:
+
+```python
+result = openflux.solve(two_plants, enforce_q_limits=True)
+print([notice["message"] for notice in result.document["notices"] if notice["code"] == "held_on_wrong_side"][0])
+```
+
+```text
+generators are held at a reactive limit although they have room to bring the voltage back to its set point: bus 2 (0.0510 pu below). The method, that of MATPOWER, never releases a generator; with these released the solution can differ
+```
 
 ## The order matters
 
