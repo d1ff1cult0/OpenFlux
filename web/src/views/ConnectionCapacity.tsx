@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, Placeholder } from "@/components/Figure";
 import { classes, classOf, explain, limitText, outageOf, workbenchLink } from "@/engine/capacity";
-import type { NetworkRef } from "@/engine/current";
+import { refQuery, type NetworkRef } from "@/engine/current";
 import { layoutNetwork } from "@/engine/layout";
 import { branchNames, busNames } from "@/engine/names";
 import { placeNetwork, type Placing } from "@/engine/placing";
@@ -13,6 +13,8 @@ import type { CapacityResult, CapacityRow, NetworkDoc, Rating } from "@/engine/t
 
 /** From little to much room; the outline keeps the lightest one visible. */
 const RAMP = ["#dcefed", "#a5d3cf", "#66afa9", "#2b8680", "#08524e"];
+/** Load at which to look at generation again: near the lowest of a year in many distribution networks. */
+const LOW_LOAD = 0.25;
 /** The classes over the ramp, whose ends are always used. */
 const colour = (k: number, count: number) => RAMP[count < 2 ? 2 : Math.round((k * (RAMP.length - 1)) / (count - 1))];
 
@@ -56,7 +58,7 @@ export function ConnectionCapacity({ rating, net, result, network, balance, runn
           <div className="readings">
             <div className="reading"><span className="k">Least room</span><span className="v">{fmt(rows[0].max_mw, 1)}<small>MW at bus {rows[0].bus}</small></span></div>
             <div className="reading"><span className="k">Median</span><span className="v">{fmt(middle.max_mw, 1)}<small>MW</small></span></div>
-            <div className="reading"><span className="k">No limit up to {fmt(largest, 0)} MW</span><span className="v">{rows.filter((r) => !r.limit).length}<small>of {rows.length} buses</small></span></div>
+            <div className="reading"><span className="k">No limit up to {fmt(largest, largest < 10 ? 1 : 0)} MW</span><span className="v">{rows.filter((r) => !r.limit).length}<small>of {rows.length} buses</small></span></div>
           </div>
         )}
         {result && net && placing?.net === net ? (
@@ -83,6 +85,14 @@ export function ConnectionCapacity({ rating, net, result, network, balance, runn
                 "Choose a bus in the drawing or in the table to see what limits it."
               )}
             </p>
+            {!load && !running && network && network.loadScale !== LOW_LOAD && (
+              <p className="capacity-text">
+                Solar and wind often have less room when the load is low.{" "}
+                <Link href={`/engineer/lab?${refQuery({ ...network, loadScale: LOW_LOAD }, "scale")}&experiment=capacity&connect=generation${secure ? "&secure=1" : ""}${rating === "a" ? "" : `&rating=${rating}`}${balance ? "&balance=1" : ""}&run=1`}>
+                  Calculate this again at {100 * LOW_LOAD} % load
+                </Link>
+              </p>
+            )}
           </>
         ) : (
           <Placeholder>{result ? "Drawing the network…" : "Run the experiment to see how much every bus can take."}</Placeholder>

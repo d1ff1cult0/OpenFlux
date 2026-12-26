@@ -215,6 +215,8 @@ export interface CapacityRequest {
   outages?: "none" | "branches";
   /** The rating that applies after an outage; default "a". */
   outage_rating?: Rating;
+  /** Largest power considered; default the load of the whole network. */
+  max_mw?: number;
   options?: PowerFlowRequest["options"];
 }
 

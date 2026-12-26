@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXPERIMENTS, labQuery, parseLabQuery, ratingsOf, setRating, withRating, type Experiment, type LabSettings } from "./lab";
+import { EXPERIMENTS, labQuery, parseLabQuery, ratingsOf, setRating, unrated, withRating, type Experiment, type LabSettings } from "./lab";
 
 const parse = (q: string) => {
   const p = new URLSearchParams(q);
@@ -48,4 +48,10 @@ it("falls back to the rating that a branch has", () => {
   const branch = { ...line, rate_a_mva: 5, rate_b_mva: 5, rate_c_mva: 8 };
   setRating(branch, 6);
   expect(branch).toMatchObject({ rate_a_mva: 6, rate_b_mva: 6, rate_c_mva: 8 });
+});
+
+it("counts the branches in service without a rating", () => {
+  const line = { from: 1, to: 2, r_pu: 0, x_pu: 0.1 };
+  expect(unrated({ branches: [line, { ...line, rate_a_mva: 0 }, { ...line, rate_a_mva: 10 }, { ...line, in_service: false }] })).toEqual({ without: 2, of: 3 });
+  expect(unrated(null)).toEqual({ without: 0, of: 0 });
 });

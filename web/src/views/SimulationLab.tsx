@@ -17,8 +17,9 @@ import { packPlaces } from "@/engine/sharedNetwork";
 import { connectable, effort, MAX_EFFORT } from "@/engine/capacity";
 import { COUNTRIES, countryName, fetchCountryLoad, monthName, pastMonths, type CountryMonth } from "@/engine/countryLoad";
 import { current, LAB_CASE, isChanged, keep, kept, refQuery, remember, type NetworkRef } from "@/engine/current";
+import { setPoints } from "@/engine/dispatch";
 import { applyChanges, scaleLoads } from "@/engine/gridLink";
-import { EXPERIMENTS, labQuery, OVERLOAD, parseLabQuery, ratingsOf, type Connect, type Experiment } from "@/engine/lab";
+import { EXPERIMENTS, labQuery, OVERLOAD, parseLabQuery, ratingsOf, unrated, type Connect, type Experiment } from "@/engine/lab";
 import { ORIGINAL_CASES } from "@/engine/originalCases";
 import { bySeverity, ELEMENTS, outageList, pairCount, summarize, type Elements } from "@/engine/screening";
 import type { CapacityResult, CapacityRow, CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Rating, Reproducibility, SeriesRequest } from "@/engine/types";
@@ -82,6 +83,7 @@ export function SimulationLabView() {
   const [overload, setOverload] = useState(initial.overload ?? 100);
   const [chosenRating, setRating] = useState<Rating>(initial.rating ?? "a");
   const ratings = useMemo(() => ratingsOf(net), [net]);
+  const noRating = useMemo(() => unrated(net), [net]);
   const rating = ratings.includes(chosenRating) ? chosenRating : "a";
   const [elements, setElements] = useState<Elements>(initial.elements ?? "branches");
   const [balance, setBalance] = useState(initial.balance ?? false);
@@ -276,8 +278,10 @@ export function SimulationLabView() {
         const buses = connectable(network);
         const rows: CapacityRow[] = [];
         setProgress({ done: 0, total: buses.length });
+        // With the loads scaled down, still up to the load of the network itself.
+        const most = changes.loadScale && changes.loadScale < 1 ? setPoints(network).load / changes.loadScale : undefined;
         await connectionCapacity(
-          { network, direction: connect, outages: secure ? "branches" : "none", outage_rating: secure ? rating : "a", buses },
+          { network, direction: connect, ...(most && { max_mw: most }), outages: secure ? "branches" : "none", outage_rating: secure ? rating : "a", buses },
           (part) => {
             rows.push(...(part.buses ?? []));
             setRoom({ result: { ...part, buses: [...rows] }, network });
@@ -694,7 +698,7 @@ export function SimulationLabView() {
         <ImportNotes notes={importNotes} />
         {!uploaded && isChanged(changes) ? (
           <p className="violations-note">
-            {changes.set === ORIGINAL_CASES[caseId]?.set && !changes.add && !changes.loadScale ? "With the set points of the original IEEE case." : "With the changes made in the Grid workbench."}{" "}
+            {changes.set === ORIGINAL_CASES[caseId]?.set && !changes.add && !changes.loadScale ? "With the set points of the original IEEE case." : changes.loadScale && !changes.set && !changes.add ? `With ${fmt(100 * changes.loadScale, 0)} % of the load.` : "With the changes made in the Grid workbench."}{" "}
             <Link href={`/engineer/grid?${refQuery({ ...changes, caseId }, "load")}`}>Open in the workbench</Link>{" "}
             <button disabled={running} onClick={() => change({})}>Use the case of the library</button>
           </p>
@@ -705,6 +709,12 @@ export function SimulationLabView() {
               <button disabled={running} onClick={() => change({ set: ORIGINAL_CASES[caseId].set })}>Use the original set points</button>
             </p>
           )
+        )}
+        {(kind === "n-1" || kind === "n-2" || kind === "capacity") && noRating.without > 0 && (
+          <p className="notice">
+            {noRating.without === noRating.of ? "This network has no line ratings, so only voltages are checked and overloads are not found." : `${noRating.without} of ${noRating.of} branches have no rating, so their loading is not checked.`}{" "}
+            Give a branch its rating in the Grid workbench or in your file.
+          </p>
         )}
         {!balance && (
           <DispatchNotice open net={net}>

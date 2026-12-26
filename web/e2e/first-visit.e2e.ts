@@ -12,6 +12,23 @@ test("a link to the lab opens at the top of the page", async ({ page }) => {
   }
 });
 
+test("the room for generation can be calculated again with a low load, and says that ratings are missing", async ({ page }) => {
+  await page.goto("/engineer/lab?case=case33bw&experiment=capacity&connect=generation&run=1");
+  const least = page.locator(".reading").filter({ hasText: "Least room" });
+  await expect(least).toContainText("3.1MW at bus 18");
+  await expect(page.getByText("This network has no line ratings")).toBeVisible();
+  await page.getByRole("link", { name: "Calculate this again at 25 % load" }).click();
+  await expect(page).toHaveURL(/scale=0\.25/);
+  await expect(least).toContainText(/2\.\dMW at bus 18/);
+  await expect(page.getByText("With 25 % of the load.")).toBeVisible();
+  await expect(page.locator(".reading").filter({ hasText: "No limit up to 3.7 MW" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Calculate this again/ })).toHaveCount(0);
+
+  await page.goto("/engineer/lab?case=cigre_mv&experiment=capacity&connect=generation&run=1");
+  await expect(least).toContainText("MW at bus 7");
+  await expect(page.getByText(/no line ratings|have no rating/)).toHaveCount(0);
+});
+
 test("a search without a full match shows the nearest pages", async ({ page }) => {
   await page.goto("/about");
   await page.getByRole("button", { name: "Search" }).click();

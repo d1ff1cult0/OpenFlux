@@ -32,7 +32,7 @@ export interface Kept {
 /** Longer links get cut off by mail and chat programs. */
 export const MAX_LINK = 4000;
 /** What the load slider of the workbench offers. */
-export const LOAD_SCALE = { min: 0.5, max: 1.6 };
+export const LOAD_SCALE = { min: 0.1, max: 1.6 };
 
 /** What the Grid workbench opens with: small enough to read every value, and the network of the home page. */
 export const DEFAULT_CASE = "pglib_case14_ieee";

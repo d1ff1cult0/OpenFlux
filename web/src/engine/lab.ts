@@ -52,6 +52,12 @@ export function ratingsOf(net: Pick<NetworkDoc, "branches"> | null): Rating[] {
   return ["a", ...(b ? ["b" as const] : []), ...(c ? ["c" as const] : [])];
 }
 
+/** Branches in service whose loading cannot be judged, because the file gives them no rating. */
+export function unrated(net: Pick<NetworkDoc, "branches"> | null): { without: number; of: number } {
+  const on = net?.branches.filter((b) => b.in_service !== false) ?? [];
+  return { without: on.filter((b) => !b.rate_a_mva).length, of: on.length };
+}
+
 /** Changes rating A, and B and C along with it where they only repeat it. */
 export function setRating(b: BranchDoc, mva: number | null): void {
   for (const field of ["rate_b_mva", "rate_c_mva"] as const) if (b[field] != null && b[field] === b.rate_a_mva) b[field] = mva;
