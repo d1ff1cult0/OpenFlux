@@ -182,6 +182,7 @@ base = net.loads["p_mw"]
 profile = 0.8 + 0.2 * np.sin(np.arange(8760) * 2 * np.pi / 24)
 year = openflux.solve_scenarios(net, load_p_mw=np.outer(profile, base), outputs=["vm_pu"])
 year.vm_pu.min(axis=0)                       # lowest voltage of the year at each bus
+year.to_pandas()["vm_pu"][38]                # or as a DataFrame, with the bus numbers as columns
 ```
 
 The work is spread over all processors (`threads=1` for one), and the results do

@@ -470,3 +470,31 @@ def test_every_scenario_has_its_own_outages(net):
     np.testing.assert_allclose(same.vm_pu, np.tile(openflux.solve(off).buses["vm_pu"], (2, 1)), atol=1e-8)
     with pytest.raises(ValueError, match="branch 9 is out of service in the network, and stays so"):
         openflux.solve_scenarios(off, branch_options={9: [{"in_service": True}]}, branch_choice=[[0]])
+
+
+def test_batches_become_data_frames(net):
+    pytest.importorskip("pandas")
+    load = np.outer([0.5, 1.0, 50.0], net.loads["p_mw"])
+    batch = openflux.solve_scenarios(net, load_p_mw=load, outputs=["loading_percent", "vm_pu", "generator_p_mw"])
+    frame = batch.to_pandas()
+    assert frame.shape == (3, 186 + 118 + len(net.generators["bus"])) and frame.index.name == "scenario"
+    position = net.buses["id"].tolist().index(38)
+    np.testing.assert_array_equal(frame["vm_pu"][38], batch.vm_pu[:, position])
+    np.testing.assert_array_equal(frame["loading_percent", 7], batch.loading_percent[:, 7])
+    np.testing.assert_array_equal(frame["generator_p_mw"], batch.generator_p_mw)
+    assert frame.isna().all(axis=1).tolist() == [False, False, True] and len(frame[batch.converged]) == 2
+    outages = openflux.solve_outages(net, [3, (3, 8)], outputs=[])
+    assert outages.to_pandas().shape == (2, 0) and outages.to_pandas().index.name == "outage"
+
+    screened = openflux.screen_scenarios(net, [3, 7, (3, 8)], load_p_mw=load[:2])
+    frame = screened.to_pandas()
+    assert len(frame) == 6 and frame.index.names == ["scenario", "outage"]
+    for name in frame:
+        for scenario, outage in ((0, 0), (1, 2)):
+            np.testing.assert_array_equal(frame.loc[(scenario, outage), name], getattr(screened, name)[scenario, outage])
+    assert frame.secure.dtype == bool and frame.max_loading_branch.dtype == np.int64
+
+    room = openflux.capacity_scenarios(net, load_p_mw=load[:2], buses=[38, 5], max_mw=100)
+    frame = room.to_pandas()
+    np.testing.assert_array_equal(frame.max_mw.xs(5, level="bus"), room.max_mw[:, 1])
+    assert frame.limit.loc[(1, 38)] == room.limit[1, 0]

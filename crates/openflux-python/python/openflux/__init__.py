@@ -869,12 +869,14 @@ class BatchResult:
 
     def __init__(
         self,
+        network: Network,
         statuses: list[str],
         iterations: list[int],
         tables: dict[str, tuple[int, bytearray]],
         outages: list[tuple[int, ...]] | None = None,
         lost_load_mw: list[float] | None = None,
     ) -> None:
+        self._network = network
         self.status = np.array(statuses, dtype=object)
         self.converged: np.ndarray = self.status == "converged"
         self.iterations = np.array(iterations, dtype=np.int64)
@@ -904,6 +906,23 @@ class BatchResult:
         loading = np.where(np.isnan(self.loading_percent), -np.inf, self.loading_percent)
         highest = loading.max(axis=1, initial=-np.inf)
         return np.where(np.isfinite(highest), highest, np.nan)
+
+    def to_pandas(self) -> pd.DataFrame:
+        """The requested outputs side by side in a ``DataFrame`` with a row per scenario or outage.
+
+        ``df = result.to_pandas()`` has the voltages in ``df["vm_pu"]``, with a column per bus number, so
+        ``df["vm_pu"][38]`` is bus 38 in every row. Branches and generators count from 0.
+        ``df[result.converged]`` leaves out the rows without a solution, which are NaN.
+        """
+        import pandas as pd
+
+        buses = self._network.buses["id"]
+        columns = [(name, k) for name, t in self._tables.items() for k in (buses if name in ("vm_pu", "va_deg") else range(t.shape[1]))]
+        return pd.DataFrame(
+            np.concatenate([np.empty((len(self), 0)), *self._tables.values()], axis=1),
+            index=pd.RangeIndex(len(self), name="scenario" if self.outages is None else "outage"),
+            columns=pd.MultiIndex.from_tuples(columns, names=["output", "element"]),
+        )
 
     def __repr__(self) -> str:
         kind = "scenarios" if self.outages is None else "outages"
@@ -967,6 +986,18 @@ class ScenarioScreening:
     def __len__(self) -> int:
         return len(self.status)
 
+    def to_pandas(self) -> pd.DataFrame:
+        """The arrays with a column per outage as a ``DataFrame`` with a row per scenario and outage.
+
+        ``df = result.to_pandas()`` has the positions of both as index: ``df.loc[7]`` are the outages in
+        scenario 7, and ``df.xs(3, level="outage")`` is outage 3, ``outages[3]``, in all scenarios.
+        """
+        names = (
+            "secure", "solved", "violations", "max_loading_percent", "max_loading_branch", "vm_min_pu", "vm_max_pu",
+            "lost_load_mw", "missing_generation_mw",
+        )  # fmt: skip
+        return _long(self, names, range(len(self.outages)), "outage")
+
     def __repr__(self) -> str:
         every = int(self.secure.all(axis=1).sum())
         return (
@@ -1018,8 +1049,24 @@ class ScenarioCapacity:
     def __len__(self) -> int:
         return len(self.status)
 
+    def to_pandas(self) -> pd.DataFrame:
+        """The arrays as a ``DataFrame`` with a row per scenario and bus number.
+
+        ``df = result.to_pandas()`` has ``df.loc[7]`` for scenario 7 and ``df.xs(38, level="bus")`` for bus 38 in
+        all scenarios.
+        """
+        return _long(self, ("max_mw", "limit", "branch", "limit_bus", "outage"), self.buses, "bus")
+
     def __repr__(self) -> str:
         return f"<openflux.ScenarioCapacity: {len(self.buses)} buses in {len(self)} scenarios>"
+
+
+def _long(result: Any, names: Iterable[str], columns: Iterable[Any], label: str) -> pd.DataFrame:
+    """Arrays with a row per scenario as the columns of a table with a row for each of their cells."""
+    import pandas as pd
+
+    index = pd.MultiIndex.from_product([range(len(result)), columns], names=["scenario", label])
+    return pd.DataFrame({name: getattr(result, name).ravel() for name in names}, index=index)
 
 
 _OUTPUTS = (
@@ -1205,6 +1252,7 @@ def solve_scenarios(
     set_points = (load_p_mw, load_q_mvar, generator_p_mw, generator_vm_pu)
     count, tables = _scenario_tables(network, set_points, branch_options, branch_choice)
     return BatchResult(
+        network,
         *native.solve_scenarios(
             count,
             *tables,
@@ -1215,7 +1263,7 @@ def solve_scenarios(
             flat_start,
             enforce_q_limits,
             loading,
-        )
+        ),
     )
 
 
@@ -1358,7 +1406,7 @@ def solve_outages(
         enforce_q_limits,
         loading,
     )
-    return BatchResult(*tables, outages=sets, lost_load_mw=lost)
+    return BatchResult(network, *tables, outages=sets, lost_load_mw=lost)
 
 
 def screen(

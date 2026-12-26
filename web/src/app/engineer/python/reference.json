@@ -2632,6 +2632,44 @@
         ]
        }
       ]
+     },
+     {
+      "id": "openflux.BatchResult.to_pandas",
+      "name": "to_pandas",
+      "signature": "to_pandas() -> pd.DataFrame",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The requested outputs side by side in a ",
+         {
+          "code": "DataFrame"
+         },
+         " with a row per scenario or outage."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "df = result.to_pandas()"
+         },
+         " has the voltages in ",
+         {
+          "code": "df[\"vm_pu\"]"
+         },
+         ", with a column per bus number, so ",
+         {
+          "code": "df[\"vm_pu\"][38]"
+         },
+         " is bus 38 in every row. Branches and generators count from 0. ",
+         {
+          "code": "df[result.converged]"
+         },
+         " leaves out the rows without a solution, which are NaN."
+        ]
+       }
+      ]
      }
     ]
    },
@@ -2760,7 +2798,46 @@
       ]
      }
     ],
-    "members": []
+    "members": [
+     {
+      "id": "openflux.ScenarioScreening.to_pandas",
+      "name": "to_pandas",
+      "signature": "to_pandas() -> pd.DataFrame",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The arrays with a column per outage as a ",
+         {
+          "code": "DataFrame"
+         },
+         " with a row per scenario and outage."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "df = result.to_pandas()"
+         },
+         " has the positions of both as index: ",
+         {
+          "code": "df.loc[7]"
+         },
+         " are the outages in scenario 7, and ",
+         {
+          "code": "df.xs(3, level=\"outage\")"
+         },
+         " is outage 3, ",
+         {
+          "code": "outages[3]"
+         },
+         ", in all scenarios."
+        ]
+       }
+      ]
+     }
+    ]
    },
    {
     "id": "openflux.ScenarioCapacity",
@@ -2860,7 +2937,42 @@
       ]
      }
     ],
-    "members": []
+    "members": [
+     {
+      "id": "openflux.ScenarioCapacity.to_pandas",
+      "name": "to_pandas",
+      "signature": "to_pandas() -> pd.DataFrame",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The arrays as a ",
+         {
+          "code": "DataFrame"
+         },
+         " with a row per scenario and bus number."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "df = result.to_pandas()"
+         },
+         " has ",
+         {
+          "code": "df.loc[7]"
+         },
+         " for scenario 7 and ",
+         {
+          "code": "df.xs(38, level=\"bus\")"
+         },
+         " for bus 38 in all scenarios."
+        ]
+       }
+      ]
+     }
+    ]
    }
   ]
  },
