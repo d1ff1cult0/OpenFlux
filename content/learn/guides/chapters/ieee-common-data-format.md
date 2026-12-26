@@ -124,7 +124,9 @@ case300.m                 0.0085 pu, 9.76 degrees
 case300.m with the angle  0.0003 pu, 0.04 degrees
 ```
 
-With that one number the MATPOWER case has the published solution at all 300 buses. Without it, bus 2040 is almost 10 degrees off,
+With that one number the MATPOWER case has the published solution at all 300 buses. It is no typing error: the converter `cdf2mpc`
+of MATPOWER writes an angle of 0 for every branch, with the comment that a phase shifter cannot be modelled. Its power flow does
+model them, as the last line shows. Without it, bus 2040 is almost 10 degrees off,
 and the voltages of 18 buses differ by 0.001 to 0.009 pu. PYPOWER has the same angle of 0. The version of
 [PGLib-OPF](https://openflux.eu/engineer/networks/pglib_case300_ieee) does have the angle. If you compare results on "the IEEE 300-bus system", say which
 file you used.
