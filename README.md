@@ -22,6 +22,8 @@ command, and a website that runs the same engine in your browser.
 | Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` | `openflux series` |
 | Make training data for machine learning | | [100,000 power flows in 4 s](https://openflux.eu/learn/guides/power-flow-dataset) | |
 | Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `openflux.maximum_loading`, and a [QV curve](https://openflux.eu/learn/guides/qv-curve-python) | `openflux cpf` |
+| Share a mismatch over the generators instead of one slack bus | | [`openflux.balance`, or your own participation factors](https://openflux.eu/learn/guides/distributed-slack-python) | |
+| Find the best place and size for a generator on a feeder | | [Every place and size on the 33-bus feeder](https://openflux.eu/learn/guides/distributed-generation-33-bus) | |
 | Find the plants that relieve an overloaded line | | [`openflux.matrices.flow_sensitivities`](https://openflux.eu/learn/guides/redispatch-python) | |
 | Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators), for small networks | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | `openflux factors` (PTDF, LODF) |
 | Calculate a short circuit, balanced or not | [Short-circuit calculator](https://openflux.eu/engineer/short-circuit) | [With NumPy, and by IEC 60909](https://openflux.eu/learn/guides/short-circuit-python) | |

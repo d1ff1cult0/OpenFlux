@@ -92,6 +92,8 @@ largest difference with openflux.matrices: 3e-14
 The four kinds of entries are those of the [network model](/learn/power-flow-fundamentals/network-model). With a phase shift
 $Y_{ft}$ and $Y_{tf}$ differ, and the matrix is no longer symmetric. If your matrix differs from that of a program, look at three
 things first: the end at which the tap is, the sign of the phase shift, and whether `b` is the charging of the whole line or of one half.
+What each of those mistakes does, and a test that finds them, is in
+[Transformer tap ratio and phase shift in the Y-bus](/learn/guides/transformer-tap-y-bus).
 
 ## Take a line out without starting again
 

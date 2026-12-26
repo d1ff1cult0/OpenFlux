@@ -123,3 +123,64 @@ def test_distributed_generation_with_pypower(tmp_path):
         assert abs(solved["bus"][:, 7] - result.buses["vm_pu"]).max() < 1e-8
         assert lost == pytest.approx(result.summary["branch_losses_mw"], abs=1e-7)
         assert f"{1000 * lost:.2f}" == losses
+
+
+def test_transformer_taps(tmp_path, monkeypatch):
+    guide = "transformer-tap-y-bus"
+    names = run(guide, tmp_path, monkeypatch)
+    np = names["np"]
+    says(guide, f"has {sum(b['tap_ratio'] != 1 for b in names['branches'])} transformers with a ratio other than 1")
+    says(guide, f"a real phase shifter of {names['shifter']['phase_shift_deg']}° between buses {names['shifter']['from']} and {names['shifter']['to']}")
+    mistakes, stamp, solve, y_bus = (names[key] for key in ("mistakes", "stamp", "newton_raphson", "y_bus"))
+    assert len(mistakes) == 7
+    failed = [name for name, wrong in mistakes.items() if not all(names["test"](wrong))]
+    without_shift = [name for name in failed if all(names["test"](mistakes[name], 0.95))]
+    assert (len(failed), len(without_shift)) == (6, 3)
+
+    left_out = mistakes["shift left out"]
+    W = solve(y_bus(left_out))
+    flow = names["into_shifter"](W, left_out) - names["into_shifter"](names["V"], stamp)
+    says(guide, f"by more than {abs(abs(W) - abs(names['V'])).max():.3f} pu, but the flow by {abs(flow):.0f} MW")
+    upside_down = solve(y_bus(mistakes["ratio upside down"]))
+    says(guide, f"off by up to {abs(abs(upside_down) - abs(names['V'])).max():.2f} pu")
+
+    # The same functions on the 57-bus network.
+    blocks = [block[1] for block in BLOCK.finditer((CHAPTERS / f"{guide}.md").read_text(encoding="utf-8"))]
+    small = {"np": np, "stamp": stamp}
+    code = next(b for b in blocks if "def y_bus" in b).replace("pglib_case300_ieee.m", "example.m")
+    shutil.copy(ROOT / "validation/cases/pglib/pglib_opf_case57_ieee.m", tmp_path / "example.m")
+    exec(code + next(b for b in blocks if "def newton_raphson" in b), small)
+    V, W = (small["newton_raphson"](small["y_bus"](s)) for s in (stamp, mistakes["no square in Yff"]))
+    says(guide, f"does converge, with voltages up to {abs(abs(V) - abs(W)).max():.3f} pu wrong")
+
+
+def test_transformer_nameplate_with_pandapower():
+    """The ratio and the impedance that the guide calculates by hand."""
+    pp = pytest.importorskip("pandapower")
+    text = (CHAPTERS / "transformer-tap-y-bus.md").read_text(encoding="utf-8")
+    t, r, x = map(float, re.search(r"^t = ([\d.]+) at .* z = ([\d.]+) \+ j([\d.]+) pu", text, re.M).groups())
+    net = pp.create_empty_network(sn_mva=100)
+    high, low = pp.create_bus(net, 110), pp.create_bus(net, 20)
+    pp.create_ext_grid(net, high)
+    pp.create_load(net, low, 30, 10)
+    pp.create_transformer_from_parameters(
+        net, high, low, sn_mva=40, vn_hv_kv=115, vn_lv_kv=21, vkr_percent=0.5, vk_percent=100 * math.hypot(0.005, 0.10),
+        pfe_kw=0, i0_percent=0, tap_side="hv", tap_neutral=0, tap_pos=2, tap_step_percent=1.25, tap_changer_type="Ratio"
+    )  # fmt: skip
+    pp.runpp(net, trafo_model="pi", numba=False)
+    result = openflux.solve(
+        openflux.Network.from_dict(
+            {
+                "format": "openflux.network",
+                "version": 0,
+                "name": "transformer",
+                "base_mva": 100.0,
+                "buses": [{"id": 1, "kind": "slack", "base_kv": 110.0}, {"id": 2, "kind": "pq", "base_kv": 20.0}],
+                "branches": [{"from": 1, "to": 2, "r_pu": r, "x_pu": x, "tap_ratio": t}],
+                "generators": [{"bus": 1, "p_mw": 0.0, "vm_setpoint_pu": 1.0}],
+                "loads": [{"bus": 2, "p_mw": 30.0, "q_mvar": 10.0}],
+                "shunts": [],
+            }
+        )
+    )
+    assert result.buses["vm_pu"][1] == pytest.approx(net.res_bus.vm_pu[low], abs=1e-5)

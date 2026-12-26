@@ -151,5 +151,6 @@ Intel i5-8400, pandapower 3.5.6 with numba; the time of pandapower is that of it
 
 ::tool[Change the tap of a transformer in the browser and see the voltages]{href="/engineer/grid?case=pglib_case14_ieee"}
 
-How a tap ratio enters the equations is in the lesson
+How to put a tap ratio in your own Y-bus is in
+[a guide](/learn/guides/transformer-tap-y-bus), and how it enters the equations in the lesson
 [Lines, transformers and the admittance matrix](/learn/power-flow-fundamentals/network-model).

@@ -77,7 +77,9 @@ $$
 
 These are the equations of the [engine specification](https://github.com/d1ff1cult0/OpenFlux/blob/main/spec/power-flow.md#2-branch-model).
 Note that $Y_{ft} \ne Y_{tf}$ when $\theta_\text{sh} \ne 0$: a phase shifter
-makes the network non-reciprocal.
+makes the network non-reciprocal. The guide
+[Transformer tap ratio and phase shift in the Y-bus](/learn/guides/transformer-tap-y-bus) has these equations in Python, and what common
+mistakes in them do.
 
 ## The bus admittance matrix
 
