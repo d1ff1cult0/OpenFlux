@@ -11,7 +11,7 @@ test("the page of a network shows the solution that the workbench finds", async 
     ["New England 39-bus system", "pglib_case39_epri"],
   ]) {
     await page.goto("/engineer/networks");
-    await page.getByRole("link", { name, exact: true }).click();
+    await page.getByRole("table").getByRole("link", { name, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     const losses = (await page.locator(".prose").first().innerText()).match(/losses of ([\d.,]+) MW/)![1];
     await expect(page.getByRole("link", { name: "Bus voltages" })).toHaveAttribute("href", `/cases/${id}-buses.csv`);
