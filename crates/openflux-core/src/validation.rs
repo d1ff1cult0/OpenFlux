@@ -34,7 +34,7 @@ pub enum IssueCode {
     InvalidBaseMva,
     /// A numeric field is NaN or infinite where a finite value is required.
     NonFiniteValue,
-    /// A branch connects a bus to itself.
+    /// A branch connects a bus to itself; an error if it is in service.
     SelfLoop,
     /// A branch has zero series impedance; its admittance is infinite.
     ZeroImpedance,
@@ -263,10 +263,12 @@ pub fn validate(net: &Network) -> ValidationReport {
             }
         }
         if br.from == br.to {
-            c.error(
-                IssueCode::SelfLoop,
-                format!("{name} connects a bus to itself"),
-            );
+            let message = format!("{name} connects a bus to itself");
+            if br.in_service {
+                c.error(IssueCode::SelfLoop, message);
+            } else {
+                c.warn(IssueCode::SelfLoop, message);
+            }
         }
         if !(br.tap_ratio.is_finite() && br.tap_ratio > 0.0) {
             c.error(
@@ -517,6 +519,19 @@ mod tests {
         assert!(with(0.0, 6e-10, false).is_empty());
         // The size counts, not the sign: series compensation has x < 0.
         assert!(with(0.0, -0.05, true).is_empty());
+    }
+
+    #[test]
+    fn a_loop_at_one_bus_is_an_error_only_in_service() {
+        for (in_service, severity) in [(true, Severity::Error), (false, Severity::Warning)] {
+            let mut net = Network::new("t", 100.0);
+            let a = net.add_bus(Bus::new(1, BusKind::Slack, 1.0)).unwrap();
+            let mut branch = Branch::line(a, a, 0.0, 0.1, 0.0);
+            branch.in_service = in_service;
+            net.add_branch(branch).unwrap();
+            net.add_generator(Generator::new(a, 0.0, 1.0)).unwrap();
+            assert_eq!(codes(&validate(&net)), [(severity, IssueCode::SelfLoop)]);
+        }
     }
 
     #[test]
