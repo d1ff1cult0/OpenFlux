@@ -269,6 +269,8 @@ not enforce limits.)
 
 ::tool[Trace the PV curves of the IEEE 14-bus network]{href="/engineer/lab?case=pglib_case14_ieee&experiment=maximum-loading&direction=load_and_generation&run=1"}
 
+How much reactive load one bus can still take is shown by its [QV curve](/learn/guides/qv-curve-python).
+
 :::warning[The nose is not the operating limit]
 Networks leave their permitted range long before the nose. In the intact IEEE
 14-bus network the first voltage falls below 0.94 pu at 1.36 times the load,

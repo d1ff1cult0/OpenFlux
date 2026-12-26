@@ -127,4 +127,5 @@ version of the network are narrow, but the difference with 3.64 shows how much t
 assumption matters.
 
 The equations behind the curve, with a worked example, are in the lesson
-[Security and voltage collapse](/learn/power-flow-fundamentals/security).
+[Security and voltage collapse](/learn/power-flow-fundamentals/security). For the reactive margin of one bus, draw a
+[QV curve](/learn/guides/qv-curve-python).
