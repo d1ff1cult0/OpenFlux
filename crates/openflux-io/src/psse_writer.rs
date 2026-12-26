@@ -220,7 +220,9 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
         let name = b.name.as_deref().unwrap_or("");
         let field = quoted(name, NAME);
         renamed += usize::from(field[1..=NAME].trim_end() != name.trim_end());
-        let limits = format!("{}, {}", number(b.vm_max_pu), number(b.vm_min_pu));
+        // A bus without limits gets some that it cannot reach.
+        let (high, low) = (b.vm_max_pu.min(9999.0), b.vm_min_pu.max(0.0));
+        let limits = format!("{}, {}", number(high), number(low));
         let _ = writeln!(
             out,
             "{}, {field}, {}, {kind}, {}, {}, 1, {}, {}, {limits}, {limits}",
@@ -374,7 +376,7 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
         let (from, to, on) = (at(b.from), at(b.to), status(b.in_service));
         let (r, x) = (number(b.r_pu), number(b.x_pu));
         let rate = [b.rate_a_mva, b.rate_b_mva, b.rate_c_mva]
-            .map(|r| number(r.unwrap_or(0.0)))
+            .map(|r| number(r.filter(|r| r.is_finite()).unwrap_or(0.0)))
             .join(", ");
         let _ = if is_transformer(b) {
             writeln!(

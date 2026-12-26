@@ -260,9 +260,9 @@ def draw(document: Mapping[str, Any], result: Any, positions: Mapping[int, tuple
         outside = False
         if live[k]:
             lowest, highest = bus.get("vm_min_pu"), bus.get("vm_max_pu")
-            lowest, highest = 0.94 if lowest is None else lowest, 1.06 if highest is None else highest
-            fill = _mix(float(voltage[k]), lowest, highest)
-            outside = not lowest - 1e-9 <= voltage[k] <= highest + 1e-9
+            low, high = -math.inf if lowest is None else lowest, math.inf if highest is None else highest
+            fill = _mix(float(voltage[k]), 0.94 if lowest is None else lowest, 1.06 if highest is None else highest)
+            outside = not low - 1e-9 <= voltage[k] <= high + 1e-9
             edge = "#b3261e" if outside else edge
             title += f", {voltage[k]:.4f} pu" + (", outside its limits" if outside else "")
         elif voltage is not None:

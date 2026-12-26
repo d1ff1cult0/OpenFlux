@@ -18,7 +18,7 @@
 //! }
 //! ```
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use openflux_core::units::{deg_to_rad, rad_to_deg};
 use openflux_core::{
@@ -43,6 +43,13 @@ fn vmin() -> f64 {
 }
 fn vmax() -> f64 {
     1.1
+}
+
+fn or_no_minimum<'de, D: Deserializer<'de>>(value: D) -> Result<f64, D::Error> {
+    Ok(Option::deserialize(value)?.unwrap_or(f64::NEG_INFINITY))
+}
+fn or_no_maximum<'de, D: Deserializer<'de>>(value: D) -> Result<f64, D::Error> {
+    Ok(Option::deserialize(value)?.unwrap_or(f64::INFINITY))
 }
 
 /// Document root.
@@ -110,11 +117,11 @@ pub struct BusDoc {
     /// Initial voltage angle (degrees). Default 0.
     #[serde(default)]
     pub va_deg: f64,
-    /// Lower voltage limit (pu). Default 0.9.
-    #[serde(default = "vmin")]
+    /// Lower voltage limit (pu); `null` means none. Default 0.9.
+    #[serde(default = "vmin", deserialize_with = "or_no_minimum")]
     pub vm_min_pu: f64,
-    /// Upper voltage limit (pu). Default 1.1.
-    #[serde(default = "vmax")]
+    /// Upper voltage limit (pu); `null` means none. Default 1.1.
+    #[serde(default = "vmax", deserialize_with = "or_no_maximum")]
     pub vm_max_pu: f64,
     /// Number of the area. Default 1. Not used in calculations.
     #[serde(default = "first", skip_serializing_if = "is_first")]
@@ -635,6 +642,24 @@ mod tests {
         assert_eq!(from_json_str(&again).unwrap(), net);
         // Only where there is one: other documents stay as they were.
         assert_eq!(again.matches("const_").count(), 2);
+    }
+
+    #[test]
+    fn a_bus_can_have_no_voltage_limits() {
+        // As the website writes it, and from a MATPOWER file with Inf.
+        let text = r#"{"format":"openflux.network","version":0,"base_mva":100,
+          "buses":[{"id":1,"kind":"slack","base_kv":1,"vm_min_pu":null,"vm_max_pu":null}]}"#;
+        let net = from_json_str(text).unwrap();
+        let bus = &net.buses()[0];
+        assert_eq!(
+            (bus.vm_min_pu, bus.vm_max_pu),
+            (f64::NEG_INFINITY, f64::INFINITY)
+        );
+        assert_eq!(from_json_str(&to_json_string(&net)).unwrap(), net);
+        let (raw, _) = crate::psse_writer::to_psse(&net, "").unwrap();
+        let again = crate::psse::parse(&raw).unwrap().to_import("x").unwrap();
+        let bus = &again.network.buses()[0];
+        assert_eq!((bus.vm_min_pu, bus.vm_max_pu), (0.0, 9999.0));
     }
 
     #[test]

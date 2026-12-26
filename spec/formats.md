@@ -47,7 +47,7 @@ impedances in per unit on the system base. Unbounded limits are `null`.
 (`"pq"`, `"pv"`, `"slack"`, `"isolated"`), `base_kv` (kV, line-to-line; 0
 accepted), `vm_pu` (initial magnitude, default 1), `va_deg` (initial angle,
 degrees, default 0; the fixed reference at slack buses), `vm_min_pu` /
-`vm_max_pu` (operating limits, defaults 0.9 / 1.1; reported, not enforced), `area` and `zone` (numbers, default 1;
+`vm_max_pu` (operating limits, defaults 0.9 / 1.1, `null` = none; reported, not enforced), `area` and `zone` (numbers, default 1;
 not used in calculations).
 
 Branches, generators and loads can have an `id`: one or two visible ASCII characters without quotes that
