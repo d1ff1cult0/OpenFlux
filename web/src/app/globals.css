@@ -3488,7 +3488,7 @@ table.data td.ok {
 .prices {
   display: grid;
   gap: 24px;
-  max-width: 860px;
+  max-width: calc(860px + 2 * var(--page-pad));
   grid-template-columns: minmax(0, 1fr);
 }
 .prices > p {

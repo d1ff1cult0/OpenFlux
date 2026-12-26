@@ -11,10 +11,11 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
-- Website: on screens wider than about 1,300 pixels the text of the pages Run it yourself, Python, API, Convert files, About, Privacy and Legal notice was too narrow, and at 1,920 pixels it had no width at all.
+- Website: on screens wider than about 1,300 pixels the text of the pages Run it yourself, Python, API, Convert files, About, Privacy and Legal notice was too narrow, and at 1,920 pixels it had no width at all. The price pages were squeezed in the same way.
 
 ### Changed
 
+- Guides and lessons: on wide screens the list of chapters lines up with the rest of the page.
 - Convert files: the tool has the full width, a table says which formats it reads and writes, and the details of each format fold open.
 
 ## [0.19.0] - 2026-12-26

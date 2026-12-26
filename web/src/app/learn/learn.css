@@ -370,8 +370,10 @@
 /* ───────────── reader ───────────── */
 
 .reader {
+  /* On a wide screen the contents begin where the navigation begins. */
+  --toc-left: max(20px, (100vw - var(--page-width)) / 2);
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: calc(260px + var(--toc-left)) minmax(0, 1fr);
   background: var(--paper);
   flex: 1;
 }
@@ -383,7 +385,7 @@
   overflow-y: auto;
   background: var(--ground);
   border-right: 1px solid var(--rule);
-  padding: 24px 16px 32px 20px;
+  padding: 24px 16px 32px var(--toc-left);
 }
 .reader-toc-button {
   display: none;

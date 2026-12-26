@@ -161,15 +161,15 @@ export function ValidationView({ report: r, bench }: { report: Report | null; be
                   </div>
                 ))}
               </div>
-              <div className="table-wrap" style={{ marginTop: 8 }} tabIndex={0} role="region" aria-label="Tolerances and largest errors">
+              <div className="table-wrap" style={{ marginTop: 8 }} tabIndex={0} role="region" aria-label="Tolerances and largest errors of all cases">
                 <table className="data">
                   <thead>
                     <tr>
                       <th>Quantity</th>
                       <th className="r">AC tolerance</th>
-                      <th className="r">largest AC error</th>
+                      <th className="r">AC error</th>
                       <th className="r">DC tolerance</th>
-                      <th className="r">largest DC error</th>
+                      <th className="r">DC error</th>
                     </tr>
                   </thead>
                   <tbody>

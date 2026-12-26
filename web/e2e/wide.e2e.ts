@@ -22,5 +22,15 @@ test("text is wide enough to read on a wide screen, on every kind of page", asyn
         .map((e) => (e.textContent ?? "").slice(0, 60)),
     );
     expect(narrow, path).toEqual([]);
+    // A limit on the width of a block that also has the margins of the page leaves too little for what is in it.
+    const squeezed = await page.evaluate(() =>
+      [...document.querySelectorAll("main *")]
+        .filter((e) => !e.matches(".reader-toc-side") && (e as HTMLElement).checkVisibility())
+        .map((e) => ({ e, style: getComputedStyle(e) }))
+        .filter(({ style }) => parseFloat(style.paddingLeft) > 300)
+        .filter(({ e, style }) => e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) < 640)
+        .map(({ e }) => e.className),
+    );
+    expect(squeezed, path).toEqual([]);
   }
 });
