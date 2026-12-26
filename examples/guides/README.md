@@ -2,7 +2,7 @@
 
 # Power-system analysis in Python: guides and notebooks
 
-53 short guides with code that runs, 47 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
+54 short guides with code that runs, 48 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
 
 ## Outages and limits
 
@@ -44,6 +44,8 @@
 
 ## Your files and programs
 
+- **[Free load flow software compared: which program for which job?](https://openflux.eu/learn/guides/load-flow-software)** · [notebook](load-flow-software.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/load-flow-software.ipynb)  
+  pandapower, MATPOWER, PyPSA, PowerModels.jl, OpenDSS, PowSyBl, VeraGrid, ANDES, power-grid-model and OpenFlux: what each is best at, the same 118-bus network in six of them, and the three settings that explain different voltages.
 - **[Power flow does not converge: eight causes and how to find them](https://openflux.eu/learn/guides/power-flow-does-not-converge)** · [notebook](power-flow-does-not-converge.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/power-flow-does-not-converge.ipynb)  
   Why a power flow does not converge, on the IEEE 14-bus system broken in eight ways: too much load, kW for MW, bad impedances, reactive limits or a bad start, with quick tests in pandapower.
 - **[Run a MATPOWER case without MATLAB](https://openflux.eu/learn/guides/matpower-without-matlab)**  

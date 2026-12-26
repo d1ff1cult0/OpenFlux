@@ -27,7 +27,7 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 
 **Learn.** A [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
 [practice problems](https://openflux.eu/learn/practice) with checked answers, and
-[53 guides](https://openflux.eu/learn/guides), most with a [notebook](examples/guides/README.md).
+[54 guides](https://openflux.eu/learn/guides), most with a [notebook](examples/guides/README.md).
 
 **Calculate.** For an exercise or a quick check, with every step:
 [load flow by Newton-Raphson, Gauss-Seidel and fast decoupled](https://openflux.eu/engineer/newton-raphson),
@@ -162,6 +162,8 @@ Tried it on a network of your own? [Tell us how it went](https://github.com/d1ff
 also if everything was fine.
 
 ## What it does not do
+
+Another program may fit your work better: [which free load flow program for which job](https://openflux.eu/learn/guides/load-flow-software).
 
 - Generator reactive limits are reported, and enforced only when you ask for it. Along a PV curve they are not enforced.
 - During a power flow the slack bus covers the whole mismatch; `openflux balance` shares
