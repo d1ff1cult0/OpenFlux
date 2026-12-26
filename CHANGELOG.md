@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Market explorer: the prices of tomorrow, as soon as they are out (about 13 h in Brussels), a period of two days, and a line at the present moment.
+
 ## [0.22.0] - 2026-12-26
 
 ### Added

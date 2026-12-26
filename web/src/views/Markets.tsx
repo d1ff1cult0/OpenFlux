@@ -6,7 +6,7 @@ import { Chart, withTable } from "@/components/Chart";
 import "@/components/chartsSoon";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, OutdatedNotice, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
-import { RangeControl, rangeForLink, rangeFromLink, type DayRange, type Query } from "@/components/RangeControl";
+import { pricesOfTomorrow, RangeControl, rangeForLink, rangeFromLink, type DayRange, type Query } from "@/components/RangeControl";
 import { PageHead } from "@/components/Shell";
 import { download } from "@/engine/client";
 import { useApi } from "@/components/useApi";
@@ -55,6 +55,14 @@ function csv(frames: [string, Frame][]): string {
   return `# Source: ${attribution}. Licence: CC BY 4.0. Exported from OpenFlux.\n${head}\n${lines.join("\n")}\n`;
 }
 
+/** In the afternoon the shortest one is today and tomorrow. */
+const PERIODS = [
+  { label: "2 d", days: 2 },
+  { label: "7 d", days: 7 },
+  { label: "30 d", days: 30 },
+  { label: "90 d", days: 90 },
+  { label: "1 y", days: 365 },
+];
 const DEFAULT_ZONES = ["BE", "NL", "FR", "DE-LU"];
 
 export function MarketsView({ query }: { query: Query }) {
@@ -62,13 +70,15 @@ export function MarketsView({ query }: { query: Query }) {
     const asked = typeof query.zones === "string" ? [...new Set(query.zones.split(","))].filter((c) => OPEN_PRICE_ZONES.some((z) => z.code === c)).slice(0, 8) : [];
     return asked.length ? asked : DEFAULT_ZONES;
   });
-  const [range, setRange] = useState<DayRange>(() => rangeFromLink(query, 30, 400));
+  const [now] = useState(() => Date.now());
+  const tomorrow = pricesOfTomorrow(now);
+  const [range, setRange] = useState<DayRange>(() => rangeFromLink(query, 30, 400, tomorrow));
   const [res, setRes] = useState<Res>(query.resolution === "native" ? "native" : query.resolution === "daily" ? "1440" : "60");
   const [focus, setFocus] = useState(zones[0]);
   useQueryInAddress({
     zones: zones.join() === DEFAULT_ZONES.join() ? null : zones.join(),
     resolution: res === "60" ? null : res === "1440" ? "daily" : "native",
-    ...rangeForLink(range, 30),
+    ...rangeForLink(range, 30, tomorrow),
   });
   const url = zones.length ? `/api/data/prices?zones=${zones.join(",")}&start=${range.start}&end=${range.end}` : null;
   const data = useApi<{ frames: Record<string, FrameOrWithheld>; errors: Record<string, string> }>(url);
@@ -102,11 +112,11 @@ export function MarketsView({ query }: { query: Query }) {
         color: color(z),
         lineStyle: { width: 1.2 },
         data: f.timestamps.map((t, i) => [t, f.series[0].values[i]]),
-        markLine: z === shown[0][0] ? { symbol: "none", silent: true, label: { show: false }, lineStyle: { color: "#9a9a92" }, data: [{ yAxis: 0 }] } : undefined,
+        markLine: z === shown[0][0] ? { symbol: "none", silent: true, label: { show: false }, lineStyle: { color: "#9a9a92" }, data: [{ yAxis: 0 }, ...(f.timestamps[0] <= now && now < f.timestamps[f.timestamps.length - 1] ? [{ xAxis: now, label: { show: true, formatter: "now", color: "#5b5f66", fontSize: 11 } }] : [])] } : undefined,
       })),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shown, res],
+    [shown, res, now],
   );
 
   const durationOption = useMemo(
@@ -196,7 +206,7 @@ export function MarketsView({ query }: { query: Query }) {
 
   return (
     <>
-      <PageHead title="Market explorer" lead="Compare the day-ahead prices of up to eight price zones: over time, by hour of the day, and how often they are below zero." />
+      <PageHead title="Market explorer" lead={"Compare the day-ahead prices of up to eight price zones, with those of tomorrow from about 1\u00a0pm: over time, by hour of the day, and how often they are below zero."} />
       <div className="toolbar">
         <div className="tool-group" style={{ flexWrap: "wrap" }}>
           <label>Zones</label>
@@ -220,7 +230,7 @@ export function MarketsView({ query }: { query: Query }) {
         </div>
       </div>
       <div className="toolbar">
-        <RangeControl value={range} onChange={setRange} maxDays={400} />
+        <RangeControl value={range} onChange={setRange} maxDays={400} presets={PERIODS} includeTomorrow={tomorrow} />
         <div className="sep" />
         <div className="tool-group">
           <label>Resolution</label>

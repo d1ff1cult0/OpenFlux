@@ -1009,6 +1009,12 @@ input[type="range"] {
   overflow: auto;
   max-height: 520px;
   max-width: 100%;
+  /* A shadow at the side where there are more columns; the covers move with the table and hide it at the end. */
+  background:
+    linear-gradient(to right, var(--paper) 40%, transparent) left / 36px 100% no-repeat local,
+    linear-gradient(to left, var(--paper) 40%, transparent) right / 36px 100% no-repeat local,
+    linear-gradient(to right, rgb(20 30 40 / 0.2), transparent) left / 12px 100% no-repeat scroll,
+    linear-gradient(to left, rgb(20 30 40 / 0.2), transparent) right / 12px 100% no-repeat scroll;
 }
 table.data {
   width: 100%;
