@@ -105,7 +105,7 @@ export default function Page() {
           <p>
             The results agree with those of pandapower for a line with two circuits and a transformer with other rated voltages and a tap; the{" "}
             <a href={`${REPO_URL}/blob/main/web/src/engine/parameters.test.ts`}>tests</a> have the numbers. The values at the start are examples, not data of a real line
-            or transformer. Everything is calculated in your browser.
+            or transformer; the standard types come from pandapower. Everything is calculated in your browser.
           </p>
         </section>
       </div>

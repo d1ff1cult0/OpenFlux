@@ -2,7 +2,9 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { CopyCode } from "@/components/CopyCode";
+import { StandardTypeSource } from "@/components/StandardType";
 import { lineData, matpowerRow, short, transformerData } from "@/engine/parameters";
+import { bundle, HZ, LINE_TYPES, loadLosses, shortName, TRANSFORMER_TYPES } from "@/engine/standardTypes";
 import { changeBase, iBaseKA, zBase } from "@/learn/physics";
 
 export interface Field {
@@ -23,17 +25,49 @@ function wrong({ must = "positive" }: Field, text: string): string | null {
   return ok ? null : RULE[must];
 }
 
+/** Values to start from, in groups. */
+export type Presets<F> = { label: string; options: { name: string; values: Partial<Values<F>>; note?: string }[] }[];
+
 /** Inputs on the left and what follows from them on the right, updated as you type. */
-export function Calculator<F extends Record<string, Field>>({ name, fields, extra, children }: { name: string; fields: F; extra?: ReactNode; children: (values: Values<F>) => ReactNode }) {
+export function Calculator<F extends Record<string, Field>>({ name, fields, presets, extra, children }: { name: string; fields: F; presets?: Presets<F>; extra?: ReactNode; children: (values: Values<F>) => ReactNode }) {
   const id = useId();
   const [texts, setTexts] = useState(() => Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, String(f.start)])));
   const errors = Object.entries(fields).flatMap(([k, f]) => {
     const e = wrong(f, texts[k]);
     return e ? [`${f.label} ${e}.`] : [];
   });
+  // The type whose values are there, until one of them is changed.
+  const options = presets?.flatMap((g) => g.options) ?? [];
+  const chosen = options.findIndex((o) => Object.entries(o.values).every(([k, v]) => texts[k] === String(v)));
   return (
     <div className="calculator">
       <div className="calculator-in" role="group" aria-label={`${name}: values`}>
+        {presets && (
+          <div className="calculator-preset">
+            <label htmlFor={`${id}preset`}>Standard type</label>
+            <select
+              id={`${id}preset`}
+              value={chosen}
+              onChange={(e) => {
+                const type = options[Number(e.target.value)];
+                if (type) setTexts({ ...texts, ...Object.fromEntries(Object.entries(type.values).map(([k, v]) => [k, String(v)])) });
+              }}
+            >
+              <option value={-1}>Your own values</option>
+              {presets.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.options.map((o) => (
+                    <option key={o.name} value={options.indexOf(o)}>
+                      {o.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            {options[chosen]?.note && <p>{options[chosen].note}</p>}
+            {chosen >= 0 && <StandardTypeSource />}
+          </div>
+        )}
         {Object.entries(fields).map(([k, f]) => (
           <div key={k}>
             <label htmlFor={`${id}${k}`}>{f.label}</label>
@@ -86,9 +120,18 @@ const LINE = {
   sbase: { label: "Base power", unit: "MVA", start: 100 },
 } satisfies Record<string, Field>;
 
+const LINE_PRESETS: Presets<typeof LINE> = [...new Set(LINE_TYPES.map((t) => t.kv))].map((kv) => ({
+  label: `${kv} kV`,
+  options: LINE_TYPES.filter((t) => t.kv === kv).map((t) => ({
+    name: `${t.kind === "cable" ? "Cable" : "Overhead line"} ${shortName(t)}`,
+    values: { v: t.kv, r: t.r, x: t.x, c: t.c, amps: t.amps, hz: HZ },
+    note: bundle(t) > 1 ? `The reactance is for ${bundle(t)} conductors per phase, and the resistance and current for one.` : undefined,
+  })),
+}));
+
 export function LineCalculator() {
   return (
-    <Calculator name="Line" fields={LINE}>
+    <Calculator name="Line" fields={LINE} presets={LINE_PRESETS}>
       {(values) => {
         const line = lineData(values);
         const change = Math.max(Math.abs(line.long.x / line.x - 1), line.b > 0 ? Math.abs(line.long.b / line.b - 1) : 0);
@@ -135,9 +178,19 @@ const TRANSFORMER = {
   sbase: { label: "Base power", unit: "MVA", start: 100 },
 } satisfies Record<string, Field>;
 
+const TRANSFORMER_PRESETS: Presets<typeof TRANSFORMER> = [
+  {
+    label: "Two windings",
+    options: TRANSFORMER_TYPES.map((t) => ({
+      name: t.name,
+      values: { sn: t.sn, vn1: t.hv, vn2: t.lv, uk: t.uk, pk: loadLosses(t), p0: t.p0, i0: t.i0, tapPos: 0, tapStep: t.step, vb1: t.hv, vb2: t.lv },
+    })),
+  },
+];
+
 export function TransformerCalculator() {
   return (
-    <Calculator name="Transformer" fields={TRANSFORMER}>
+    <Calculator name="Transformer" fields={TRANSFORMER} presets={TRANSFORMER_PRESETS}>
       {(values) => {
         if (values.pk / 1000 / values.sn > values.uk / 100)
           return <p role="alert">These load losses need a short-circuit voltage of at least {short(values.pk / 10 / values.sn, 3)} %.</p>;

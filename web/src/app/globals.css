@@ -2445,6 +2445,64 @@ table.data td.ok {
   margin-left: 4px;
 }
 
+/* A standard line, cable or transformer for a branch. */
+.standard-type {
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--fs-sm);
+}
+.standard-type summary {
+  cursor: pointer;
+  padding: 5px 0;
+}
+.standard-type form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: center;
+  margin-top: 4px;
+}
+.standard-type form input,
+.standard-type form select {
+  width: 100%;
+  min-width: 0;
+}
+.standard-type form input {
+  text-align: right;
+}
+.standard-type form button {
+  justify-self: start;
+}
+.standard-type form [role="status"] {
+  text-align: right;
+}
+.standard-type form [role="alert"],
+.standard-type .standard-working {
+  grid-column: 1 / -1;
+}
+.standard-type p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.standard-type p + p,
+.standard-type .standard-source {
+  margin-top: 6px;
+}
+.calculator .calculator-in > .calculator-preset {
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-bottom: 8px;
+}
+.calculator-preset select {
+  min-width: 0;
+}
+.calculator-preset p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
 /* What the workbench is, below the tool. */
 .about-workbench {
   display: grid;

@@ -112,6 +112,7 @@ against the provider's current terms):
   (`OPEN_METEO_API_KEY`, `OPEN_METEO_BASE_URL`).
 - **PGLib-OPF** cases are CC BY 4.0.
 - The distribution networks in `web/library/` are converted from **pandapower** (BSD 3-Clause; the licence is next to them).
+- The standard lines, cables and transformers of the Grid workbench and the per-unit calculator (`web/src/engine/standardTypes.json`) are values from **pandapower**, under the same licence; the source is next to the choice.
 
 In the default public data mode the server withholds any frame whose inputs
 are not all openly licensed (CC BY 4.0, CC0, public domain). Private mode

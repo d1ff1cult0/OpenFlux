@@ -14,6 +14,8 @@ Third-party material distributed with this repository keeps its own licence:
 - web/library/: distribution networks converted from pandapower, Copyright (c)
   2016-2026 University of Kassel and Fraunhofer Institute for Energy Economics
   (BSD 3-Clause, see web/library/LICENSE.pandapower).
+- web/src/engine/standardTypes.json: values of standard lines, cables and
+  transformers of pandapower, with the same copyright and licence.
 - crates/openflux-io/tests/data/powermodels/: test files of PowerModels.jl,
   Copyright (c) 2016, Los Alamos National Security, LLC (BSD licence, see
   LICENSE.md in that directory).

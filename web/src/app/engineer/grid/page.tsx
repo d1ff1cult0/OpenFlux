@@ -63,7 +63,7 @@ function About() {
         <li>Press New. You get a slack bus, a line and a load, already solved.</li>
         <li>Select a bus and use Add connected bus, Add load, Add generator or Add shunt. Line to bus closes a ring.</li>
         <li>
-          Select a line to enter its resistance, reactance and charging in per unit. The <Link href="/engineer/per-unit">per-unit calculator</Link> converts values in ohm or
+          Select a line to fill it in from a standard type and a length, or enter its resistance, reactance and charging in per unit. The <Link href="/engineer/per-unit">per-unit calculator</Link> converts values in ohm or
           from a datasheet.
         </li>
         <li>Every change is solved at once. Drag buses to where you want them, and share the network with Copy link or save it with Export. Export also has the diagram, and the results as tables for LaTeX.</li>

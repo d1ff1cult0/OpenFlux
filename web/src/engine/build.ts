@@ -5,7 +5,7 @@
 
 import { addGenerator, addLoad } from "./gridLink";
 import type { Layout } from "./layout";
-import type { NetworkDoc, PowerFlowResult } from "./types";
+import type { BranchDoc, NetworkDoc, PowerFlowResult } from "./types";
 
 /** Two buses with a line: the smallest network that has something to solve. */
 export function newNetwork(): NetworkDoc {
@@ -42,6 +42,9 @@ export function addBranch(n: NetworkDoc, from: number, to: number): void {
   const transformer = kv(from) !== kv(to);
   n.branches.push({ from, to, kind: transformer ? "transformer" : "line", r_pu: transformer ? 0 : 0.01, x_pu: 0.1, b_pu: 0, tap_ratio: 1, phase_shift_deg: 0, rate_a_mva: null, in_service: true });
 }
+
+/** Whether a branch still has the values that `addBranch` gave it. */
+export const isExample = (b: BranchDoc) => b.x_pu === 0.1 && b.r_pu === (b.kind === "transformer" ? 0 : 0.01) && !b.b_pu && b.rate_a_mva == null;
 
 export function addShunt(n: NetworkDoc, bus: number): void {
   n.shunts.push({ bus, g_mw: 0, b_mvar: 10, in_service: true });

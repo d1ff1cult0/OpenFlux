@@ -18,7 +18,7 @@ export interface GridLink extends NetworkRef {
 
 /** The edits the workbench offers, by the code of the element and of the field. */
 const FIELDS = {
-  b: { list: "branches", fields: { r: "r_pu", x: "x_pu", t: "tap_ratio", h: "phase_shift_deg", a: "rate_a_mva", b: "rate_b_mva", c: "rate_c_mva", s: "in_service" } },
+  b: { list: "branches", fields: { r: "r_pu", x: "x_pu", y: "b_pu", t: "tap_ratio", h: "phase_shift_deg", a: "rate_a_mva", b: "rate_b_mva", c: "rate_c_mva", s: "in_service" } },
   g: { list: "generators", fields: { p: "p_mw", q: "q_mvar", v: "vm_setpoint_pu", l: "q_min_mvar", h: "q_max_mvar", m: "p_max_mw", s: "in_service" } },
   l: { list: "loads", fields: { p: "p_mw", q: "q_mvar", s: "in_service" } },
   n: { list: "buses", fields: { k: "kind" } },

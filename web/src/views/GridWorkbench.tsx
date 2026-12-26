@@ -15,11 +15,12 @@ import { Caution } from "@/components/Caution";
 import { DispatchNotice } from "@/components/DispatchNotice";
 import { MissingNetwork } from "@/components/MissingNetwork";
 import { ExportMenu } from "@/components/ExportMenu";
+import { StandardType } from "@/components/StandardType";
 import { Ends } from "@/components/Ends";
 import { ImportNotes } from "@/components/ImportNotes";
 import { creditText, finishSvg, svgToPng } from "@/components/chartImage";
 import { drawNetwork, LEGEND_HEIGHT, legendSvg, SvgPen, type ColorMode, type DrawFigure, type Scene, type Selection } from "@/components/networkDrawing";
-import { addBranch, addBus, addShunt, comparable, fits, makeSlack, newNetwork, placeNew, removeBus, removeGenerator } from "@/engine/build";
+import { addBranch, addBus, addShunt, comparable, fits, isExample, makeSlack, newNetwork, placeNew, removeBus, removeGenerator } from "@/engine/build";
 import { addGenerator, addLoad, applyChanges, changesOf, gridQuery, parseGridQuery, scaleLoads, type GridLink } from "@/engine/gridLink";
 import { setRating } from "@/engine/lab";
 import { current, DEFAULT_CASE, isChanged, keep, kept, LOAD_SCALE, MAX_LINK, refQuery, remember, type NetworkRef } from "@/engine/current";
@@ -402,7 +403,8 @@ function LimitField({ value, onCommit, label, unit }: { value: number | null; on
 
 function NumField({ value, onCommit, step = 1, label, unit }: { value: number; onCommit: (v: number) => void; step?: number; label: string; unit?: string }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const text = draft ?? String(+value.toFixed(6));
+  // The b of a cable can be less than a millionth.
+  const text = draft ?? String(+(Math.abs(value) < 1e-3 && Math.abs(value) > 1e-12 ? value.toPrecision(4) : value.toFixed(6)));
   return (
     <>
       <dt>
@@ -419,7 +421,8 @@ function NumField({ value, onCommit, step = 1, label, unit }: { value: number; o
           onBlur={() => {
             const v = Number(text);
             setDraft(null);
-            if (Number.isFinite(v) && v !== value) onCommit(v);
+            // What is shown is rounded: leaving the field without typing must not change the value.
+            if (draft !== null && Number.isFinite(v) && v !== value) onCommit(v);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") (e.target as HTMLInputElement).blur();
@@ -466,7 +469,7 @@ function Prop({ k, v, cls }: { k: string; v: React.ReactNode; cls?: string }) {
   );
 }
 
-function BusInspector({ net, id, result, baseline, edit, build, onAddBus }: { net: NetworkDoc; id: number; result: PowerFlowResult | null; baseline: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void; build: Build; onAddBus: (id: number) => void }) {
+function BusInspector({ net, id, result, baseline, edit, build, onAddBus, onSelect }: { net: NetworkDoc; id: number; result: PowerFlowResult | null; baseline: PowerFlowResult | null; edit: (f: (n: NetworkDoc) => void) => void; build: Build; onAddBus: (id: number) => void; onSelect: (s: Selection) => void }) {
   const [other, setOther] = useState("");
   const at = net.buses.findIndex((b) => b.id === id);
   const bus = net.buses[at];
@@ -478,6 +481,7 @@ function BusInspector({ net, id, result, baseline, edit, build, onAddBus }: { ne
   const loads = net.loads.map((l, i) => ({ l, i })).filter(({ l }) => l.bus === id);
   const gens = net.generators.map((g, i) => ({ g, i })).filter(({ g }) => g.bus === id);
   const genRes = result?.generators ?? [];
+  const examples = net.branches.flatMap((b, i) => ((b.from === id || b.to === id) && isExample(b) ? [{ b, i }] : []));
   const lowHigh = r && ((bus.vm_min_pu != null && r.vm_pu < bus.vm_min_pu) || (bus.vm_max_pu != null && r.vm_pu > bus.vm_max_pu));
   return (
     <>
@@ -611,6 +615,16 @@ function BusInspector({ net, id, result, baseline, edit, build, onAddBus }: { ne
           </label>
           <button disabled={connect === null}>Connect</button>
         </form>
+        {examples.length > 0 && (
+          <div>
+            <span>Still with example values:</span>
+            {examples.map(({ b, i }) => (
+              <button key={i} onClick={() => onSelect({ type: "branch", index: i })} title="Fill in a standard line, cable or transformer">
+                Branch {b.from}–{b.to}
+              </button>
+            ))}
+          </div>
+        )}
         <div>
           {bus.kind !== "slack" && gens.length > 0 && (
             <button onClick={() => edit((n) => makeSlack(n, id))} title="The generator here then covers what the others leave, instead of the one that does now">Make slack bus</button>
@@ -655,6 +669,7 @@ function BranchInspector({ net, index, result, baseline, edit, build }: { net: N
         Branch {index + 1} · {b.kind === "transformer" ? "transformer" : "line"} {b.from} → {b.to}
       </h3>
       {ends && <p style={{ margin: "0 0 6px", color: "var(--text-2)" }}>{ends}</p>}
+      <StandardType key={`${index} ${b.from} ${b.to}`} net={net} branch={b} edit={(f) => edit((n) => f(n.branches[index]))} />
       <dl className="props">
         <dt>In service</dt>
         <dd>
@@ -1480,7 +1495,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                   )}
                 </section>
               )}
-              {selection?.type === "bus" && <BusInspector key={selection.id} net={net} id={selection.id} result={result} baseline={baseline} edit={edit} build={build} onAddBus={onAddBus} />}
+              {selection?.type === "bus" && <BusInspector key={selection.id} net={net} id={selection.id} result={result} baseline={baseline} edit={edit} build={build} onAddBus={onAddBus} onSelect={setSelection} />}
               {selection?.type === "branch" && <BranchInspector net={net} index={selection.index} result={result} baseline={baseline} edit={edit} build={build} />}
               {changed && result?.status === "converged" && <Changes before={baseline} now={result} onSelect={setSelection} />}
             </>
