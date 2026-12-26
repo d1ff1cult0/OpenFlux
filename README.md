@@ -12,43 +12,30 @@ command, and a website that runs the same engine in your browser.
 
 ## What you can do with it
 
-| | In the browser | In Python | On the command line |
-|---|---|---|---|
-| Build a network and solve an AC or DC power flow | [Grid workbench](https://openflux.eu/engineer/grid) | `openflux.solve` | `openflux solve` |
-| Draw a network, also without coordinates | [Grid workbench](https://openflux.eu/engineer/grid) | [`net.draw(result)`](https://openflux.eu/learn/guides/draw-network-python) | |
-| Screen every single or double outage | [N-2 on IEEE 118](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=n-2&method=ac&run=1) | `openflux.solve_outages` | `openflux screen` |
-| Check a PyPSA dispatch with an AC N-1 | | [`openflux.pypsa.screen`](https://openflux.eu/learn/guides/pypsa-n-1) | |
-| Find how much every bus can take, with N-1 | [Connection capacity](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=capacity&connect=generation&run=1) | `openflux.connection_capacity` | `openflux capacity` |
-| Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` | `openflux series` |
-| Make training data for machine learning | | [100,000 power flows in 4 s](https://openflux.eu/learn/guides/power-flow-dataset) | |
-| Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `openflux.maximum_loading`, and a [QV curve](https://openflux.eu/learn/guides/qv-curve-python) | `openflux cpf` |
-| Share a mismatch over the generators instead of one slack bus | | [`openflux.balance`, or your own participation factors](https://openflux.eu/learn/guides/distributed-slack-python) | |
-| Find the best place and size for a generator on a feeder | | [Every place and size on the 33-bus feeder](https://openflux.eu/learn/guides/distributed-generation-33-bus) | |
-| Find the plants that relieve an overloaded line | | [`openflux.matrices.flow_sensitivities`](https://openflux.eu/learn/guides/redispatch-python) | |
-| Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators), for small networks | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) | `openflux factors` (PTDF, LODF) |
-| Calculate a short circuit, balanced or not | [Short-circuit calculator](https://openflux.eu/engineer/short-circuit) | [With NumPy, and by IEC 60909](https://openflux.eu/learn/guides/short-circuit-python) | |
-| Share a demand over power plants at the lowest cost | [Economic dispatch calculator](https://openflux.eu/engineer/economic-dispatch) | [Lambda iteration with NumPy](https://openflux.eu/learn/guides/economic-dispatch-python) | |
-| Find the price at every bus when lines are full | [Locational marginal prices](https://openflux.eu/engineer/locational-prices) | [DC optimal power flow with SciPy](https://openflux.eu/learn/guides/dc-opf-python) | |
-| Find how fast a fault must be cleared | [Critical clearing time](https://openflux.eu/engineer/transient-stability) | [Three machines with NumPy](https://openflux.eu/learn/guides/transient-stability-python) | |
-| Find the voltages, and the bad meter, from measurements | | [State estimation with NumPy](https://openflux.eu/learn/guides/state-estimation-python) | |
-| See the electricity price of today and tomorrow, and the cheapest hours | [Prices per zone](https://openflux.eu/explore/prices), and [in Home Assistant](https://openflux.eu/learn/guides/home-assistant-electricity-prices) | | |
-| Get European day-ahead prices, without an API key | [Market explorer](https://openflux.eu/explore/markets) | [A year with pandas](https://openflux.eu/learn/guides/day-ahead-prices-python) | |
-| Turn a line rating in kA into the MVA of PyPSA | | [From kA to s_nom, and what a wrong factor hides](https://openflux.eu/learn/guides/line-rating-ka-mva) | |
-| Find out which version of an IEEE test case you have | [Test networks](https://openflux.eu/engineer/networks) | [Original, MATPOWER, PGLib-OPF and pandapower compared](https://openflux.eu/learn/guides/ieee-test-case-versions) | |
-| Convert between PSS/E RAW and MATPOWER, [from](https://openflux.eu/learn/guides/pandapower-to-psse) and [to pandapower](https://openflux.eu/learn/guides/psse-raw-to-pandapower), and [from IEEE CDF](https://openflux.eu/learn/guides/ieee-common-data-format) | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
+| | In the browser | In Python |
+|---|---|---|
+| Solve an AC or DC power flow, and see why one does not converge | [Grid workbench](https://openflux.eu/engineer/grid) | `net.solve()`, `net.diagnose()` |
+| Screen every single or double outage | [N-2 on IEEE 118](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=n-2&method=ac&run=1) | `net.screen()` |
+| Find how much every bus can still connect | [A solar park on a feeder](https://openflux.eu/engineer/lab?case=cigre_mv&experiment=capacity&connect=generation&run=1) | `net.connection_capacity()` |
+| Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `net.maximum_loading()` |
+| Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` |
+| Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators) | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) |
+| Open and convert PSS/E RAW, MATPOWER, pandapower and IEEE CDF files | [Converter](https://openflux.eu/engineer/convert) | `openflux.load`, `openflux.convert` |
 
-**To learn it**, there is a [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
-[practice problems](https://openflux.eu/learn/practice) with new numbers every time and checked answers,
-[calculators that show every step](https://openflux.eu/engineer/calculators), and
-[41 short guides](https://openflux.eu/learn/guides), most of them with a notebook.
+pandapower and PyPSA networks go in and come back with their own names and tables: [Python guide](crates/openflux-python/README.md).
+Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for AI assistants](crates/openflux-cli/README.md#with-an-ai-assistant).
 
-**To teach it**, build an exercise in the [Grid workbench](https://openflux.eu/engineer/grid) and press "Copy link":
-the whole network is in the link, and nothing is uploaded. The [Teach page](https://openflux.eu/teach) turns that link
-into an assignment with a different case for every student and an answer key, or into a live network for Moodle or Canvas.
+**Learn.** A [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
+[practice problems](https://openflux.eu/learn/practice) with checked answers, calculators that show every step
+([load flow](https://openflux.eu/engineer/newton-raphson), [short circuit](https://openflux.eu/engineer/short-circuit),
+[economic dispatch](https://openflux.eu/engineer/economic-dispatch), [and more](https://openflux.eu/engineer/calculators)), and
+[50 guides](https://openflux.eu/learn/guides), most with a notebook.
 
-**For data**, there are [38 test networks](https://openflux.eu/engineer/networks) with their solutions, from IEEE cases to distribution feeders,
-[European prices, generation and flows](https://openflux.eu/explore/overview), and an
-[HTTP API](https://openflux.eu/engineer/api) without a key.
+**Teach.** The [Teach page](https://openflux.eu/teach) turns a network into an assignment with a different case for every student
+and an answer key, or into a live figure for Moodle or Canvas.
+
+**Data.** [38 test networks](https://openflux.eu/engineer/networks) with solutions,
+[European electricity prices](https://openflux.eu/explore/prices), generation and flows, and an [HTTP API](https://openflux.eu/engineer/api) without a key.
 
 ## Install
 
@@ -79,10 +66,9 @@ MATPOWER `.m`, PSS/E `.raw`, pandapower `.json` or OpenFlux `.json` file.
 
 ```python
 import openflux
-import pandas as pd
 
 net = openflux.load("example:ieee118")    # or a file, such as "grid.raw"
-result = openflux.solve(net)
+result = net.solve()
 print(result)
 # pglib_opf_case118_ieee: 118 buses, 186 branches, AC power flow, 4 iterations
 # load        4242.0 MW
@@ -90,10 +76,10 @@ print(result)
 # voltage     0.954 pu at bus 38 to 1.016 pu at bus 9
 # loading     at most 196.7 %, branch 69-77; 10 overloaded
 result.buses["vm_pu"]                     # NumPy arrays
-pd.DataFrame(result.buses)                # with pandas
+result.buses.to_pandas()                  # a DataFrame
 net.link()                                # a link that opens the network in the browser
 
-limit = openflux.maximum_loading(net)
+limit = net.maximum_loading()
 limit.lambda_max, limit.critical_bus      # 1.043, 38
 
 openflux.solve_outages(net)               # every N-1 outage, on all cores
@@ -143,25 +129,16 @@ Time per outage in an N-1 analysis from Python, every outage a full AC solution:
 | pandapower `run_contingency_ls2g` (lightsim2grid), 1 thread | 0.37 ms | 2.08 ms |
 | pandapower `runpp` in a loop, numba | 19.5 ms | 32.0 ms |
 
-A month of hours on PyPSA's German example network (585 buses): 0.56 s with
-`openflux.pypsa.pf(n)` instead of 12.1 s with `n.pf()`, with the same result tables. An AC N-1 of
-its 24 hours, 22,752 power flows, takes 4.3 s with `openflux.pypsa.screen(n)`.
+Whole studies, with the same result tables:
 
-A year of quarter-hours (35,136 power flows) on a 97-bus SimBench network: 1.4 s with
-`openflux.pandapower.run_timeseries(net, profiles)` instead of 3.2 minutes with pandapower's
-own (1.6 with lightsim2grid installed), with voltages within 1e-8 pu ([guide](https://openflux.eu/learn/guides/pandapower-time-series)).
-With the tap changers of its two transformers at work it is 4.6 s instead of 18 minutes ([guide](https://openflux.eu/learn/guides/tap-changer-python)).
+| | Before | With OpenFlux |
+|---|---:|---:|
+| PyPSA's German network (585 buses), a month of hours: `n.pf()` | 12.1 s | 0.56 s |
+| pandapower, a year of quarter-hours on 97 buses ([guide](https://openflux.eu/learn/guides/pandapower-time-series)) | 3.2 min (1.6 with lightsim2grid) | 1.4 s |
+| The same, with tap changers at work ([guide](https://openflux.eu/learn/guides/tap-changer-python)) | 18 min | 4.6 s |
+| pandapower `run_contingency`, 1,076 outages on 1,354 buses | 48 s | 1.2 s |
 
-N-1 for every hour of a year on a 110 kV SimBench network, 887,000 power flows: 27 s with
-`openflux.pandapower.screen_timeseries(net, profiles)` ([guide](https://openflux.eu/learn/guides/n-1-every-hour)).
-
-pandapower's `run_contingency` on the 1,354 buses, 1,076 outages with all its result columns: 1.2 s instead of 48 s
-when it is imported from `openflux.pandapower`.
-
-The largest plant at each of the 82 buses of another 110 kV network that keeps all limits after every one of 116
-outages: 0.4 s with `from_pandapower(net).capacity(outages="branches")` ([guide](https://openflux.eu/learn/guides/connection-capacity)).
-The same at one bus for every hour of a year: 2.2 minutes with `capacity_timeseries`, to see what a wind farm
-with a flexible connection loses ([guide](https://openflux.eu/learn/guides/flexible-connection)).
+N-1 for every hour of a year on a 110 kV network, 887,000 power flows, takes 27 s ([guide](https://openflux.eu/learn/guides/n-1-every-hour)).
 
 Intel i5-8400 (2017), pandapower 3.5.6, lightsim2grid 0.13.1 (1.4.0 for the year), PyPSA 1.4.0, tolerance 1e-8 pu,
 outages that do not split the network. The time of `runpp` includes building its model and
@@ -174,9 +151,7 @@ also if everything was fine.
 
 ## What it does not do
 
-- Generator reactive limits are reported by default. `--enforce-q-limits` enforces them
-  by switching buses from PV to PQ, as MATPOWER does, without switching back; along a PV
-  curve they are not enforced.
+- Generator reactive limits are reported, and enforced only when you ask for it. Along a PV curve they are not enforced.
 - During a power flow the slack bus covers the whole mismatch; `openflux balance` shares
   it over the generators as a separate step. For pandapower and PyPSA networks a distributed slack is an option.
 - Tap changers are controlled for pandapower nets only
@@ -185,9 +160,6 @@ also if everything was fine.
 - Balanced networks and steady state only: no unbalanced phases, no dynamics and no optimal
   power flow in the engine. Short circuits, the stability of one machine and prices with line limits are only in
   [calculators on the website](https://openflux.eu/engineer/calculators), for small systems and by the methods of textbooks.
-- LU fill-in grows quickly on large 2-D synthetic meshes: the 30 000-bus
-  synthetic grid takes about 0.83 s end to end with a peak heap of about
-  281 MB on the baseline machine (see [benchmarks/README.md](benchmarks/README.md)).
 - pandapower's own importer changes some MATPOWER cases, by up to 0.21 pu in voltage on
   six corpus cases. Given an equivalent case, it agrees with PYPOWER and OpenFlux
   ([the five causes](validation/README.md)).
