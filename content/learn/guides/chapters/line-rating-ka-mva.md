@@ -151,4 +151,4 @@ If yours are 1.7 or 3 times off, look at the root first.
 [three-phase power](/learn/power-flow-fundamentals/three-phase) explain where the root comes from. The [line calculator](/engineer/line-parameters) gives R, X and C of
 a line from its geometry.
 
-::tool[See how a rating changes the N-1 result in the browser]{href="/engineer/lab?case=pglib_case118_ieee&experiment=n-1&method=ac&run=1"}
+::tool[Run an N-1 study in the browser]{href="/engineer/lab?case=pglib_case118_ieee&experiment=n-1&method=ac&run=1"}

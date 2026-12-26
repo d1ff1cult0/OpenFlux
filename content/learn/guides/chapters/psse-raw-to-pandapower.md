@@ -1,7 +1,7 @@
 # PSS/E RAW to pandapower, and check that the voltages stay the same
 
 pandapower 3.5.6 has no reader for PSS/E RAW files. With OpenFlux it takes two lines: `openflux.load` reads the file (versions 29 to 35),
-and `to_pandapower` makes the net. You need no PSS/E. This page also tests the two usual detours, through MATPOWER and through PowSyBl. On the
+and `to_pandapower` makes the net. You need no PSS/E. This page also tests two detours, through MATPOWER and through PowSyBl. On the
 example both give wrong voltages without a message.
 
 ```sh
