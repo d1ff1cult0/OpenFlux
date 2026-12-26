@@ -147,7 +147,7 @@ export function DataTable<T>({
                   onClick={onRowClick ? () => onRowClick(r) : undefined}
                   style={onRowClick ? { cursor: "pointer" } : undefined}
                 >
-                  {columns.map((c, ci) => {
+                  {columns.map((c) => {
                     const v = c.value(r);
                     const content = c.format ? c.format(v, r) : v === null ? "–" : String(v);
                     return (
