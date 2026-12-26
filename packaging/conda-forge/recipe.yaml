@@ -2,7 +2,7 @@
 schema_version: 1
 
 context:
-  version: "0.20.0"
+  version: "0.21.0"
 
 package:
   name: openflux-engine
@@ -10,7 +10,7 @@ package:
 
 source:
   url: https://github.com/d1ff1cult0/OpenFlux/archive/refs/tags/v${{ version }}.tar.gz
-  sha256: 50263362c66224b6497714c0fb4d5e5a277701f8f4e73b7ee3ddd8a05933018b
+  sha256: f6de201fc31dbf57168a8b3b72bb80960de7b481a7d10177ea9a41e809d2a41a
 
 build:
   number: 0

@@ -74,6 +74,7 @@ Last updated: 2026-12-26. Version: 0.21.0.
 
 ## Log
 
+- 2026-12-26: 0.21.0 published. For the next version, reviewed and not merged: branch `wt/qlim` (slack bus at its own reactive limit, backlog `qlim-slack-at-limit`). It changes numbers in two guides, so merge it when 0.22.0 is made and not before: the site is built from main.
 - 2026-12-26: Release 0.21.0. Every guide that can run offline is run by the tests; 7 are run by hand (`BY_HAND` in `test_guides.py`).
 - 2026-12-26: The site walked as five kinds of first-time visitor, and what stopped them fixed (`web/e2e/first-visit.e2e.ts`). Open: the plain lab link reopens the last network without results.
 - 2026-12-26: Methods on `Network`, more `to_pandas`, diagnosis in the MCP server and `openflux-server`.
