@@ -32,16 +32,37 @@ const KINDS = ["pq", "pv"];
 type Row = Record<string, unknown>;
 const rows = (n: NetworkDoc, code: keyof typeof FIELDS) => n[FIELDS[code].list] as unknown as Row[];
 
-/** The "Add load" of the workbench. */
+/** A load as `add` in a link adds it. */
 export function addLoad(n: NetworkDoc, bus: number): void {
   n.loads.push({ bus, p_mw: 10, q_mvar: 0, in_service: true });
 }
 
-/** The "Add generator" of the workbench; its bus holds its voltage from then on. */
+/** A generator as `add` in a link adds it; its bus holds its voltage from then on. */
 export function addGenerator(n: NetworkDoc, bus: number): void {
   n.generators.push({ bus, p_mw: 50, q_mvar: 0, vm_setpoint_pu: 1, q_min_mvar: -50, q_max_mvar: 50, in_service: true });
   const at = n.buses.find((b) => b.id === bus);
   if (at?.kind === "pq") at.kind = "pv";
+}
+
+/** A round power that suits a network: a fifth of its load, and at most `most`. */
+function fitting(n: NetworkDoc, most: number): number {
+  const load = n.loads.reduce((sum, l) => sum + (l.in_service === false ? 0 : l.p_mw), 0);
+  return load > 0 ? Math.min(most, Number((load / 5).toPrecision(1))) : most;
+}
+
+/**
+ * The buttons "Add load" and "Add generator": 50 MW is too much for a feeder with a load of 4 MW.
+ * Links count from the fixed values of `addLoad` and `addGenerator`, so those stay as they are.
+ */
+export function addFittingLoad(n: NetworkDoc, bus: number): void {
+  const p_mw = fitting(n, 10);
+  addLoad(n, bus);
+  n.loads[n.loads.length - 1].p_mw = p_mw;
+}
+export function addFittingGenerator(n: NetworkDoc, bus: number): void {
+  const p_mw = fitting(n, 50);
+  addGenerator(n, bus);
+  Object.assign(n.generators[n.generators.length - 1], { p_mw, q_min_mvar: -p_mw, q_max_mvar: p_mw });
 }
 
 /** Applies the edits of a link to `n` and returns how many do not fit this network. */

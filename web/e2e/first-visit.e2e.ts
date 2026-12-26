@@ -29,6 +29,18 @@ test("the room for generation can be calculated again with a low load, and says 
   await expect(page.getByText(/no line ratings|have no rating/)).toHaveCount(0);
 });
 
+test("a generator added to a small feeder suits it, and a bus chosen in the table leads to its values", async ({ page }) => {
+  await page.goto("/engineer/grid?case=case33bw");
+  await expect(page.getByText("converged", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Buses" }).click();
+  await page.getByRole("button", { name: "Select bus 18", exact: true }).click();
+  await page.locator(".canvas-note").getByRole("link", { name: "Details" }).click();
+  await page.getByRole("button", { name: "Add generator" }).click();
+  await expect(page.getByLabel("P setpoint")).toHaveValue("0.7");
+  await expect(page.getByText("converged", { exact: true })).toBeVisible();
+  await expect(page.locator(".canvas-note").getByRole("link", { name: "Details" })).toBeHidden();
+});
+
 test("a search without a full match shows the nearest pages", async ({ page }) => {
   await page.goto("/about");
   await page.getByRole("button", { name: "Search" }).click();

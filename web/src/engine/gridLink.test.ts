@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addGenerator, addLoad, applyChanges, changesOf, gridQuery, parseGridQuery } from "./gridLink";
+import { addFittingGenerator, addFittingLoad, addGenerator, addLoad, applyChanges, changesOf, gridQuery, parseGridQuery } from "./gridLink";
 import type { NetworkDoc } from "./types";
 
 const net = (): NetworkDoc => ({
@@ -47,6 +47,22 @@ describe("workbench links", () => {
     const rebuilt = net();
     expect(applyChanges(rebuilt, parsed)).toBe(0);
     expect(rebuilt).toEqual(edited);
+  });
+  it("keep what the buttons add, which suits the size of the network", () => {
+    const edited = net();
+    edited.loads[0].p_mw = 3.7;
+    addFittingGenerator(edited, 20);
+    addFittingLoad(edited, 20);
+    expect(edited.generators[1]).toMatchObject({ p_mw: 0.7, q_min_mvar: -0.7, q_max_mvar: 0.7 });
+    expect(edited.loads[1].p_mw).toBe(0.7);
+    const rebuilt = net();
+    expect(applyChanges(rebuilt, changesOf(net(), edited)!)).toBe(0);
+    expect(rebuilt).toEqual(edited);
+    const large = net();
+    large.loads[0].p_mw = 4000;
+    addFittingGenerator(large, 20);
+    addFittingLoad(large, 20);
+    expect([large.generators[1].p_mw, large.loads[1].p_mw]).toEqual([50, 10]);
   });
   it("keep whether a generator holds the voltage of its bus", () => {
     const edited = net();

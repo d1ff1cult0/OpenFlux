@@ -24,7 +24,7 @@ import { ImportNotes } from "@/components/ImportNotes";
 import { creditText, finishSvg, svgToPng } from "@/components/chartImage";
 import { drawNetwork, LEGEND_HEIGHT, legendSvg, SvgPen, type ColorMode, type DrawFigure, type Scene, type Selection } from "@/components/networkDrawing";
 import { addBranch, addBus, addShunt, comparable, fits, isExample, makeSlack, newNetwork, placeNew, removeBus, removeGenerator } from "@/engine/build";
-import { addGenerator, addLoad, applyChanges, changesOf, gridQuery, parseGridQuery, scaleLoads, type GridLink } from "@/engine/gridLink";
+import { addFittingGenerator, addFittingLoad, applyChanges, changesOf, gridQuery, parseGridQuery, scaleLoads, type GridLink } from "@/engine/gridLink";
 import { setRating } from "@/engine/lab";
 import { current, DEFAULT_CASE, isChanged, keep, kept, LOAD_SCALE, MAX_LINK, refQuery, remember, type NetworkRef } from "@/engine/current";
 import { layoutNetwork, type Layout } from "@/engine/layout";
@@ -63,6 +63,7 @@ function NetworkCanvas({
   values,
   onSwitch,
   onAddBus,
+  onDetails,
   onMove,
   figure,
 }: {
@@ -80,6 +81,8 @@ function NetworkCanvas({
   /** Takes a branch out of service, or puts it back. */
   onSwitch: (branch: number) => void;
   onAddBus: (next: number) => void;
+  /** Shows the values of what is selected; null if a wide screen shows them already. */
+  onDetails: (() => void) | null;
   /** Gives a bus another place in the diagram. */
   onMove: (bus: number, to: { x: number; y: number }) => void;
   /** Receives a function that draws what is in view as SVG elements. */
@@ -327,7 +330,7 @@ function NetworkCanvas({
             <span className="mono">{chosen}</span>
             {selection.type === "branch" && <SwitchButton out={net.branches[selection.index].in_service === false} onClick={() => onSwitch(selection.index)} />}
             {selection.type === "bus" && <button className="add-bus" onClick={() => onAddBus(selection.id)} title="A new bus with a line from this one">Add connected bus</button>}
-            <a className="btn details" href="#inspector-panel">Details</a>
+            <a className={onDetails ? "btn" : "btn details"} href="#inspector-panel" onClick={onDetails ?? undefined}>Details</a>
           </div>
         )}
         {hover && hover !== chosen && <div className="canvas-note mono">{hover}</div>}
@@ -619,8 +622,8 @@ function BusInspector({ net, id, result, baseline, edit, build, onAddBus, onSele
         <h3>Build</h3>
         <div>
           <button className="add-bus-here" onClick={() => onAddBus(id)}>Add connected bus</button>
-          <button onClick={() => edit((n) => addLoad(n, id))}>Add load</button>
-          <button onClick={() => edit((n) => addGenerator(n, id))}>Add generator</button>
+          <button onClick={() => edit((n) => addFittingLoad(n, id))}>Add load</button>
+          <button onClick={() => edit((n) => addFittingGenerator(n, id))}>Add generator</button>
           <button onClick={() => edit((n) => addShunt(n, id))} title="A capacitor, or a reactor with a negative value">Add shunt</button>
         </div>
         <form
@@ -1401,7 +1404,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
         <div className="canvas-area">
           {busy && <div className="loading-bar" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 }} />}
           {net && layout.size > 0 ? (
-            <NetworkCanvas figure={drawFigure} net={net} layout={layout} arranged={arranged} onMove={onMove} onArrange={() => { arrange(net); setPlacing("arranged"); }} result={result} baseline={baseline} colorMode={colorMode} values={values} onSwitch={onSwitch} onAddBus={onAddBus} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
+            <NetworkCanvas figure={drawFigure} net={net} layout={layout} arranged={arranged} onMove={onMove} onArrange={() => { arrange(net); setPlacing("arranged"); }} result={result} baseline={baseline} colorMode={colorMode} values={values} onSwitch={onSwitch} onAddBus={onAddBus} onDetails={tab === "inspect" ? null : () => setTab("inspect")} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
           ) : (
             <div className="placeholder" style={{ height: "100%" }}>{net ? `Arranging ${net.buses.length.toLocaleString("en-GB")} buses. The results are already there.` : "Loading network…"}</div>
           )}
