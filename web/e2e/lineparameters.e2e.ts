@@ -15,6 +15,20 @@ test("line parameters follow the geometry and say what is wrong", async ({ page 
   await expect(zero).not.toHaveText(before!);
   await expect(page.getByRole("spinbutton", { name: /Earth wire/ })).toHaveCount(0);
 
+  // A link brings back the positions, without earth wires, and the conductor.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const shown = await zero.textContent();
+  await page.getByRole("button", { name: "Copy link" }).click();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  await page.goto("about:blank");
+  await page.goto(link);
+  await expect(page.getByRole("spinbutton", { name: "Phase c, sideways, m" })).toHaveValue("2.1336");
+  await expect(zero).toHaveText(shown!);
+  await page.goto("about:blank");
+  await page.goto("/engineer/line-parameters#line=at=nonsense");
+  await expect(page.getByRole("spinbutton", { name: "Phase c, sideways, m" })).toHaveValue("-2.6");
+
+  await page.getByRole("button", { name: "IEEE 13-node feeder, line 601" }).click();
   await page.getByRole("spinbutton", { name: "Phase a, sideways, m" }).fill("0");
   await expect(results.getByRole("alert")).toHaveText("Phase a and phase b touch.");
 });

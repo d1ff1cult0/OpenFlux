@@ -20,7 +20,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
-- The calculators for per-unit values, transmission lines, transformer tests and power factor have a link with your values in it, as the others already had.
+- The calculators for per-unit values, transmission lines, line parameters, transformer tests and power factor have a link with your values in it, as the others already had.
 - Simulation lab on a phone: the settings are one line of words behind a button, so that the results start higher.
 
 ## [0.22.0] - 2026-12-26

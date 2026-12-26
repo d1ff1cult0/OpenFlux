@@ -63,10 +63,13 @@ export default async function TeachPage() {
 
         <section className="prose" aria-labelledby="calculators">
           <h2 id="calculators">Calculators for checking homework</h2>
-          <p>They take the numbers of any exercise, and show the steps or formulas next to the answer.</p>
+          <p>
+            They take the numbers of any exercise, and show the steps or formulas next to the answer. <i>Copy link</i> puts your own exercise in a link for the class, and
+            students can send you theirs.
+          </p>
           <ul>
             <li>
-              <Link href="/engineer/newton-raphson">Load flow, step by step</Link>: every matrix, mismatch and correction of Newton-Raphson, fast decoupled, Gauss-Seidel and DC. <i>Copy link</i> puts your own exercise in a link for the class.
+              <Link href="/engineer/newton-raphson">Load flow, step by step</Link>: every matrix, mismatch and correction of Newton-Raphson, fast decoupled, Gauss-Seidel and DC.
             </li>
             <li>
               <Link href="/engineer/short-circuit">Short circuits</Link>: the four kinds of faults with symmetrical components, vector groups and every step.

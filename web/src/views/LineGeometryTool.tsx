@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 import { Announce } from "@/components/Announce";
 import { CopyCode } from "@/components/CopyCode";
+import { CopyValues, useLinkedValues } from "@/components/ShareValues";
 import { IEEE_13_NODE, lineParameters, misplaced, surgeImpedance, type LineGeometry, type Position } from "@/engine/lineGeometry";
 import { short } from "@/engine/parameters";
 
@@ -84,6 +85,18 @@ const EXAMPLES: [string, Form][] = [
   ],
   ["IEEE 13-node feeder, line 601", formOf(IEEE_13_NODE, 4.16, 730)],
 ];
+
+/** The form as a link holds it: the positions as "x,h;x,h;…". */
+const packed = ({ at, values }: Form): Record<string, string> => ({ at: at.map(({ x, h }) => `${x},${h}`).join(";"), ...values });
+
+function unpacked({ at, ...values }: Record<string, string>): Form {
+  const places = at.split(";").map((place) => {
+    const [x, h = ""] = place.split(",");
+    return { x, h };
+  });
+  // A link may hold anything; there are three phases and at most two earth wires.
+  return { at: places.length >= 3 && places.length <= NAMES.length ? places : EXAMPLES[0][1].at, values: values as Form["values"] };
+}
 
 type Read = { line: LineGeometry; kv: number; amps: number } | { error: string };
 
@@ -251,7 +264,9 @@ function Results({ line, kv, amps }: Exclude<Read, { error: string }>) {
 
 export function LineGeometryTool() {
   const id = useId();
-  const [form, setForm] = useState(EXAMPLES[0][1]);
+  const [linked, set] = useLinkedValues("line", packed(EXAMPLES[0][1]));
+  const form = unpacked(linked);
+  const setForm = (next: Form) => set(packed(next));
   const result = read(form);
   const move = (i: number, key: "x" | "h", text: string) => setForm({ ...form, at: form.at.map((p, k) => (k === i ? { ...p, [key]: text } : p)) });
   const wires = form.at.length - 3;
@@ -319,6 +334,9 @@ export function LineGeometryTool() {
               </fieldset>
             ),
           )}
+          <div className="calculator-link">
+            <CopyValues name="line" values={linked} />
+          </div>
         </div>
         <div className="calculator-out" role="group" aria-label="Line: results">
           {"error" in result ? <p role="alert">{result.error}</p> : <Results {...result} />}
