@@ -76,7 +76,7 @@ export function search(index: Index, query: string, most = 12): Hit[] {
     const perSection = sections.map(() => 0);
     let elsewhere = false;
     for (const term of wanted) {
-      const inTitle = Math.max(10 * found(term, title), 7 * found(term, also));
+      const inTitle = Math.max(10 * found(term, title), 8 * found(term, also));
       const inText = 3 * found(term, text);
       let inSections = 0;
       sections.forEach((s, i) => {
