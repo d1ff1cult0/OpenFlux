@@ -114,6 +114,7 @@ export function SimulationLabView() {
   const [starting, setStarting] = useState(false);
   /** The experiment that the address asks for still has to begin. */
   const [awaited, setAwaited] = useState(autoRun);
+  const [allControls, setAllControls] = useState(false);
   const [screening, setScreening] = useState<Record<"n-1" | "n-2", Screening | null>>({ "n-1": null, "n-2": null });
   const [base, setBase] = useState<PowerFlowResult | null>(null);
   const [sweep, setSweep] = useState<SweepRow[] | null>(null);
@@ -271,6 +272,18 @@ export function SimulationLabView() {
   const pairs = net ? pairCount(net) : 0;
   const tooMuch = !!net && kind === "capacity" && effort(net, net.buses.length, secure) > MAX_EFFORT;
   const hasResult = kind === "capacity" ? !!room?.result.buses?.length : kind === "maximum-loading" ? curve !== null : kind === "load-profile" ? series !== null : kind === "load-scaling" ? !!sweep?.length : !!screening[kind]?.rows.length;
+
+  const outages = kind === "n-1" || kind === "n-2";
+  /** The settings that a phone hides, in words. */
+  const settings = [
+    (outages || kind === "load-scaling") && method.toUpperCase(),
+    kind === "n-1" && (elements === "all" ? "lines, transformers and generators" : ELEMENTS[elements].toLowerCase()),
+    kind === "load-scaling" && `steps of ${fmt(100 * step, step < 0.01 ? 1 : 0)} %`,
+    outages && `overload above ${overload}\u00a0%`,
+    (outages || (kind === "capacity" && secure)) && ratings.length > 1 && rating !== "a" && `rating ${rating.toUpperCase()}`,
+    outages && method === "ac" && qLimits && "Q limits",
+    balance ? "generation balanced" : "generation as it is",
+  ].filter(Boolean).join(", ");
 
   /** An experiment runs, or is about to, and there is nothing to show yet. */
   const toCome = (awaited || running) && !hasResult && !error;
@@ -502,7 +515,7 @@ export function SimulationLabView() {
           </>
         }
       />
-      <div className="toolbar">
+      <div className="toolbar lab-toolbar" data-all={allControls || undefined}>
         <div className="tool-group own-row">
           <label htmlFor="lab-case">Network</label>
           <select id="lab-case" value={caseId} onChange={(e) => chooseCase(e.target.value)} disabled={running} className="case-select">
@@ -542,6 +555,11 @@ export function SimulationLabView() {
               </button>
             ))}
           </div>
+        </div>
+        {/* On a phone only: the settings that are usually left alone, in words, so that the results start on the first screens. */}
+        <div className="tool-group fold-line">
+          <button aria-expanded={allControls} onClick={() => setAllControls(!allControls)}>{allControls ? "Fewer settings" : "Settings"}</button>
+          {!allControls && <span>{settings}</span>}
         </div>
         {kind === "maximum-loading" ? (
           <div className="tool-group">
@@ -624,7 +642,7 @@ export function SimulationLabView() {
             </label>
           </div>
         ) : (
-          <div className="tool-group">
+          <div className="tool-group folds">
             <label>Method</label>
             <div className="segmented" role="group" aria-label="Method">
               <button aria-pressed={method === "ac"} onClick={() => setMethod("ac")} disabled={running}>AC</button>
@@ -633,13 +651,13 @@ export function SimulationLabView() {
           </div>
         )}
         {kind === "load-scaling" && (
-          <div className="tool-group">
+          <div className="tool-group folds">
             <label htmlFor="step">Step</label>
             <input id="step" type="number" min={0.005} max={0.5} step={0.005} value={step} onChange={(e) => setStep(Math.max(0.005, Number(e.target.value)))} disabled={running} />
           </div>
         )}
         {kind === "n-1" && (
-          <div className="tool-group" title="What is taken out of service in turn. The other generators take over what a lost one produced, up to their limits.">
+          <div className="tool-group folds" title="What is taken out of service in turn. The other generators take over what a lost one produced, up to their limits.">
             <label htmlFor="elements">Take out</label>
             <select
               id="elements"
@@ -657,7 +675,7 @@ export function SimulationLabView() {
           </div>
         )}
         {(kind === "n-1" || kind === "n-2") && (
-          <div className="tool-group" title="Loading in percent of the rating. Use a higher value if branches may carry more for a short time after an outage, for example 120.">
+          <div className="tool-group folds" title="Loading in percent of the rating. Use a higher value if branches may carry more for a short time after an outage, for example 120.">
             <label htmlFor="overload">Overload above</label>
             <input
               id="overload"
@@ -675,7 +693,7 @@ export function SimulationLabView() {
           </div>
         )}
         {(kind === "n-1" || kind === "n-2" || (kind === "capacity" && secure)) && ratings.length > 1 && (
-          <div className="tool-group" title="The rating that branches have after an outage: B is often what they can carry for a limited time. Before the outage it is A. A branch without the chosen rating keeps a lower one.">
+          <div className="tool-group folds" title="The rating that branches have after an outage: B is often what they can carry for a limited time. Before the outage it is A. A branch without the chosen rating keeps a lower one.">
             <label htmlFor="rating">Rating</label>
             <select
               id="rating"
@@ -693,7 +711,7 @@ export function SimulationLabView() {
           </div>
         )}
         {(kind === "n-1" || kind === "n-2") && (
-          <label className="tool-group" title="Holds a generator that reaches a reactive limit there, before and after the outage; its bus then no longer keeps its voltage. AC only.">
+          <label className="tool-group folds" title="Holds a generator that reaches a reactive limit there, before and after the outage; its bus then no longer keeps its voltage. AC only.">
             <input
               type="checkbox"
               checked={qLimits}
@@ -706,7 +724,7 @@ export function SimulationLabView() {
             Q limits
           </label>
         )}
-        <label className="tool-group" title="Raises or lowers every generator in proportion to the room it has left within its limits, until they cover the load and the losses. Costs play no part.">
+        <label className="tool-group folds" title="Raises or lowers every generator in proportion to the room it has left within its limits, until they cover the load and the losses. Costs play no part.">
           <input
             type="checkbox"
             checked={balance}

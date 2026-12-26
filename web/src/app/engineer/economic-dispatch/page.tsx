@@ -44,7 +44,7 @@ export default function Page() {
         <section className="prose" aria-labelledby="limits">
           <h2 id="limits">What it leaves out</h2>
           <p>
-            All plants are on: which ones to start is unit commitment. The network has no limits either, and a line that is full can make the cheapest dispatch impossible; <Link href="/learn/guides/redispatch-python">redispatch</Link>{" "}
+            All plants are on: which ones to start is <Link href="/learn/guides/unit-commitment-python">unit commitment</Link>. The network has no limits either, and a line that is full can make the cheapest dispatch impossible; <Link href="/learn/guides/redispatch-python">redispatch</Link>{" "}
             then moves plants up and down. The cost must have a marginal cost that does not fall with the output.
           </p>
           <p>

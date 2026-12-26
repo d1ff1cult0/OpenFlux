@@ -3181,7 +3181,8 @@ table.data td.ok {
   margin-left: auto;
   justify-content: flex-end;
 }
-.workbench-toolbar .all-controls {
+.workbench-toolbar .all-controls,
+.fold-line {
   display: none;
 }
 @media (max-width: 860px) {
@@ -3193,8 +3194,25 @@ table.data td.ok {
   .workbench-toolbar .all-controls {
     display: inline-block;
   }
-  .workbench-toolbar:not([data-all]) .folds {
+  :is(.workbench-toolbar, .lab-toolbar):not([data-all]) .folds {
     display: none;
+  }
+  .lab-toolbar .fold-line {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+  .fold-line button {
+    flex: none;
+  }
+  .fold-line span {
+    min-width: 0;
+    font-size: var(--fs-xs);
+    color: var(--text-2);
+  }
+  .lab-toolbar .case-select {
+    flex: 1 1 0;
+    width: 0;
   }
   .workbench-toolbar .actions {
     margin-left: 0;
