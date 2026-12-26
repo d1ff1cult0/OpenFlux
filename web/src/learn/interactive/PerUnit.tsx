@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { TeX } from "../math";
 import { changeBase, iBaseKA, referImpedance, zBase } from "../physics";
 import type { InteractiveProps } from "./index";
+import { NumberField } from "./NumberField";
 
 /** Formats a number with `sig` significant digits, without exponent for ordinary magnitudes. */
 export function fmt(x: number, sig = 4): string {
@@ -14,40 +15,7 @@ export function fmt(x: number, sig = 4): string {
   return x.toExponential(sig - 1).replace("e", "\\times 10^{") + "}";
 }
 
-function Num({
-  label,
-  unit,
-  value,
-  onChange,
-  min = 0,
-  step = "any",
-}: {
-  label: string;
-  unit: string;
-  value: number;
-  onChange: (v: number) => void;
-  min?: number;
-  step?: string;
-}) {
-  const id = useId();
-  return (
-    <div className="num-field">
-      <label htmlFor={id}>{label}</label>
-      <span>
-        <input
-          id={id}
-          type="number"
-          inputMode="decimal"
-          min={min}
-          step={step}
-          value={Number.isFinite(value) ? value : ""}
-          onChange={(e) => onChange(Number(e.target.value))}
-        />
-        <span className="unit">{unit}</span>
-      </span>
-    </div>
-  );
-}
+const complex = (re: number, im: number) => `${fmt(re)} ${im < 0 ? "-" : "+"} j${fmt(Math.abs(im))}`;
 
 const n = (v: number, def: number) => (typeof v === "number" && Number.isFinite(v) ? v : def);
 
@@ -74,8 +42,8 @@ export function PerUnit(props: InteractiveProps) {
   return (
     <div className="pu">
       <div className="pu-inputs" role="group" aria-label="Base values">
-        <Num label="Base power, three-phase" unit="MVA" value={s} onChange={setS} />
-        <Num label="Base voltage, line to line" unit="kV" value={v} onChange={setV} />
+        <NumberField label="Base power, three-phase" unit="MVA" value={s} onChange={setS} />
+        <NumberField label="Base voltage, line to line" unit="kV" value={v} onChange={setV} />
       </div>
       {!valid ? (
         <p className="pu-error">Both bases must be positive numbers.</p>
@@ -96,13 +64,13 @@ export function PerUnit(props: InteractiveProps) {
             <>
               <h4 className="pu-h">An impedance on this base</h4>
               <div className="pu-inputs" role="group" aria-label="Impedance">
-                <Num label="Resistance R" unit="Ω" value={r} onChange={setR} />
-                <Num label="Reactance X" unit="Ω" value={x} onChange={setX} />
+                <NumberField label="Resistance R" unit="Ω" value={r} onChange={setR} />
+                <NumberField label="Reactance X" unit="Ω" value={x} onChange={setX} />
               </div>
               <div className="pu-steps" aria-live="polite">
                 <TeX
                   display
-                  math={String.raw`Z_\text{pu} = \frac{R + jX}{Z_\text{base}} = \frac{${fmt(r)} + j${fmt(x)}}{${fmt(zb)}} = ${fmt(rpu)} + j${fmt(xpu)}\ \text{pu}`}
+                  math={String.raw`Z_\text{pu} = \frac{R + jX}{Z_\text{base}} = \frac{${complex(r, x)}}{${fmt(zb)}} = ${complex(rpu, xpu)}\ \text{pu}`}
                 />
               </div>
             </>
@@ -117,8 +85,8 @@ export function PerUnit(props: InteractiveProps) {
                 not change.
               </p>
               <div className="pu-inputs" role="group" aria-label="Transformer">
-                <Num label="Reactance on this side" unit="Ω" value={x} onChange={setX} />
-                <Num label="Voltage on the other side" unit="kV" value={v2} onChange={setV2} />
+                <NumberField label="Reactance on this side" unit="Ω" value={x} onChange={setX} />
+                <NumberField label="Voltage on the other side" unit="kV" value={v2} onChange={setV2} />
               </div>
               {v2 > 0 && (
                 <div className="pu-steps" aria-live="polite">
@@ -143,8 +111,8 @@ export function PerUnit(props: InteractiveProps) {
                 Manufacturers give impedances in per unit on the equipment&apos;s own rating. Here the rated voltage equals the system base voltage of {fmt(v)} kV.
               </p>
               <div className="pu-inputs" role="group" aria-label="Equipment rating">
-                <Num label="Rated power" unit="MVA" value={sr} onChange={setSr} />
-                <Num label="Reactance on the rating" unit="pu" value={zr} onChange={setZr} />
+                <NumberField label="Rated power" unit="MVA" value={sr} onChange={setSr} />
+                <NumberField label="Reactance on the rating" unit="pu" value={zr} onChange={setZr} />
               </div>
               {sr > 0 && (
                 <div className="pu-steps" aria-live="polite">

@@ -180,6 +180,27 @@ def test_load_growth_on_14_buses():
     says(13, "121", f"{v[13]:.4f}", f"{base:.1f}", f"{losses:.1f}", f"{100 * (losses / base - 1):.0f}", f"{compensated[13]:.3f}")
 
 
+def test_screening_with_reactive_limits():
+    """The security chapter: which outages have no solution depends on the limit of the slack generator."""
+    text = (CHAPTER.parent / "security.md").read_text(encoding="utf-8")
+    case = openflux.load(CASES / "pglib_opf_case14_ieee.m").to_dict()
+
+    def outcomes(net):
+        outages = openflux.screen(openflux.Network.from_dict(net), enforce_q_limits=True).outages
+        unsolved = np.isnan(np.asarray(outages["vm_min_pu"], dtype=float))
+        return outages, unsolved
+
+    _, unsolved = outcomes(case)
+    assert f"| No solution found | 0 | {unsolved.sum()} |" in text
+    (slack,) = [b["id"] for b in case["buses"] if b["kind"] == "slack"]
+    for generator in case["generators"]:
+        if generator["bus"] == slack:
+            generator.update(q_min_mvar=-1e4, q_max_mvar=1e4)
+    _, unsolved = outcomes(case)
+    first = case["branches"][int(np.flatnonzero(unsolved)[0])]
+    assert unsolved.sum() == 1 and (first["from"], first["to"]) == (1, 2)
+
+
 def test_weak_spot_on_30_buses():
     net = openflux.load(CASES / "pglib_opf_case30_ieee.m")
     base, outages = openflux.solve(net).branches, openflux.screen(net).outages

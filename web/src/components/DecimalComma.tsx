@@ -13,8 +13,11 @@ export function DecimalComma() {
       if (!(field instanceof HTMLInputElement) || field.type !== "number" || !e.data || !/[,\u2212\u2013]/.test(e.data)) return;
       // 1,234 may be a thousand: it stays as it is, for the browser to judge.
       if (/\d,\d{3}\b/.test(e.data) && !/^\D*0,/.test(e.data)) return;
+      const text = e.data.trim();
+      // 1.234,5 can only be a thousand with a decimal comma.
+      const plain = /^\D?\d{1,3}(\.\d{3})+,\d+$/.test(text) ? text.replaceAll(".", "") : text;
       e.preventDefault();
-      document.execCommand("insertText", false, e.data.trim().replace(",", ".").replace(/[\u2212\u2013]/g, "-"));
+      document.execCommand("insertText", false, plain.replace(",", ".").replace(/[\u2212\u2013]/g, "-"));
     };
     document.addEventListener("beforeinput", change);
     return () => document.removeEventListener("beforeinput", change);

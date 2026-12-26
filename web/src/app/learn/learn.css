@@ -918,6 +918,12 @@
   padding-top: 24px;
   border-top: 1px solid var(--rule-strong);
 }
+.lesson-practice:empty {
+  display: none;
+}
+.lesson-practice {
+  margin: 0 0 20px;
+}
 .lesson-foot > button {
   min-height: 40px;
   padding: 8px 16px;

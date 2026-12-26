@@ -9,14 +9,16 @@
   "licence": { "id": "CC-BY-4.0", "name": "Creative Commons Attribution 4.0", "url": "https://creativecommons.org/licenses/by/4.0/" },
   "visibility": "public",
   "related": [
+    { "href": "/learn/practice", "label": "Practice problems with new numbers every time" },
+    { "href": "/engineer/newton-raphson", "label": "Load flow, step by step, for an exercise of your own" },
     { "href": "/engineer/grid?case=pglib_case14_ieee", "label": "Grid workbench with the IEEE 14-bus network" },
     { "href": "/engineer/lab", "label": "Simulation lab: outages, load scaling and load profiles" },
     { "href": "/trust/validation", "label": "How the engine is validated" }
   ],
-  "updated": "2026-12-23",
+  "updated": "2026-12-26",
   "chapters": [
     { "id": "per-unit", "number": 1, "title": "The per-unit system", "summary": "Base quantities, transformers in per unit and changing base." },
-    { "id": "three-phase", "number": 2, "title": "Balanced three-phase systems", "summary": "Phasors, complex power, line and phase quantities, and a first look at unbalance." },
+    { "id": "three-phase", "number": 2, "title": "Balanced three-phase systems", "summary": "Phasors, complex power, line and phase quantities, the voltage drop over a line, and a first look at unbalance." },
     { "id": "network-model", "number": 3, "title": "Lines, transformers and the admittance matrix", "summary": "The branch pi model, off-nominal taps and the bus admittance matrix." },
     { "id": "power-flow", "number": 4, "title": "The power-flow problem", "summary": "Bus types, the power balance equations, Newton-Raphson and the DC approximation." },
     { "id": "security", "number": 5, "title": "Security and voltage collapse", "summary": "The N-1 criterion, outage screening, PV curves and the largest load a network can carry." },

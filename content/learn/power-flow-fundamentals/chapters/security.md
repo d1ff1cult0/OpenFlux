@@ -76,17 +76,20 @@ The table above is too optimistic. Before any outage, the generator at bus 2 alr
 65 Mvar where its limit is 30, and the one at bus 3 supplies 67 Mvar where its limit is 40. With
 the limits enforced, a generator that reaches one no longer holds its voltage: its bus becomes a
 PQ bus ([chapter 4](/learn/power-flow-fundamentals/power-flow#bus-types)). The intact network still has a
-solution then, but the screening changes completely:
+solution then, but the screening changes completely. (The lab also holds the slack generator to its limits, 0 to
+10 Mvar here.)
 
 | Outcome of the 20 outages | Any reactive power | Limits enforced |
 |:--|--:|--:|
 | Secure | 17 | 7 |
 | New violations | 3 | 4 |
-| No solution | 0 | 9 |
+| No solution found | 0 | 9 |
 
-Branch 1-2 is one of the nine. An outage without a solution means that the generators cannot hold
-up the voltages in this state; in reality load would have to be shed. Always check which of the two
-calculations a study has made.
+Branch 1-2 is one of the nine. "No solution found" is a reason to look closer, not yet a verdict. It can mean that the
+generators cannot hold up the voltages, so that load would have to be shed. It can also mean that the
+calculation did not settle on which generators are at a limit. Here most are of the second kind: if the slack
+generator may supply any amount, as a strong grid would, only the outage of branch 1-2 is left without a solution, and nine others
+cause new violations. Always check which limits a study has enforced.
 
 ::tool[Screen the outages with the limits enforced]{href="/engineer/lab?case=pglib_case14_ieee&experiment=n-1&method=ac&qlimits=1&run=1"}
 
@@ -203,7 +206,9 @@ If the load has a fixed power factor, $Q = P\tan\varphi$, the tip of the nose is
 at
 
 $$
-P_\text{max} = \frac{E^2}{2x}\left(\sqrt{1 + \tan^2\varphi} - \tan\varphi\right).
+P_\text{max} = \frac{E^2}{2x}\left(\sqrt{1 + \tan^2\varphi} - \tan\varphi\right)
+= \frac{E^2}{2x}\,\frac{\cos\varphi}{1 + \sin\varphi}, \qquad
+V = \frac{E}{\sqrt{2\,(1 + \sin\varphi)}}.
 $$
 
 ::interactive[The PV curve of a load behind a reactance, from the equations above, with a source voltage of 1 pu. The solid part is the high-voltage solution, the dashed part the low-voltage one.]{component="pv-curve" x=0.1 p=3}

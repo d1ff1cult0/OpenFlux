@@ -63,18 +63,20 @@ function lineInPerUnit({ from, of }: Draw): Omit<Problem, "id"> {
   const r = from(0.03, 0.12, 0.01);
   const x = from(0.28, 0.42, 0.01);
   const z = (v * v) / s;
+  // Small values need more decimals to stay within the tolerance.
+  const digits = (r * km) / z < 0.01 ? 6 : 5;
   return {
     title: "A line in per unit",
     chapter: "per-unit",
     text: [tex`A ${v} kV line is ${km} km long and has $R' = ${r}\ \Omega$/km and $X' = ${x}\ \Omega$/km. The base power is ${s} MVA and the base voltage ${v} kV. What are the base impedance and the series impedance of the line in per unit?`],
     ask: [
       { label: "Base impedance", unit: "Ω", value: z, digits: 1, traps: [{ value: z / Math.sqrt(3), hint: "With the line voltage and the three-phase power there is no √3 in the base impedance." }] },
-      { label: "Resistance r", unit: "pu", value: (r * km) / z, digits: 5 },
+      { label: "Resistance r", unit: "pu", value: (r * km) / z, digits },
       { label: "Reactance x", unit: "pu", value: (x * km) / z, digits: 5, traps: [{ value: x * km, hint: "This is the reactance in ohm: divide it by the base impedance." }] },
     ],
     solution: [
       tex`$$Z_\text{base} = \frac{V_\text{base}^2}{S_\text{base}} = \frac{${v}^2}{${s}} = ${f(z, 1)}\ \Omega$$`,
-      tex`$$r = \frac{${r} \cdot ${km}}{${f(z, 1)}} = ${f((r * km) / z, 5)}\ \text{pu}$$ $$x = \frac{${x} \cdot ${km}}{${f(z, 1)}} = ${f((x * km) / z, 5)}\ \text{pu}$$`,
+      tex`$$r = \frac{${r} \cdot ${km}}{${f(z, 1)}} = ${f((r * km) / z, digits)}\ \text{pu}$$ $$x = \frac{${x} \cdot ${km}}{${f(z, 1)}} = ${f((x * km) / z, 5)}\ \text{pu}$$`,
     ],
   };
 }
@@ -166,7 +168,7 @@ function voltageDrop({ from, of }: Draw): Omit<Problem, "id"> {
   const angle = Math.atan2(across, v + along) * DEG;
   return {
     title: "Voltage at the start of a line",
-    chapter: "per-unit",
+    chapter: "three-phase",
     text: [tex`A line with $R = ${r}\ \Omega$ and $X = ${x}\ \Omega$ per phase feeds a load of ${mw} MW with a power factor of ${pf} lagging. The voltage at the load is ${v} kV (line voltage). Neglect the capacitance of the line.`],
     ask: [
       { label: "Voltage at the start", unit: "kV", value: v1, digits: 2, tolerance: 0.002, traps: [{ value: v + (r * mw) / v, hint: "The reactive power causes a voltage drop in the reactance as well: X Q / V." }, { value: v + along, hint: "Close, but the part at right angles, (X P − R Q)/V, is missing." }, { value: v - along, hint: "The voltage at the start is higher than at the load here." }] },
@@ -242,7 +244,7 @@ function newton({ from }: Draw): Omit<Problem, "id"> {
       { label: "Voltage of bus 2 after one iteration", unit: "pu", value: v, digits: 4, tolerance: 0.0005, traps: [{ value: 1 + q * x, hint: "A load is a negative injection, so the mismatch of Q is negative." }] },
     ],
     solution: [
-      tex`With $B = 1/x = ${f(1 / x, 4)}$, the injections at bus 2 are $P_2 = V_2 V_1 B \sin\theta_2$ and $Q_2 = V_2^2 B - V_2 V_1 B \cos\theta_2$. At the start both are 0, so the mismatches are $\Delta P = ${f(-p, 2)}$ and $\Delta Q = ${f(-q, 2)}$.`,
+      tex`With $B = 1/x = ${f(1 / x, 4)}$, the injections at bus 2 are $P_2 = V_2 V_1 B \sin\theta_2$ and $Q_2 = V_2^2 B - V_2 V_1 B \cos\theta_2$. At the start both are 0, so the mismatches, given minus calculated, are $\Delta P = ${f(-p, 2)}$ and $\Delta Q = ${f(-q, 2)}$.`,
       tex`$$J = \begin{bmatrix} V_1 V_2 B \cos\theta_2 & V_1 B \sin\theta_2 \\ V_1 V_2 B \sin\theta_2 & 2 V_2 B - V_1 B \cos\theta_2 \end{bmatrix} = \begin{bmatrix} ${f(1 / x, 4)} & 0 \\ 0 & ${f(1 / x, 4)} \end{bmatrix}$$`,
       tex`$$\Delta\theta_2 = ${f(-p, 2)} \cdot ${x} = ${f(-p * x, 4)}\ \text{rad} = ${f(angle, 3)}^\circ$$ $$V_2 = 1 ${plus(-q, 2)} \cdot ${x} = ${f(v, 4)}\ \text{pu}$$`,
     ],
@@ -498,8 +500,17 @@ export function setOf(value: unknown): number {
 
 export type Verdict = { right: true } | { right: false; hint: string | null };
 
-export function judge(answer: number, { value, tolerance = 0.01, traps = [] }: Pick<Ask, "value" | "tolerance" | "traps">): Verdict {
-  const near = (to: number) => Math.abs(answer - to) <= tolerance * Math.abs(to);
+/** Factors between units, and between a fraction and a percentage. */
+const UNITS = [10, 100, 1000, 1e6];
+
+export function judge(answer: number, { value, unit, tolerance = 0.01, traps = [] }: Pick<Ask, "value" | "tolerance" | "traps"> & Partial<Pick<Ask, "unit">>): Verdict {
+  const near = (to: number, within = tolerance) => Math.abs(answer - to) <= within * Math.abs(to);
   if (near(value)) return { right: true };
-  return { right: false, hint: traps.find((t) => near(t.value))?.hint ?? (near(-value) ? "The size is right; check the sign." : null) };
+  const trap = traps.find((t) => near(t.value));
+  if (trap) return { right: false, hint: trap.hint };
+  if (near(-value)) return { right: false, hint: "The size is right; check the sign." };
+  if ((unit === "°" || unit === "degrees") && near(value / DEG)) return { right: false, hint: "This is in radians; the question asks for degrees." };
+  if (near(value, 0.05)) return { right: false, hint: "Close. Keep more digits on the way: rounding may be the difference." };
+  const factor = UNITS.find((k) => near(value * k) || near(value / k));
+  return { right: false, hint: factor ? `The digits are right, but it is a factor of ${factor.toLocaleString("en")} off: check the units.` : null };
 }

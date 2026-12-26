@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { StructuredData } from "@/components/StructuredData";
 import { BookmarkButton, MarkReadButton, ReaderNav, ReadMark, VisitTracker } from "@/learn/reader";
+import { PracticeFor } from "@/learn/PracticeFor";
 import { Blocks, Inlines } from "@/learn/render";
 import { pageTitle, REPO_URL, SITE_URL, TITLE_LENGTH } from "@/site";
 import { findCourse, loadChapter } from "@/learn/store";
@@ -128,6 +129,9 @@ export default async function ChapterPage({ params }: Params) {
         </div>
 
         <footer className="lesson-foot">
+          <p className="lesson-practice">
+            <PracticeFor href={`/learn/${m.id}/${chapter.id}`} />
+          </p>
           <MarkReadButton course={m.id} chapter={chapter.id} />
           <nav className="lesson-pager" aria-label="Previous and next chapter">
             {prev ? (

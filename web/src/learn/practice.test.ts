@@ -14,7 +14,7 @@ import { study } from "../engine/swing";
 import { degrees, loadOf, sendingEnd, size } from "../engine/transmission";
 import { parseLines, ybus } from "../engine/ybus";
 import { abs, argDeg, iBaseKA, pvVoltages } from "./physics";
-import { judge, lessonOf, practiceSet, problemOf, setOf, type Kind } from "./practice";
+import { judge, LAST_SET, lessonOf, practiceSet, problemOf, setOf, type Kind } from "./practice";
 
 const SETS = Array.from({ length: 300 }, (_, i) => i + 1);
 /** The numbers in the text of a problem, and its answers: the solver gets only what a student reads. */
@@ -217,6 +217,24 @@ describe("a set", () => {
           expect(judge(Number(q.value.toFixed(q.digits)), q), `${set} ${p.id} ${q.label}`).toEqual({ right: true });
         }
       }
+  });
+
+  it("accepts the printed resistance of short lines at a high voltage", () => {
+    for (let set = 1; set <= LAST_SET; set++) {
+      const r = problemOf("per-unit", set).ask[1];
+      expect(judge(Number(r.value.toFixed(r.digits)), r), `set ${set}`).toEqual({ right: true });
+    }
+  });
+
+  it("says more than no: rounding, units and radians", () => {
+    const hint = (answer: number, ask: Parameters<typeof judge>[1]) => (judge(answer, ask) as { hint: string }).hint;
+    const [b22] = problemOf("y-bus", 1).ask;
+    expect(hint(Number(b22.value.toPrecision(3)), b22)).toContain("Keep more digits");
+    expect(hint(0.6429, { value: 64.29 })).toContain("factor of 100 off");
+    expect(hint(34720, { value: 34.72 })).toContain("factor of 1,000 off");
+    expect(hint(0.5236, { value: 30, unit: "°" })).toContain("radians");
+    // The mistake itself says more than that the answer is close.
+    expect(hint(0.96, { value: 1, traps: [{ value: 0.96, hint: "this one" }] })).toBe("this one");
   });
 
   it("names a common mistake", () => {

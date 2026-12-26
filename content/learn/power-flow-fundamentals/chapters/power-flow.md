@@ -266,7 +266,7 @@ Jacobian becomes singular and Newton's method fails.
 
 On a larger network, open the IEEE 14-bus network in the grid workbench and raise the load with
 its slider. At 160 %, the end of the slider, the lowest voltage has fallen from 0.963 to
-0.924 pu, well out of its permitted range, but there still is a solution. How much further the
+0.923 pu, well out of its permitted range, but there still is a solution. How much further the
 load can grow is the subject of chapter 5.
 
 ::tool[Open the IEEE 14-bus network in the grid workbench]{href="/engineer/grid?case=pglib_case14_ieee&lesson=power-flow-fundamentals/power-flow"}

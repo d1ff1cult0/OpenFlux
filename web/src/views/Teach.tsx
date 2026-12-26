@@ -36,7 +36,7 @@ function CaseSelect({ id, cases, value, onChange }: { id: string; cases: TeachCa
 function LinkField({ id, value, onChange }: { id: string; value: string; onChange: (link: string) => void }) {
   return (
     <div className="tool-group">
-      <label htmlFor={id}>or the link of your own</label>
+      <label htmlFor={id}>or the link of your own network</label>
       <input id={id} type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Paste it here" autoComplete="off" spellCheck={false} />
     </div>
   );
@@ -245,7 +245,7 @@ export function AssignmentMaker({ cases }: { cases: TeachCase[] }) {
           <div className="teach-question">
             <CopyCode label="the question">{questionText(made)}</CopyCode>
           </div>
-          <h3>Variants and answers</h3>
+          <h3>Variants and answers for {made.variants.length === 1 ? "1 student" : `${made.variants.length} students`}</h3>
           <DataTable rows={made.variants} columns={columns(made)} rowKey={(v) => String(v.student)} caption={`Variants of the ${made.title} with their answers`} />
           <p className="teach-note">
             Branches are numbered as in the workbench, with the buses at their ends.

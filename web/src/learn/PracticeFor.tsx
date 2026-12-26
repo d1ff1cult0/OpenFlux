@@ -1,11 +1,12 @@
 import { Fragment } from "react";
 import Link from "next/link";
+import { lessonOf, problemOf } from "./practice";
 import { TOPICS, topicPath } from "./practiceTopics";
 
-/** The practice problems that a calculator can check, as a sentence. */
+/** The practice problems that a calculator can check, or that a chapter explains, as a sentence. Nothing if there are none. */
 export function PracticeFor({ href }: { href: string }) {
-  const topics = TOPICS.filter((t) => t.tool?.href === href);
-  if (!topics.length) throw new Error(`no practice problems for ${href}`);
+  const topics = TOPICS.filter((t) => t.tool?.href === href || lessonOf(problemOf(t.id, 1).chapter).href === href);
+  if (!topics.length) return null;
   return (
     <>
       Practise it, with new numbers every time:{" "}

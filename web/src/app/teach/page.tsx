@@ -29,8 +29,8 @@ const LAB_EXAMPLE = `/engineer/lab?${labQuery({
 
 /** Chapter, title, learning outcome, exercises that go with it, and hours of study. */
 const OUTCOMES = [
-  ["per-unit", "Per unit", "convert a network with transformers to one base, and estimate a voltage drop", "1", 2],
-  ["three-phase", "Three-phase systems", "compute currents, losses and compensation from three-phase power, and say when one phase is enough", "2", 2],
+  ["per-unit", "Per unit", "convert a network with transformers to one base", "1", 2],
+  ["three-phase", "Three-phase systems", "compute currents, losses, compensation and the voltage drop over a line, and say when one phase is enough", "2", 2],
   ["network-model", "Network model", "derive the branch model with tap and phase shift, and assemble an admittance matrix", "3 to 5", 4],
   ["power-flow", "Power flow", "set up the equations, do a Newton-Raphson iteration by hand, and say when the DC approximation is good enough", "6 to 8, 13", 6],
   ["security", "Security and voltage collapse", "judge N-1 security, use PTDF and LODF, and find the largest load of a network", "9, 10, 14", 5],
@@ -55,7 +55,7 @@ export default async function TeachPage() {
             <h2 id="embed">A live network in your course page</h2>
             <p>
               Students take lines out with a click, scale the load, and see losses, voltages and overloads change. Paste the code into Moodle, Canvas or any page that allows an
-              iframe. It can be a network of the library, or your own.
+              iframe: in Moodle, open the source code view of the text editor first. It can be a network of the library, or your own.
             </p>
           </div>
           <EmbedMaker cases={cases} site={SITE_URL} />

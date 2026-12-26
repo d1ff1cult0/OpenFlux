@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { solve } from "@/engine/client";
 import { keep } from "@/engine/current";
 import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
 import { ybus } from "../physics";
 import { fmt } from "./PerUnit";
 import type { InteractiveProps } from "./index";
+import { NumberField } from "./NumberField";
 
 /**
  * A small network solved by the OpenFlux engine (WebAssembly) inside a
@@ -19,19 +20,6 @@ import type { InteractiveProps } from "./index";
  */
 
 const KIND: Record<string, string> = { slack: "Slack", pv: "PV", pq: "PQ", isolated: "Isolated" };
-
-function NumIn({ label, value, step, onChange, unit }: { label: string; value: number; step: number; unit: string; onChange: (v: number) => void }) {
-  const id = useId();
-  return (
-    <div className="num-field">
-      <label htmlFor={id}>{label}</label>
-      <span>
-        <input id={id} type="number" inputMode="decimal" step={step} value={Number.isFinite(value) ? value : ""} onChange={(e) => onChange(Number(e.target.value))} />
-        <span className="unit">{unit}</span>
-      </span>
-    </div>
-  );
-}
 
 function ConvergencePlot({ history, tol }: { history: number[]; tol: number }) {
   const W = 320;
@@ -128,8 +116,8 @@ export function PowerFlow(props: InteractiveProps) {
               <legend>
                 Generator at bus {g.bus} ({KIND[kind] ?? kind})
               </legend>
-              {kind !== "slack" && <NumIn label="P set point" unit="MW" step={5} value={g.p_mw ?? 0} onChange={(v) => edit((n) => void (n.generators[i].p_mw = v))} />}
-              <NumIn label="Voltage set point" unit="pu" step={0.005} value={g.vm_setpoint_pu ?? 1} onChange={(v) => edit((n) => void (n.generators[i].vm_setpoint_pu = v))} />
+              {kind !== "slack" && <NumberField label="P set point" unit="MW" step={5} value={g.p_mw ?? 0} onChange={(v) => edit((n) => void (n.generators[i].p_mw = v))} />}
+              <NumberField label="Voltage set point" unit="pu" step={0.005} value={g.vm_setpoint_pu ?? 1} onChange={(v) => edit((n) => void (n.generators[i].vm_setpoint_pu = v))} />
             </fieldset>
           );
         })}
@@ -138,8 +126,8 @@ export function PowerFlow(props: InteractiveProps) {
             <legend>
               Load at bus {l.bus} ({KIND[kindOf(l.bus)] ?? kindOf(l.bus)})
             </legend>
-            <NumIn label="P" unit="MW" step={5} value={l.p_mw} onChange={(v) => edit((n) => void (n.loads[i].p_mw = v))} />
-            <NumIn label="Q" unit="Mvar" step={5} value={l.q_mvar ?? 0} onChange={(v) => edit((n) => void (n.loads[i].q_mvar = v))} />
+            <NumberField label="P" unit="MW" step={5} value={l.p_mw} onChange={(v) => edit((n) => void (n.loads[i].p_mw = v))} />
+            <NumberField label="Q" unit="Mvar" step={5} value={l.q_mvar ?? 0} onChange={(v) => edit((n) => void (n.loads[i].q_mvar = v))} />
           </fieldset>
         ))}
         <fieldset>

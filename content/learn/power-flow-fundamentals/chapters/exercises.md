@@ -14,7 +14,7 @@ engine.
 A load of 10 MW and 3 Mvar is fed from a 150 kV grid through a transformer of 40 MVA, 150/15 kV, with a
 short-circuit voltage of 12%, and 8 km of 15 kV cable with $0.12 + j0.10\ \Omega/\text{km}$. The grid holds
 1 pu. Find all impedances in per unit, and the voltage at the load, first with the approximation
-$\Delta V \approx RP + XQ$ and then exactly. Neglect the resistance of the transformer and the capacitance
+$\Delta V \approx RP + XQ$ of [chapter 2](/learn/power-flow-fundamentals/three-phase#the-voltage-drop-over-a-line) and then exactly. Neglect the resistance of the transformer and the capacitance
 of the cable.
 
 :::solution
@@ -31,7 +31,8 @@ $$
 \Delta V \approx 0.4267 \cdot 0.10 + 0.6556 \cdot 0.03 = 0.0623\ \text{pu}, \qquad V \approx 0.938\ \text{pu}.
 $$
 
-The exact voltage solves
+The exact voltage follows from the same chapter: with 1 pu at the start,
+$1 = \left(V + (RP + XQ)/V\right)^2 + \left((XP - RQ)/V\right)^2$. Multiplied by $V^2$ and worked out, that is
 $V^4 + \left(2(RP + XQ) - 1\right)V^2 + (R^2 + X^2)(P^2 + Q^2) = 0$. The coefficients are $-0.8753$ and
 $0.00667$, and the larger root is $V^2 = 0.8676$, so $V = 0.931$ pu or 13.97 kV.
 
@@ -235,7 +236,7 @@ safety?
 
 :::solution
 With $Q = P\tan\varphi$ the two solutions for $V^2$ in [chapter 5](/learn/power-flow-fundamentals/security#how-much-power-can-a-line-carry)
-meet at
+meet where the expression under the root is zero, at
 
 $$
 P_\text{max} = \frac{E^2}{2x}\,\frac{\cos\varphi}{1 + \sin\varphi}, \qquad

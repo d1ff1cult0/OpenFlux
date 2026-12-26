@@ -30,7 +30,8 @@ I_\text{base} = \frac{S_\text{base}}{\sqrt{3}\,V_\text{base}}.
 $$
 
 With $V_\text{base}$ in kV and $S_\text{base}$ in MVA, $Z_\text{base}$ comes
-out in ohm and $I_\text{base}$ in kA. A per-unit value is the actual value
+out in ohm and $I_\text{base}$ in kA. The $\sqrt{3}$ belongs to three-phase power with a line-to-line voltage;
+[chapter 2](/learn/power-flow-fundamentals/three-phase#three-phase-power) shows why. A per-unit value is the actual value
 divided by its base:
 
 $$
@@ -150,7 +151,8 @@ on the system base $45/225 = 0.2$ pu.
 
 ::interactive[Converting a rating-based reactance to the system base.]{component="per-unit" sbase=100 vbase=150 srated=50 zrated=0.1 changebase}
 
-A datasheet gives a transformer as a short-circuit voltage and losses, and a line in ohm per kilometre.
+A datasheet gives a transformer as a *short-circuit voltage* and losses, and a line in ohm per kilometre. The
+short-circuit voltage, in percent, is the size of the leakage impedance on the transformer's own rating: 12% is 0.12 pu.
 The calculator for lines and transformers turns those into the values of a network file.
 
 ::tool[Calculate the per-unit data of a line or transformer]{href="/engineer/per-unit"}

@@ -40,6 +40,12 @@ current lags the voltage, absorbs positive $Q$; a capacitor absorbs negative
 $Q$, which means it supplies reactive power. The apparent power $|S|$ (VA)
 determines the current, and so the thermal loading of equipment.
 
+The *power factor* is the share of the apparent power that is active,
+$\cos\varphi = P/|S|$, where $\varphi$ is the angle of the voltage minus that of the
+current. It is called lagging if the current lags the voltage, as in most loads. The
+reactive power is then $Q = P\tan\varphi$. A capacitor next to the load supplies a part of
+that $Q$, so that the line to it carries less current for the same $P$.
+
 ## Balanced sets
 
 A balanced three-phase voltage set has equal magnitudes and phase angles
@@ -80,6 +86,9 @@ S_{3\phi} = 3\,V_\text{ph} I_L^*, \qquad
 |S_{3\phi}| = 3\,|V_\text{ph}|\,|I_L| = \sqrt{3}\,|V_\text{LL}|\,|I_L|.
 $$
 
+In a line with resistance $R$ per phase the losses are $3R|I_L|^2$: each of the three
+conductors has its own.
+
 Unlike single-phase power, the instantaneous power of a balanced three-phase
 circuit does not pulsate: the three $\cos^2$ terms add to a constant. This is
 one reason rotating machines run smoothly on three-phase supply.
@@ -112,6 +121,42 @@ single-phase circuit in which $S = VI^*$ holds directly.
 Power-flow programs, including the OpenFlux engine, work on this
 *positive-sequence* single-phase equivalent. The model is valid only as long
 as the network is balanced.
+
+## The voltage drop over a line
+
+A line with resistance $R$ and reactance $X$ feeds a load $P + jQ$ at voltage $V_2$. What
+voltage does the start of the line need? Take $V_2$ as the reference, with angle 0. From
+$S = V_2 I^*$ the current is $I = (P - jQ)/V_2$, and
+
+$$
+V_1 = V_2 + (R + jX)\,I = V_2 + \frac{RP + XQ}{V_2} + j\,\frac{XP - RQ}{V_2}.
+$$
+
+The first fraction is in line with $V_2$ and makes most of the difference in magnitude. The
+second is at right angles to it and makes most of the angle. For a small drop, therefore,
+
+$$
+|V_1| - |V_2| \approx \frac{RP + XQ}{|V_2|}.
+$$
+
+In a high-voltage line $X$ is much larger than $R$: reactive power then decides the
+voltage difference and active power the angle. The equations hold in per unit, and also with line-to-line voltages
+in kV, the power of three phases in MW and Mvar, and $R$ and $X$ in ohm per phase.
+
+::::example[The voltage at the start of a 150 kV line]
+The line of chapter 1, with $9 + j45\ \Omega$, feeds a load of 60 MW and 20 Mvar at 150 kV. Find
+the voltage at its start.
+
+:::solution
+$$
+V_1 = 150 + \frac{9 \cdot 60 + 45 \cdot 20}{150} + j\,\frac{45 \cdot 60 - 9 \cdot 20}{150}
+= 150 + 9.6 + j16.8\ \text{kV},
+$$
+
+so $|V_1| = \sqrt{159.6^2 + 16.8^2} = 160.5$ kV, and it leads by $\arctan(16.8/159.6) = 6.0°$. The approximation
+gives 159.6 kV.
+:::
+::::
 
 ## Unbalance and symmetrical components
 

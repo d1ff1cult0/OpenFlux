@@ -23,6 +23,26 @@ test("a decimal comma in a number field is a decimal point", async ({ page, brow
   await expect(field).toHaveValue("0.25");
 });
 
+test("a number in a lesson figure can be cleared, and can be negative", async ({ page }) => {
+  await page.goto("/learn/power-flow-fundamentals/power-flow");
+  const figure = page.locator("figure.interactive");
+  const load = figure.getByRole("group", { name: /Load at bus 3/ }).getByLabel("Q");
+  const status = figure.locator(".pf-status");
+  await expect(status).toContainText("Losses 0.858 MW");
+  await load.click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Backspace");
+  await expect(load).toHaveValue("");
+  await page.keyboard.type("-40");
+  await expect(load).toHaveValue("-40");
+  await expect(figure.getByRole("row", { name: /^3 PQ/ })).toContainText("40.00");
+  await expect(figure.getByRole("row", { name: /^3 PQ/ })).not.toContainText("-40.00");
+  // Left empty, it shows what the figure calculates with.
+  await load.fill("");
+  await load.blur();
+  await expect(load).toHaveValue("-40");
+});
+
 test("line data in the forms of books, spreadsheets and MATLAB", async ({ page }) => {
   await page.goto("/engineer/y-bus");
   const lines = page.getByRole("textbox", { name: "Lines and transformers" });

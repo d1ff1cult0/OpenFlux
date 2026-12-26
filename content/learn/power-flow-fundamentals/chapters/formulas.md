@@ -83,13 +83,13 @@ $$
 | $\partial Q_i/\partial\theta_k$ | $-\lvert V_i\rvert\lvert V_k\rvert(G_{ik}\cos\theta_{ik} + B_{ik}\sin\theta_{ik})$ | $P_i - G_{ii}\lvert V_i\rvert^2$ |
 | $\partial Q_i/\partial\lvert V_k\rvert$ | $\lvert V_i\rvert(G_{ik}\sin\theta_{ik} - B_{ik}\cos\theta_{ik})$ | $Q_i/\lvert V_i\rvert - B_{ii}\lvert V_i\rvert$ |
 
-**Gauss-Seidel.** For every PQ bus in turn, with the newest voltages:
+**Gauss-Seidel** ([worked out in a guide](/learn/guides/gauss-seidel-python)). For every PQ bus in turn, with the newest voltages:
 
 $$
 V_i \leftarrow \frac{1}{Y_{ii}} \left( \frac{P_i - jQ_i}{V_i^*} - \sum_{k \ne i} Y_{ik}V_k \right)
 $$
 
-**Fast decoupled.** $B'\Delta\theta = \Delta P/\lvert V\rvert$ and $B''\Delta\lvert V\rvert = \Delta Q/\lvert V\rvert$, with $\Delta P$ and $\Delta Q$ the
+**Fast decoupled** ([guide](/learn/guides/fast-decoupled-python)). $B'\Delta\theta = \Delta P/\lvert V\rvert$ and $B''\Delta\lvert V\rvert = \Delta Q/\lvert V\rvert$, with $\Delta P$ and $\Delta Q$ the
 specified minus the computed values. $B''$ is $-\operatorname{Im} Y$ of the PQ buses, and $B'$ the same for all buses but the slack, without shunts, charging and
 taps (often also without resistances).
 
