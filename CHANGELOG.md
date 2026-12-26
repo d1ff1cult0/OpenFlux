@@ -18,16 +18,24 @@ Numerical-behaviour changes must state before/after validation numbers
 - Python: `to_pandas()` for the results of `solve_scenarios`, `solve_outages`, `screen_scenarios` and `capacity_scenarios`.
 - Python: a snapshot converted with `from_pypsa` has `solve`, `screen` and `capacity`; the last two answer with the names of PyPSA.
 - `openflux mcp`: the tool `diagnose_power_flow` looks for the reason why a power flow has no solution, and says what is shown and what is suspected. `openflux-server` has it as `POST /v0/diagnosis`.
+- Search finds pages by the words of first-time visitors, such as install, homework or solar park, and shows the nearest pages when none has every word.
+- Simulation lab: connection capacity can be calculated again at 25 % of the load with one click, and the lab says when branches have no rating.
+- Import: pandapower Excel and pickle files and `.mat` files get an explanation of how to make a file that opens.
+- Load flow, step by step: a link to the voltages, flows and losses, and a hint for a row that says "load" or "generator".
 
 ### Fixed
 
 - `net.draw`: numbers and values no longer cover each other on the IEEE 14, 30 and 118-bus networks. Parallel circuits with the same loading have one number.
 - Python: warnings about a file or missing ratings point at the line that called the package, and the type stub is complete again.
+- Links to the Simulation lab opened the page scrolled down, on a phone sometimes at the footer.
+- Grid workbench: "Add generator" and "Add load" suit the size of the network; 50 MW on a feeder of 4 MW had no solution. On a feeder of medium voltage a new generator has a fixed reactive power, so that its effect on the voltage shows.
 
 ### Changed
 
 - Large meshed networks are solved about three times as fast and in a third of the memory: a synthetic network of 30,000 buses takes 0.64 s instead of 1.87 s, and 105 MB instead of 292 MB (Linux, i5-8400). Matrices that fill in heavily now have their own supernodal LU (ADR-012) instead of that of faer. Ordinary transmission networks change little, and results agree within 2e-14. Validation before and after: 99 of 99 scored checks.
 - The engine that the browser downloads is 7 % smaller.
+- Grid workbench and lesson networks: the load goes down to 10 % (was 50 %).
+- Run it yourself: Python comes first.
 
 ## [0.20.0] - 2026-12-26
 

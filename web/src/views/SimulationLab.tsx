@@ -359,7 +359,7 @@ export function SimulationLabView() {
         setProgress({ done: maxSteps, total: maxSteps });
       }
     } catch (e) {
-      setError((e as Error).message);
+      setError((e as Error).message.replace(/\d+\.\d{4,}/g, (x) => Number(x).toFixed(3)));
       setProgress(null);
     } finally {
       setProgress((p) => (p ? { done: p.total, total: p.total } : p));

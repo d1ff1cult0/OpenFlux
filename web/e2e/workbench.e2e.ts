@@ -270,6 +270,9 @@ test("shows and finds buses by name", async ({ page }) => {
   Object.assign(net.buses[1], { name: "WEST 400" });
   Object.assign(net.buses[2], { name: "EAST 400" });
   await page.getByLabel("Import a network file").setInputFiles({ name: "named.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(net)) });
+  // The tabs move for a moment while the network changes, and a click then lands beside them.
+  await expect(page.locator("#case")).toHaveValue("upload:named.json");
+  await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Buses" }).click();
   await page.getByRole("searchbox", { name: "Filter buses" }).fill("west");
   await expect(page.getByText("1 of 14 rows")).toBeVisible();

@@ -64,6 +64,20 @@ describe("workbench links", () => {
     addFittingLoad(large, 20);
     expect([large.generators[1].p_mw, large.loads[1].p_mw]).toEqual([50, 10]);
   });
+  it("a generator on a feeder of medium voltage does not hold its voltage, elsewhere it does", () => {
+    const kinds = [12.66, 110, 1].map((kv) => {
+      const n = net();
+      n.loads[0].p_mw = 3.7;
+      for (const b of n.buses) b.base_kv = kv;
+      const before = structuredClone(n);
+      addFittingGenerator(n, 20);
+      const rebuilt = structuredClone(before);
+      expect(applyChanges(rebuilt, changesOf(before, n)!)).toBe(0);
+      expect(rebuilt).toEqual(n);
+      return n.buses.find((b) => b.id === 20)!.kind;
+    });
+    expect(kinds).toEqual(["pq", "pv", "pv"]);
+  });
   it("keep whether a generator holds the voltage of its bus", () => {
     const edited = net();
     addGenerator(edited, 20);

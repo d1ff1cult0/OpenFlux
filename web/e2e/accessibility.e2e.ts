@@ -134,6 +134,8 @@ test("the simulation lab keeps the focus when its buttons change", async ({ page
     await expect(original).toBeHidden({ timeout: 500 });
   }).toPass({ timeout: 15_000 });
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+  // Disabled while the network loads again, and `press` does not wait for that.
+  await expect(page.getByRole("button", { name: "Run experiment" })).toBeEnabled();
   await page.getByRole("button", { name: "Run experiment" }).press("Enter");
   await status(page, /Experiment finished: 20 of 20/);
   await expect(page.getByRole("button", { name: "Run experiment" })).toBeFocused();

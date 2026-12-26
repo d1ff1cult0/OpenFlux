@@ -63,6 +63,11 @@ export function addFittingGenerator(n: NetworkDoc, bus: number): void {
   const p_mw = fitting(n, 50);
   addGenerator(n, bus);
   Object.assign(n.generators[n.generators.length - 1], { p_mw, q_min_mvar: -p_mw, q_max_mvar: p_mw });
+  // A plant on a feeder rarely holds its voltage, and one that does hides the rise that people look for.
+  const at = n.buses.find((b) => b.id === bus);
+  const load = n.loads.reduce((sum, l) => sum + (l.in_service === false ? 0 : l.p_mw), 0);
+  const feeder = at?.base_kv != null && at.base_kv > 1 && at.base_kv <= 36 && load < 100;
+  if (feeder && at.kind === "pv" && n.generators.filter((g) => g.bus === bus && g.in_service !== false).length === 1) at.kind = "pq";
 }
 
 /** Applies the edits of a link to `n` and returns how many do not fit this network. */
