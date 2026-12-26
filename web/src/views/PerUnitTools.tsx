@@ -1,8 +1,9 @@
 "use client";
 
-import { Fragment, useId, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, type ReactNode } from "react";
 import { Announce } from "@/components/Announce";
 import { CopyCode } from "@/components/CopyCode";
+import { CopyValues, useLinkedValues } from "@/components/ShareValues";
 import { StandardTypeSource } from "@/components/StandardType";
 import { lineData, matpowerRow, short, transformerData } from "@/engine/parameters";
 import { bundle, HZ, LINE_TYPES, loadLosses, shortName, TRANSFORMER_TYPES } from "@/engine/standardTypes";
@@ -20,6 +21,12 @@ export interface Field {
 
 type Values<F> = { [K in keyof F]: number };
 
+/** One of a few options, as buttons; the first is there at the start. */
+export interface Choice {
+  label: string;
+  options: readonly (readonly [value: string, name: string])[];
+}
+
 const RULE = { positive: "must be a number above 0", zero: "must be 0 or more", count: "must be a whole number above 0", any: "must be a number", share: "must be above 0 and at most 1" };
 
 function wrong({ must = "positive" }: Field, text: string): string | null {
@@ -31,10 +38,32 @@ function wrong({ must = "positive" }: Field, text: string): string | null {
 /** Values to start from, in groups. */
 export type Presets<F> = { label: string; options: { name: string; values: Partial<Values<F>>; note?: string }[] }[];
 
-/** Inputs on the left and what follows from them on the right, updated as you type. */
-export function Calculator<F extends Record<string, Field>>({ name, fields, presets, extra, children }: { name: string; fields: F; presets?: Presets<F>; extra?: ReactNode; children: (values: Values<F>) => ReactNode }) {
+/** Inputs on the left and what follows from them on the right, updated as you type. A link can hold all of them. */
+export function Calculator<F extends Record<string, Field>, C extends Record<string, Choice> = Record<never, Choice>>({
+  name,
+  fields,
+  presets,
+  choices,
+  children,
+}: {
+  name: string;
+  fields: F;
+  presets?: Presets<F>;
+  choices?: C;
+  children: (values: Values<F>, chosen: { [K in keyof C]: string }) => ReactNode;
+}) {
   const id = useId();
-  const [texts, setTexts] = useState(() => Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, String(f.start)])));
+  const link = name.toLowerCase().replaceAll(" ", "-");
+  const buttons = Object.entries(choices ?? {});
+  const [linked, set] = useLinkedValues(link, Object.fromEntries([...Object.entries(fields).map(([k, f]) => [k, String(f.start)]), ...buttons.map(([k, c]) => [k, c.options[0][0]])]) as Record<string, string>);
+  const texts = Object.fromEntries(Object.keys(fields).map((k) => [k, linked[k]]));
+  // A link may hold anything.
+  const picked = Object.fromEntries(buttons.map(([k, c]) => [k, c.options.some(([value]) => value === linked[k]) ? linked[k] : c.options[0][0]])) as { [K in keyof C]: string };
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The page can have more than one calculator.
+    if (window.location.hash.startsWith(`#${link}=`)) box.current?.scrollIntoView({ block: "nearest" });
+  }, [link]);
   const errors = Object.entries(fields).flatMap(([k, f]) => {
     const e = wrong(f, texts[k]);
     return e ? [`${f.label} ${e}.`] : [];
@@ -43,7 +72,7 @@ export function Calculator<F extends Record<string, Field>>({ name, fields, pres
   const options = presets?.flatMap((g) => g.options) ?? [];
   const chosen = options.findIndex((o) => Object.entries(o.values).every(([k, v]) => texts[k] === String(v)));
   return (
-    <div className="calculator">
+    <div className="calculator" ref={box}>
       <div className="calculator-in" role="group" aria-label={`${name}: values`}>
         {presets && (
           <div className="calculator-preset">
@@ -53,7 +82,7 @@ export function Calculator<F extends Record<string, Field>>({ name, fields, pres
               value={chosen}
               onChange={(e) => {
                 const type = options[Number(e.target.value)];
-                if (type) setTexts({ ...texts, ...Object.fromEntries(Object.entries(type.values).map(([k, v]) => [k, String(v)])) });
+                if (type) set(Object.fromEntries(Object.entries(type.values).map(([k, v]) => [k, String(v)])));
               }}
             >
               <option value={-1}>Your own values</option>
@@ -82,19 +111,24 @@ export function Calculator<F extends Record<string, Field>>({ name, fields, pres
                 step="any"
                 value={texts[k]}
                 aria-invalid={wrong(f, texts[k]) !== null}
-                onChange={(e) => setTexts({ ...texts, [k]: e.target.value })}
+                onChange={(e) => set({ [k]: e.target.value })}
               />
               <span>{f.unit}</span>
             </div>
           </Fragment>
         ))}
-        {extra}
+        {buttons.map(([k, c]) => (
+          <ChoiceButtons key={k} {...c} value={picked[k]} onChange={(value) => set({ [k]: value })} />
+        ))}
+        <div className="calculator-link">
+          <CopyValues name={link} values={{ ...texts, ...picked }} />
+        </div>
       </div>
       <div className="calculator-out" role="group" aria-label={`${name}: results`}>
         {errors.length ? (
           <p role="alert">{errors[0]}</p>
         ) : (
-          children(Object.fromEntries(Object.entries(texts).map(([k, t]) => [k, Number(t)])) as Values<F>)
+          children(Object.fromEntries(Object.entries(texts).map(([k, t]) => [k, Number(t)])) as Values<F>, picked)
         )}
       </div>
     </div>
@@ -102,13 +136,13 @@ export function Calculator<F extends Record<string, Field>>({ name, fields, pres
 }
 
 /** A few options as buttons, among the inputs of a calculator. */
-export function Choice<T extends string | number | boolean>({ label, options, value, onChange }: { label: string; options: [T, string][]; value: T; onChange: (value: T) => void }) {
+function ChoiceButtons({ label, options, value, onChange }: Choice & { value: string; onChange: (value: string) => void }) {
   return (
     <div className="calculator-choice">
       <span>{label}</span>
       <div className="segmented" role="group" aria-label={label}>
         {options.map(([option, name]) => (
-          <button key={name} type="button" aria-pressed={value === option} onClick={() => onChange(option)}>
+          <button key={option} type="button" aria-pressed={value === option} onClick={() => onChange(option)}>
             {name}
           </button>
         ))}

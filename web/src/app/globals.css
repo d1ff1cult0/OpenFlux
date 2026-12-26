@@ -2833,6 +2833,16 @@ table.data td.ok {
   margin-top: 12px;
   overflow-x: auto;
 }
+.calculator .transmission-scroll {
+  /* As in .table-wrap; the first column stays in place, so only the right side needs a shadow. */
+  background:
+    linear-gradient(to left, var(--paper) 40%, transparent) right / 36px 100% no-repeat local,
+    linear-gradient(to left, rgb(20 30 40 / 0.2), transparent) right / 12px 100% no-repeat scroll;
+}
+.calculator .calculator-in .calculator-link {
+  display: block;
+  margin-top: 16px;
+}
 .transmission-scroll table {
   width: 100%;
   border-collapse: collapse;

@@ -6,7 +6,7 @@ import { short } from "@/engine/parameters";
 import { packNetwork } from "@/engine/sharedNetwork";
 import { degrees, loadOf, sendingEnd, size, twoBuses, type Model, type SendingEnd, type TransmissionInput } from "@/engine/transmission";
 import { add, scale, type C } from "@/learn/physics";
-import { Calculator, type Field } from "./PerUnitTools";
+import { Calculator, type Choice, type Field } from "./PerUnitTools";
 
 const LINE = {
   v: { label: "Voltage at the load, line to line", unit: "kV", start: 210 },
@@ -17,6 +17,8 @@ const LINE = {
   x: { label: "Reactance", unit: "Ω/km", start: 0.88 },
   b: { label: "Shunt susceptance", unit: "µS/km", start: 4.1, must: "zero" },
 } satisfies Record<string, Field>;
+
+const CHOICES = { current: { label: "The current of the load is", options: [["lagging", "Lagging"], ["leading", "Leading"]] } } satisfies Record<string, Choice>;
 
 const MODELS: [Model, string][] = [
   ["short", "Short line"],
@@ -96,7 +98,6 @@ function Phasors({ input, s }: { input: TransmissionInput; s: SendingEnd }) {
 
 export function TransmissionTool() {
   const router = useRouter();
-  const [leading, setLeading] = useState(false);
   const [note, setNote] = useState("");
   const solve = async (input: TransmissionInput) => {
     const packed = await packNetwork(twoBuses(input)).catch(() => null);
@@ -107,21 +108,10 @@ export function TransmissionTool() {
     <Calculator
       name="Transmission line"
       fields={LINE}
-      extra={
-        <div className="calculator-choice">
-          <span>The current of the load is</span>
-          <div className="segmented" role="group" aria-label="Current of the load">
-            {[false, true].map((is) => (
-              <button key={String(is)} type="button" aria-pressed={leading === is} onClick={() => setLeading(is)}>
-                {is ? "Leading" : "Lagging"}
-              </button>
-            ))}
-          </div>
-        </div>
-      }
+      choices={CHOICES}
     >
-      {(values) => {
-        const input = { ...values, leading };
+      {(values, { current }) => {
+        const input = { ...values, leading: current === "leading" };
         const load = loadOf(input);
         const results = MODELS.map(([model]) => sendingEnd(input, model));
         const exact = results[2];

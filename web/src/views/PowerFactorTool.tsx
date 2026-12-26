@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { Announce } from "@/components/Announce";
 import { short } from "@/engine/parameters";
 import { correct, pointAt, type Correction, type LoadInput } from "@/engine/powerFactor";
-import { Calculator, Choice, type Field } from "./PerUnitTools";
+import { Calculator, type Choice, type Field } from "./PerUnitTools";
 
 const FIELDS = {
   kw: { label: "Active power", unit: "kW", start: 100 },
@@ -13,6 +12,8 @@ const FIELDS = {
   target: { label: "Power factor wanted", unit: "", start: 0.95, must: "share" },
   hz: { label: "Frequency", unit: "Hz", start: 50 },
 } satisfies Record<string, Field>;
+
+const CHOICES = { phase: { label: "The load has", options: [["3", "Three phases"], ["1", "One phase"]] } } satisfies Record<string, Choice>;
 
 const four = (x: number) => short(x, 4);
 
@@ -75,10 +76,10 @@ function Steps({ load, r }: { load: LoadInput; r: Correction }) {
 }
 
 export function PowerFactorTool() {
-  const [phases, setPhases] = useState<1 | 3>(3);
   return (
-    <Calculator name="Power factor" fields={FIELDS} extra={<Choice label="The load has" options={[[1, "One phase"], [3, "Three phases"]]} value={phases} onChange={(p) => setPhases(p as 1 | 3)} />}>
-      {(values) => {
+    <Calculator name="Power factor" fields={FIELDS} choices={CHOICES}>
+      {(values, { phase }) => {
+        const phases = phase === "1" ? 1 : 3;
         const load: LoadInput = { ...values, phases };
         if (load.target < load.now) return <p role="alert">The power factor wanted is lower than the one now. Capacitors raise it.</p>;
         const r = correct(load);

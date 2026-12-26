@@ -13,6 +13,19 @@ test("the capacitors that raise a power factor", async ({ page }) => {
   await page.getByRole("button", { name: "One phase" }).click();
   await expect(results.locator("dl")).not.toContainText("star");
 
+  // A link holds the values and the choice, and brings them back on another visit.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy link" }).click();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  await page.goto("about:blank");
+  await page.goto(link);
+  await expect(page.getByLabel("Voltage")).toHaveValue("207.8");
+  await expect(page.getByRole("button", { name: "One phase" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("about:blank");
+  await page.goto(link.replace("phase=1", "phase=7"));
+  await expect(page.getByLabel("Voltage")).toHaveValue("207.8");
+  await expect(page.getByRole("button", { name: "Three phases" })).toHaveAttribute("aria-pressed", "true");
+
   await page.getByLabel("Power factor wanted").fill("0.9");
   await expect(page.getByText("The power factor wanted is lower than the one now.")).toBeVisible();
 });

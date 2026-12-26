@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Announce } from "@/components/Announce";
 import { short } from "@/engine/parameters";
 import { baseOhm, bestShare, circuitAt, impossible, ratedCurrent, underLoad, type Circuit, type Load, type TestInput } from "@/engine/transformerTests";
-import { Calculator, Choice, type Field } from "./PerUnitTools";
+import { Calculator, type Choice, type Field } from "./PerUnitTools";
 
 const FIELDS = {
   kva: { label: "Rated power", unit: "kVA", start: 4, heading: "Nameplate" },
@@ -19,6 +19,11 @@ const FIELDS = {
   percent: { label: "Load, of the rated current", unit: "%", start: 100, heading: "Load" },
   pf: { label: "Power factor", unit: "", start: 0.8, must: "share" },
 } satisfies Record<string, Field>;
+
+const CHOICES = {
+  current: { label: "The current of the load is", options: [["lagging", "Lagging"], ["leading", "Leading"]] },
+  phase: { label: "The transformer has", options: [["1", "One phase"], ["3", "Three phases"]] },
+} satisfies Record<string, Choice>;
 
 const n = (x: number, digits: number) => (Number(x.toFixed(digits)) === 0 ? 0 : x).toFixed(digits).replace("-", "−");
 const four = (x: number) => short(x, 4);
@@ -194,20 +199,15 @@ function Steps({ t, load }: { t: TestInput; load: Load }) {
 }
 
 export function TransformerTestTool() {
-  const [phases, setPhases] = useState<1 | 3>(1);
-  const [leading, setLeading] = useState(false);
   return (
     <Calculator
       name="Transformer tests"
       fields={FIELDS}
-      extra={
-        <>
-          <Choice label="The current of the load is" options={[[false, "Lagging"], [true, "Leading"]]} value={leading} onChange={setLeading} />
-          <Choice label="The transformer has" options={[[1, "One phase"], [3, "Three phases"]]} value={phases} onChange={(p) => setPhases(p as 1 | 3)} />
-        </>
-      }
+      choices={CHOICES}
     >
-      {({ percent, pf, ...values }) => {
+      {({ percent, pf, ...values }, { current, phase }) => {
+        const phases = phase === "3" ? 3 : 1;
+        const leading = current === "leading";
         const t: TestInput = { ...values, phases };
         const problem = impossible(t);
         if (problem) return <p role="alert">{problem}</p>;
