@@ -171,7 +171,7 @@ tiny_line:
     instead it converges, and as a connection that makes no difference.
 ```
 
-A line of 1 km that is entered as 1000 has the reactance of a line around the world. A set point of 141 comes from kV in a field that is
+Lines of 1 km that are entered as 1000 have the reactance of a line twice around the world. A set point of 141 comes from kV in a field that is
 per unit. And a line that stands for a closed switch does not need a real length: use a bus-bus switch, or 1e-5 pu.
 
 ```python
@@ -212,13 +212,13 @@ solves: True | voltage at bus 13: nan
 solves: True | lowest voltage: 0.263 pu
 ```
 
-pandapower leaves a bus without supply out and gives `nan`, without a word. MATPOWER files and OpenFlux networks with such a bus are refused, and
+pandapower leaves a bus without supply out and gives `nan`, without an error. OpenFlux does not solve a MATPOWER or PSS/E file with such a bus, and
 `openflux.diagnose` names the bus and the open branches that lead to it. A voltage below 0.8 pu says that something
 is wrong even if the solver is content.
 
 ## What a diagnosis cannot do
 
-- A suspicion is not a proof. A smelter among villages also stands out, and with a thousandth of it any overloaded network converges.
+- A suspicion is not a proof. A smelter among villages also stands out, and without it an overloaded network converges too.
 - A wrong value that looks normal is not found. A load of 30 MW that should be 3 is one of those.
 - "80 % of the load" holds if all loads and generators grow together. If only one city grows, the limit is another one.
 - pandapower has a check of its own, `pp.diagnostic(net)`. It finds other things, such as values of the wrong type or sign and buses
