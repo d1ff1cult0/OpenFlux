@@ -119,11 +119,13 @@ print(f"last solution at {factors[solved][-1]:.2f}, then {steps.status[~solved][
 ```
 
 ```text
-last solution at 1.04, then reactive_limits_infeasible
+last solution at 1.08, then diverged
 ```
 
-Just after 1.04 times the load, every generator is at a reactive limit. The limits in this
-version of the network are narrow, but the difference with 3.64 shows how much the
+At 1.08 times the load three of the five generators are at their highest reactive power, and the slack
+bus supplies 8.5 of its 10 Mvar. OpenFlux finds no solution in which the slack bus is at its limit as well,
+although there is one up to 1.095 times the load. We found it by trying every combination of generators at a limit.
+The limits in this version of the network are narrow, but the difference with 3.64 shows how much the
 assumption matters.
 
 The equations behind the curve, with a worked example, are in the lesson

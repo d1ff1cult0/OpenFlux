@@ -7,7 +7,7 @@ network, measures what it does to the voltages, and gives two tests on a single 
 ## From the nameplate to a ratio
 
 ```sh
-pip install openflux-engine pypower --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.20.0
+pip install openflux-engine scipy pypower --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.20.0
 curl -O https://openflux.eu/cases/pglib_case300_ieee.m
 ```
 

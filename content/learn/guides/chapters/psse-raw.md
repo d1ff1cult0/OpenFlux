@@ -54,7 +54,7 @@ print(result.buses["id"], result.buses["vm_pu"].round(4))
 
 ```text
 <openflux.Network 'three_winding_mag_test': 4 buses, 3 branches, 2 generators, 1 loads, 1 shunts>
-3 notes
+2 notes
 [1001 1002 1003 1004] [1.0965 1.     1.     0.9979]
 ```
 
