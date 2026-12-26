@@ -113,4 +113,4 @@ net if a controller should set it.
 
 If the voltages differ in the other program, look at the reactive limits of generators first: `runpp` ignores them unless you pass
 `enforce_q_lims=True`. More on that is in [Convert a MATPOWER case to a PSS/E RAW file](/learn/guides/matpower-to-psse). For the
-other direction, see [Why pandapower and MATPOWER give different results for the same case](/learn/guides/pandapower-from-ppc).
+other direction, see [PSS/E RAW to pandapower](/learn/guides/psse-raw-to-pandapower) and [Why pandapower and MATPOWER give different results for the same case](/learn/guides/pandapower-from-ppc).
