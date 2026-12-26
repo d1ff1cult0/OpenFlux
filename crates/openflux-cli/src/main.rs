@@ -52,6 +52,15 @@ impl From<Method> for openflux_solver::Method {
     }
 }
 
+/// A tolerance that a solution can meet. With an infinite one any start would be a solution.
+fn tolerance(text: &str) -> Result<f64, String> {
+    match text.parse::<f64>() {
+        Ok(tol) if tol > 0.0 && tol.is_finite() => Ok(tol),
+        Ok(_) => Err("the tolerance must be positive".into()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 /// The outages listed in a JSON file.
 fn outage_list(path: &Path, net: &Network) -> Result<OutageSet, String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
@@ -247,7 +256,7 @@ enum Command {
         #[arg(long, value_enum, default_value = "ac")]
         method: Method,
         /// Convergence tolerance on the largest power mismatch, per unit.
-        #[arg(long, default_value_t = 1e-8)]
+        #[arg(long, default_value_t = 1e-8, allow_negative_numbers = true, value_parser = tolerance)]
         tol: f64,
         /// Maximum Newton iterations.
         #[arg(long, default_value_t = 10)]
@@ -278,7 +287,7 @@ enum Command {
         #[arg(long, value_enum, default_value = "load-and-generation")]
         direction: Direction,
         /// Convergence tolerance on the largest power mismatch, per unit.
-        #[arg(long, default_value_t = 1e-8)]
+        #[arg(long, default_value_t = 1e-8, allow_negative_numbers = true, value_parser = tolerance)]
         tol: f64,
         /// Maximum Newton iterations of the base case and of each corrector.
         #[arg(long, default_value_t = 20)]
@@ -319,7 +328,7 @@ enum Command {
         #[arg(long, value_enum, default_value = "ac")]
         method: Method,
         /// Convergence tolerance on the largest power mismatch, per unit.
-        #[arg(long, default_value_t = 1e-8)]
+        #[arg(long, default_value_t = 1e-8, allow_negative_numbers = true, value_parser = tolerance)]
         tol: f64,
         /// Maximum Newton iterations.
         #[arg(long, default_value_t = 10)]
@@ -392,7 +401,7 @@ enum Command {
         #[arg(long, value_enum, default_value = "a")]
         outage_rating: RatingArg,
         /// Convergence tolerance on the largest power mismatch, per unit.
-        #[arg(long, default_value_t = 1e-8)]
+        #[arg(long, default_value_t = 1e-8, allow_negative_numbers = true, value_parser = tolerance)]
         tol: f64,
         /// Maximum Newton iterations.
         #[arg(long, default_value_t = 10)]
@@ -434,7 +443,7 @@ enum Command {
         #[arg(long, value_name = "STEP", conflicts_with_all = ["format", "table"])]
         network_at: Option<usize>,
         /// Convergence tolerance on the largest power mismatch, per unit.
-        #[arg(long, default_value_t = 1e-8)]
+        #[arg(long, default_value_t = 1e-8, allow_negative_numbers = true, value_parser = tolerance)]
         tol: f64,
         /// Maximum Newton iterations.
         #[arg(long, default_value_t = 10)]
@@ -500,7 +509,7 @@ enum Command {
         /// Input case file.
         case: PathBuf,
         /// Convergence tolerance on the largest power mismatch, per unit.
-        #[arg(long, default_value_t = 1e-8)]
+        #[arg(long, default_value_t = 1e-8, allow_negative_numbers = true, value_parser = tolerance)]
         tol: f64,
         /// Maximum Newton iterations of each power flow.
         #[arg(long, default_value_t = 20)]
@@ -568,7 +577,16 @@ fn report_failure(net: &Network, err: &PowerFlowError) -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    match Cli::parse().command {
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(e) => {
+            // Also for --help and --version. clap would exit with 2, which here means that a
+            // power flow has no solution.
+            let _ = e.print();
+            return ExitCode::from(u8::from(e.use_stderr()));
+        }
+    };
+    match cli.command {
         Command::Mcp => mcp::serve(),
         Command::Factors {
             case,

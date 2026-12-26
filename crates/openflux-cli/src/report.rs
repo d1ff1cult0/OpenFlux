@@ -262,10 +262,11 @@ pub fn series_summary(net: &Network, doc: &serde_json::Value, s: &Series, top: u
         num("load_min_mw"),
         num("load_max_mw")
     );
-    out += &format!(
-        "branch losses   {:.2} % of the load\n",
-        num("losses_percent_of_load")
-    );
+    // Not a number without load.
+    let losses = num("losses_percent_of_load");
+    if losses.is_finite() {
+        out += &format!("branch losses   {losses:.2} % of the load\n");
+    }
     out += &format!(
         "within limits   {} step(s); {} with overloads, {} with voltage violations, {} without solution\n",
         t["within_limits"],

@@ -93,6 +93,8 @@ pub struct Import {
 /// `.json` for the native one or a pandapower net, whichever it holds. A file in
 /// the IEEE Common Data Format is known by its content, for it has many extensions.
 pub fn import_text(text: &str, file_name: &str) -> Result<Import, IoError> {
+    // Editors on Windows put a byte-order mark before UTF-8.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let path = Path::new(file_name);
     let stem = path
         .file_stem()
