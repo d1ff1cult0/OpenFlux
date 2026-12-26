@@ -51,6 +51,16 @@ test("a file that cannot be read says how to get one that can", async ({ page })
   await expect(page.getByText('savecase("case.m", mpc)')).toBeVisible();
 });
 
+test("an exercise in per unit is found from the workbench, and a load typed as such is explained", async ({ page }) => {
+  await page.goto("/engineer/grid");
+  await page.getByRole("link", { name: "Load flow, step by step" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Load flow, step by step" })).toBeVisible();
+  await page.getByRole("link", { name: "Voltages, flows and losses" }).click();
+  await expect(page.getByRole("heading", { name: "The answer" })).toBeInViewport();
+  await page.getByLabel("Buses, in per unit").fill("1 slack 1.05\n2 load 2.566 1.102");
+  await expect(page.getByText("A load is a PQ bus with a negative P and Q")).toBeVisible();
+});
+
 test("a search without a full match shows the nearest pages", async ({ page }) => {
   await page.goto("/about");
   await page.getByRole("button", { name: "Search" }).click();

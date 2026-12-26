@@ -1524,6 +1524,9 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                     Try taking a heavily loaded branch out of service, or raising the load slider until a voltage leaves its limits. New starts a network of your own.
                   </p>
                   <p style={{ color: "var(--text-2)", margin: "8px 0 0" }}>
+                    An exercise in per unit is quicker to type in as a table: <Link href="/engineer/newton-raphson">Load flow, step by step</Link> shows every matrix, and opens it here.
+                  </p>
+                  <p style={{ color: "var(--text-2)", margin: "8px 0 0" }}>
                     The model and the equations behind the results are explained in the course{" "}
                     <Link href="/learn/power-flow-fundamentals">Power flow fundamentals</Link>.
                   </p>

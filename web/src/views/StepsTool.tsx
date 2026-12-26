@@ -671,6 +671,11 @@ export function StepsTool() {
                 {gs && accelerated && acceleration > 1 ? `With α = ${acceleration} this does not converge. Try a smaller α: 1 first, and then up to about 1.6.` : ENDS[status!]}
               </p>
             )}
+            {status === "converged" && (
+              <p>
+                <a href={`#${id}answer`}>Voltages, flows and losses</a> are below the steps.
+              </p>
+            )}
             {status === "converged" && low && (
               <p className="notice bad" role="alert">
                 Bus {low.id} is below 0.5 pu. The equations have a second solution at a low voltage, and this is probably that one: no network runs like this. Check that every value is in per unit.
@@ -688,7 +693,7 @@ export function StepsTool() {
           )}
           {status === "converged" && (
             <section aria-labelledby={`${id}answer`} className="steps-detail">
-              <h2 id={`${id}answer`}>The answer</h2>
+              <h2 id={`${id}answer`} style={{ scrollMarginTop: 16 }}>The answer</h2>
               <Answer p={input.p} lines={input.lines} v={steps[steps.length - 1].v} />
             </section>
           )}

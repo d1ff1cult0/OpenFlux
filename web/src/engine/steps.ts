@@ -29,7 +29,7 @@ export function parseBuses(text: string): BusSpec[] {
     const id = Number(first);
     if (!Number.isInteger(id) || id < 1) throw new Error(`${at}: "${first}" is not a bus number. Start with a whole number above 0.`);
     const kind = { slack: "slack", swing: "slack", ref: "slack", pv: "pv", pq: "pq" }[word.toLowerCase()] as BusSpec["kind"] | undefined;
-    if (!kind) throw new Error(`${at}: after the bus number comes slack, PV or PQ${word && `, not "${word}"`}.`);
+    if (!kind) throw new Error(`${at}: after the bus number comes slack, PV or PQ${word && `, not "${word}"`}.${/^(load|gen|generator)$/i.test(word) ? " A load is a PQ bus with a negative P and Q, a generator that keeps its voltage a PV bus." : ""}`);
     const values = rest.map((c) => finite(c, at));
     const wants = { slack: "a slack bus needs only the voltage", pv: "a PV bus needs P and the voltage", pq: "a PQ bus needs P and Q" }[kind];
     if (kind === "slack" && values.length === 2) {
