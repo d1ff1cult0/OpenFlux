@@ -178,7 +178,7 @@ export function OutageScreening({ net, screened, method, overload, rating, depth
             {base && <div className="reading"><span className="k">Base-case overloads</span><span className="v">{base.overloads}</span></div>}
           </div>
         ) : (
-          <Placeholder>Choose a network and run the experiment. The IEEE 118-bus case takes a fraction of a second.</Placeholder>
+          <Placeholder>Press Run experiment to {depth === 2 ? "take out every pair of branches" : { branches: "take out every line and transformer in turn", generators: "take out every generator in turn", all: "take out every line, transformer and generator in turn" }[elements]}.</Placeholder>
         )}
         {option && <p style={{ margin: "8px 0 0", fontSize: "var(--fs-sm)", color: "var(--text-2)" }}>Most severe outages with a solution, and the highest branch loading in each</p>}
         {option && <Chart option={option} height={460} ariaLabel="Most severe outages with a solution, by their highest branch loading" table={false} />}

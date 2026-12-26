@@ -201,7 +201,21 @@ export async function balanceGeneration(network: NetworkDoc): Promise<NetworkDoc
 }
 
 /** File types of `readNetworkFile`, for the `accept` attribute of a file input. */
-export const NETWORK_FILES = ".m,.raw,.json,.cdf,.cf,.txt";
+export const NETWORK_FILES = ".m,.raw,.json,.cdf,.cf,.txt,.xlsx,.p,.pkl,.mat";
+
+const AS_JSON = 'a pandapower net opens as JSON. Save it with pandapower.to_json(net, "net.json") and import that file.';
+/** How to get a file that opens here, from one that does not. The file picker offers these too, so that people read it. */
+const HOW: Record<string, string> = {
+  xlsx: AS_JSON,
+  p: AS_JSON,
+  pkl: AS_JSON,
+  mat: 'a .mat file does not open here, but the text file of the same case does. Make it in MATLAB or Octave with savecase("case.m", mpc) and import that file.',
+};
+
+/** Why a file with this name cannot be a network that opens here, and what to do; null if it can be one. */
+export function wrongFile(name: string): string | null {
+  return HOW[name.split(".").pop()!.toLowerCase()] ?? null;
+}
 
 /** Text of a file in UTF-8 (UTF-16 with a byte order mark, as Excel writes "Unicode text"), or in Latin-1 as many older MATPOWER and PSS/E files are. */
 export async function readText(file: File): Promise<string> {
@@ -221,6 +235,8 @@ export async function readText(file: File): Promise<string> {
  * they can change the results, so show them. `layout` has the coordinates of the file, if any.
  */
 export async function readNetworkFile(file: File): Promise<{ network: NetworkDoc; notes: string[]; layout: Layout | null }> {
+  const wrong = wrongFile(file.name);
+  if (wrong) throw new Error(wrong);
   const text = await readText(file);
   const { result } = await call<{ ok: boolean; network?: NetworkDoc; notes?: string[]; places?: Places | null; error?: string }>({ op: "import", text, fileName: file.name });
   if (!result.ok || !result.network) throw new Error(result.error ?? "import failed");

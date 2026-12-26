@@ -41,6 +41,16 @@ test("a generator added to a small feeder suits it, and a bus chosen in the tabl
   await expect(page.locator(".canvas-note").getByRole("link", { name: "Details" })).toBeHidden();
 });
 
+test("a file that cannot be read says how to get one that can", async ({ page }) => {
+  await page.goto("/engineer/grid?case=pglib_case14_ieee");
+  await expect(page.getByText("converged", { exact: true })).toBeVisible();
+  const input = page.getByLabel("Import a network file");
+  await input.setInputFiles({ name: "net.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("PK") });
+  await expect(page.getByText('pandapower.to_json(net, "net.json")')).toBeVisible();
+  await input.setInputFiles({ name: "case.mat", mimeType: "application/octet-stream", buffer: Buffer.from("MATLAB") });
+  await expect(page.getByText('savecase("case.m", mpc)')).toBeVisible();
+});
+
 test("a search without a full match shows the nearest pages", async ({ page }) => {
   await page.goto("/about");
   await page.getByRole("button", { name: "Search" }).click();
