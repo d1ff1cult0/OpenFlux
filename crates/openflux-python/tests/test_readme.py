@@ -13,6 +13,7 @@ README = Path(__file__).parents[1] / "README.md"
 
 def test_examples_run(tmp_path, monkeypatch):
     pytest.importorskip("numpy")
+    pytest.importorskip("pandas")
     text = README.read_text(encoding="utf-8")
     blocks = re.findall(r"^```python\n(.*?)^```", text, re.M | re.S)
     assert len(blocks) >= 5
