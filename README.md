@@ -26,10 +26,21 @@ pandapower and PyPSA networks go in and come back with their own names and table
 Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for AI assistants](crates/openflux-cli/README.md#with-an-ai-assistant).
 
 **Learn.** A [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
-[practice problems](https://openflux.eu/learn/practice) with checked answers, calculators that show every step
-([load flow](https://openflux.eu/engineer/newton-raphson), [short circuit](https://openflux.eu/engineer/short-circuit),
-[economic dispatch](https://openflux.eu/engineer/economic-dispatch), [and more](https://openflux.eu/engineer/calculators)), and
-[53 guides](https://openflux.eu/learn/guides), most with a notebook.
+[practice problems](https://openflux.eu/learn/practice) with checked answers, and
+[53 guides](https://openflux.eu/learn/guides), most with a [notebook](examples/guides/README.md).
+
+**Calculate.** For an exercise or a quick check, with every step:
+[load flow by Newton-Raphson, Gauss-Seidel and fast decoupled](https://openflux.eu/engineer/newton-raphson),
+[Y-bus matrix](https://openflux.eu/engineer/y-bus),
+[PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf),
+[per-unit values](https://openflux.eu/engineer/per-unit),
+[transformer open-circuit and short-circuit tests](https://openflux.eu/engineer/transformer-tests),
+[transmission line models](https://openflux.eu/engineer/transmission-line),
+[line parameters from the tower geometry](https://openflux.eu/engineer/line-parameters),
+[symmetrical and unsymmetrical faults](https://openflux.eu/engineer/short-circuit),
+[critical clearing time](https://openflux.eu/engineer/transient-stability),
+[economic dispatch](https://openflux.eu/engineer/economic-dispatch) and
+[locational marginal prices](https://openflux.eu/engineer/locational-prices).
 
 **Teach.** The [Teach page](https://openflux.eu/teach) turns a network into an assignment with a different case for every student
 and an answer key, or into a live figure for Moodle or Canvas.

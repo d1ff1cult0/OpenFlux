@@ -4,8 +4,9 @@
     python content/learn/notebooks.py --check   # fail if one is out of date
 
 A chapter in a ``course.json`` asks for one with ``"notebook": "examples/guides/<id>.ipynb"``. Its Python
-blocks become code cells, a text block right after one its output, and the rest Markdown. Only the
-standard library is needed. Edit the guide, not the notebook.
+blocks become code cells, a text block right after one its output, and the rest Markdown. The folder
+of the notebooks also gets a README with all guides. Only the standard library is needed. Edit the
+guide, not the notebook.
 """
 
 import json
@@ -115,8 +116,38 @@ def notebook(course, chapter, target):
     return json.dumps(document, indent=1, ensure_ascii=False) + "\n"
 
 
+def overview():
+    """The README of the folder: every guide by subject, with its page and its notebook."""
+    course = json.loads((ROOT / "content/learn/guides/course.json").read_text(encoding="utf-8"))
+    count = sum("notebook" in chapter for chapter in course["chapters"])
+    text = [
+        "<!-- Made by content/learn/notebooks.py. Edit content/learn/guides/course.json instead. -->",
+        "# Power-system analysis in Python: guides and notebooks",
+        f"{len(course['chapters'])} short guides with code that runs, {count} of them as a notebook in this folder. "
+        f"Read them [on the website]({SITE}/learn/guides), or open one in Google Colab without installing anything. "
+        "The code of most guides runs in the tests of this repository, and must give the output that is printed there.",
+    ]
+    part = None
+    for chapter in course["chapters"]:
+        if chapter["part"] != part:
+            part = chapter["part"]
+            text.append(f"## {part}")
+        links = [f"**[{chapter['title']}]({SITE}/learn/guides/{chapter['id']})**"]
+        if "notebook" in chapter:
+            file = chapter["notebook"]
+            links.append(f"[notebook]({Path(file).name if file.startswith(FOLDER) else '../' + Path(file).name}), [Colab]({COLAB}/{file})")
+        entry = f"- {' · '.join(links)}  \n  {chapter['summary']}"
+        if text[-1].startswith("- "):
+            text[-1] += "\n" + entry
+        else:
+            text.append(entry)
+    text.append(f"To move a network around instead of programming it: the [Grid workbench]({SITE}/engineer/grid) and the [calculators]({SITE}/engineer/calculators) run in your browser.")
+    return "\n\n".join(text) + "\n"
+
+
 def notebooks():
-    """The path and the content of every notebook."""
+    """The path and the content of every notebook, and of the README beside them."""
+    yield ROOT / FOLDER / "README.md", overview()
     for path in sorted((ROOT / "content/learn").glob("*/course.json")):
         course = json.loads(path.read_text(encoding="utf-8"))
         for chapter in course["chapters"]:
