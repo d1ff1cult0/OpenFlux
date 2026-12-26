@@ -229,7 +229,8 @@ r = 0.05950, x = 0.20132, b = 0.02046 pu
 ```
 
 These three numbers are the `r`, `x` and `b` of a branch in MATPOWER, and the start of a
-[Y-bus matrix](/learn/guides/y-bus-python). For pandapower, use the values per kilometre in `create_line_from_parameters`.
+[Y-bus matrix](/learn/guides/y-bus-python). For pandapower, use the values per kilometre in `create_line_from_parameters`. The rating is
+another matter: [from kA to MVA](/learn/guides/line-rating-ka-mva).
 
 ## Limits
 

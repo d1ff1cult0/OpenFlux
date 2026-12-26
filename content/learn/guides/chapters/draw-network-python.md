@@ -60,8 +60,8 @@ case.draw(solved, positions=places).save("case24.svg")
 One line stands for the three phases, a double circle is a transformer and a square a bus with a generator. Parallel circuits lie on top of each other.
 `case.draw(solved)` alone gives the calculated layout, and `positions` is there to improve it.
 
-What it is not: OpenFlux does not read or write `.sld` files, so the picture does not open as a diagram in PSS/E. And a RAW file of these versions
-describes buses and branches, not the busbars and breakers of a substation. To see the diagram without Python, open the `.raw` file in the
+What it is not: OpenFlux does not read or write `.sld` files, so the picture does not open as a diagram in PSS/E. And it shows buses and
+branches, not the busbars and breakers of a substation. Files of version 34 and 35 can describe those, but OpenFlux does not use that part. To see the diagram without Python, open the `.raw` file in the
 [Grid workbench](/engineer/grid): it stays in your browser.
 
 ## A pandapower net

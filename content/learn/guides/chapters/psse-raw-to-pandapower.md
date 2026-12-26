@@ -153,7 +153,7 @@ Name: p_mw, dtype: float64
 ```
 
 One number changes meaning. pandapower gives the loading of a line by its current, and the rating in the file is in MVA. At 1.03 pu the same line
-reads 3 % lower in pandapower.
+reads 3 % lower in pandapower: [loading in MVA or in current](/learn/guides/line-rating-ka-mva#loading-in-mva-or-in-current).
 
 ## Without Python, and the way back
 

@@ -145,7 +145,7 @@ the group that fails.
 
 ## What the check assumes
 
-- The limit is `s_nom`; `s_max_pu` only belongs to the optimisation.
+- The limit is `s_nom`; `s_max_pu` only belongs to the optimisation. [How to get `s_nom` from a current in kA](/learn/guides/line-rating-ka-mva).
 - With `distribute_slack=True` all generators share the losses before the outage. The slack generator
   covers what the outage itself changes, which is mostly a difference in losses.
 - Nobody reacts after the outage: no redispatch, no switching, and links keep their power.
