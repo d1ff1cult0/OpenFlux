@@ -119,8 +119,12 @@ The linear system is solved with a sparse LU with threshold partial pivoting
 (`crates/openflux-solver/src/lu.rs`). The fill-reducing ordering is computed
 once per structure. The first iteration chooses the pivots; later iterations
 reuse them, and choose anew if a pivot has become smaller than $10^{-6}$ times
-the largest entry of its column. Matrices with heavy fill are factorized by
-faer in every iteration.
+the largest entry of its column. Matrices with heavy fill (more
+than 25 multiplications per entry of $L$, as for large regular meshes) are
+factorized with dense blocks (`crates/openflux-solver/src/supernodal.rs`). There
+every iteration chooses its pivots within a block, at least $10^{-3}$ times the
+largest entry of their column in the first iteration and $10^{-6}$ times in later
+ones; without such a pivot the method above takes over.
 
 **Initial point.** `case_data` (default, MATPOWER `runpf`): bus voltages from
 the data, with generator set points at PV and slack buses. `flat`: $|V| = 1$

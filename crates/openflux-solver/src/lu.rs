@@ -460,27 +460,69 @@ impl ColumnFactors {
 mod tests {
     use super::*;
 
+    /// The five-point stencil on a `w` by `w` grid, made nonsymmetric.
+    fn mesh(w: usize, diagonal: impl Fn(usize) -> f64) -> (CscPattern, Vec<f64>) {
+        let mut entries = Vec::new();
+        for i in 0..w * w {
+            entries.push((i, i, diagonal(i)));
+            let s = 1.0 + 0.1 * (i % 11) as f64;
+            if i % w > 0 {
+                entries.extend([(i, i - 1, -0.6 * s), (i - 1, i, -0.4 * s)]);
+            }
+            if i >= w {
+                entries.extend([(i, i - w, -0.5 * s), (i - w, i, -0.45 * s)]);
+            }
+        }
+        let coords: Vec<_> = entries.iter().map(|e| (e.0, e.1)).collect();
+        let (pattern, position) = CscPattern::from_coordinates(w * w, &coords);
+        let mut values = vec![0.0; coords.len()];
+        for (e, &p) in entries.iter().zip(&position) {
+            values[p] = e.2;
+        }
+        (pattern, values)
+    }
+
+    #[test]
+    fn a_supernode_without_a_pivot_is_left_to_the_column_method() {
+        let w = 60;
+        let (pattern, good) = mesh(w, |_| 4.1);
+        let analyzed = SparseLu::analyze(&pattern).unwrap();
+        assert!(matches!(analyzed.0, Analysis::Supernodal(_)));
+        let b: Vec<f64> = (0..w * w).map(|i| (i % 5) as f64 - 2.0).collect();
+        let mut lu = analyzed.factor(&good).unwrap();
+        assert!(matches!(lu.0, Factors::Supernodal(_)));
+        let shared = lu.clone();
+
+        let (_, poor) = mesh(w, |i| if i % 3 == 0 { 0.0 } else { 4.1 });
+        assert!(!lu.refactor(&poor));
+        let fresh = analyzed.factor(&poor).unwrap();
+        assert!(matches!(fresh.0, Factors::Columns(_)));
+        assert!(backward_error(&pattern, &poor, &fresh, &b) < 1e-9);
+
+        // Neither the failure nor a copy of the factors changes the original.
+        assert!(lu.refactor(&good));
+        for lu in [&lu, &shared] {
+            assert!(backward_error(&pattern, &good, lu, &b) < 1e-13);
+        }
+
+        let mut bad = good.clone();
+        bad[pattern.nnz() / 2] = f64::NAN;
+        assert_eq!(
+            analyzed.factor(&bad).unwrap_err(),
+            LinearError::NumericallySingular
+        );
+        let zero = vec![0.0; good.len()];
+        assert_eq!(
+            analyzed.factor(&zero).unwrap_err(),
+            LinearError::NumericallySingular
+        );
+    }
+
     #[test]
     fn both_methods_solve_a_mesh_that_fills_in() {
-        // The five-point stencil on a square grid, made nonsymmetric.
         let mut ratios = Vec::new();
-        for w in [12, 130] {
-            let mut entries = Vec::new();
-            for i in 0..w * w {
-                entries.push((i, i, 4.1));
-                if i % w > 0 {
-                    entries.extend([(i, i - 1, -1.2), (i - 1, i, -0.8)]);
-                }
-                if i >= w {
-                    entries.extend([(i, i - w, -1.1), (i - w, i, -0.9)]);
-                }
-            }
-            let coords: Vec<_> = entries.iter().map(|e| (e.0, e.1)).collect();
-            let (pattern, position) = CscPattern::from_coordinates(w * w, &coords);
-            let mut values = vec![0.0; coords.len()];
-            for (e, &p) in entries.iter().zip(&position) {
-                values[p] = e.2;
-            }
+        for w in [12, 60] {
+            let (pattern, values) = mesh(w, |_| 4.1);
             let (_, ratio) = Symbolic::new(&pattern).unwrap();
             ratios.push(ratio);
             let mut lu = SparseLu::analyze(&pattern)

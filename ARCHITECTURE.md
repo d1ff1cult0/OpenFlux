@@ -53,7 +53,7 @@ Dependencies point downwards only. No crate depends on a crate above it.
 | Crate | Responsibility | Depends on |
 |---|---|---|
 | `openflux-core` | Network model (buses, branches, generators, loads, shunts), per-unit conventions, typed ids, island detection, MATPOWER bus-type rules, validation with stable issue codes, structural fingerprint. No numerics, no formats, no I/O. | `thiserror` |
-| `openflux-solver` | Ybus assembly, AC Newton–Raphson, DC power flow, sparse LU (`lu.rs`; `faer` for dense fill), batches of outages and scenarios (`batch.rs`), generator dispatch post-processing, solver errors. No file formats. | core, `faer`, `num-complex` |
+| `openflux-solver` | Ybus assembly, AC Newton–Raphson, DC power flow, sparse LU (`lu.rs`; `supernodal.rs` for dense fill), batches of outages and scenarios (`batch.rs`), generator dispatch post-processing, solver errors. No file formats. | core, `faer`, `num-complex` |
 | `openflux-io` | MATPOWER reader, `openflux.network` JSON, `openflux.powerflow-result` documents, the transport-independent request API (`api.rs`). | core, solver, `serde` |
 | `openflux-cli` | `openflux` binary: every study as a command, and as tools for AI assistants (`openflux mcp`). | core, solver, io |
 | `openflux-server` | `openflux-server` binary: synchronous HTTP API (`tiny_http`), fixed worker pool. | io, validate |
@@ -195,9 +195,9 @@ silent editing.
 - **Decision:** Use `faer` 0.24 with `default-features = false` and only
   `std` + `sparse-linalg`. No rayon, no threads in the solver.
 - **Consequences:** Pure-Rust build for every target; symbolic/numeric split
-  supports incremental solving. Single-threaded factorization; fill-in on large
-  meshed grids is the main scaling limit (see benchmarks). Ordering
-  improvements are a roadmap item.
+  supports incremental solving. Single-threaded factorization. Since ADR-011
+  and ADR-012 only the minimum degree ordering and the dense matrix product of
+  `faer` are used.
 
 ### ADR-003: Next.js and ECharts for the platform
 
@@ -331,7 +331,7 @@ silent editing.
   and refactorization with the pivots of the previous matrix, checked against a
   pivot threshold and repeated with pivoting if that fails. If the ordering
   predicts more than 60 multiplications per entry of L, `faer` factorizes the
-  matrix as before.
+  matrix as before (superseded by ADR-012).
 - **Consequences:** On Linux x86_64 (i5-8400) an AC solve of the PGLib cases
   from start to end takes 0.35 to 0.5 of the time it did, and large synthetic
   meshes, which stay with `faer`, need about the same time as before. The
@@ -340,3 +340,24 @@ silent editing.
   tested on random matrices that need pivoting. The convergence test of
   Newton's method uses the full mismatch, so a poor pivot can cost an iteration
   but not accuracy.
+
+### ADR-012: Own supernodal LU on the minimum degree ordering
+
+- **Context:** Matrices with heavy fill went to the sparse LU of `faer`, which
+  orders for the pattern of A^T A and reserves room for any pivot. On the
+  30,000-bus synthetic mesh one factorization took 250 ms and the solve 291 MB,
+  although the minimum degree ordering of ADR-011 already predicts moderate
+  factors (2.65 million entries of L).
+- **Decision:** `supernodal.rs` is a multifrontal LU on that ordering. Its
+  dense blocks have a fixed size, pivots are taken only within a block, and the
+  matrix product of `faer` does the bulk of the arithmetic. If a block has no
+  acceptable pivot, the column method of ADR-011 factorizes the matrix with free
+  pivoting. The limit between the methods is 25 multiplications per entry of L,
+  where refactorizations take about the same time. Nested dissection was not
+  added: the target of roadmap item M7 was within reach without it.
+- **Consequences:** On Linux x86_64 (i5-8400) the AC solve of the 30,000-bus
+  mesh from start to end went from 1.87 to 0.64 s and from 291 to 105 MB peak
+  heap, that of the 10,000-bus mesh from 341 to 149 ms. Cases below the limit, all
+  validation cases among them, are factorized as before. `faer` remains for the
+  ordering and the dense product. A matrix with heavy fill that needs pivots from
+  outside its blocks costs a failed attempt and a slower column factorization.

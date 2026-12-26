@@ -78,8 +78,19 @@ build. Selected medians:
 
 The 2-D synthetic meshes show the main scaling limit: LU fill-in. The
 30 000-bus grid has a Jacobian of dimension 58 798 with 574 364 structural
-nonzeros, and needs about 281 MB peak heap. Improving the fill-reducing
-ordering is roadmap milestone M7.
+nonzeros, and 2.65 million entries in L with the minimum degree ordering.
+
+The baseline above is older than the engine's own LU (ADR-011 and ADR-012 in
+[`ARCHITECTURE.md`](../ARCHITECTURE.md)) and has to be recorded again on the same
+machine. Measured on 2026-12-26 on Linux x86_64 (Intel i5-8400, shared with other
+work), before and after ADR-012 in turn, three runs each; the median of the three
+medians, with their range:
+
+| Synthetic grid | AC end to end before | after | Warm re-solve before | after | Peak heap before | after |
+|---|---:|---:|---:|---:|---:|---:|
+| 32x32 | 13.0 (12.5-13.7) ms | 7.4 (7.0-8.6) ms | 8.1 (7.8-9.4) ms | 2.7 (2.5-3.2) ms | 3.2 MB | 2.9 MB |
+| 100x100 | 341 (317-457) ms | 149 (127-157) ms | 77 (67-91) ms | 25 (23-30) ms | 78 MB | 32 MB |
+| 200x150 | 1871 (1823-2093) ms | 635 (630-738) ms | 286 (282-373) ms | 115 (115-171) ms | 292 MB | 105 MB |
 
 ## Against pandapower and PyPSA
 
