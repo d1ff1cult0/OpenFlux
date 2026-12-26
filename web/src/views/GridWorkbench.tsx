@@ -12,6 +12,7 @@ import { DataTable, fmt } from "@/components/DataTable";
 import { powerDigits } from "@/components/format";
 import { BeyondLimits } from "@/components/BeyondLimits";
 import { Caution } from "@/components/Caution";
+import { DiagnosisNotice } from "@/components/DiagnosisNotice";
 import { DispatchNotice } from "@/components/DispatchNotice";
 import { MissingNetwork } from "@/components/MissingNetwork";
 import { ExportMenu } from "@/components/ExportMenu";
@@ -1153,6 +1154,9 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   };
 
   const busy = !!effective && (solvedFor?.net !== effective || solvedFor?.method !== method);
+  const failed = !busy && method === "ac" && !!result && result.status !== "converged";
+  /** The power flow to find the reason for, if it has no solution. */
+  const unsolved = useMemo(() => (failed && effective ? { network: effective, method: "ac" as const, options: { enforce_q_limits: qLimits } } : null), [failed, effective, qLimits]);
   const s = result?.summary;
   const changed = (edits > 0 || loadScale !== 1) && !!baseline && result !== baseline;
   const was = changed ? baseline.summary : null;
@@ -1402,7 +1406,22 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
             <BeyondLimits net={effective} result={result} onEnforce={method === "ac" && !qLimits ? () => setQLimits(true) : undefined} />
             <ImportNotes notes={importNotes} />
             {result && result.status !== "converged" && result.error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{String(result.error.message).replace(/\d+\.\d{4,}/g, (x) => Number(x).toFixed(3))}</div>}
-            <DispatchNotice key={result?.status} net={effective} open={!!result && result.status !== "converged"}>
+            {unsolved && (
+              <DiagnosisNotice
+                request={unsolved}
+                remedies={{
+                  start: ({ start }) => edit((n) => n.buses.forEach((b) => Object.assign(b, start?.find((v) => v.id === b.id)))),
+                  balance: () => void onBalance(),
+                  ignore_reactive_limits: () => setQLimits(false),
+                }}
+                onShow={(at) => {
+                  setSelection("bus" in at ? { type: "bus", id: at.bus } : { type: "branch", index: at.branch - 1 });
+                  setTab("inspect");
+                }}
+              />
+            )}
+            {/* The reasons found above say it too. */}
+            <DispatchNotice net={unsolved ? null : effective} open={!!result && result.status !== "converged"}>
               <button onClick={onBalance} title="Raises or lowers every generator in proportion to the room it has left within its limits, until they cover the load and the losses">Balance generation</button>
             </DispatchNotice>
             {ORIGINAL_CASES[caseId] && !edits && (

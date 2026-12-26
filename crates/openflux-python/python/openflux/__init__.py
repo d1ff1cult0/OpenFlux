@@ -1066,7 +1066,7 @@ def diagnose(
     converges or no reason was found. Each one has a ``message``, the ``buses`` and
     ``branches`` it is about (branches from 1) and a ``certainty``: ``"shown"`` by a
     calculation, or ``"suspected"`` for data that stand out and without which it converges.
-    ``loading_factor`` is the largest load with a solution as a part of the load, if that is
+    ``loading_factor`` is the largest load with a solution as a multiple of the load, if that is
     the limit. If there is a solution after all, ``start`` has its voltages.
     """
     text = _native(network).diagnose(tolerance_pu, max_iterations, flat_start, enforce_q_limits)
@@ -1116,7 +1116,7 @@ def solve(
     text, columns = _native(network).solve(method, tolerance_pu, max_iterations, flat_start, enforce_q_limits)
     result = PowerFlowResult(json.loads(text), columns)
     if result.status in ("diverged", "not_converged", "singular_matrix"):
-        result._hint = _imbalance(network)
+        result._hint = _imbalance(network) + ". openflux.diagnose(network) looks for the reason"
     return result
 
 

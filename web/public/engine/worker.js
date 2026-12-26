@@ -12,11 +12,12 @@ const ready = import(`./openflux_wasm.js${search}`).then(async (engine) => {
 self.onmessage = async (e) => {
   const { id, op } = e.data;
   try {
-    const { solvePowerflow, solveContinuation, screenOutages, connectionCapacity, importNetwork, exportMatpower, exportPsse, balanceGeneration, solveSeries, seriesStep, engineVersion } = await ready;
+    const { solvePowerflow, diagnosePowerflow, solveContinuation, screenOutages, connectionCapacity, importNetwork, exportMatpower, exportPsse, balanceGeneration, solveSeries, seriesStep, engineVersion } = await ready;
     const t0 = performance.now();
     let result;
     if (op === "version") result = engineVersion();
     else if (op === "solve") result = JSON.parse(solvePowerflow(JSON.stringify(e.data.request)));
+    else if (op === "diagnose") result = JSON.parse(diagnosePowerflow(JSON.stringify(e.data.request)));
     else if (op === "continuation") result = JSON.parse(solveContinuation(JSON.stringify(e.data.request)));
     else if (op === "screen") result = JSON.parse(screenOutages(JSON.stringify(e.data.request)));
     else if (op === "capacity") result = JSON.parse(connectionCapacity(JSON.stringify(e.data.request)));

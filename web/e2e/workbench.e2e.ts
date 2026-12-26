@@ -159,13 +159,27 @@ test("imports a PSS/E file and says what it approximates", async ({ page }) => {
 test("finds a solution for IEEE 300 by balancing its generation", async ({ page }) => {
   await page.goto("/engineer/grid?case=pglib_case300_ieee");
   await expect(inspector(page).getByText(/Newton-Raphson diverged/)).toBeVisible();
-  await expect(inspector(page)).toContainText(/The generators are set to 18,03[89] MW and the load is 23,526 MW\./);
+  await expect(inspector(page)).toContainText(/The generators are set to 1803[89] MW for a load of 23526 MW, .* it converges\./);
   await inspector(page).getByRole("button", { name: "Balance generation" }).click();
   await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
   await expect(inspector(page)).toContainText("Modified: 1 edit(s)");
   await expect(inspector(page).getByText("The generators are set to")).toHaveCount(0);
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(inspector(page).getByText(/Newton-Raphson diverged/)).toBeVisible();
+});
+
+test("says why a power flow has no solution", async ({ page }) => {
+  await open(page, "pglib_case14_ieee");
+  await page.getByLabel("Load in percent").fill("200");
+  const why = inspector(page).getByRole("region", { name: "Why it does not converge" });
+  await expect(why).toHaveCount(0);
+  await page.goto("/engineer/grid?case=pglib_case14_ieee&set=l3p:7600");
+  await expect(why).toContainText("The network cannot carry this load and generation.");
+  await expect(why).toContainText("Suspicion. Load that stands out: 7600 MVA at bus 4.");
+  await why.getByRole("button", { name: "Show bus 4" }).last().click();
+  await expect(inspector(page)).toContainText("Bus 4");
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(why).toHaveCount(0);
 });
 
 test("downloads all columns of the branch table as CSV", async ({ page }) => {

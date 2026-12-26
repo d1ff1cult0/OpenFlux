@@ -4,7 +4,7 @@ import { plan as capacityPlan } from "./capacity";
 import { layoutOnMap, type Places } from "./coordinates";
 import type { Layout } from "./forceLayout";
 import { plan } from "./screening";
-import type { BalanceResult, CapacityRequest, CapacityResult, ContinuationRequest, ContinuationResult, NetworkDoc, Outage, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult, SeriesRequest, SeriesResult } from "./types";
+import type { BalanceResult, CapacityRequest, CapacityResult, ContinuationRequest, ContinuationResult, Diagnosis, NetworkDoc, Outage, PowerFlowRequest, PowerFlowResult, ScreeningRequest, ScreeningResult, SeriesRequest, SeriesResult } from "./types";
 
 /**
  * Browser client for the OpenFlux engine. Runs the Rust engine compiled to
@@ -87,6 +87,20 @@ export async function solve(request: PowerFlowRequest, { library = false } = {})
     const res = await fetch("/api/engine/v0/powerflow", { method: "POST", body: JSON.stringify(request) });
     if (!res.ok && res.status !== 200) throw new Error(`engine server: HTTP ${res.status}`);
     return { result: (await res.json()) as PowerFlowResult, ms: performance.now() - t0, where: "server" };
+  }
+}
+
+/** Why a power flow has no solution. It has a worker of its own, so that the next power flow need not wait; `signal` stops it. */
+export async function diagnose(request: PowerFlowRequest, signal: AbortSignal): Promise<Diagnosis> {
+  signal.throwIfAborted();
+  const worker = new EngineWorker();
+  const stop = () => worker.stop();
+  signal.addEventListener("abort", stop);
+  try {
+    return (await worker.call<Diagnosis>({ op: "diagnose", request })).result;
+  } finally {
+    signal.removeEventListener("abort", stop);
+    worker.stop();
   }
 }
 

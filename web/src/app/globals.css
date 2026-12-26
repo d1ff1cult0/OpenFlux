@@ -3248,6 +3248,45 @@ table.data td.ok {
   font-size: var(--fs-sm);
 }
 
+/* ───────────── why a power flow has no solution ───────────── */
+
+.diagnosis {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--rule-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.diagnosis h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+.diagnosis ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.diagnosis li {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.diagnosis b {
+  color: var(--ink);
+}
+.diagnosis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.diagnosis-busy {
+  margin: 6px 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
 /* ───────────── economic dispatch ───────────── */
 
 .dispatch-demand {

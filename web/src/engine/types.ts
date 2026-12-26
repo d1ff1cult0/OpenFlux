@@ -319,6 +319,30 @@ export interface BalanceResult {
   error?: { message: string; details?: Record<string, unknown> };
 }
 
+/** One reason why a power flow has no solution (spec/power-flow.md section 6e). */
+export interface Finding {
+  code: string;
+  certainty: "shown" | "suspected";
+  message: string;
+  buses: number[];
+  /** 1-based positions. */
+  branches: number[];
+  remedy: "start" | "balance" | "ignore_reactive_limits" | null;
+}
+
+export interface Diagnosis {
+  format: "openflux.diagnosis";
+  version: 0;
+  case?: string;
+  status: PowerFlowResult["status"];
+  findings?: Finding[];
+  loading_factor?: number | null;
+  /** The voltages of a solution that the power flow did not reach by itself. */
+  start?: { id: number; vm_pu: number; va_deg: number }[] | null;
+  reproducibility?: Reproducibility;
+  error?: { message: string; details?: Record<string, unknown> };
+}
+
 export interface ContinuationResult {
   format: "openflux.continuation-result";
   version: 0;
