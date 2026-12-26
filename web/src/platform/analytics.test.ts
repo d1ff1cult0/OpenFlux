@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { latestDeliveryDay } from "./analytics";
+import { commonHours, latestDeliveryDay } from "./analytics";
 import { DAY, HOUR, parseDay } from "./time";
 
 describe("latestDeliveryDay", () => {
@@ -28,5 +28,18 @@ describe("latestDeliveryDay", () => {
     expect(latestDeliveryDay(autumn.timestamps, autumn.values, HOUR, days("2026-10-25"))).toMatchObject({ day: "2026-10-25", min: 0, max: 24 });
     const spring = hourly("2026-03-28T23:00Z", "2026-03-30T22:00Z");
     expect(latestDeliveryDay(spring.timestamps, spring.values, HOUR, days("2026-03-29"))).toMatchObject({ day: "2026-03-29", min: 0, max: 22 });
+  });
+});
+
+describe("commonHours", () => {
+  it("keeps the whole hours that both frames have, whatever their resolution", () => {
+    const frame = (key: string, minutes: number, values: (number | null)[]) => ({
+      timestamps: values.map((_, i) => i * minutes * 60_000), resolutionMinutes: minutes, series: [{ key, label: key, unit: "MW", values }],
+      provenance: [], quality: { expectedPoints: 0, presentPoints: 0, missingPoints: 0, duplicateTimestamps: 0, implausibleValues: 0, gaps: [], notes: [] },
+    });
+    const c = commonHours(frame("Load", 60, [1, null, 3, 4]), "Load", frame("sum", 15, [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4]), "sum");
+    expect(c.hours).toBe(2);
+    expect(c.a.series[0].values).toEqual([1, null, 3, null]);
+    expect(c.b.series[0].values).toEqual([1, 1, 1, 1, null, null, null, null, 3, 3, 3, 3, null, null]);
   });
 });

@@ -13,11 +13,11 @@ import { READ_CSV } from "@/platform/examples";
 import { useQueryInAddress } from "@/components/useQuery";
 import { TZ_NOTE, pairs, timeTooltip } from "@/components/series";
 import { LUXEMBOURG_ISO, MIX_COUNTRIES, OPEN_PRICE_ZONES, PRODUCTION_TYPES, PUBLIC_POWER_SPECIAL, productionType } from "@/platform/catalog";
-import { carbonIntensity, finite, mixTotals, summarize } from "@/platform/analytics";
+import { carbonIntensity, finite, commonHours, mixTotals, summarize } from "@/platform/analytics";
 import { priceColors } from "@/platform/priceColors";
 import { resample } from "@/platform/quality";
 import { DAY, deliveryDay, deliveryDayStart } from "@/platform/time";
-import { isWithheld, type Frame, type FrameOrWithheld, type Provenance, type Withheld } from "@/platform/types";
+import { isWithheld, type Frame, type FrameOrWithheld, type Provenance, type Series, type Withheld } from "@/platform/types";
 
 interface LatestZone {
   code: string;
@@ -391,15 +391,24 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
     if (!flowFrame) return null;
     const hourly = flowFrame.resolutionMinutes < 60 ? toHourly(flowFrame) : flowFrame;
     const palette = ["#0d5ea6", "#d9853b", "#2d7a4a", "#7a5195", "#b3261e", "#3b8ea5"];
-    const borders = flowFrame.series.filter((s) => s.key !== "sum");
+    const all = hourly.series.filter((s) => s.key !== "sum");
+    // A colour for each border: with more borders than colours, the smallest are one line together.
+    const size = (s: Series) => s.values.reduce<number>((a, v) => a + Math.abs(v ?? 0), 0);
+    const large = all.length > palette.length ? [...all].sort((a, b) => size(b) - size(a)).slice(0, palette.length - 1) : all;
+    const borders = all.filter((s) => large.includes(s)).map((s) => ({ name: s.label, data: pairs(hourly, s.key) }));
+    const small = all.filter((s) => !large.includes(s));
+    if (small.length) {
+      const values = hourly.timestamps.map((_, i) => (small.some((s) => s.values[i] === null) ? null : small.reduce((a, s) => a + s.values[i]!, 0)));
+      borders.push({ name: `${small.length} smaller borders`, data: pairs({ ...hourly, series: [{ ...small[0], key: "small", values }] }, "small") });
+    }
     return {
-      grid: { left: 52, right: 14, top: 46, bottom: 28 },
+      grid: { left: 52, right: 14, top: 64, bottom: 28 },
       legend: { top: 0, left: 0 },
       tooltip: { trigger: "axis", formatter: timeTooltip("MW", 0) },
       xAxis: { type: "time" },
       yAxis: { type: "value", name: "MW (+ import)", nameGap: 6, nameLocation: "end", nameTextStyle: { align: "left" } },
       series: [
-        ...borders.map((s, i) => ({ name: s.label, type: "line", color: palette[i % palette.length], data: pairs(hourly, s.key) })),
+        ...borders.map((s, i) => ({ ...s, type: "line", color: palette[i] })),
         {
           name: "Net",
           type: "line",
@@ -412,15 +421,19 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
     };
   }, [flowFrame]);
 
+  // One of the two can end earlier: only hours that both have can be in balance.
+  const balance = useMemo(() => (frame && flowFrame ? commonHours(frame, "Load", flowFrame, "sum") : null), [frame, flowFrame]);
   const sankeyOption = useMemo(() => {
-    if (!frame || !flowFrame) return null;
-    const h = frame.resolutionMinutes / 60;
-    const hf = flowFrame.resolutionMinutes / 60;
+    if (!balance?.hours) return null;
+    const totals = mixTotals(balance.a);
+    const load = balance.a.series.find((s) => s.key === "Load");
+    const h = balance.a.resolutionMinutes / 60;
+    const hf = balance.b.resolutionMinutes / 60;
     const gwh = (x: number) => x / 1000;
     const links: { source: string; target: string; value: number }[] = [];
     for (const t of totals) links.push({ source: t.label, target: countryName, value: gwh(t.energyMWh) });
     let exports = 0;
-    for (const s of flowFrame.series.filter((x) => x.key !== "sum")) {
+    for (const s of balance.b.series.filter((x) => x.key !== "sum")) {
       const imp = finite(s.values).reduce((a, v) => a + Math.max(0, v) * hf, 0);
       const exp = finite(s.values).reduce((a, v) => a + Math.max(0, -v) * hf, 0);
       if (imp > 0) links.push({ source: `Import ${s.label}`, target: countryName, value: gwh(imp) });
@@ -465,6 +478,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
       series: [
         {
           type: "sankey",
+          animation: false,
           left: 8,
           right: 120,
           top: 8,
@@ -480,7 +494,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
         },
       ],
     };
-  }, [frame, flowFrame, totals, load, countryName]);
+  }, [balance, countryName]);
 
   return (
     <>
@@ -491,7 +505,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
         foot={frame ? <><SourceLine provenance={frame.provenance} /><QualityLine frame={frame} /><span>{TZ_NOTE}</span></> : undefined}
       >
         {mf && isWithheld(mf) && <WithheldNotice w={mf} />}
-        <OutdatedNotice provenance={[...(frame?.provenance ?? []), ...(flowFrame?.provenance ?? [])]} end={range.end} />
+        <OutdatedNotice provenance={frame?.provenance ?? []} end={range.end} />
         {mix.error && <div className="notice bad">Generation data unavailable: {mix.error}</div>}
         {frame && (
           <div className="readings">
@@ -510,7 +524,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
       <div className="grid cols-2">
         <Figure
           title="Energy balance"
-          sub="GWh over the selected period"
+          sub={balance?.hours ? `GWh over the ${balance.hours} hours with generation and flow data` : "GWh"}
           loading={mix.loading || flows.loading}
           foot={
             frame && flowFrame ? (
@@ -530,6 +544,7 @@ function MixFigures({ country, range }: { country: string; range: DayRange }) {
           foot={flowFrame ? <><SourceLine provenance={flowFrame.provenance} /><QualityLine frame={flowFrame} /></> : undefined}
         >
           {ff && isWithheld(ff) && <WithheldNotice w={ff} />}
+          <OutdatedNotice provenance={flowFrame?.provenance ?? []} end={range.end} />
           {flows.error && <div className="notice bad">Flow data unavailable: {flows.error}</div>}
           {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" credit={flowFrame?.provenance} /> : <Placeholder>{flows.loading ? "Loading…" : "No data"}</Placeholder>}
         </Figure>

@@ -19,6 +19,7 @@ import { classifyLicenseText } from "../licensing";
 import { alignToGrid, assess, type RawPoint } from "../quality";
 import { type Range, archiveTtl, calendarMonths, monthLabel, DAY, HOUR } from "../time";
 import type { DataStatus, Frame, License, Provenance, Series } from "../types";
+import { nameOf, type Published, publishedFlows, publishedPower } from "./publishers";
 import { type Prices, smardPrices, TERMS_URL } from "./smard";
 
 const BASE = "https://api.energy-charts.info/v2";
@@ -155,6 +156,15 @@ const asEnvelope = (p: Prices): V2Envelope => ({
 const PATIENCE_MS = HOUR;
 type Chunks = Awaited<ReturnType<typeof fetchChunks>>;
 
+/** Whether a stored month needs no other source: it is closed or recent, or Energy-Charts answers. */
+function goodEnough(stored: Chunks, part: Range): boolean {
+  const ttl = archiveTtl(calendarMonths(part)[0]);
+  const age = Date.now() - stored.latestFetch;
+  // After a restart no outage is known yet, but then a copy that is long overdue tells as much.
+  const down = hostOutages().some((o) => o.host === new URL(BASE).host) || (ttl !== null && age > ttl + 6 * HOUR);
+  return !down || ttl === null || age < PATIENCE_MS;
+}
+
 /** How many minutes of a part have a price. */
 const covered = (e: V2Envelope, part: Range) =>
   e.interval_minutes * e.data.filter((r) => Date.parse(r.timestamp) >= part.start && Date.parse(r.timestamp) < part.end && r.values[PRICE] != null).length;
@@ -163,11 +173,7 @@ const covered = (e: V2Envelope, part: Range) =>
 async function priceMonth(zone: string, part: Range): Promise<{ direct: boolean; chunk: Chunks }> {
   const own = await fetchChunks("price", { bzn: zone }, part).catch((e: Error) => e);
   const stored = own instanceof Error ? null : own;
-  const ttl = archiveTtl(calendarMonths(part)[0]);
-  const age = stored ? Date.now() - stored.latestFetch : Infinity;
-  // After a restart no outage is known yet, but then a copy that is long overdue tells as much.
-  const down = hostOutages().some((o) => o.host === new URL(BASE).host) || (ttl !== null && age > ttl + 6 * HOUR);
-  if (stored && (!down || ttl === null || age < PATIENCE_MS)) return { direct: false, chunk: stored };
+  if (stored && goodEnough(stored, part)) return { direct: false, chunk: stored };
   const other = await smardPrices(zone, part).catch((e: Error) => void console.warn(`[prices] ${zone}: ${e.message}`));
   if (other) {
     const envelope = asEnvelope(other);
@@ -209,22 +215,83 @@ export async function dayAheadPrice(zone: string, range: Range): Promise<Frame> 
   return { ...toFrame(months.flatMap((m) => m.chunk.envelopes), range, pick, provenance[0]), provenance };
 }
 
+/** Data of a publisher in the shape of Energy-Charts, which has it from there. */
+function published(endpoint: string, unit: string, p: Published): V2Envelope {
+  const ids = [...new Set([...p.rows.values()].flatMap((r) => Object.keys(r)))];
+  return {
+    endpoint,
+    timezone: "UTC",
+    interval_minutes: p.minutes,
+    unit,
+    license: p.licence,
+    series: ids.map((id) => ({ id, name: nameOf(id), ...(id.startsWith("renewable_share") && { unit: "%" }) })),
+    data: [...p.rows].map(([t, values]) => ({ timestamp: new Date(t).toISOString(), values })),
+  };
+}
+
+/** One month, or a part of it, of generation or flows. While Energy-Charts is down it goes on, where the stored copy ends, with data from the publisher. */
+async function monthWithRest(endpoint: "public_power" | "cbpf", country: string, part: Range): Promise<{ stored: Chunks | null; rest: { envelope: V2Envelope; from: Published } | null }> {
+  const own = await fetchChunks(endpoint, { country }, part).catch((e: Error) => e);
+  const stored = own instanceof Error ? null : own;
+  if (stored && goodEnough(stored, part)) return { stored, rest: null };
+  const last = stored?.envelopes[0];
+  const end = last?.data.length ? Date.parse(last.data[last.data.length - 1].timestamp) + last.interval_minutes * 60_000 : part.start;
+  const missing = { start: Math.max(end, part.start), end: Math.min(part.end, Date.now()) };
+  if (missing.start < missing.end) {
+    const get = endpoint === "cbpf" ? publishedFlows : publishedPower;
+    const from = await get(country, missing).catch((e: Error) => void console.warn(`[${endpoint}] ${country}: ${e.message}`));
+    if (from && from.rows.size) return { stored, rest: { envelope: published(endpoint, endpoint === "cbpf" ? "GW" : "MW", from), from } };
+  }
+  if (!stored) throw own;
+  return { stored, rest: null };
+}
+
+/** The months of a range, and where they are from. */
+async function countryData(endpoint: "public_power" | "cbpf", country: string, range: Range, dataset: string, note?: string): Promise<{ envelopes: V2Envelope[]; provenance: Provenance[] }> {
+  const months = await Promise.all(calendarMonths(range).map((m) => monthWithRest(endpoint, country, { start: Math.max(m.start, range.start), end: Math.min(m.end, range.end) })));
+  const stored = months.flatMap((m) => m.stored ?? []);
+  const rest = months.flatMap((m) => m.rest ?? []);
+  const provenance: Provenance[] = [];
+  if (stored.length) {
+    const oldest = Math.min(...stored.map((c) => c.oldestFetch));
+    const texts = stored.flatMap((c) => c.envelopes.map((e) => e.license));
+    provenance.push({
+      source: SOURCE,
+      dataset,
+      endpoint: `${BASE}/${endpoint}?country=${country}`,
+      retrievedAt: new Date(oldest).toISOString(),
+      latestRetrievedAt: new Date(stored.at(-1)!.latestFetch).toISOString(),
+      status: statusFor(range, oldest),
+      license: licenseOf(texts.find((l) => classifyLicenseText(l) === "restricted") ?? texts[0]),
+      ...(note && { note }),
+    });
+  }
+  if (rest.length) {
+    const { from } = rest.at(-1)!;
+    const oldest = Math.min(...rest.map((r) => r.from.oldestFetch));
+    provenance.push({
+      source: from.source,
+      dataset,
+      endpoint: from.endpoint,
+      retrievedAt: new Date(oldest).toISOString(),
+      latestRetrievedAt: new Date(from.latestFetch).toISOString(),
+      status: statusFor(range, oldest),
+      license: { text: from.licence, class: classifyLicenseText(from.licence), attribution: from.attribution, url: "https://creativecommons.org/licenses/by/4.0/" },
+      note: [from.note, note].filter(Boolean).join(" "),
+    });
+  }
+  return { envelopes: months.flatMap((m) => [...(m.stored?.envelopes ?? []), ...(m.rest ? [m.rest.envelope] : [])]), provenance };
+}
+
 /** Public net generation by production type, load and renewable shares (MW / %). */
 export async function publicPower(country: string, range: Range): Promise<Frame> {
-  const { envelopes, oldestFetch, latestFetch } = await fetchChunks("public_power", { country }, range);
-  return toFrame(envelopes, range, null, {
-    source: SOURCE,
-    dataset: `Public net electricity generation and load, ${country.toUpperCase()}`,
-    endpoint: `${BASE}/public_power?country=${country}`,
-    retrievedAt: new Date(oldestFetch).toISOString(),
-    latestRetrievedAt: new Date(latestFetch).toISOString(),
-    status: statusFor(range, oldestFetch),
-  });
+  const { envelopes, provenance } = await countryData("public_power", country, range, `Public net electricity generation and load, ${country.toUpperCase()}`);
+  return { ...toFrame(envelopes, range, null, provenance[0]), provenance };
 }
 
 /** Cross-border physical flows (MW; positive = import). */
 export async function crossBorderFlows(country: string, range: Range): Promise<Frame> {
-  const { envelopes, oldestFetch, latestFetch } = await fetchChunks("cbpf", { country }, range);
+  const { envelopes, provenance } = await countryData("cbpf", country, range, `Cross-border physical flows, ${country.toUpperCase()}`, "Positive values are imports, negative values exports.");
   const ids = new Map<string, string>();
   for (const e of envelopes) for (const s of e.series) ids.set(s.id, s.name);
   const pick = [...ids.entries()].map(([id, name]) => ({
@@ -234,13 +301,5 @@ export async function crossBorderFlows(country: string, range: Range): Promise<F
     scale: envelopes[0]?.unit === "GW" ? 1000 : 1,
     unit: "MW",
   }));
-  return toFrame(envelopes, range, pick, {
-    source: SOURCE,
-    dataset: `Cross-border physical flows, ${country.toUpperCase()}`,
-    endpoint: `${BASE}/cbpf?country=${country}`,
-    retrievedAt: new Date(oldestFetch).toISOString(),
-    latestRetrievedAt: new Date(latestFetch).toISOString(),
-    status: statusFor(range, oldestFetch),
-    note: "Positive values are imports, negative values exports.",
-  });
+  return { ...toFrame(envelopes, range, pick, provenance[0]), provenance };
 }

@@ -91,6 +91,16 @@ against the provider's current terms):
   read for a week. Then a person has to read the new terms before the recorded
   passage is changed. No rule on automated access was found; requests are made
   one at a time, and closed weeks are stored and not requested again.
+  The same files, page and check serve for generation and load of Germany and
+  Austria.
+- **Elia Open Data** (Belgium) is asked for generation, load and flows while
+  Energy-Charts does not answer. Its licence page
+  (https://opendata.elia.be/pages/licence/, read on 2026-12-26) puts the data
+  under CC BY 4.0. `sources/publishers.ts` reads the page once a day and
+  refuses the data without that statement.
+- **RTE / ODRE** (France) publishes its data under the Licence Ouverte 2.0,
+  which is not on the list of licences that OpenFlux passes on, so it is not
+  used.
 - **ENTSO-E Transparency Platform** day-ahead prices (document type A44,
   article 12.1.d) are not on ENTSO-E's list of data available for free re-use
   (the data belongs to the NEMOs) and are withheld in public mode. The

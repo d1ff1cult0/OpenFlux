@@ -271,3 +271,24 @@ export function latestDeliveryDay(timestamps: number[], values: (number | null)[
   }
   return null;
 }
+
+/**
+ * Two frames with only the whole hours in which both have a value of the given series, so that their sums can be
+ * compared, and how many hours those are.
+ */
+export function commonHours(a: Frame, keyA: string, b: Frame, keyB: string): { a: Frame; b: Frame; hours: number } {
+  const HOUR = 3_600_000;
+  const whole = (f: Frame, key: string) => {
+    const count = new Map<number, number>();
+    const values = f.series.find((s) => s.key === key)?.values ?? [];
+    f.timestamps.forEach((t, i) => {
+      const h = Math.floor(t / HOUR);
+      if (values[i] != null) count.set(h, (count.get(h) ?? 0) + 1);
+    });
+    return new Set([...count].filter(([, n]) => n * f.resolutionMinutes >= 60).map(([h]) => h));
+  };
+  const inB = whole(b, keyB);
+  const both = new Set([...whole(a, keyA)].filter((h) => inB.has(h)));
+  const only = (f: Frame): Frame => ({ ...f, series: f.series.map((s) => ({ ...s, values: s.values.map((v, i) => (both.has(Math.floor(f.timestamps[i] / HOUR)) ? v : null)) })) });
+  return { a: only(a), b: only(b), hours: both.size };
+}

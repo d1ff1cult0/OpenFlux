@@ -39,7 +39,7 @@ export function termsHold(html: string): boolean {
   return bare(text).includes(bare(CHECKED_TERMS));
 }
 
-async function licence(): Promise<string> {
+export async function licence(): Promise<string> {
   const page = await cachedFetch("smard:terms", TERMS_URL, DAY);
   if (Date.now() - page.fetchedAt > 7 * DAY) throw new Error("the terms of SMARD.de could not be checked for a week");
   if (!termsHold(page.body)) throw new Error("the terms of SMARD.de have changed and have to be read again before its prices are used");

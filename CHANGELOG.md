@@ -14,6 +14,13 @@ Numerical-behaviour changes must state before/after validation numbers
 - Website: four more test networks, converted from pandapower: the 33-bus feeder of Baran and Wu with its tie lines, the CIGRE medium-voltage and high-voltage benchmarks, and the Oberrhein network.
 - Website: a diagram with numbered buses, loads, generators and transformers for every test network of up to 200 buses, as an SVG for a report or slide.
 
+- Website and API: while Energy-Charts does not answer, generation and load of Belgium come from Elia, those of Germany and Austria from SMARD.de, and the flows of Belgium from Elia. The stored hours stay, and the answer names both sources.
+
+### Fixed
+
+- Energy overview: the energy balance adds up only the hours that have both generation and flows. When one of them ended earlier, the rest was in the statistical difference.
+- Energy overview: with more than six borders, the smallest are one line, so that no colour is used twice.
+
 ### Changed
 
 - Grid workbench: bus numbers show for networks of up to about 120 buses without zooming in.

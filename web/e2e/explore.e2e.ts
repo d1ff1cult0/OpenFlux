@@ -57,11 +57,14 @@ test("the overview says that generation is old, also when the prices are current
   await page.route("**/api/data/latest-prices*", (route) => route.fulfill({ json: { generatedAt: new Date(now).toISOString(), zones } }));
   await page.route("**/api/data/prices?*", (route) => route.fulfill({ status: 503, json: { error: "not in this test" } }));
   await page.route("**/api/data/mix?*", (route) => route.fulfill({ json: { frame } }));
-  await page.route("**/api/data/flows?*", (route) => route.fulfill({ json: { frame: { ...frame, series: [] } } }));
+  await page.route("**/api/data/flows?*", (route) => route.fulfill({ json: { frame: { ...frame, series: [], provenance: [entry("Source of flows", "Flows", 40 * 3_600_000)] } } }));
   await page.goto("/explore/overview");
   await expect(page.getByText("Most expensive")).toBeVisible();
-  await expect(page.getByText("is not answering at the moment")).toHaveCount(1);
-  await expect(page.getByText("Source of generation is not answering at the moment")).toBeVisible();
+  // One at each figure with old data, and none at the prices.
+  await expect(page.getByText("is not answering at the moment")).toHaveCount(2);
+  const figure = (title: string) => page.locator("section, figure, .panel").filter({ has: page.getByRole("heading", { name: title }) }).last();
+  await expect(figure("electricity generation by source")).toContainText("Source of generation is not answering at the moment");
+  await expect(figure("Cross-border physical flows")).toContainText("Source of flows is not answering at the moment");
 });
 
 test("a link to the forecasting lab opens its settings", async ({ page }) => {
