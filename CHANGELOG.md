@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Guide with a notebook: unit commitment in Python with SciPy. The 10-unit test case solved in a second with a proof of the optimum (563,938 dollars), what each rule costs, why the price does not pay for the starts, and 100 units.
 - Market explorer: the prices of tomorrow, as soon as they are out (about 13 h in Brussels), a period of two days, and a line at the present moment.
 - Tables that are wider than the screen have a shadow at the side where there are more columns.
 

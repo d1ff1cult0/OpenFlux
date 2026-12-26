@@ -234,7 +234,7 @@ for demand in (150, 300, 400, 500, 600, 700, 800, 975):
 ```
 
 At 600 MW the cheapest partner of plant 1 is plant 3, at 700 MW it is plant 2, and only from there on all three pay off. That is *unit commitment* for one hour. Over a day it becomes hard, because starting a plant costs money and takes time, and the number of
-combinations explodes: 10 plants and 24 hours have $2^{240}$. Programs solve it as a mixed-integer problem.
+combinations explodes: 10 plants and 24 hours have $2^{240}$. Programs solve it as a mixed-integer problem: [Unit commitment in Python](/learn/guides/unit-commitment-python) does exactly that, in a second.
 
 ## What to look out for
 

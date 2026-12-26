@@ -106,7 +106,7 @@ def says(guide, *phrases):
 
 def guides():
     """The guides with Python code or a command, except those that have a test of their own below."""
-    own = ("distributed-slack-python", "distributed-generation-33-bus", "transformer-tap-y-bus", "reactive-limits-python")
+    own = ("distributed-slack-python", "distributed-generation-33-bus", "transformer-tap-y-bus", "reactive-limits-python", "unit-commitment-python")
     names = [path.stem for path in sorted(CHAPTERS.glob("*.md")) if BLOCK.search(path.read_text(encoding="utf-8"))]
     return [name for name in names if name not in own and name not in BY_HAND]
 
@@ -247,6 +247,50 @@ def test_reactive_limits(tmp_path, monkeypatch):
     for case, over in ((api.case9, 0), (api.case14, 1), (api.case30, 0), (api.case57, 0), (api.case118, 1)):
         units = api.runpf(case(), api.ppoption(VERBOSE=0, OUT_ALL=0))[0]["gen"]
         assert ((units[:, 2] > units[:, 3] + 1e-6) | (units[:, 2] < units[:, 4] - 1e-6)).any() == over
+
+
+def test_unit_commitment(tmp_path, monkeypatch):
+    guide = "unit-commitment-python"
+    names = run(guide, tmp_path, monkeypatch)
+    np, g, load, least, wait, hot = (names[k] for k in ("np", "before", "load", "least", "wait", "hot"))
+    figure = (CHAPTERS.parent / "figures/unit-commitment-10.svg").read_text(encoding="utf-8")
+    filled = np.array([row.count('height="16" rx="2"') for row in figure.split("<text x=\"84\"")[1:]])
+    assert (filled == names["schedule"].sum(axis=1)).all()
+    says(guide, "proves that no other is cheaper by more than 20 cents")
+    assert 0 < sum(names["check"](names["schedule"], load)[:2]) - names["result"].mip_dual_bound < 0.2
+
+    # Separate plants for the numbers of plants per kind, and their starts.
+    for count, text in ((2, "1,123,297"), (10, "5,598,110")):
+        _, x = names["commit"](count * load, count=count)
+        on, started, stopped = x[:3].round().astype(int)
+        cost = 0.0
+        for kind in range(10):
+            states = [g[kind]] * count
+            for t in range(24):
+                states.sort()  # those that stopped last come just before those that run
+                ready = [i for i, state in enumerate(states) if -state >= least[kind]][::-1][: started[kind, t]]
+                leaving = [i for i, state in enumerate(states) if state >= least[kind]][::-1][: stopped[kind, t]]
+                assert len(ready) == started[kind, t] and len(leaving) == stopped[kind, t]
+                cost += sum(hot[kind] * (1 if -states[i] <= least[kind] + wait[kind] else 2) for i in ready)
+                states = [
+                    1 if i in ready else -1 if i in leaving else state + (1 if state > 0 else -1)
+                    for i, state in enumerate(states)
+                ]
+                assert sum(state > 0 for state in states) == on[kind, t]
+        cost += sum(fuel_of(names, on[:, t], count * load[t]) for t in range(24))
+        assert f"{cost:,.0f}" == text, cost
+        says(guide, text)
+
+
+def fuel_of(names, on, demand):
+    """The cost of the fuel with `on` plants of each kind."""
+    a, b, c, low, high, np = (names[k] for k in ("a", "b", "c", "low", "high", "np"))
+    below, above = 0.0, 100.0
+    for _ in range(60):
+        price = (below + above) / 2
+        P = np.clip((price - b) / (2 * c), low, high)
+        below, above = (price, above) if on @ P < demand else (below, price)
+    return on @ (a + b * P + c * P**2)
 
 
 def test_transformer_nameplate_with_pandapower():
