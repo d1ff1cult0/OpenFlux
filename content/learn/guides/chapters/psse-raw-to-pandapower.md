@@ -158,7 +158,8 @@ reads 3 % lower in pandapower.
 ## Without Python, and the way back
 
 The [converter page](/engineer/convert) turns a RAW file into MATPOWER in the browser, and the [Grid workbench](/engineer/grid) opens it. What is
-exact in the import and what is not is in [Open a PSS/E RAW file without PSS/E](/learn/guides/psse-raw). From pandapower to PSS/E goes
+exact in the import and what is not is in [Open a PSS/E RAW file without PSS/E](/learn/guides/psse-raw). For a picture, draw a
+[single-line diagram from the RAW file](/learn/guides/draw-network-python). From pandapower to PSS/E goes
 [the other way](/learn/guides/pandapower-to-psse).
 
 ::tool[Open a RAW file in the browser]{href="/engineer/convert"}

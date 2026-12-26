@@ -125,6 +125,7 @@ branch model with its tap ratio is explained in
 
 The other way round, from MATPOWER to PSS/E, is in
 [Convert a MATPOWER case to a PSS/E RAW file](/learn/guides/matpower-to-psse). For a pandapower net from a RAW file, see
-[PSS/E RAW to pandapower](/learn/guides/psse-raw-to-pandapower).
+[PSS/E RAW to pandapower](/learn/guides/psse-raw-to-pandapower), and for a picture
+[a single-line diagram from a RAW file](/learn/guides/draw-network-python).
 
 PSS/E is a product of Siemens, which has no part in OpenFlux.

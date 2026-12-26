@@ -3,7 +3,8 @@
 Most test cases have no coordinates, and most plotting functions need them. This guide draws a
 network from its lines alone, with the loading of every line and the voltage of every bus, for
 MATPOWER and PSS/E files, pandapower nets and PyPSA networks. The picture is an SVG: sharp
-in a report or thesis at any size.
+in a report or thesis at any size. For a PSS/E file, go to
+[a single-line diagram from a RAW file](#a-single-line-diagram-from-a-psse-raw-file).
 
 ```sh
 pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.19.0
@@ -35,6 +36,33 @@ the values are written next to the buses and lines too.
 The picture answers a question that a table of loadings does not: why these ten? They surround bus 69, the
 slack bus. The file fixes the output of all other generators, so bus 69 has to supply the rest: 1,820 of 4,486 MW,
 which leaves through the few lines around it.
+
+## A single-line diagram from a PSS/E RAW file
+
+A `.raw` file has buses, lines and transformers, but no drawing: PSS/E keeps one-line diagrams in a separate `.sld` file. If you have
+only the `.raw`, the diagram can be made from the connections:
+
+```sh
+curl -O https://raw.githubusercontent.com/lanl-ansi/PowerModels.jl/a4dc996/test/data/pti/case24.raw
+```
+
+```python
+case = openflux.load("case24.raw")          # PSS/E versions 29 to 35, without PSS/E
+solved = openflux.solve(case)
+places = dict(case.draw().positions)
+x, y = places[10]
+places[10] = (x, y - 0.6)                   # optional: bus 10 was under the line from 8 to 9
+case.draw(solved, positions=places).save("case24.svg")
+```
+
+![Diagram of 24 numbered buses. Five transformers join the buses 1 to 10 at the left with the others. Next to buses and lines stand the voltages and the loadings.](draw-raw-case24.svg "One-line diagram of case24.raw, the 24-bus IEEE reliability test system, with its power flow. Computed with OpenFlux.")
+
+One line stands for the three phases, a double circle is a transformer and a square a bus with a generator. Parallel circuits lie on top of each other.
+`case.draw(solved)` alone gives the calculated layout, and `positions` is there to improve it.
+
+What it is not: OpenFlux does not read or write `.sld` files, so the picture does not open as a diagram in PSS/E. And a RAW file of these versions
+describes buses and branches, not the busbars and breakers of a substation. To see the diagram without Python, open the `.raw` file in the
+[Grid workbench](/engineer/grid): it stays in your browser.
 
 ## A pandapower net
 
