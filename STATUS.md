@@ -8,7 +8,7 @@ Last updated: 2026-12-26. Version: 0.17.0.
 ## What works
 
 - **Engine.** AC Newton–Raphson (polar, own sparse LU with reused ordering and
-  pivots, faer for dense fill; batches of outages and scenarios) and DC power flow; import of MATPOWER cases and PSS/E RAW files; `openflux.network` JSON;
+  pivots, faer for dense fill; batches of outages and scenarios) and DC power flow; import of MATPOWER cases, PSS/E RAW files and pandapower JSON; `openflux.network` JSON;
   result documents; reproducibility record in the JSON API and CLI JSON
   output; optional
   generator reactive-limit enforcement (PV-to-PQ switching, MATPOWER
@@ -73,6 +73,8 @@ Last updated: 2026-12-26. Version: 0.17.0.
   no tap/phase-shifter control; no HVDC (two-terminal lines import as fixed loads).
 
 ## Log
+
+- 2026-12-26: Files of `pandapower.to_json` open in the browser, every command, `openflux.load` and the MCP server (`crates/openflux-io/src/pandapower.rs`). The 59 networks of pandapower 3.5.6 that `runpp` solves agree within 1e-9 pu, and so do about 640 random variants; example files of versions 2.0 to 2.13 within 2e-8 pu. Files of version 1 are refused with advice.
 
 - 2026-12-26: Guide 38, economic dispatch in Python, with a notebook. Same results as the calculator, whose tests have the values of the textbook.
 

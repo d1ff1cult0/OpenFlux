@@ -27,7 +27,7 @@ use report::{capacity_summary, curve_summary, screening_summary, series_summary,
     name = "openflux",
     version,
     about = "OpenFlux power-flow engine",
-    after_help = "A case is a MATPOWER case (.m), a PSS/E file (.raw), an OpenFlux network (.json), \
+    after_help = "A case is a MATPOWER case (.m), a PSS/E file (.raw), an OpenFlux network or a pandapower net (.json), \
                   or a built-in example: example:ieee14, example:epri39 or example:ieee118."
 )]
 struct Cli {
@@ -239,7 +239,7 @@ enum SeriesTable {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Solve a power flow (.m MATPOWER case, .raw PSS/E file or .json OpenFlux network).
+    /// Solve a power flow (.m MATPOWER case, .raw PSS/E file or .json OpenFlux or pandapower network).
     Solve {
         /// Case file.
         case: PathBuf,
@@ -523,7 +523,7 @@ enum Command {
     Mcp,
     /// Convert a case to a MATPOWER case, a PSS/E RAW file or OpenFlux JSON.
     Convert {
-        /// Input case file (.m, .raw or .json).
+        /// Input case file (.m, .raw or .json; a .json may be a net of pandapower.to_json).
         case: PathBuf,
         /// Output file; .m gives a MATPOWER case, .raw a PSS/E file of version 33,
         /// anything else JSON (standard output if omitted).

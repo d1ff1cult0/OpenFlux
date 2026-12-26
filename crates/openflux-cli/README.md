@@ -4,7 +4,7 @@
 cargo install --locked --git https://github.com/d1ff1cult0/OpenFlux openflux-cli
 ```
 
-A case is a MATPOWER case (`.m`), a PSS/E file (`.raw`), an OpenFlux network (`.json`) or a
+A case is a MATPOWER case (`.m`), a PSS/E file (`.raw`), an OpenFlux network or a file of `pandapower.to_json` (`.json`) or a
 built-in example: `example:ieee14`, `example:epri39`, `example:ieee118`. `openflux help
 <command>` lists the options. The paths below are those of the repository.
 

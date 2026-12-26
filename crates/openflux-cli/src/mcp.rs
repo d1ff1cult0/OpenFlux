@@ -324,7 +324,7 @@ fn ten() -> usize {
 fn tools() -> Value {
     let case = json!({
         "type": "string",
-        "description": "Path of a .m (MATPOWER), .raw (PSS/E) or .json (OpenFlux) file, or example:ieee14, example:epri39 or example:ieee118",
+        "description": "Path of a .m (MATPOWER), .raw (PSS/E) or .json (OpenFlux or pandapower) file, or example:ieee14, example:epri39 or example:ieee118",
     });
     let branches = |what: &str| {
         json!({

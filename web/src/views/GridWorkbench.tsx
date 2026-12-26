@@ -1249,7 +1249,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           <button onClick={startNew} title="Start a network of your own, from two buses with a line">
             New
           </button>
-          <button onClick={() => fileInput.current?.click()} title="Import a MATPOWER .m case, a PSS/E .raw file or an openflux.network JSON file. Files stay in your browser.">
+          <button onClick={() => fileInput.current?.click()} title="Import a MATPOWER .m case, a PSS/E .raw file, a pandapower .json net or an OpenFlux .json file. Files stay in your browser.">
             Import…
           </button>
           <input ref={fileInput} type="file" accept={NETWORK_FILES} hidden aria-label="Import a network file"

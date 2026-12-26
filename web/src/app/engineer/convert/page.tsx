@@ -14,7 +14,7 @@ export default function Page() {
       <PageData href="/engineer/convert" />
       <PageHead
         title="Convert network files"
-        lead="Turn a PSS/E RAW file into a MATPOWER case, or a MATPOWER case into a PSS/E RAW file. The conversion runs in your browser: the file is not uploaded."
+        lead="Turn a PSS/E RAW file or a pandapower net into a MATPOWER case, or a MATPOWER case or a pandapower net into a PSS/E RAW file. The conversion runs in your browser: the file is not uploaded."
       />
       <div className="content prose">
         <ConverterView />
@@ -50,7 +50,24 @@ export default function Page() {
           PSS/E can apply the reactive limits of generators and MATPOWER does not by default. If the voltages differ, look at that setting first.
         </p>
 
+        <h2 id="from-pandapower">From pandapower</h2>
+        <p>
+          Save the net with <code>{`pandapower.to_json(net, "net.json")`}</code> and choose that file. Files of pandapower 2 and 3 are read. The voltages are those of{" "}
+          <code>pandapower.runpp</code> with its default options, or with the options stored in the net:
+        </p>
+        <ul>
+          <li>Buses joined by a closed switch become one, with the lowest of their numbers. A line with one open end keeps its charging, at an added bus.</li>
+          <li>Transformers get their tap position, and iron losses become shunts. Three windings become an added star bus and three branches.</li>
+          <li>Storage, motors, wards and loads per phase become loads. DC lines become a generator at each end.</li>
+          <li>Controllers are not run: taps and set points are as in the file.</li>
+          <li>FACTS devices, converters and transformers with a tap table are not supported. The page then says which elements to take out of service first.</li>
+        </ul>
+
         <h2 id="checked">How it is checked</h2>
+        <p>
+          The 59 networks of pandapower 3.5.6 that <code>runpp</code> solves, of up to 9,241 buses, give the same voltages from their JSON file within 1e-9 per unit.
+          So do several hundred random variants of two of them, with other taps, switches and elements. The example files of versions 2.0 to 2.13 agree within 2e-8.
+        </p>
         <p>
           RAW and MATPOWER files of the same networks, published with PowerModels.jl, give the same voltages within 1e-6 per unit. Written cases were read by a separate
           MATPOWER reader and solved with PYPOWER, with the same voltages as OpenFlux. In the other direction, VeraGrid and ANDES read the RAW files of 27 networks with up to
@@ -70,12 +87,13 @@ export default function Page() {
           The <Link href="/engineer/install">OpenFlux command and Python package</Link> do the same without a browser:
         </p>
         <CopyCode label="convert with the command">{`openflux convert grid.raw -o grid.m
-openflux convert grid.m -o grid.raw`}</CopyCode>
+openflux convert grid.m -o grid.raw
+openflux convert net.json -o net.raw`}</CopyCode>
         <CopyCode label="convert with Python">{`import openflux
 
 openflux.load("grid.raw").save("grid.m")
 openflux.load("grid.m").save("grid.raw")`}</CopyCode>
-        <p>PSS/E is a product of Siemens and MATPOWER a project of its own; neither has a part in OpenFlux.</p>
+        <p>PSS/E is a product of Siemens, and MATPOWER and pandapower are projects of their own; none of them has a part in OpenFlux.</p>
       </div>
     </>
   );

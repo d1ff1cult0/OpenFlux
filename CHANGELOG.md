@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Nets saved with `pandapower.to_json` open everywhere a network file does: in the Grid workbench, the simulation lab and the converter of the website, in every command, in `openflux.load` and in the MCP server. pandapower is not needed for that. Voltages equal those of `pandapower.runpp`.
 - Website: four more test networks, converted from pandapower: the 33-bus feeder of Baran and Wu with its tie lines, the CIGRE medium-voltage and high-voltage benchmarks, and the Oberrhein network.
 - Website: a diagram with numbered buses, loads, generators and transformers for every test network of up to 200 buses, as an SVG for a report or slide.
 

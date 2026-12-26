@@ -86,6 +86,25 @@ LIMITED = ["case39", "case118", "case_illinois200", "example_simple"]
 UNLIMITED = ["case14", "case30", "case57", "mv_oberrhein", "create_cigre_network_mv"]
 
 
+@pytest.mark.parametrize("name", NETS)
+def test_a_saved_net_opens_with_the_same_voltages(name, tmp_path):
+    """``openflux.load`` reads the file of ``pandapower.to_json`` by itself, as the browser and the command do."""
+    net = NETS[name]()
+    pp.to_json(net, str(tmp_path / "net.json"))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        network = openflux.load(tmp_path / "net.json")
+    result = openflux.solve(network, tolerance_pu=1e-9, max_iterations=30)
+    solve_pandapower(net)
+    ours = pd.DataFrame(result.buses).set_index("id")
+    theirs = net.res_bus[net.res_bus.vm_pu.notna() & net.res_bus.index.isin(ours.index)]
+    assert 3 * len(theirs) > len(net.bus)  # the others are joined with one of these, or have no supply
+    ours = ours.loc[theirs.index]
+    np.testing.assert_allclose(ours.vm_pu, theirs.vm_pu, rtol=0, atol=1e-8)
+    apart = np.remainder(ours.va_deg - theirs.va_degree + 180, 360) - 180
+    np.testing.assert_allclose(apart, 0, rtol=0, atol=1e-6)
+
+
 @pytest.mark.parametrize("name", LIMITED + UNLIMITED)
 def test_reactive_limits_as_in_pandapower(name):
     net = getattr(nw, name)()

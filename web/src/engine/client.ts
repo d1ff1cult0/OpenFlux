@@ -200,8 +200,8 @@ export async function readText(file: File): Promise<string> {
 }
 
 /**
- * Reads a network the user picked: a MATPOWER `.m` case, a PSS/E `.raw` file or an
- * `openflux.network` document. `notes` say what the file holds and the network does not;
+ * Reads a network the user picked: a MATPOWER `.m` case, a PSS/E `.raw` file, a net of
+ * `pandapower.to_json` or an `openflux.network` document. `notes` say what the file holds and the network does not;
  * they can change the results, so show them.
  */
 export async function readNetworkFile(file: File): Promise<{ network: NetworkDoc; notes: string[] }> {

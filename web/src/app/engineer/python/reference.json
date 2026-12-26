@@ -53,7 +53,7 @@
        {
         "code": ".json"
        },
-       " (openflux.network) file."
+       " (openflux.network or pandapower) file."
       ]
      },
      {
@@ -905,7 +905,7 @@
          {
           "code": ".json"
          },
-         " (openflux.network) file."
+         " (openflux.network or pandapower) file."
         ]
        },
        {

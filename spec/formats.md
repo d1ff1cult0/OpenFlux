@@ -192,6 +192,46 @@ that have a solution, up to 2,853 buses, and one with voltage-dependent loads:
 
 PSS/E itself was not available.
 
+## pandapower import
+
+`crates/openflux-io/src/pandapower.rs` reads the files of `pandapower.to_json`, of
+pandapower 2 and 3. A `.json` file is taken for one if it says so. Python is not needed;
+with it, `from_pandapower(net)` uses pandapower's own matrices and keeps the way back to
+the tables of the net.
+
+The network is the one `runpp` solves with `calculate_voltage_angles=True`,
+`trafo_model="t"` and `trafo3w_losses="hv"`, or with these options, `voltage_depend_loads`,
+`neglect_open_switch_branches` and `switch_rx_ratio` as `user_pf_options` of the net has
+them. With `S` the `sn_mva` of the net and `Vb` the `vn_kv` of a bus:
+
+- Buses joined by closed switches without impedance are one bus, with the lowest number. A
+  branch between two of them is left out; what it draws is a shunt.
+- Line: `r = r_ohm_per_km * length_km / parallel / (Vb^2/S)`, `b` and `g` from `c_nf_per_km` and
+  `g_us_per_km`; the conductance is a shunt at each end.
+- Transformer: the tap changes `vn_hv_kv` or `vn_lv_kv` by the vector
+  `1 + steps * tap_step_percent/100 * exp(j tap_step_degree)`; an ideal one adds its angle.
+  `z = vk_percent/100 * S/sn_mva * (V_lv/Vb_lv)^2 / parallel` on the low-voltage side. The
+  magnetizing branch of `pfe_kw` and `i0_percent` is in the middle of `z` and is converted
+  from star to delta. What is unequal at the two ends, and iron losses, are shunts.
+- Three windings: a star of three transformers around an added bus.
+- An open switch at a line or transformer, or a bus out of service at one end of a line,
+  gives an added bus at that end. With both ends open the branch is out of service.
+- An extended ward is a load, a shunt and a voltage source behind its impedance. A DC line is
+  a generator at each end with its transfer as set point.
+- Buses that no external grid (or generator with `slack`) supplies are `isolated`.
+- The initial angles are those of the DC power flow.
+
+SVC, SSC, TCSC, VSC and DC networks, transformers with a tap table or an impedance that
+depends on the tap, shunts with a table of steps and impedances that differ in the two
+directions are an error that names them. Notes say what else changes: controllers that are
+not run, options that are not used, and loads that depend on the voltage next to others at
+the same bus, for which pandapower takes a mean.
+
+Checked with pandapower 3.5.6: the 59 of its networks that `runpp` solves (up to 9,241 buses)
+have the same voltages within 1e-9 pu, as have random variants with every element above. The
+example files of versions 2.0 to 2.13 in its repository agree within 2e-8 pu.
+`crates/openflux-python/tests/test_pandapower.py` repeats this for twelve networks.
+
 ## MATPOWER import
 
 `crates/openflux-io/src/matpower.rs` reads case format version 2: `baseMVA`, `bus`, `gen`,

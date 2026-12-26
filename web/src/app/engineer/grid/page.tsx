@@ -69,7 +69,7 @@ function About() {
         <li>Every change is solved at once. Drag buses to where you want them, and share the network with Copy link or save it with Export. Export also has the diagram, and the results as tables for LaTeX.</li>
       </ol>
       <p>
-        You can also import a MATPOWER case (<code>.m</code>), a PSS/E file (<code>.raw</code>) or an OpenFlux file (<code>.json</code>), or start from one of the{" "}
+        You can also import a MATPOWER case (<code>.m</code>), a PSS/E file (<code>.raw</code>), a pandapower net or an OpenFlux file (<code>.json</code>), or start from one of the{" "}
         <Link href="/engineer/networks">test networks</Link>, such as the <Link href="/engineer/networks/pglib_case14_ieee">IEEE 14-bus system</Link>.
       </p>
       </div>

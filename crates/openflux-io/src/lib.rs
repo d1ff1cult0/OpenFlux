@@ -7,6 +7,7 @@
 //! * [`matpower`]: MATPOWER case files (`.m`, case format version 2).
 //! * [`psse`]: PSS/E power-flow raw data files (`.raw`, versions 29 to 35).
 //! * [`matpower_writer`] and [`psse_writer`]: the same two, written.
+//! * [`pandapower`]: nets written by `pandapower.to_json` (`.json`).
 //! * [`json`]: the native OpenFlux network format (`openflux.network`, JSON).
 //! * [`results`]: machine-readable power-flow results (`openflux.powerflow-result`).
 //! * [`continuation`]: continuation power-flow requests and results
@@ -28,6 +29,7 @@ pub mod json;
 pub mod matpower;
 mod matpower_expr;
 pub mod matpower_writer;
+pub mod pandapower;
 pub mod psse;
 pub mod psse_writer;
 pub mod results;
@@ -82,7 +84,8 @@ pub struct Import {
 }
 
 /// Reads a network from the text of a file. The extension of `file_name` picks
-/// the format: `.m` for MATPOWER, `.raw` for PSS/E, `.json` for the native one.
+/// the format: `.m` for MATPOWER, `.raw` for PSS/E, and
+/// `.json` for the native one or a pandapower net, whichever it holds.
 pub fn import_text(text: &str, file_name: &str) -> Result<Import, IoError> {
     let path = Path::new(file_name);
     let stem = path
@@ -95,6 +98,7 @@ pub fn import_text(text: &str, file_name: &str) -> Result<Import, IoError> {
     match extension.as_deref() {
         Some("m") => matpower::parse(text)?.to_import(&stem),
         Some("raw") => psse::parse(text)?.to_import(&stem),
+        Some("json") if pandapower::is_net(text) => pandapower::parse(text, &stem),
         Some("json") => Ok(Import {
             network: json::from_json_str(text)?,
             notes: Vec::new(),

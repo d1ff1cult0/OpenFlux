@@ -75,3 +75,17 @@ test("an example shows what the converter does, for who has no file at hand", as
   await expect(page.locator(".converter-counts")).toContainText("Buses14Branches20");
   await expect(page.locator(".converter-preview")).toContainText("Look at the PSS/E file");
 });
+
+test("converts a pandapower net, and says what has no counterpart", async ({ page }) => {
+  await page.goto("/engineer/convert");
+  const net = await readFile(path.join(ROOT, "crates/openflux-io/tests/data/pandapower_net.json"), "utf8");
+  const input = page.getByLabel("Network file to convert");
+  await input.setInputFiles({ name: "net.json", mimeType: "application/json", buffer: Buffer.from(net) });
+  await expect(page.locator(".converter")).toContainText("net.json is converted.");
+  await expect(page.locator(".converter-counts")).toContainText("Buses14");
+  await page.getByRole("button", { name: "Solve it in the Grid workbench" }).click();
+  await expect(page.getByText(/converged/i).first()).toBeVisible();
+  await page.goto("/engineer/convert");
+  await input.setInputFiles({ name: "old.json", mimeType: "application/json", buffer: Buffer.from('{"bus":{"vn_kv":{"0":110}},"ext_grid":{"bus":{"0":0}}}') });
+  await expect(page.locator(".converter .notice.bad")).toContainText("save it again with pandapower.to_json");
+});

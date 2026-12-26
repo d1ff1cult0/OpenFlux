@@ -466,7 +466,7 @@ export function SimulationLabView() {
               </option>
             ))}
           </select>
-          <button onClick={() => fileInput.current?.click()} disabled={running} title="MATPOWER .m, PSS/E .raw or openflux.network .json; the file stays in your browser">Import…</button>
+          <button onClick={() => fileInput.current?.click()} disabled={running} title="MATPOWER .m, PSS/E .raw, pandapower .json or OpenFlux .json; the file stays in your browser">Import…</button>
           <input
             ref={fileInput}
             type="file"

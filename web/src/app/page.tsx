@@ -99,7 +99,7 @@ const AUDIENCES = [
   },
   {
     title: "Engineers",
-    text: "Your own MATPOWER or PSS/E case, screened in the browser. The file is not uploaded.",
+    text: "Your own MATPOWER, PSS/E or pandapower case, screened in the browser. The file is not uploaded.",
     links: [
       { href: "/engineer/lab", label: "Screen N-1 and N-2 outages" },
       { href: "/engineer/convert", label: "Convert a PSS/E file" },
