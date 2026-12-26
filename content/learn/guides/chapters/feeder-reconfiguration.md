@@ -129,6 +129,9 @@ full load to six decimals, so its power flow sits on the nose itself.
 - The count grows fast with the size of the network. Beyond a few loops, solve only the
   layouts your own search proposes; `solve_outages` takes any list.
 
+Where a generator on this feeder saves the most is in
+[Distributed generation on the 33-bus feeder](/learn/guides/distributed-generation-33-bus).
+
 To write a load flow for one such layout yourself, see
 [Backward/forward sweep load flow in Python](/learn/guides/backward-forward-sweep).
 

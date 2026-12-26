@@ -193,6 +193,7 @@ What it cannot do:
 | Guide | [Gauss-Seidel](/learn/guides/gauss-seidel-python) | this page | [Newton-Raphson](/learn/guides/newton-raphson-python) |
 
 For one feeder and many hours, the matrix form above is hard to beat. For closing and opening switches, start from
-[all 50,751 radial layouts of this network](/learn/guides/feeder-reconfiguration).
+[all 50,751 radial layouts of this network](/learn/guides/feeder-reconfiguration), and for a generator on it from
+[the best place and size](/learn/guides/distributed-generation-33-bus).
 
 ::tool[Build your own feeder and solve it in the browser]{href="/engineer/grid"}

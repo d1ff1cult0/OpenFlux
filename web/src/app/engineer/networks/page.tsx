@@ -73,7 +73,7 @@ export default async function NetworksPage() {
         <p>The IEEE cases are the versions of PGLib-OPF. <Link href="/learn/guides/ieee-test-case-versions">How they differ from the original files, MATPOWER and pandapower</Link> is in a guide.</p>
         <List cases={core} label="Transmission networks" />
         <h2 id="distribution">Distribution networks and CIGRE benchmarks</h2>
-        <p>For studies of feeders, reconfiguration and distributed generation. The guides use the 33-bus feeder for a <Link href="/learn/guides/backward-forward-sweep">backward/forward sweep</Link> and for <Link href="/learn/guides/feeder-reconfiguration">all its radial layouts</Link>.</p>
+        <p>For studies of feeders, reconfiguration and distributed generation. The guides use the 33-bus feeder for a <Link href="/learn/guides/backward-forward-sweep">backward/forward sweep</Link>, for <Link href="/learn/guides/feeder-reconfiguration">all its radial layouts</Link> and for <Link href="/learn/guides/distributed-generation-33-bus">the best place of a generator</Link>.</p>
         <List cases={distribution} label="Distribution networks" />
         <h2>Difficult on purpose</h2>
         <p>Heavily loaded or numerically awkward networks, to find out what a power-flow program can take.</p>
