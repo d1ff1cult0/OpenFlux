@@ -2505,6 +2505,9 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
     where they have a tap, a phase shift or two voltage levels. Transformer
     charging becomes bus shunts. Solve the result with
     ``pandapower.runpp(net, calculate_voltage_angles=True)``.
+
+    The identifiers of a PSS/E file are in the names: ``3-1`` is load or machine 1 at bus 3, and ``15-21-2``
+    circuit 2 between buses 15 and 21. Its areas and zones are in the columns ``area`` and ``zone`` of ``net.bus``.
     """
     import pandapower as pp
 
@@ -2526,13 +2529,16 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
         min_vm_pu=buses["vm_min_pu"],
         max_vm_pu=buses["vm_max_pu"],
     )
+    for column, kind in (("area", int), ("zone", str)):  # pandapower knows zones, as text
+        if column in buses:
+            net.bus[column] = [kind(b.get(column, 1)) for b in doc["buses"]]
     for b in doc["buses"]:
         if kinds[b["id"]] == "slack":
             pp.create_ext_grid(net, b["id"], vm_pu=setpoint[b["id"]], va_degree=b["va_deg"])
 
     if doc["loads"]:
         c = _columns(doc["loads"])
-        pp.create_loads(net, c["bus"], c["p_mw"], c["q_mvar"], in_service=c["in_service"])
+        pp.create_loads(net, c["bus"], c["p_mw"], c["q_mvar"], name=_identifiers(doc["loads"]), in_service=c["in_service"])
         shares = [f"const_{kind}_{power}_percent" for kind in "zi" for power in "pq"]
         if any(name in c for name in shares):
             for name in shares:
@@ -2553,6 +2559,7 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
         c = _columns(generators)
         common = {
             "p_mw": c["p_mw"],
+            "name": _identifiers(generators),
             "in_service": c["in_service"],
             "min_p_mw": c["p_min_mw"],
             "max_p_mw": c["p_max_mw"],
@@ -2568,8 +2575,10 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
 
     lines, transformers = [], []
     limited = any("max_loading_percent" in br for br in doc["branches"])
+    names = _identifiers(doc["branches"])
     charging: dict[int, complex] = {}
-    for br in doc["branches"]:
+    for k, br in enumerate(doc["branches"]):
+        name = {} if names is None else {"name": names[k]}
         a, z, on = br["from"], br["to"], br["in_service"]
         r, x, tap, shift = br["r_pu"], br["x_pu"], br["tap_ratio"], br["phase_shift_deg"]
         limit = {"max_loading_percent": br.get("max_loading_percent", 100.0)} if limited else {}
@@ -2586,6 +2595,7 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
                     "max_i_ka": 99999.0 if rate is None else rate / (math.sqrt(3) * kv[a]),
                     "in_service": on,
                     **limit,
+                    **name,
                 }
             )
             continue
@@ -2610,6 +2620,7 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
                 "shift_degree": shift,
                 "in_service": on,
                 **limit,
+                **name,
             }
         )
     if lines:
@@ -2630,6 +2641,14 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
         rated = [kv[bus] for bus in charging]
         pp.create_shunts(net, list(charging), q_mvar=q, vn_kv=rated, name="transformer charging")
     return net
+
+
+def _identifiers(elements: list[dict[str, Any]]) -> list[str] | None:
+    """Names such as ``3-1`` or ``15-21-2`` from the buses and the ``id`` of elements, if they have any."""
+    if not any(e.get("id") for e in elements):
+        return None
+    places = [f"{e['from']}-{e['to']}" if "from" in e else str(e["bus"]) for e in elements]
+    return [f"{at}-{e['id']}" if e.get("id") else "" for at, e in zip(places, elements, strict=True)]
 
 
 def _effective_kinds(doc: dict[str, Any]) -> tuple[dict[int, str], dict[int, float]]:

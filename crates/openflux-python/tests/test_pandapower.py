@@ -901,3 +901,15 @@ def test_a_feeder_with_solar_plants_is_not_out_of_balance():
     with pytest.raises(openflux.NotConvergedError) as error:
         runpp(net)
     assert "balance" not in str(error.value)
+
+
+def test_the_identifiers_of_a_psse_file_are_in_the_net():
+    case = openflux.load(VALIDATION.parent / "crates/openflux-io/tests/data/powermodels/case24.raw")
+    doc, net = case.to_dict(), to_pandapower(case, f_hz=60)
+    assert net.load.name.tolist() == [f"{e['bus']}-{e['id']}" for e in doc["loads"]]
+    assert sorted(net.gen.name) == sorted(f"{e['bus']}-{e['id']}" for e in doc["generators"])
+    assert sorted([*net.line.name, *net.trafo.name]) == sorted(f"{e['from']}-{e['to']}-{e['id']}" for e in doc["branches"])
+    row = net.line[net.line.name == "15-21-2"].iloc[0]
+    assert {row.from_bus, row.to_bus} == {15, 21}
+    assert net.bus.area.tolist() == [bus.get("area", 1) for bus in doc["buses"]]
+    assert to_pandapower(openflux.load("example:ieee14")).load.name.isna().all()

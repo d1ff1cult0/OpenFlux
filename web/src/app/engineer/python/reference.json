@@ -3519,6 +3519,32 @@
        },
        "."
       ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The identifiers of a PSS/E file are in the names: ",
+       {
+        "code": "3-1"
+       },
+       " is load or machine 1 at bus 3, and ",
+       {
+        "code": "15-21-2"
+       },
+       " circuit 2 between buses 15 and 21. Its areas and zones are in the columns ",
+       {
+        "code": "area"
+       },
+       " and ",
+       {
+        "code": "zone"
+       },
+       " of ",
+       {
+        "code": "net.bus"
+       },
+       "."
+      ]
      }
     ]
    }

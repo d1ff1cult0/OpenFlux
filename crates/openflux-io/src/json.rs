@@ -492,9 +492,7 @@ pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
             None if br.tap_ratio != 1.0 || br.phase_shift_deg != 0.0 => BranchKind::Transformer,
             None => BranchKind::Line,
             Some(other) => {
-                return Err(IoError::Element(format!(
-                    "{what}: unknown kind {other:?}"
-                )));
+                return Err(IoError::Element(format!("{what}: unknown kind {other:?}")));
             }
         };
         net.add_branch(Branch {
