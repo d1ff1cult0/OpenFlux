@@ -608,8 +608,8 @@ fn eliminate(
         let (mut largest, mut any) = (0.0_f64, 0.0_f64);
         for (i, x) in current[k..].iter().enumerate() {
             let x = x.abs();
-            // NaN must not be skipped, or it would vanish.
-            if !(x <= any) {
+            // A NaN stays, because nothing is larger.
+            if x > any || x.is_nan() {
                 any = x;
             }
             if i + k < own && x > largest {
@@ -648,4 +648,21 @@ fn eliminate(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_value_that_is_not_finite_is_found_wherever_it_is() {
+        for bad in [f64::NAN, f64::INFINITY] {
+            for at in 0..3 {
+                let mut a = [4.0, 1.0, 2.0];
+                a[at] = bad;
+                let a = MatMut::from_column_major_slice_mut(&mut a, 3, 1);
+                assert_eq!(eliminate(a, &mut [0], 1, 1e-3), Err(Failure::NotFinite));
+            }
+        }
+    }
 }
