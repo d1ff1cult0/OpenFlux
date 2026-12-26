@@ -181,4 +181,7 @@ buses in the order of the network instead of PV buses first. Its inverse gives [
 and Mvar](/learn/guides/voltage-sensitivity-python). One iteration worked out by
 hand is in [the lesson](/learn/power-flow-fundamentals/power-flow).
 
+With more measurements than unknowns, the same matrix finds the voltages and the meter that is wrong:
+[state estimation](/learn/guides/state-estimation-python).
+
 ::tool[Change the 14-bus network and watch it solve]{href="/engineer/grid?case=pglib_case14_ieee"}

@@ -601,7 +601,7 @@
       "title": "Verify licences of Elia Open Data datasets",
       "area": "data",
       "priority": 2,
-      "status": "todo",
+      "status": "blocked",
       "depends_on": [],
       "acceptance": [
         "licence per dataset recorded in registry.ts with source URL and date checked"

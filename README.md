@@ -27,6 +27,7 @@ command, and a website that runs the same engine in your browser.
 | Calculate a short circuit, balanced or not | [Short-circuit calculator](https://openflux.eu/engineer/short-circuit) | [With NumPy, and by IEC 60909](https://openflux.eu/learn/guides/short-circuit-python) | |
 | Find the price at every bus when lines are full | [Locational marginal prices](https://openflux.eu/engineer/locational-prices) | [DC optimal power flow with SciPy](https://openflux.eu/learn/guides/dc-opf-python) | |
 | Find how fast a fault must be cleared | [Critical clearing time](https://openflux.eu/engineer/transient-stability) | [Three machines with NumPy](https://openflux.eu/learn/guides/transient-stability-python) | |
+| Find the voltages, and the bad meter, from measurements | | [State estimation with NumPy](https://openflux.eu/learn/guides/state-estimation-python) | |
 | See the electricity price of today and tomorrow, and the cheapest hours | [Prices per zone](https://openflux.eu/explore/prices), and [in Home Assistant](https://openflux.eu/learn/guides/home-assistant-electricity-prices) | | |
 | Get European day-ahead prices, without an API key | [Market explorer](https://openflux.eu/explore/markets) | [A year with pandas](https://openflux.eu/learn/guides/day-ahead-prices-python) | |
 | Convert between PSS/E RAW and MATPOWER | [Converter](https://openflux.eu/engineer/convert) | `openflux.convert` | `openflux convert` |
@@ -34,7 +35,7 @@ command, and a website that runs the same engine in your browser.
 **To learn it**, there is a [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
 [practice problems](https://openflux.eu/learn/practice) with new numbers every time and checked answers,
 [calculators that show every step](https://openflux.eu/engineer/calculators), and
-[38 short guides](https://openflux.eu/learn/guides), most of them with a notebook.
+[39 short guides](https://openflux.eu/learn/guides), most of them with a notebook.
 
 **To teach it**, build an exercise in the [Grid workbench](https://openflux.eu/engineer/grid) and press "Copy link":
 the whole network is in the link, and nothing is uploaded. The [Teach page](https://openflux.eu/teach) turns that link
