@@ -8,8 +8,10 @@ in a report or thesis at any size. For a PSS/E file, go to
 
 ```sh
 pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.19.0
-pip install matplotlib "pandapower==3.5.6" "pypsa==1.4.0"
+pip install matplotlib "pandapower==3.5.6" "pypsa==1.2.0"
 ```
+
+The newest PyPSA, 1.4.0, needs pandas 3, and pandapower 3.5.6 needs pandas 2, so pip refuses the two together. You need only the one you use.
 
 ## A MATPOWER or PSS/E case
 
