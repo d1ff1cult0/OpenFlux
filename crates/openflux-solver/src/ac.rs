@@ -549,6 +549,53 @@ impl AcPowerFlow {
         Ok(sol)
     }
 
+    /// Factors that turn the voltages `ws` of a warm start, by bus, so that every island
+    /// has them relative to its own slack, whose voltage is in `v`. An island that an outage
+    /// makes has another slack than `ws` was solved with, and the angle of that bus in the
+    /// data can be far from the one it had. `None` if nothing turns.
+    fn turns(&self, net: &Network, v: &[Complex64], ws: &[Complex64]) -> Option<Vec<Complex64>> {
+        let turn = |s: usize| Complex64::from_polar(1.0, v[s].arg() - ws[s].arg());
+        let fits = |s: usize| (turn(s) - 1.0).norm() < 1e-9;
+        if self.partition.slack.iter().all(|&s| fits(s)) {
+            return None;
+        }
+        let islands = openflux_core::topology::islands(net);
+        let mut turns = vec![Complex64::new(1.0, 0.0); v.len()];
+        for island in &islands.islands {
+            let is_slack = |s: &usize| self.partition.kinds[*s] == BusKind::Slack;
+            let mut slacks = island.iter().map(|b| b.index()).filter(is_slack);
+            // Of several slack buses, the voltages may fit one already.
+            let Some(first) = slacks.next().filter(|s| !fits(*s)) else {
+                continue;
+            };
+            if !slacks.any(fits) {
+                for b in island {
+                    turns[b.index()] = turn(first);
+                }
+            }
+        }
+        Some(turns)
+    }
+
+    /// A bus whose voltage is nothing and whose current does not balance. Without a load, or
+    /// with one below the tolerance, a voltage of 0 solves the equations of the power, as
+    /// 0 times any current is no power, but it is a short circuit that nobody asked for.
+    fn collapsed(&self, v: &[Complex64], vm: &[f64], residual: &[f64]) -> Option<usize> {
+        let m = &self.ybus.matrix;
+        let off_balance = |i: usize| {
+            let own = |r: Option<usize>| r.map_or(0.0, |r| residual[r]);
+            let current = own(self.theta_idx[i]).hypot(own(self.vm_idx[i])) / vm[i];
+            let from_neighbours: f64 = m
+                .row_range(i)
+                .filter(|&p| m.col(p) != i)
+                .map(|p| (*m.value(p) * v[m.col(p)]).norm())
+                .sum();
+            current > 1e-2 * from_neighbours
+        };
+        let pq = self.partition.pq.iter().copied();
+        pq.filter(|&i| vm[i] < 1e-3).find(|&i| off_balance(i))
+    }
+
     /// One Newton–Raphson solve with the bus types of this solver's structure.
     fn solve_fixed_types(
         &self,
@@ -578,13 +625,15 @@ impl AcPowerFlow {
                 ));
             }
             let vset = voltage_setpoints(net, &part.kinds);
+            let turn = self.turns(net, &v, ws);
             for i in 0..n {
+                let start = turn.as_ref().map_or(ws[i], |t| ws[i] * t[i]);
                 v[i] = match part.kinds[i] {
                     BusKind::Isolated | BusKind::Slack => v[i],
                     BusKind::Pv => {
-                        Complex64::from_polar(vset[i].unwrap_or(ws[i].norm()), ws[i].arg())
+                        Complex64::from_polar(vset[i].unwrap_or(start.norm()), start.arg())
                     }
-                    BusKind::Pq => ws[i],
+                    BusKind::Pq => start,
                 };
             }
         }
@@ -675,6 +724,16 @@ impl AcPowerFlow {
             currents = self.ybus.currents(&v);
             norm = self.mismatch(&v, &currents, &s_spec.at(&vm), &mut f);
             history.push(norm.0);
+        }
+        if let Some(i) = self.collapsed(&v, &vm, &f) {
+            return Err(PowerFlowError::Diverged {
+                iteration: iterations,
+                reason: format!(
+                    "the voltage at bus {} went to zero; the starting voltages may be far from the solution",
+                    net.buses()[i].external_id
+                ),
+                mismatch_history: history,
+            });
         }
 
         Ok(self.finish(

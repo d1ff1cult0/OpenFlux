@@ -429,3 +429,69 @@ fn the_other_generators_share_what_a_lost_one_produced() {
     let slack = base.gen_p_pu[0];
     close(run(&pump, &base)[0].0[2], 0.4 - 0.3 * 0.4 / (slack + 0.4));
 }
+
+/// Slack - phase shifter - generator bus - unloaded bus, with 0 degrees in the data.
+fn behind_a_phase_shifter(shift_deg: f64) -> Network {
+    let mut net = Network::new("shifted", 100.0);
+    let kinds = [BusKind::Slack, BusKind::Pv, BusKind::Pq];
+    let ids: Vec<_> = (1u64..)
+        .zip(kinds)
+        .map(|(i, kind)| net.add_bus(Bus::new(i, kind, 110.0)).unwrap())
+        .collect();
+    let shift = shift_deg.to_radians();
+    let shifter = Branch::transformer(ids[0], ids[1], 0.01, 0.1, 1.0, shift);
+    net.add_branch(shifter).unwrap();
+    net.add_branch(Branch::line(ids[1], ids[2], 0.0, 0.05, 0.0))
+        .unwrap();
+    net.add_generator(Generator::new(ids[0], 0.0, 1.0)).unwrap();
+    net.add_generator(Generator::new(ids[1], 0.1, 1.02))
+        .unwrap();
+    net
+}
+
+#[test]
+fn a_part_with_another_slack_starts_at_its_own_angle() {
+    // The outage of the phase shifter leaves the generator as the slack of its part, at the 0
+    // degrees of the data instead of the angle it had. The start has to turn with it: with
+    // half a turn between the ends of the line, its open end once got 0 pu.
+    let options = options();
+    for shift in [-90.0, 30.0, 90.0, 150.0] {
+        let net = behind_a_phase_shifter(shift);
+        let base = solve_ac(&net, &options).unwrap();
+        assert!((base.vm_pu[2] - 1.02).abs() < 1e-8);
+        let mut seen = 0;
+        let out = [vec![BranchId::new(0)]];
+        solve_outages(&net, &out, &options, 1, |_, result| {
+            let result = result.unwrap();
+            assert!((result.vm_pu[2] - 1.02).abs() < 1e-8, "{shift}: {result:?}");
+            assert!(result.va_rad[2].abs() < 1e-8);
+            seen += 1;
+        });
+        assert_eq!(seen, 1);
+    }
+}
+
+#[test]
+fn a_voltage_of_zero_is_not_a_solution() {
+    // The slack at 200 degrees and the start of the other bus at 0: Newton-Raphson takes the
+    // voltage of the bus without load through zero, where the power balances whatever the
+    // current is.
+    let mut slack = Bus::new(1, BusKind::Slack, 110.0);
+    slack.va_init_rad = 200f64.to_radians();
+    let mut two = Network::new("two", 100.0);
+    let a = two.add_bus(slack).unwrap();
+    let b = two.add_bus(Bus::new(3, BusKind::Pq, 110.0)).unwrap();
+    two.add_branch(Branch::line(a, b, 0.008, 0.04, 0.0))
+        .unwrap();
+    two.add_generator(Generator::new(a, 0.0, 1.0)).unwrap();
+    match solve_ac(&two, &options()) {
+        Err(PowerFlowError::Diverged { reason, .. }) => {
+            assert!(reason.contains("bus 3 went to zero"), "{reason}");
+        }
+        other => panic!("{other:?}"),
+    }
+    // With a voltage of its own, the same line has the solution.
+    two.update_bus(b, |b| b.va_init_rad = 180f64.to_radians());
+    let solution = solve_ac(&two, &options()).unwrap();
+    assert!((solution.vm_pu[1] - 1.0).abs() < 1e-8);
+}
