@@ -119,12 +119,12 @@ print(f"last solution at {factors[solved][-1]:.2f}, then {steps.status[~solved][
 ```
 
 ```text
-last solution at 1.08, then diverged
+last solution at 1.09, then not_converged
 ```
 
-At 1.08 times the load three of the five generators are at their highest reactive power, and the slack
-bus supplies 8.5 of its 10 Mvar. OpenFlux finds no solution in which the slack bus is at its limit as well,
-although there is one up to 1.095 times the load. We found it by trying every combination of generators at a limit.
+At 1.09 times the load four of the five generators are at their highest reactive power, among them the slack
+bus, whose voltage has dropped to 0.994 pu. Only the generator at bus 8 still holds its voltage. It reaches its limit too
+just above 1.095 times the load, and there the solutions end. Trying every combination of generators at a limit gives the same end.
 The limits in this version of the network are narrow, but the difference with 3.64 shows how much the
 assumption matters.
 

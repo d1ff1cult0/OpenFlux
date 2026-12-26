@@ -100,12 +100,12 @@ print("with the limits of the generators: ", largest_load(steps, enforce_q_limit
 
 ```text
 any reactive power from generators: 100.5 Mvar
-with the limits of the generators:  19.5 Mvar
+with the limits of the generators:  21.0 Mvar
 ```
 
 The first number confirms the curve. The second is the one to remember: **the usual QV curve lets all other generators supply any reactive power.** In this version of
-the network their limits are narrow, and a fifth of the margin is left. OpenFlux stops where the slack bus reaches its own limit: trying every combination of
-generators at a limit gives a little more, 21.1 Mvar.
+the network their limits are narrow, and a fifth of the margin is left. At 21 Mvar four of the five generators are at their limit, the slack bus included, and only the one at bus 8
+still holds its voltage. Trying every combination of generators at a limit gives the same end.
 
 ## QV curve or PV curve?
 

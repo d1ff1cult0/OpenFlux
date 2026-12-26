@@ -77,6 +77,15 @@ pub enum PowerFlowError {
         /// Explanation.
         reason: String,
     },
+    /// The power flow converges, but not with the reactive limits enforced: the limits are the
+    /// reason that there is no result, and not the balance of active power or the start.
+    #[error(
+        "no solution within the reactive limits was found, and without them the power flow converges ({source})"
+    )]
+    NoneWithinReactiveLimits {
+        /// How the search within the limits ended.
+        source: Box<PowerFlowError>,
+    },
     /// The generators' active limits leave no balanced dispatch.
     #[error("generation cannot follow the load: {reason}")]
     GenerationLimits {
@@ -92,6 +101,17 @@ pub enum PowerFlowError {
 }
 
 impl PowerFlowError {
+    /// This error of a search within the reactive limits, for a network whose power flow
+    /// converges without them.
+    pub(crate) fn within_reactive_limits(self) -> Self {
+        match self {
+            infeasible @ PowerFlowError::ReactiveLimitsInfeasible { .. } => infeasible,
+            other => PowerFlowError::NoneWithinReactiveLimits {
+                source: Box::new(other),
+            },
+        }
+    }
+
     /// Adds `before` iterations from earlier passes to the iteration count of
     /// a convergence failure, so the count covers the whole solve.
     pub(crate) fn after_iterations(self, before: usize) -> Self {

@@ -1179,11 +1179,17 @@ def solve(
 
     A solve that fails returns a result with ``converged`` false; it does not
     raise. ``enforce_q_limits`` switches buses from PV to PQ where generators
-    exceed their reactive limits (AC only).
+    exceed their reactive limits (AC only). The slack bus is held at its limit as
+    well if there is no other solution; ``document["notices"]`` then says so.
     """
     text, columns = _native(network).solve(method, tolerance_pu, max_iterations, flat_start, enforce_q_limits)
     result = PowerFlowResult(json.loads(text), columns)
-    if result.status in ("diverged", "not_converged", "singular_matrix"):
+    if not result.converged and result.document["error"].get("details", {}).get("converges_without_reactive_limits"):
+        result._hint = (
+            ". The reactive limits are the reason, not the balance of active power: with enforce_q_limits=False it "
+            "converges. openflux.diagnose(network, enforce_q_limits=True) names the generators beyond their limits"
+        )
+    elif result.status in ("diverged", "not_converged", "singular_matrix"):
         result._hint = _imbalance(network) + ". openflux.diagnose(network) looks for the reason"
     return result
 

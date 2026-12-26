@@ -338,13 +338,15 @@ Every document has `format` (`"openflux.powerflow-result"`), `version` (0),
 | `not_converged` | Iteration limit reached | `error.details`: `iterations`, `max_mismatch_pu`, `worst_bus`, `tolerance_pu`, `mismatch_history_pu` |
 | `diverged` | Non-finite mismatch or non-positive magnitude | `error.details`: `iteration`, `mismatch_history_pu` |
 | `singular_matrix` | Sparse LU failed | `error` |
-| `reactive_limits_infeasible` | Reactive limits enforced and none can be met | `error` |
+| `reactive_limits_infeasible` | Reactive limits enforced, and no way to keep them found | `error` |
 | `invalid_network` | Validation errors | `error.details.issues[]` |
 | `bad_request` | Malformed request (API only) | `error.message` |
 | `error` | Any other solver error | `error` |
 
 Only `converged` documents carry values, so a failure cannot be mistaken for
-a solution. Failed documents carry `error: {message, details}`.
+a solution. Failed documents carry `error: {message, details}`. With reactive limits
+enforced, `error.details.converges_without_reactive_limits` is `true` where the power flow
+converges without them, so that they are the reason.
 
 Converged documents:
 
@@ -363,8 +365,8 @@ Converged documents:
   `p_loss_mw`, `q_loss_mvar`, `loading_percent` (max of both ends ÷
   `rate_a_mva`; omitted if unrated or out of service)
 - `notices[]`: `{code, message}`: `reactive_limit_violation`, and with
-  reactive limits enforced `reactive_limit_enforced`, `slack_reassigned` and
-  `reactive_limits_released` (`spec/power-flow.md`, section 6a)
+  reactive limits enforced `reactive_limit_enforced`, `slack_reassigned`,
+  `reactive_limits_released` and `slack_at_reactive_limit` (`spec/power-flow.md`, section 6a)
 - `validation[]`: warnings `{severity, code, message}` with stable codes
 
 **Reproducibility record.** Results produced through the request API (server,

@@ -337,6 +337,33 @@ def test_tables_count_from_0_like_the_outages():
     assert out.p_from_mw[0, k] == 0
 
 
+def test_a_failed_power_flow_with_reactive_limits_names_them():
+    document = openflux.load("example:ieee14").to_dict()
+    document["loads"].append({"bus": 14, "p_mw": 0, "q_mvar": 21.5, "in_service": True})
+    network = openflux.Network.from_dict(document)
+    result = openflux.solve(network, enforce_q_limits=True)
+    assert result.status == "diverged" and openflux.solve(network).converged
+    assert result.document["error"]["details"]["converges_without_reactive_limits"]
+    assert "reactive limits" in str(result) and "openflux.balance" not in str(result)
+    with pytest.raises(openflux.NotConvergedError, match="enforce_q_limits=False it converges"):
+        result.summary
+    # All generators beyond their limits: another status, the same advice.
+    for load in document["loads"]:
+        load["q_mvar"] *= 3
+    result = openflux.solve(openflux.Network.from_dict(document), enforce_q_limits=True)
+    assert result.status == "reactive_limits_infeasible" and "enforce_q_limits=False" in str(result)
+
+
+def test_the_slack_bus_can_be_at_its_reactive_limit():
+    document = openflux.load("example:ieee14").to_dict()
+    document["loads"].append({"bus": 14, "p_mw": 0, "q_mvar": 21, "in_service": True})
+    result = openflux.solve(openflux.Network.from_dict(document), enforce_q_limits=True)
+    (notice,) = [n["message"] for n in result.document["notices"] if n["code"] == "slack_at_reactive_limit"]
+    assert "slack bus 1 is at its upper reactive limit" in notice and "1 other bus still controls" in notice
+    assert result.buses["kind"][0] == "slack" and result.buses["vm_pu"][0] < 0.999
+    assert result.generators["q_mvar"][0] == pytest.approx(10, abs=1e-5)
+
+
 def test_a_failed_power_flow_says_if_the_generation_is_far_off():
     network = openflux.load("example:epri39")
     result = openflux.solve(network)

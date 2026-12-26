@@ -254,8 +254,14 @@ pub(crate) fn error_parts(err: &PowerFlowError) -> (&'static str, Value) {
             json!({"iteration": iteration, "mismatch_history_pu": mismatch_history}),
         ),
         PowerFlowError::Linear { .. } => ("singular_matrix", json!({})),
-        PowerFlowError::ReactiveLimitsInfeasible { .. } => {
-            ("reactive_limits_infeasible", json!({}))
+        PowerFlowError::ReactiveLimitsInfeasible { .. } => (
+            "reactive_limits_infeasible",
+            json!({"converges_without_reactive_limits": true}),
+        ),
+        PowerFlowError::NoneWithinReactiveLimits { source } => {
+            let (status, mut details) = error_parts(source);
+            details["converges_without_reactive_limits"] = json!(true);
+            (status, details)
         }
         PowerFlowError::GenerationLimits { .. } => ("generation_limits", json!({})),
         PowerFlowError::Continuation { .. } => ("continuation_failed", json!({})),

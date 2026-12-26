@@ -238,9 +238,41 @@ is tried, from the solution of step 1:
 4. Solve again, warm-started, and repeat. All buses change at once; if that returns to
    a combination seen before, one bus at a time, first the largest violation.
 
-The result counts only if nothing changes any more and the slack buses are within their limits
-too; otherwise the error of the first way is reported. It has the notice `reactive_limits_released`.
-Solutions that the first way finds are not affected: they are those of MATPOWER.
+The result counts if nothing changes any more and the slack buses are within their limits
+too. It has the notice `reactive_limits_released`. Solutions that the first way finds are not
+affected: they are those of MATPOWER.
+
+If nothing changes any more and only a slack bus is outside its limits, that bus is held as well. A slack
+bus has two roles: it fixes the angle, and it covers the balance of active power. Neither needs a
+fixed voltage magnitude. A held slack bus keeps both, and gives up the third thing that it did as a
+generator bus, holding its voltage. In the equations its $|V|$ becomes an unknown and its reactive
+balance an equation; $\theta$ stays known and $P$ unknown, so there is one equation for each unknown.
+The search goes on from the state reached, with slack and PV buses under the same rules 2 and 3 and one
+change at a time, releases first.
+
+At least one bus of the island must go on holding its voltage. If the last one reaches a limit,
+the bus that is held at the opposite limit with its voltage nearest to its set point is released in the
+same step, and without such a bus the search ends. With all generators at a limit the equations often have a
+solution as well, but no voltage is controlled any more. In the 14-bus case such solutions have
+voltages of 1.8 pu, or lie where more reactive power lowers the voltage. MATPOWER reports that
+situation as infeasible too.
+
+A solution with a held slack bus has the notice `slack_at_reactive_limit`, with the voltage of that bus and the
+number of buses that still control theirs. `buses[].kind` remains `slack`. If the search ends without
+a result, the error of the first way is reported, together with the fact that the power flow converges
+without the limits (`NoneWithinReactiveLimits`).
+
+Other programs differ here. MATPOWER makes the slack bus PQ and another bus the slack, which then covers the
+losses (the first way above). pandapower 3.5.6 never holds the generators at a slack bus
+to their limits (`_run_ac_pf_with_qlims_enforced` leaves out `ref_gens`).
+
+Checked against all combinations of generators within or at a limit, solved with a separate dense
+Newton solver from three starts: 696 situations of the 3-, 5-, 14- and 30-bus PGLib cases with other loads and
+outages, and of 120 random synthetic networks with 5 to 14 buses. In 388 there was a result before, and it
+is the same to the last bit. Of the 132 others with a solution in which some bus holds its voltage, 130 are found; each
+keeps the equations within 1e-8 pu and the limits and voltage conditions within 1e-7 pu, and at each the
+eigenvalues of the reduced Jacobian $dQ/d|V|$ have positive real parts. With all generators at a limit
+that was not so in the 14-bus case. In the two that are missed Newton's method leads elsewhere from the state reached.
 
 Validation: the `ac-qlim` checks compare with
 references from MATPOWER's loop around PYPOWER's Newton solver (see
@@ -482,9 +514,8 @@ the power flow itself, in OpenFlux and in pandapower. Implementation: `flow_sens
 
 - Loads have a constant power, or parts with constant current and constant impedance (the
   `const_*_percent` fields in `spec/formats.md`); no other dependence on the voltage and none on the frequency.
-- Reactive limits are reported, and enforced only on request (section 6a);
-  held generators are not released again if their bus voltage later moves
-  back (MATPOWER behaviour, no PQ→PV back-switching).
+- Reactive limits are reported, and enforced only on request (section 6a). As in MATPOWER,
+  held generators are released again only if no solution is found otherwise.
 - Single or multiple fixed slack buses. A distributed slack is a separate step
   that changes the set points (section 6c), not part of the power flow.
 - No automatic tap-changer, phase-shifter or remote voltage control in a power flow. The Python

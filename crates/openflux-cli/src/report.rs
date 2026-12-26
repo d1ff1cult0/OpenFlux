@@ -374,6 +374,15 @@ pub fn failure(net: &Network, err: &PowerFlowError) -> String {
              all generators\n"
         );
     }
+    let limits = matches!(
+        err,
+        PowerFlowError::NoneWithinReactiveLimits { .. }
+            | PowerFlowError::ReactiveLimitsInfeasible { .. }
+    );
+    if limits {
+        out += "hint: it converges without --enforce-q-limits; `openflux diagnose` with that option names \
+                the generators that are beyond their limits\n";
+    }
     if unsolved {
         out += "hint: `openflux diagnose` looks for the reason\n";
     }
