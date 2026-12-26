@@ -6,7 +6,7 @@ it in NumPy for the IEEE 14-bus system: weighted least squares, the chi-square t
 residual. pandapower's estimator gives the same voltages.
 
 ```sh
-pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.19.0
+pip install openflux-engine scipy --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.20.0
 ```
 
 ## Meters for a network

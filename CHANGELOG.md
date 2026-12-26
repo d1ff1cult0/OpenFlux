@@ -9,8 +9,13 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-26
+
 ### Added
 
+- `openflux diagnose`, `openflux.diagnose(net)` and the Grid workbench say why an AC power flow has no solution. What is calculated and what is only suspected are kept apart.
+- Guide with a notebook: power flow does not converge, eight causes and how to find them.
+- Releases contain the MCP server as an extension for Claude Desktop (`.mcpb`) for Linux, macOS and Windows, and `server.json` for the MCP registry.
 - Python: tables of results and networks have `to_pandas()` and print as tables. `net.buses`, `net.branches`, `net.generators`, `net.loads` and `net.shunts` are new.
 - Python: `net.branches_between(bus, other)` finds branches by their buses, and `ContinuationResult.to_pandas()` is the PV curve.
 - Python: `print()` of a screening and of a maximum loading shows the main results, and `solve_profile` takes a named Series.
@@ -24,6 +29,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- The archives of a release contain the licence of the PGLib networks that the programs include.
 - A power flow no longer accepts a voltage of zero as a solution. This happened at buses without load in networks with large phase shifts.
 - Outages that split off a part of the network with its own slack bus start at the angle of that bus.
 - `to_pandapower`: shunts had the rated voltage of another bus, which gave voltages up to 0.07 pu wrong in networks with several voltage levels.
@@ -42,6 +48,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- The instructions for AI assistants cover Claude Desktop, Claude Code, VS Code and Codex, and use the full path of the program.
 - Python: errors for networks of pandapower and PyPSA say which function to use.
 - Reactive limits: if holding generators at their limits, as MATPOWER does, finds no solution, a second way lets go of those whose limit no longer binds. Its solutions keep all limits and carry the notice `reactive_limits_released`. In the outages of the IEEE 14-bus network, 17 of 20 now have a solution (was 11). Results that were found before are the same. Validation before and after: 99 of 99 scored checks, the same largest errors.
 - MATPOWER and pandapower files that are cut off or lack values are refused. CDF files that are cut off give a note. Files with a byte-order mark are read.

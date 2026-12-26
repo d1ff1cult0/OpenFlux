@@ -74,7 +74,7 @@ Below, replace `/full/path/to/openflux` by where the program is; `which openflux
 `where.exe openflux`) tells you if it is on your `PATH`. On Windows it ends in `openflux.exe`, and
 inside JSON every backslash is written twice: `"C:\\Tools\\openflux.exe"`.
 
-**Claude Desktop.** Releases after 0.19.0 contain an extension, so that you can skip all of the
+**Claude Desktop.** Every release has an extension, so that you can skip all of the
 above: download the `.mcpb` file for your system from the
 [latest release](https://github.com/d1ff1cult0/OpenFlux/releases/latest) (`macos-aarch64` is for
 Apple silicon, `macos-x86_64` for Intel). In Settings > Desktop app, press Manage next to

@@ -72,7 +72,7 @@ jobs:
             if [ -f "$file.exe" ]; then file="$file.exe"; fi
             cp "$file" "dist/$folder/"
           done
-          cp LICENSE NOTICE THIRD-PARTY-LICENSES.txt CHANGELOG.md "dist/$folder/"
+          cp LICENSE NOTICE THIRD-PARTY-LICENSES.txt CHANGELOG.md crates/openflux-io/cases/LICENSE.pglib-opf "dist/$folder/"
           cd dist
           if [ "$RUNNER_OS" = Windows ]; then 7z a "$folder.zip" "$folder" > /dev/null; else tar -czf "$folder.tar.gz" "$folder"; fi
           rm -r "$folder"

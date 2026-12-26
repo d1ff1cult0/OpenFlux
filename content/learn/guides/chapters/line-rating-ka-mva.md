@@ -12,7 +12,7 @@ factor does to an N-1 study.
 
 ```sh
 pip install "pypsa==1.4.0"
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.19.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.20.0
 ```
 
 ## Fill in s_nom from a line type
