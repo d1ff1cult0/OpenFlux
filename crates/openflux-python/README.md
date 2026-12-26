@@ -20,8 +20,12 @@ print(result)                                # the main values
 result.converged, result.iterations
 result.buses["vm_pu"]                        # NumPy arrays in network order
 result.branches["loading_percent"].max()
+result.buses.to_pandas()                     # a DataFrame, with the bus numbers as index
 
 limit = openflux.maximum_loading(net)        # continuation power flow
+print(limit)
+# pglib_opf_case118_ieee: load can grow from 4242.0 to 8666.5 MW (lambda_max 1.0430)
+# critical bus 38: from 0.954 to 0.744 pu
 limit.lambda_max, limit.critical_bus
 limit.curve_load_mw, limit.curve_vm_pu       # the PV curve: (points,), (points, buses)
 ```
@@ -34,14 +38,20 @@ Numbers in this text are for this network, the IEEE 118-bus system of
 shows outage screening, a year of hourly power flows and a PV curve, with results. It also
 [runs in Google Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/python-tour.ipynb), without installing anything.
 
-With pandas or Matplotlib:
+Every table of a network or a result (`net.branches`, `result.buses`, `n1.outages` below) is a dictionary of NumPy arrays.
+Its `to_pandas()` gives a `DataFrame`, and `print(result.buses)` shows it. pandas and Matplotlib are not installed
+with the package: `pip install pandas matplotlib`.
 
 ```python
 import matplotlib.pyplot as plt
-import pandas as pd
 
-pd.DataFrame(result.buses).set_index("id")
-plt.plot(limit.curve_load_mw, limit.curve_vm_pu)
+branches = result.branches.to_pandas()
+branches.nlargest(5, "loading_percent")      # the most loaded branches
+branches.to_csv("branches.csv")
+
+curve = limit.to_pandas()                    # the PV curve: a row per point, a column per bus
+curve[limit.critical_bus].plot(ylabel="Voltage (pu)")
+plt.savefig("pv-curve.png")
 ```
 
 A network is immutable. To change one, edit its document:
@@ -49,8 +59,29 @@ A network is immutable. To change one, edit its document:
 ```python
 doc = net.to_dict()
 for load in doc["loads"]:
-    load["p_mw"] *= 1.1
-heavier = openflux.solve(openflux.Network.from_dict(doc))
+    if load["bus"] == 59:
+        load["p_mw"] = 350
+ohm = 100 / 138**2                           # base_mva / kV²: from ohms to per unit
+doc["branches"].append({"from": 38, "to": 59, "r_pu": 5 * ohm, "x_pu": 40 * ohm, "rate_a_mva": 200})
+changed = openflux.Network.from_dict(doc)
+openflux.solve(changed)
+
+[line] = net.branches_between(69, 77)        # its position, 118; branches count from 0
+doc = net.to_dict()
+doc["branches"][line]["in_service"] = False
+```
+
+The fields of every element are in the
+[format](https://github.com/d1ff1cult0/OpenFlux/blob/main/spec/formats.md#openfluxnetwork-v0). An unknown one is an error,
+so a typing mistake does not go unnoticed. To keep a network and what you found:
+
+```python
+import json
+
+changed.save("changed.json")                 # everything; .m for MATPOWER and .raw for PSS/E
+changed = openflux.load("changed.json")
+with open("result.json", "w") as file:       # with the version, options and a hash of the network
+    json.dump(result.document, file)
 ```
 
 In a notebook, `net.draw(result)` shows the network with the loading of its lines and the voltage of its buses. It needs no
@@ -71,6 +102,8 @@ print(net.link())                            # https://openflux.eu/engineer/grid
 | Function | Returns |
 |---|---|
 | `load(path)` | `Network` from a MATPOWER `.m`, PSS/E `.raw` or `.json` file (also of `pandapower.to_json`, without pandapower installed), a file in the IEEE Common Data Format, or an example |
+| `net.buses`, `net.branches`, `net.generators`, `net.loads`, `net.shunts` | `Table`: the data of the network, to look things up |
+| `net.branches_between(bus, other)` | The positions of the branches between two buses |
 | `Network.from_dict`, `from_json`, `from_matpower`, `from_psse` | `Network` from data in memory |
 | `net.save(path)`, `net.to_matpower()`, `net.to_psse()` | The network as a MATPOWER `.m`, PSS/E `.raw` (version 33) or `openflux.network` `.json` file, or as text |
 | `net.draw(result=None, positions=None, width=800)` | `Drawing`: an SVG for a notebook or a report; `case.draw(result)` for a pandapower or PyPSA network uses its coordinates |
@@ -106,10 +139,13 @@ Which outages does the network survive?
 
 ```python
 n1 = openflux.screen(net)                    # every branch in turn; pairs=True for N-2
+print(n1)                                    # the counts and the five worst outages
 n1.summary                                   # {'outages': 186, 'secure': 131, 'with_new_violations': 49, ...}
-table = pd.DataFrame(n1.outages)             # new and worse overloads, voltages, load lost, ... per outage
+table = n1.outages.to_pandas()               # new and worse overloads, voltages, load lost, ... per outage
 table.loc[n1.by_severity[:10]]               # the ten worst
+net.branches.to_pandas().loc[[103]]          # which line is branch 103?
 
+openflux.screen(net, net.branches_between(69, 77))   # (69, 77) would be the branches 69 and 77 together
 openflux.screen(net, "generators")           # every generator; "all" for branches and generators
 openflux.screen(net, [{"name": "Unit 2 and a line", "branches": [6], "generators": [1]}])
 ```
@@ -122,12 +158,13 @@ factor), `load_mw` (a total) or `generation_mw@12` (at one bus):
 
 ```python
 import numpy as np
+import pandas as pd
 
 hours = pd.date_range("2030-01-01", periods=8760, freq="h")
 profile = pd.DataFrame({"load": 0.8 + 0.2 * np.sin(hours.hour * 2 * np.pi / 24)}, index=hours)
 year = openflux.solve_profile(net, profile)  # the other generators follow the load
 year.summary                                 # {'steps': 8760, 'within_limits': ..., 'with_overloads': ...}
-pd.DataFrame(year.branches)                  # highest loading of each branch, and when
+year.branches.to_pandas()                    # highest loading of each branch, and when
 worst = openflux.network_at(net, profile, year.by_severity[0])
 ```
 
@@ -139,7 +176,7 @@ import numpy as np
 out = openflux.solve_outages(net, [3, 7, (3, 8)])  # branches count from 0; (3, 8) fail together
 out.vm_pu, out.loading_percent                     # arrays: (outages, buses), (outages, branches)
 
-base = np.array([load["p_mw"] for load in net.to_dict()["loads"]])
+base = net.loads["p_mw"]
 profile = 0.8 + 0.2 * np.sin(np.arange(8760) * 2 * np.pi / 24)
 year = openflux.solve_scenarios(net, load_p_mw=np.outer(profile, base), outputs=["vm_pu"])
 year.vm_pu.min(axis=0)                       # lowest voltage of the year at each bus
@@ -222,7 +259,7 @@ case.screen()                          # N-1 as a DataFrame that names lines and
 case.screen([("line", 3), ("trafo", 0)])
 case.capacity()                        # the largest plant at every bus; "load" for consumption
 case.capacity(outages="branches")      # and with the limits kept after every outage
-openflux.maximum_loading(case.network)
+openflux.maximum_loading(case.network) # the functions of openflux take the converted network
 case.notes                             # what is represented differently, if anything
 
 cases = {"line": {"index": net.line.index}, "trafo": {"index": net.trafo.index}}
@@ -296,12 +333,13 @@ info = pf(n)                           # instead of n.pf(); also distribute_slac
 info["converged"]                      # per snapshot and sub-network
 n.buses_t.v_mag_pu, n.lines_t.p0       # the same tables as after n.pf()
 
-n1 = screen(n, distribute_slack=True)  # AC N-1: every line and transformer, in every snapshot
-n1.snapshots.secure                    # how many outages are secure, per snapshot
-n1.outages.query("new_overloads > 0")  # by snapshot, component and name
+outages = screen(n, distribute_slack=True)  # AC N-1: every line and transformer, in every snapshot
+outages.snapshots.secure                 # how many outages are secure, per snapshot
+outages.outages.query("new_overloads > 0")  # by snapshot, component and name
 
 case = from_pypsa(n, n.snapshots[0])   # one snapshot as a network, for the other studies
-openflux.maximum_loading(case.network).lambda_max
+limit = openflux.maximum_loading(case.network)
+case.buses.index[limit.critical_bus - 1]          # the name of the bus; case.buses has all numbers
 ```
 
 `pf` reads the same set points and controls as `n.pf()` and fills the same tables,
@@ -330,7 +368,8 @@ stochastic networks and custom tables of slack weights; these raise `ValueError`
 
 ## Installing
 
-The package is called `openflux-engine` and imported as `openflux`. **`pip install
+The package is called `openflux-engine` and imported as `openflux`. It needs only NumPy; what works with pandapower or
+PyPSA uses the one that you have. **`pip install
 openflux` installs an unrelated project.** The wheels are part of each
 [release](https://github.com/d1ff1cult0/OpenFlux/releases), for Linux, macOS and
 Windows on Python 3.10 and later (not the free-threaded builds):

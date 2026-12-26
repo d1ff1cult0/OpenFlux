@@ -42,6 +42,11 @@ class PypsaCase:
     ``buses`` gives the OpenFlux bus number of every bus name. ``branches`` has the
     component and the name of every branch, in the order of the rows of
     ``result.branches``.
+
+    The buses have another order than in PyPSA: each sub-network has its slack bus first, then those with
+    voltage control. They are numbered 1, 2, 3, ... in the order of ``buses``, so
+    ``case.buses.index[number - 1]`` is the name of a bus, and
+    ``pd.Series(result.buses["vm_pu"], case.buses.index)`` has the voltages by name.
     """
 
     network: Network
@@ -412,6 +417,9 @@ def _cases(n: Any, subs: list[Any], sns: Any, slack_weights: str | None) -> Iter
 
 def _prepare(n: Any) -> list[Any]:
     """Runs PyPSA's own preparation; returns the sub-networks."""
+    if not hasattr(n, "determine_network_topology"):
+        kind = type(n)
+        raise TypeError(f"expected a pypsa.Network, got {kind.__module__}.{kind.__qualname__}")
     if getattr(n, "has_scenarios", False):
         raise ValueError("stochastic networks are not supported; select one scenario first")
     if len(getattr(n, "processes", ())):

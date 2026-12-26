@@ -369,3 +369,78 @@ def test_loads_can_depend_on_the_voltage():
     assert result.buses["vm_pu"][1] == pytest.approx(exact, abs=1e-12)
     assert result.summary["load_mw"] == pytest.approx(100 * exact**2)
     assert openflux.Network.from_dict(network.to_dict()).to_dict() == network.to_dict()
+
+
+def test_tables_become_data_frames(net):
+    pytest.importorskip("pandas")
+    result = openflux.solve(net)
+    assert result.buses.to_pandas().vm_pu.loc[20] == result.buses["vm_pu"][1]
+    assert result.branches.to_pandas().index.tolist() == [0]
+    assert "vm_pu" in repr(result.buses) and "2 rows" in repr(result.buses)
+    assert "<table" in result.buses._repr_html_() and "slack" in str(result.buses)
+    again = pickle.loads(pickle.dumps(result.buses))
+    assert type(again) is openflux.Table and list(again) == list(result.buses)
+    ieee = openflux.load("example:ieee14")
+    assert len(openflux.screen(ieee).outages.to_pandas()) == 20
+    assert openflux.connection_capacity(ieee).buses.to_pandas().index.tolist() == list(range(1, 15))
+    steps = openflux.solve_profile(ieee, {"load": [0.5, 1.0]}).steps.to_pandas()
+    assert steps.load_mw.tolist() == pytest.approx([129.5, 259.0])
+
+
+def test_a_pv_curve_is_a_data_frame(net):
+    pytest.importorskip("pandas")
+    limit = openflux.maximum_loading(net)
+    curve = limit.to_pandas()
+    assert curve.columns.tolist() == [10, 20] and curve.index.name == "load_mw"
+    np.testing.assert_array_equal(curve[limit.critical_bus], limit.curve_vm_pu[:, 1])
+
+
+def test_a_network_has_tables(net):
+    assert net.buses["id"].tolist() == [10, 20] and net.loads["p_mw"].tolist() == [50.0]
+    assert np.isnan(net.branches["rate_a_mva"]).all()  # there is no rating
+    assert len(net.shunts["b_mvar"]) == 0
+    doubled = openflux.solve_scenarios(net, load_p_mw=np.outer([1, 2], net.loads["p_mw"]))
+    np.testing.assert_allclose(doubled.vm_pu[0], openflux.solve(net).buses["vm_pu"], atol=1e-9)
+    assert "vm_pu" in dir(doubled)
+    named = [{**DOCUMENT["buses"][0], "name": "North"}, DOCUMENT["buses"][1]]
+    assert openflux.Network.from_dict({**DOCUMENT, "buses": named}).buses["name"].tolist() == ["North", ""]
+
+
+def test_branches_are_found_by_their_buses():
+    net = openflux.load("example:ieee118")
+    assert net.branches_between(69, 77) == net.branches_between(77, 69) == [118]
+    assert net.branches_between(49, 54) == [74, 75] and net.branches_between(1, 118) == []
+    with pytest.raises(ValueError, match="no bus 999"):
+        net.branches_between(1, 999)
+    with pytest.raises(ValueError, match="branches_between"):
+        openflux.screen(net, ["69-77"])
+
+
+def test_printed_studies_show_the_main_values():
+    net = openflux.load("example:ieee118")
+    lines = str(openflux.screen(net)).splitlines()
+    assert lines[:3] == [
+        "pglib_opf_case118_ieee: 186 outages, 131 secure",
+        "49 with new violations, 1 with lost load, 4 with missing generation, 1 without solution",
+        "  branch 103: not_converged",
+    ]
+    assert len(lines) == 7
+    named = str(openflux.screen(net, [{"name": "Unit 2 and a line", "branches": [6], "generators": [1]}]))
+    assert "Unit 2 and a line: at most" in named
+    limit = openflux.maximum_loading(net)
+    assert f"{limit.summary['max_load_mw']:.1f} MW" in str(limit) and "critical bus 38" in str(limit)
+    assert "not_converged" in str(openflux.screen(with_load(5000))) or "diverged" in str(openflux.screen(with_load(5000)))
+
+
+def test_a_series_is_a_profile():
+    pd = pytest.importorskip("pandas")
+    net = openflux.load("example:ieee14")
+    series = pd.Series([0.5, 1.0], name="load")
+    assert openflux.solve_profile(net, series).document == openflux.solve_profile(net, series.to_frame()).document
+    with pytest.raises(ValueError, match="needs the name"):
+        openflux.solve_profile(net, pd.Series([0.5, 1.0]))
+
+
+def test_an_unknown_bus_is_named():
+    with pytest.raises(ValueError, match="^load 1 refers to unknown bus 99$"):
+        openflux.Network.from_dict({**DOCUMENT, "loads": [{"bus": 99, "p_mw": 1}]})

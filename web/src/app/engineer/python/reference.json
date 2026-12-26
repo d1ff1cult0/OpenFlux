@@ -10,7 +10,7 @@
    },
    {
     "kind": "code",
-    "text": ">>> import openflux\n>>> net = openflux.load(\"case14.m\")          # MATPOWER case or openflux.network JSON\n>>> result = openflux.solve(net)              # AC power flow\n>>> result.buses[\"vm_pu\"]                     # NumPy arrays, in network order\n>>> openflux.maximum_loading(net).lambda_max  # continuation power flow"
+    "text": ">>> import openflux\n>>> net = openflux.load(\"case14.m\")          # MATPOWER case or openflux.network JSON\n>>> result = openflux.solve(net)              # AC power flow\n>>> result.buses[\"vm_pu\"]                     # NumPy arrays, in network order\n>>> result.buses.to_pandas()                  # or a DataFrame, with the bus numbers as index\n>>> openflux.maximum_loading(net).lambda_max  # continuation power flow"
    },
    {
     "kind": "text",
@@ -213,9 +213,13 @@
       "text": [
        "Each table has one row per scenario and one column per load (or generator), in the order of ",
        {
-        "code": "network.to_dict()[\"loads\"]"
+        "code": "network.loads"
        },
-       "; tables left out keep the values of the network. Scenarios are solved in parallel (",
+       "; tables left out keep the values of the network: ",
+       {
+        "code": "load_p_mw=np.outer(factors, net.loads[\"p_mw\"])"
+       },
+       " scales all loads. Scenarios are solved in parallel (",
        {
         "code": "threads=0"
        },
@@ -364,7 +368,16 @@
        {
         "code": "result.branches"
        },
-       " and the columns of the arrays. By default every in-service branch is taken out in turn."
+       " and the columns of the arrays; ",
+       {
+        "code": "Network.branches_between",
+        "to": "openflux.Network.branches_between"
+       },
+       " finds them by their buses, since ",
+       {
+        "code": "(69, 77)"
+       },
+       " means the branches 69 and 77 together, not the one between these buses. By default every in-service branch is taken out in turn."
       ]
      },
      {
@@ -719,7 +732,11 @@
        {
         "code": "DataFrame"
        },
-       " or a mapping from column names to sequences. Columns: ",
+       " or ",
+       {
+        "code": "Series"
+       },
+       " with a name, or a mapping from column names to sequences. Columns: ",
        {
         "code": "load"
        },
@@ -830,6 +847,69 @@
     "members": []
    },
    {
+    "id": "openflux.Table",
+    "name": "Table",
+    "doc": [
+     {
+      "kind": "text",
+      "text": [
+       "A table of a network or a result: a dictionary of NumPy arrays by column name."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "table[\"vm_pu\"]"
+       },
+       " is a column and ",
+       {
+        "code": "to_pandas",
+        "to": "openflux.Table.to_pandas"
+       },
+       " a ",
+       {
+        "code": "DataFrame"
+       },
+       ". ",
+       {
+        "code": "print(table)"
+       },
+       " and a notebook show the rows if pandas is installed."
+      ]
+     }
+    ],
+    "members": [
+     {
+      "id": "openflux.Table.to_pandas",
+      "name": "to_pandas",
+      "signature": "to_pandas() -> pd.DataFrame",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The table as a pandas ",
+         {
+          "code": "DataFrame"
+         },
+         "."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "The rows of a table of buses have the number of the bus as index, so ",
+         {
+          "code": "df.loc[38]"
+         },
+         " is bus 38. Those of all other tables count from 0."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
     "id": "openflux.Drawing",
     "name": "Drawing",
     "doc": [
@@ -881,6 +961,35 @@
         "code": "from_dict"
        },
        "."
+      ]
+     },
+     {
+      "kind": "code",
+      "text": ">>> doc = net.to_dict()\n>>> doc[\"branches\"].append({\"from\": 4, \"to\": 9, \"r_pu\": 0.02, \"x_pu\": 0.1, \"rate_a_mva\": 200})\n>>> doc[\"loads\"][0][\"p_mw\"] = 80\n>>> changed = openflux.Network.from_dict(doc)"
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "buses"
+       },
+       ", ",
+       {
+        "code": "branches"
+       },
+       ", ",
+       {
+        "code": "generators"
+       },
+       ", ",
+       {
+        "code": "loads"
+       },
+       " and ",
+       {
+        "code": "shunts"
+       },
+       " are the same data as tables, to look things up. The columns of the scenario functions have the order of these tables. Changing a table does not change the network."
       ]
      }
     ],
@@ -958,7 +1067,168 @@
        {
         "kind": "text",
         "text": [
-         "Build a network from an openflux.network document."
+         "Build a network from an openflux.network document, such as a changed ",
+         {
+          "code": "to_dict()"
+         },
+         "."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "name"
+         },
+         ", ",
+         {
+          "code": "base_mva"
+         },
+         " and lists of elements, with powers in MW and Mvar and buses given by their number. These fields are required, and what is left out has a default:"
+        ]
+       },
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "code": "buses"
+          },
+          ": ",
+          {
+           "code": "id"
+          },
+          ", ",
+          {
+           "code": "kind"
+          },
+          " (",
+          {
+           "code": "\"slack\""
+          },
+          ", ",
+          {
+           "code": "\"pv\""
+          },
+          ", ",
+          {
+           "code": "\"pq\""
+          },
+          " or ",
+          {
+           "code": "\"isolated\""
+          },
+          ") and ",
+          {
+           "code": "base_kv"
+          }
+         ],
+         [
+          {
+           "code": "branches"
+          },
+          ": ",
+          {
+           "code": "from"
+          },
+          ", ",
+          {
+           "code": "to"
+          },
+          ", ",
+          {
+           "code": "r_pu"
+          },
+          " and ",
+          {
+           "code": "x_pu"
+          },
+          "; often also ",
+          {
+           "code": "b_pu"
+          },
+          ", ",
+          {
+           "code": "rate_a_mva"
+          },
+          " and ",
+          {
+           "code": "tap_ratio"
+          }
+         ],
+         [
+          {
+           "code": "generators"
+          },
+          ": ",
+          {
+           "code": "bus"
+          },
+          " and ",
+          {
+           "code": "p_mw"
+          },
+          "; often also ",
+          {
+           "code": "vm_setpoint_pu"
+          },
+          ", ",
+          {
+           "code": "p_min_mw"
+          },
+          " and ",
+          {
+           "code": "p_max_mw"
+          }
+         ],
+         [
+          {
+           "code": "loads"
+          },
+          ": ",
+          {
+           "code": "bus"
+          },
+          " and ",
+          {
+           "code": "p_mw"
+          },
+          "; often also ",
+          {
+           "code": "q_mvar"
+          }
+         ],
+         [
+          {
+           "code": "shunts"
+          },
+          ": ",
+          {
+           "code": "bus"
+          },
+          ", ",
+          {
+           "code": "g_mw"
+          },
+          " and ",
+          {
+           "code": "b_mvar"
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "Impedances are per unit: ohms times ",
+         {
+          "code": "base_mva"
+         },
+         " divided by the square of the voltage in kV. All fields are in ",
+         {
+          "code": "spec/formats.md"
+         },
+         " of the repository. An unknown field is an error."
         ]
        }
       ]
@@ -1135,6 +1405,115 @@
       "doc": []
      },
      {
+      "id": "openflux.Network.buses",
+      "name": "buses",
+      "signature": "buses: Table",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Number, kind, nominal voltage and voltage limits of every bus."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.branches",
+      "name": "branches",
+      "signature": "branches: Table",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Ends, impedance, tap and ratings of every line and transformer, in the order of ",
+         {
+          "code": "result.branches"
+         },
+         "."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.generators",
+      "name": "generators",
+      "signature": "generators: Table",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Bus, set points and limits of every generator."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.loads",
+      "name": "loads",
+      "signature": "loads: Table",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Bus and power of every load. ",
+         {
+          "code": "net.loads[\"p_mw\"]"
+         },
+         " times a factor is a row of ",
+         {
+          "code": "load_p_mw"
+         },
+         " in ",
+         {
+          "code": "solve_scenarios",
+          "to": "openflux.solve_scenarios"
+         },
+         "."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.shunts",
+      "name": "shunts",
+      "signature": "shunts: Table",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "Bus and power at nominal voltage of every shunt."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.Network.branches_between",
+      "name": "branches_between",
+      "signature": "branches_between(bus: int, other: int) -> list[int]",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The branches between two buses, counted from 0; more than one if they are parallel."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         "Everything here that takes or gives a branch uses this position: ",
+         {
+          "code": "openflux.screen(net, net.branches_between(69, 77))"
+         },
+         " takes each of them out in turn, and ",
+         {
+          "code": "result.branches[\"loading_percent\"][k]"
+         },
+         " is the loading of one."
+        ]
+       }
+      ]
+     },
+     {
       "id": "openflux.Network.to_json",
       "name": "to_json",
       "signature": "to_json() -> str",
@@ -1257,9 +1636,18 @@
        {
         "code": "branches"
        },
-       " map column names to arrays in network order, ready for ",
+       " are a ",
        {
-        "code": "pandas.DataFrame(result.buses)"
+        "code": "Table",
+        "to": "openflux.Table"
+       },
+       ": arrays by column name, in network order. ",
+       {
+        "code": "result.buses.to_pandas()"
+       },
+       " is a ",
+       {
+        "code": "DataFrame"
        },
        ". ",
        {
@@ -1341,19 +1729,19 @@
      {
       "id": "openflux.PowerFlowResult.buses",
       "name": "buses",
-      "signature": "buses: dict[str, np.ndarray]",
+      "signature": "buses: Table",
       "doc": []
      },
      {
       "id": "openflux.PowerFlowResult.generators",
       "name": "generators",
-      "signature": "generators: dict[str, np.ndarray]",
+      "signature": "generators: Table",
       "doc": []
      },
      {
       "id": "openflux.PowerFlowResult.branches",
       "name": "branches",
-      "signature": "branches: dict[str, np.ndarray]",
+      "signature": "branches: Table",
       "doc": [
        {
         "kind": "text",
@@ -1469,14 +1857,18 @@
      {
       "id": "openflux.ScreeningResult.outages",
       "name": "outages",
-      "signature": "outages: dict[str, np.ndarray]",
+      "signature": "outages: Table",
       "doc": [
        {
         "kind": "text",
         "text": [
-         "One row per outage, ready for ",
+         "One row per outage; ",
          {
-          "code": "pandas.DataFrame(result.outages)"
+          "code": "result.outages.to_pandas()"
+         },
+         " is a ",
+         {
+          "code": "DataFrame"
          },
          "."
         ]
@@ -1594,14 +1986,18 @@
      {
       "id": "openflux.CapacityResult.buses",
       "name": "buses",
-      "signature": "buses: dict[str, np.ndarray]",
+      "signature": "buses: Table",
       "doc": [
        {
         "kind": "text",
         "text": [
-         "One row per bus, ready for ",
+         "One row per bus; ",
          {
-          "code": "pandas.DataFrame(result.buses)"
+          "code": "result.buses.to_pandas()"
+         },
+         " is a ",
+         {
+          "code": "DataFrame"
          },
          "."
         ]
@@ -1791,7 +2187,7 @@
      {
       "id": "openflux.ProfileResult.steps",
       "name": "steps",
-      "signature": "steps: dict[str, np.ndarray]",
+      "signature": "steps: Table",
       "doc": [
        {
         "kind": "text",
@@ -1804,7 +2200,7 @@
      {
       "id": "openflux.ProfileResult.branches",
       "name": "branches",
-      "signature": "branches: dict[str, np.ndarray]",
+      "signature": "branches: Table",
       "doc": [
        {
         "kind": "text",
@@ -1817,7 +2213,7 @@
      {
       "id": "openflux.ProfileResult.buses",
       "name": "buses",
-      "signature": "buses: dict[str, np.ndarray]",
+      "signature": "buses: Table",
       "doc": [
        {
         "kind": "text",
@@ -1928,7 +2324,7 @@
      {
       "id": "openflux.ContinuationResult.buses",
       "name": "buses",
-      "signature": "buses: dict[str, np.ndarray]",
+      "signature": "buses: Table",
       "doc": []
      },
      {
@@ -1970,6 +2366,32 @@
         "kind": "text",
         "text": [
          "Voltage magnitudes, one row per curve point, one column per bus."
+        ]
+       }
+      ]
+     },
+     {
+      "id": "openflux.ContinuationResult.to_pandas",
+      "name": "to_pandas",
+      "signature": "to_pandas() -> pd.DataFrame",
+      "doc": [
+       {
+        "kind": "text",
+        "text": [
+         "The PV curve as a ",
+         {
+          "code": "DataFrame"
+         },
+         ": the voltages at the total load in MW, with a column per bus number."
+        ]
+       },
+       {
+        "kind": "text",
+        "text": [
+         {
+          "code": "limit.to_pandas()[limit.critical_bus].plot()"
+         },
+         " draws it for the critical bus."
         ]
        }
       ]
@@ -3205,6 +3627,39 @@
        },
        "."
       ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       {
+        "code": "solve",
+        "to": "openflux.pandapower.PandapowerCase.solve"
+       },
+       ", ",
+       {
+        "code": "screen",
+        "to": "openflux.pandapower.PandapowerCase.screen"
+       },
+       " and ",
+       {
+        "code": "capacity",
+        "to": "openflux.pandapower.PandapowerCase.capacity"
+       },
+       " answer in the terms of the net. The functions of ",
+       {
+        "code": "openflux",
+        "to": "openflux"
+       },
+       " take ",
+       {
+        "code": "case.network"
+       },
+       ": ",
+       {
+        "code": "openflux.maximum_loading(case.network)"
+       },
+       "."
+      ]
      }
     ],
     "members": [
@@ -3549,7 +4004,15 @@
          {
           "code": "outage"
          },
-         " in which that happens. ",
+         " in which that happens. An empty ",
+         {
+          "code": "limit"
+         },
+         " means that nothing is in the way up to the largest power that was tried, which is ",
+         {
+          "code": "max_mw"
+         },
+         " in the options or else the load of the whole net. ",
          {
           "code": "options"
          },
@@ -4494,6 +4957,24 @@
         "code": "result.branches"
        },
        "."
+      ]
+     },
+     {
+      "kind": "text",
+      "text": [
+       "The buses have another order than in PyPSA: each sub-network has its slack bus first, then those with voltage control. They are numbered 1, 2, 3, ... in the order of ",
+       {
+        "code": "buses"
+       },
+       ", so ",
+       {
+        "code": "case.buses.index[number - 1]"
+       },
+       " is the name of a bus, and ",
+       {
+        "code": "pd.Series(result.buses[\"vm_pu\"], case.buses.index)"
+       },
+       " has the voltages by name."
       ]
      }
     ],

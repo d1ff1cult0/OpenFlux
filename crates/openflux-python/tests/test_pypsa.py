@@ -349,3 +349,22 @@ def test_draws_a_network_at_its_coordinates():
     # A degree of longitude is about half as long as one of latitude at 60 degrees north.
     assert second[1] - first[1] == pytest.approx(0.1)
     assert 0.12 < second[0] - first[0] < 0.153
+
+
+def test_a_wrong_kind_of_network_says_where_to_go():
+    n = build(hours=1)
+    for function in (openflux.solve, openflux.load):
+        with pytest.raises(TypeError, match=r"openflux\.pypsa\.pf\(n\)"):
+            function(n)
+    with pytest.raises(TypeError, match=r"expected a pypsa.Network, got openflux.Network"):
+        pf(from_pypsa(n).network)
+
+
+def test_the_order_of_the_buses_gives_their_names():
+    n = build(hours=1)
+    pf(n)
+    case = from_pypsa(n)
+    result = openflux.solve(case.network)
+    assert case.buses.tolist() == list(range(1, len(case.buses) + 1)) == result.buses["id"].tolist()
+    found = pd.Series(result.buses["vm_pu"], case.buses.index)
+    np.testing.assert_allclose(found, n.buses_t.v_mag_pu.iloc[0][found.index], atol=1e-6)

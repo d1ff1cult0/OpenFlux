@@ -22,22 +22,33 @@ openflux cpf example:ieee118`;
 const COLAB = (name: string) => `${REPO_URL.replace("https://github.com", "https://colab.research.google.com/github")}/blob/main/examples/${name}.ipynb`;
 const pip = `pip install openflux-engine --find-links ${REPO_URL}/releases/expanded_assets/v0.19.0`;
 const python = `import openflux
+import pandas as pd
 
 net = openflux.load("example:ieee118")   # or your own file, such as "grid.raw"
 
 result = openflux.solve(net)
 print(result)
-print(result.buses["vm_pu"].min())
+print(result.buses["vm_pu"].min())       # NumPy arrays
+print(pd.DataFrame(result.buses))        # or a table; every result works like this
 
-n1 = openflux.screen(net)
+n1 = openflux.screen(net)                # every outage of one branch
 print(n1.summary)
+print(pd.DataFrame(n1.outages))
 
 # Load factors per hour; a DataFrame or a CSV file works too
 day = openflux.solve_profile(net, {"load": [0.6, 0.7, 0.9, 1.0]})
 print(day.steps["max_loading_percent"])
 
 limit = openflux.maximum_loading(net)
-print(limit.critical_bus)`;
+print(limit.critical_bus, limit.curve_load_mw[-1])
+
+# Another load and a new line, then save it
+doc = net.to_dict()
+doc["loads"][0]["p_mw"] = 80
+doc["branches"].append({"from": 38, "to": 59, "r_pu": 0.03, "x_pu": 0.2})
+changed = openflux.Network.from_dict(doc)
+print(openflux.solve(changed))
+changed.save("changed.m")                # or .json, or .raw for PSS/E`;
 
 /** From crates/openflux-python/README.md, measured with benchmarks/n_minus_1.py. */
 const SPEED = [
@@ -57,16 +68,26 @@ screen(n).outages                      # AC N-1 of every snapshot, as a DataFram
 case = from_pypsa(n, n.snapshots[0])   # one snapshot, for the other studies
 print(openflux.maximum_loading(case.network).lambda_max)`;
 
-const pandapower = `import pandapower.networks as pn
-from openflux.pandapower import run_timeseries, runpp
+const pandapower = `import numpy as np
+import pandapower.networks as pn
+import pandas as pd
+import openflux
+from openflux.pandapower import from_pandapower, run_timeseries, runpp
 
-net = pn.case118()
+net = pn.case118()                     # or your own net
 result = runpp(net)
-print(result.res_bus.vm_pu)
+print(result.res_bus.vm_pu)            # the same index as net.bus
+result.write_to(net)                   # fills net.res_bus and all other tables, as pp.runpp(net) does
 
-# A power flow for every time step of your profiles
+# A power flow for every time step: a row per step, a column per load
+factors = np.linspace(0.6, 1.1, 96)
+load_p_mw = pd.DataFrame(np.outer(factors, net.load.p_mw), columns=net.load.index)
 year = run_timeseries(net, {("load", "p_mw"): load_p_mw})
-print(year["res_bus.vm_pu"].max())`;
+print(year["res_bus.vm_pu"].max())
+
+case = from_pandapower(net)            # for the other studies
+print(case.screen())                   # N-1 as a DataFrame that names lines and transformers
+print(openflux.maximum_loading(case.network).critical_bus)`;
 
 const docker = `git clone ${REPO_URL}
 cd OpenFlux
@@ -110,7 +131,7 @@ export default function Page() {
         <h2 id="python">Python</h2>
         <p>
           Python 3.10 or later on Linux, macOS or Windows; nothing is compiled. The package is called <code>openflux-engine</code>; <code>openflux</code> on PyPI is another project.
-          Results are NumPy arrays; screening uses all cores.
+          It needs only NumPy; the example also uses pandas. Results are NumPy arrays, which <code>pandas.DataFrame</code> takes as they are; screening uses all cores.
         </p>
         <CopyCode label="install the Python package">{pip}</CopyCode>
         <p>

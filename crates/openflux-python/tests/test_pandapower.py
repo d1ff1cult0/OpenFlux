@@ -878,3 +878,26 @@ def test_a_branch_whose_ends_closed_switches_join(trafo_model):
         theirs = net[table]
         for column in getattr(ours, table).columns.intersection(theirs.columns):
             np.testing.assert_allclose(getattr(ours, table)[column], theirs[column], atol=1e-6, err_msg=column)
+
+
+def test_a_wrong_kind_of_network_says_where_to_go():
+    net = nw.case9()
+    for function in (openflux.solve, openflux.screen, openflux.load):
+        with pytest.raises(TypeError, match=r"openflux\.pandapower\.runpp\(net\)"):
+            function(net)
+    case = from_pandapower(net)
+    for wrong in (case, case.network, "net.json"):
+        with pytest.raises(TypeError, match="expected a pandapower net"):
+            runpp(wrong)
+    with pytest.raises(TypeError, match="give the .network"):
+        to_pandapower(case)
+    with pytest.raises(TypeError, match=r'\{\("load", "p_mw"\): df\}'):
+        run_timeseries(net, pd.DataFrame({0: [1.0]}))
+
+
+def test_a_feeder_with_solar_plants_is_not_out_of_balance():
+    net = nw.create_cigre_network_mv(with_der="pv_wind")
+    net.load["p_mw"] *= 100
+    with pytest.raises(openflux.NotConvergedError) as error:
+        runpp(net)
+    assert "balance" not in str(error.value)

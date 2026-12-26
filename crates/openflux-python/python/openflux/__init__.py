@@ -4,6 +4,7 @@
 >>> net = openflux.load("case14.m")          # MATPOWER case or openflux.network JSON
 >>> result = openflux.solve(net)              # AC power flow
 >>> result.buses["vm_pu"]                     # NumPy arrays, in network order
+>>> result.buses.to_pandas()                  # or a DataFrame, with the bus numbers as index
 >>> openflux.maximum_loading(net).lambda_max  # continuation power flow
 
 Every result keeps the JSON document the engine produced in ``document``; its
@@ -24,12 +25,15 @@ import os
 import warnings
 import zlib
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from . import _drawing
 from ._openflux import NativeNetwork, __version__
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 __all__ = [
     "BatchResult",
@@ -43,6 +47,7 @@ __all__ = [
     "ScenarioCapacity",
     "ScenarioScreening",
     "ScreeningResult",
+    "Table",
     "__version__",
     "balance",
     "capacity_scenarios",
@@ -79,6 +84,45 @@ class NotConvergedError(RuntimeError):
         self.status = status
 
 
+class Table(dict[str, np.ndarray]):
+    """A table of a network or a result: a dictionary of NumPy arrays by column name.
+
+    ``table["vm_pu"]`` is a column and :meth:`to_pandas` a ``DataFrame``. ``print(table)`` and a notebook
+    show the rows if pandas is installed.
+    """
+
+    __slots__ = ()
+
+    def to_pandas(self) -> pd.DataFrame:
+        """The table as a pandas ``DataFrame``.
+
+        The rows of a table of buses have the number of the bus as index, so ``df.loc[38]`` is bus 38. Those of
+        all other tables count from 0.
+        """
+        import pandas as pd
+
+        # "bus" says where a generator or load is, but in a CapacityResult it is the bus of the row.
+        first = next(iter(self), "")
+        frame = pd.DataFrame(dict(self))
+        return frame.set_index(first) if first == "id" or (first == "bus" and "max_mw" in self) else frame
+
+    def __repr__(self) -> str:
+        rows = len(next(iter(self.values()), ()))
+        return f"<openflux.Table: {rows} rows; {', '.join(self)}>"
+
+    def __str__(self) -> str:
+        try:
+            return str(self.to_pandas())
+        except ImportError:
+            return repr(self)
+
+    def _repr_html_(self) -> str | None:
+        try:
+            return self.to_pandas()._repr_html_()
+        except ImportError:
+            return None
+
+
 class Drawing:
     """A picture of a network, made by ``Network.draw``. A notebook shows it by itself."""
 
@@ -105,7 +149,16 @@ class Drawing:
 
 
 class Network:
-    """An immutable network. To change one, edit ``to_dict()`` and use ``from_dict``."""
+    """An immutable network. To change one, edit ``to_dict()`` and use ``from_dict``.
+
+    >>> doc = net.to_dict()
+    >>> doc["branches"].append({"from": 4, "to": 9, "r_pu": 0.02, "x_pu": 0.1, "rate_a_mva": 200})
+    >>> doc["loads"][0]["p_mw"] = 80
+    >>> changed = openflux.Network.from_dict(doc)
+
+    ``buses``, ``branches``, ``generators``, ``loads`` and ``shunts`` are the same data as tables, to look things up.
+    The columns of the scenario functions have the order of these tables. Changing a table does not change the network.
+    """
 
     __slots__ = ("_native",)
 
@@ -131,7 +184,20 @@ class Network:
 
     @classmethod
     def from_dict(cls, document: Mapping[str, Any]) -> Network:
-        """Build a network from an openflux.network document."""
+        """Build a network from an openflux.network document, such as a changed ``to_dict()``.
+
+        ``name``, ``base_mva`` and lists of elements, with powers in MW and Mvar and buses given by their number.
+        These fields are required, and what is left out has a default:
+
+        * ``buses``: ``id``, ``kind`` (``"slack"``, ``"pv"``, ``"pq"`` or ``"isolated"``) and ``base_kv``
+        * ``branches``: ``from``, ``to``, ``r_pu`` and ``x_pu``; often also ``b_pu``, ``rate_a_mva`` and ``tap_ratio``
+        * ``generators``: ``bus`` and ``p_mw``; often also ``vm_setpoint_pu``, ``p_min_mw`` and ``p_max_mw``
+        * ``loads``: ``bus`` and ``p_mw``; often also ``q_mvar``
+        * ``shunts``: ``bus``, ``g_mw`` and ``b_mvar``
+
+        Impedances are per unit: ohms times ``base_mva`` divided by the square of the voltage in kV.
+        All fields are in ``spec/formats.md`` of the repository. An unknown field is an error.
+        """
         try:
             text = json.dumps(document, allow_nan=False, default=_number)
         except ValueError:
@@ -261,6 +327,52 @@ class Network:
     def base_mva(self) -> float:
         return self._native.base_mva
 
+    @property
+    def buses(self) -> Table:
+        """Number, kind, nominal voltage and voltage limits of every bus."""
+        return self._elements("buses")
+
+    @property
+    def branches(self) -> Table:
+        """Ends, impedance, tap and ratings of every line and transformer, in the order of ``result.branches``."""
+        return self._elements("branches")
+
+    @property
+    def generators(self) -> Table:
+        """Bus, set points and limits of every generator."""
+        return self._elements("generators")
+
+    @property
+    def loads(self) -> Table:
+        """Bus and power of every load. ``net.loads["p_mw"]`` times a factor is a row of ``load_p_mw`` in
+        :func:`solve_scenarios`."""
+        return self._elements("loads")
+
+    @property
+    def shunts(self) -> Table:
+        """Bus and power at nominal voltage of every shunt."""
+        return self._elements("shunts")
+
+    def _elements(self, key: str) -> Table:
+        """A table of the document, with these columns even if no element has them."""
+        table = _columns(self.to_dict()[key])
+        rows = len(next(iter(table.values()), ()))
+        main = {name: table.pop(name) if name in table else np.full(rows, np.nan) for name in _ELEMENTS[key]}
+        return Table(main | table)
+
+    def branches_between(self, bus: int, other: int) -> list[int]:
+        """The branches between two buses, counted from 0; more than one if they are parallel.
+
+        Everything here that takes or gives a branch uses this position:
+        ``openflux.screen(net, net.branches_between(69, 77))`` takes each of them out in turn, and
+        ``result.branches["loading_percent"][k]`` is the loading of one.
+        """
+        table = self.to_dict()
+        for one in (bus, other):
+            if not any(b["id"] == one for b in table["buses"]):
+                raise ValueError(f"no bus {one} in the network")
+        return [k for k, b in enumerate(table["branches"]) if (b["from"], b["to"]) in ((bus, other), (other, bus))]
+
     def to_json(self) -> str:
         """The openflux.network document as JSON text."""
         return self._native.to_json()
@@ -323,7 +435,7 @@ class _Result:
     def __init__(self, document: dict[str, Any]) -> None:
         self._head = document
         self._hint = ""
-        self._tables: dict[str, dict[str, np.ndarray]] = {}
+        self._tables: dict[str, Table] = {}
 
     @property
     def document(self) -> dict[str, Any]:
@@ -358,12 +470,12 @@ class _Result:
         """Why there is no solution, and what may help."""
         return self._head["error"]["message"] + self._hint
 
-    def _table(self, key: str) -> dict[str, np.ndarray]:
+    def _table(self, key: str) -> Table:
         if key not in self._tables:
             self._tables[key] = _columns(self._get(key))
         return self._tables[key]
 
-    def _numbered(self, key: str) -> dict[str, np.ndarray]:
+    def _numbered(self, key: str) -> Table:
         """A table whose ``index`` counts from 0, where the document counts from 1."""
         if key not in self._tables:
             table = self._table(key)
@@ -381,8 +493,8 @@ def _shunts(summary: Mapping[str, Any], digits: str = ".1f") -> str:
 class PowerFlowResult(_Result):
     """An openflux.powerflow-result document with its element tables as arrays.
 
-    ``buses``, ``generators`` and ``branches`` map column names to arrays in
-    network order, ready for ``pandas.DataFrame(result.buses)``. ``index`` counts generators and
+    ``buses``, ``generators`` and ``branches`` are a :class:`Table`: arrays by column name, in
+    network order. ``result.buses.to_pandas()`` is a ``DataFrame``. ``index`` counts generators and
     branches from 0, like the outages of :func:`screen` and :func:`solve_outages`; ``document``, which is
     the JSON of the command line, counts them from 1.
     """
@@ -408,21 +520,21 @@ class PowerFlowResult(_Result):
             self._columns = None
         return self._head
 
-    def _table(self, key: str) -> dict[str, np.ndarray]:
+    def _table(self, key: str) -> Table:
         if key not in self._tables and self.converged and self._columns is not None:
             self._tables[key] = _from_bytes(self._columns[key], key)
         return super()._table(key)
 
     @property
-    def buses(self) -> dict[str, np.ndarray]:
+    def buses(self) -> Table:
         return self._table("buses")
 
     @property
-    def generators(self) -> dict[str, np.ndarray]:
+    def generators(self) -> Table:
         return self._numbered("generators")
 
     @property
-    def branches(self) -> dict[str, np.ndarray]:
+    def branches(self) -> Table:
         """``loading_percent`` is NaN where a branch has no rating or is out of service."""
         table = self._numbered("branches")
         # The engine omits the field where it does not apply, so it may be in no row.
@@ -486,8 +598,8 @@ class ScreeningResult(_Result):
         return self._get("base")
 
     @property
-    def outages(self) -> dict[str, np.ndarray]:
-        """One row per outage, ready for ``pandas.DataFrame(result.outages)``.
+    def outages(self) -> Table:
+        """One row per outage; ``result.outages.to_pandas()`` is a ``DataFrame``.
 
         Branches and generators count from 0 here, as in :func:`solve_outages`:
         ``branches`` and ``generators`` hold a tuple per outage, and
@@ -512,7 +624,7 @@ class ScreeningResult(_Result):
                 columns = {"name": _objects(r.get("name", "") for r in rows)} | columns
             lost = [r.get("lost_generation_mw", 0.0) for r in rows]
             table["lost_generation_mw"] = np.array(lost, dtype=float)
-            self._tables["outages"] = columns | table
+            self._tables["outages"] = Table(columns | table)
         return self._tables["outages"]
 
     def __repr__(self) -> str:
@@ -521,6 +633,28 @@ class ScreeningResult(_Result):
             return f"{head}{self.status}>"
         return f"{head}{self.summary['secure']} of {self.summary['outages']} outages secure>"
 
+    def __str__(self) -> str:
+        """The counts and the five worst outages, for ``print(result)``."""
+        case = self.document.get("case") or "network"
+        if not self.converged:
+            return f"{case}: {self.status}, {self._message}"
+        s = self.summary
+        counts = [(s[k], k.replace("_", " ")) for k in s if k.startswith("with")]
+        lines = [f"{case}: {s['outages']} outages, {s['secure']} secure"]
+        lines += [", ".join(f"{count} {what}" for count, what in counts if count)] * any(count for count, _ in counts)
+        t = self.outages
+        for k in [k for k in self.by_severity[:5] if not t["secure"][k]]:
+            parts = [f"{kind} {', '.join(map(str, t[key][k]))}" for kind, key in (("branch", "branches"), ("generator", "generators")) if t[key][k]]
+            name = ("name" in t and t["name"][k]) or " + ".join(parts)
+            if t["status"][k] != "converged":
+                found = t["status"][k]
+            elif np.isnan(loading := t["max_loading_percent"][k]):
+                found = "no loading"
+            else:
+                found = f"at most {loading:.1f} %, on branch {t['max_loading_branch'][k]}"
+            lines.append(f"  {name}: {found}")
+        return "\n".join(lines)
+
 
 class CapacityResult(_Result):
     """An openflux.capacity-result document: the power that can be connected at every bus."""
@@ -528,8 +662,8 @@ class CapacityResult(_Result):
     __slots__ = ()
 
     @property
-    def buses(self) -> dict[str, np.ndarray]:
-        """One row per bus, ready for ``pandas.DataFrame(result.buses)``.
+    def buses(self) -> Table:
+        """One row per bus; ``result.buses.to_pandas()`` is a ``DataFrame``.
 
         ``max_mw`` is the largest power without a new violation. ``limit`` says what a little more
         would violate: ``"loading"`` of ``branch``, ``"voltage"`` at ``limit_bus``, ``"generation"``
@@ -541,14 +675,14 @@ class CapacityResult(_Result):
         if "buses" not in self._tables:
             rows = self._get("buses")
             limits = [r["limit"] or {} for r in rows]
-            self._tables["buses"] = {
+            self._tables["buses"] = Table({
                 "bus": np.array([r["bus"] for r in rows], dtype=np.int64),
                 "max_mw": np.array([r["max_mw"] for r in rows], dtype=float),
                 "limit": _objects(x.get("kind", "") for x in limits),
                 "branch": np.array([x.get("branch", 0) - 1 for x in limits], dtype=np.int64),
                 "limit_bus": np.array([x.get("bus", -1) for x in limits], dtype=np.int64),
                 "outage": np.array([(r["outage"] or 0) - 1 for r in rows], dtype=np.int64),
-            }
+            })
         return self._tables["buses"]
 
     @property
@@ -591,7 +725,7 @@ class ProfileResult(_Result):
         """Whether the network was valid. ``steps["status"]`` has each step."""
         return self.status == "completed"
 
-    def _counted(self, key: str, positions: Sequence[str]) -> dict[str, np.ndarray]:
+    def _counted(self, key: str, positions: Sequence[str]) -> Table:
         if key not in self._tables:
             rows = self._get(key)
             table = _columns(rows)
@@ -601,17 +735,17 @@ class ProfileResult(_Result):
         return self._tables[key]
 
     @property
-    def steps(self) -> dict[str, np.ndarray]:
+    def steps(self) -> Table:
         """One row per step: load, losses, highest loading, voltages, violations."""
         return self._counted("steps", ["step", "max_loading_branch"])
 
     @property
-    def branches(self) -> dict[str, np.ndarray]:
+    def branches(self) -> Table:
         """Highest loading of every branch, its step, and the steps with an overload."""
         return self._counted("branches", ["index", "max_loading_step"])
 
     @property
-    def buses(self) -> dict[str, np.ndarray]:
+    def buses(self) -> Table:
         """Lowest and highest voltage of every bus, and the steps outside its limits."""
         return self._counted("buses", ["vm_min_step", "vm_max_step"])
 
@@ -642,7 +776,7 @@ class ContinuationResult(_Result):
         return self.summary["critical_bus"]
 
     @property
-    def buses(self) -> dict[str, np.ndarray]:
+    def buses(self) -> Table:
         return self._table("buses")
 
     @property
@@ -662,6 +796,16 @@ class ContinuationResult(_Result):
             self._vm = np.array([p["vm_pu"] for p in self._get("curve")])
         return self._vm
 
+    def to_pandas(self) -> pd.DataFrame:
+        """The PV curve as a ``DataFrame``: the voltages at the total load in MW, with a column per bus number.
+
+        ``limit.to_pandas()[limit.critical_bus].plot()`` draws it for the critical bus.
+        """
+        import pandas as pd
+
+        load = pd.Index(self.curve_load_mw, name="load_mw")
+        return pd.DataFrame(self.curve_vm_pu, index=load, columns=pd.Index(self.buses["id"], name="bus"))
+
     @property
     def base(self) -> PowerFlowResult:
         """Power flow at the base loading."""
@@ -675,6 +819,18 @@ class ContinuationResult(_Result):
     def __repr__(self) -> str:
         value = f", lambda_max {self.lambda_max:.6f}" if self.converged else ""
         return f"<openflux.ContinuationResult {self.document.get('case')!r}: {self.status}{value}>"
+
+    def __str__(self) -> str:
+        """The maximum loading in words, for ``print(result)``."""
+        case = self.document.get("case") or "network"
+        if not self.converged:
+            return f"{case}: {self.status}, {self._message}"
+        load = self.curve_load_mw
+        lines = [f"{case}: load can grow from {load[0]:.1f} to {load[-1]:.1f} MW (lambda_max {self.lambda_max:.4f})"]
+        if self.critical_bus is not None:
+            vm = self.curve_vm_pu[:, np.argmax(self.buses["id"] == self.critical_bus)]
+            lines.append(f"critical bus {self.critical_bus}: from {vm[0]:.3f} to {vm[-1]:.3f} pu")
+        return "\n".join(lines)
 
 
 class BatchResult:
@@ -716,6 +872,9 @@ class BatchResult:
         except KeyError:
             hint = f"; ask for it with outputs=[{name!r}, ...]" if name in _OUTPUTS else ""
             raise AttributeError(f"this result has no {name!r}{hint}") from None
+
+    def __dir__(self) -> list[str]:
+        return [*super().__dir__(), *self._tables]
 
     @property
     def max_loading_percent(self) -> np.ndarray:
@@ -866,6 +1025,8 @@ def load(path: str | os.PathLike[str]) -> Network:
     """
     if isinstance(path, str) and path.startswith(("https://", "http://")):
         return Network.from_link(path)
+    if not isinstance(path, (str, os.PathLike)):
+        raise TypeError(f"expected the path of a file, got {type(path).__name__}{_other_package(path)}")
     return Network.from_file(path)
 
 
@@ -941,8 +1102,8 @@ def _imbalance(network: Network) -> str:
     """A hint for a power flow without a solution, if the set points are far from covering the load."""
     document = network.to_dict()
     live = {bus["id"]: bus["kind"] for bus in document["buses"] if bus["kind"] != "isolated"}
-    if all(live.get(g["bus"], "slack") == "slack" for g in document["generators"] if g["in_service"]):
-        return ""  # a feeder: its slack bus is there to supply it
+    if all(live.get(g["bus"], "slack") in ("slack", "pq") for g in document["generators"] if g["in_service"]):
+        return ""  # a feeder, perhaps with solar plants: its slack bus is there to supply it
     generation, load = (
         sum(x["p_mw"] for x in document[name] if x["in_service"] and x["bus"] in live)
         for name in ("generators", "loads")
@@ -975,8 +1136,8 @@ def solve_scenarios(
     """Solve the AC power flow for many sets of loads and generation at once.
 
     Each table has one row per scenario and one column per load (or
-    generator), in the order of ``network.to_dict()["loads"]``; tables left out
-    keep the values of the network. Scenarios are solved in parallel
+    generator), in the order of ``network.loads``; tables left out keep the values of the
+    network: ``load_p_mw=np.outer(factors, net.loads["p_mw"])`` scales all loads. Scenarios are solved in parallel
     (``threads=0``: all processors), starting from the solution of the network
     itself. The result does not depend on the number of threads.
 
@@ -1083,7 +1244,7 @@ def _scenario_tables(
             what = "generator" if name.startswith("generator") else "load"
             raise ValueError(
                 f"{name} must have shape ({rows}, {width}), got {array.shape}: "
-                f'one column for each entry of network.to_dict()["{what}s"], in that order'
+                f"one column for each row of network.{what}s, in that order"
             )
         if name == "generator_vm_pu" and (array <= 0).any():
             row, column = np.argwhere(array <= 0)[0]
@@ -1129,7 +1290,8 @@ def solve_outages(
 
     ``outages`` has one entry per case: a branch, or several branches that are
     out together. Branches are counted from 0, like the rows of
-    ``result.branches`` and the columns of the arrays. By default every
+    ``result.branches`` and the columns of the arrays; :meth:`Network.branches_between` finds them by their buses,
+    since ``(69, 77)`` means the branches 69 and 77 together, not the one between these buses. By default every
     in-service branch is taken out in turn.
 
     Where an outage cuts a part of the network off from every source, the rest is
@@ -1420,7 +1582,7 @@ def solve_profile(
 ) -> ProfileResult:
     """Solve the AC power flow for every step of a load profile.
 
-    ``profile`` is the path of a CSV file, a pandas ``DataFrame`` or a mapping
+    ``profile`` is the path of a CSV file, a pandas ``DataFrame`` or ``Series`` with a name, or a mapping
     from column names to sequences. Columns: ``load`` and ``generation`` (factors on
     the values in the network), ``load_mw`` and ``generation_mw`` (totals), each
     also for one bus, as in ``load_mw@12``, and ``time`` for labels (default: the
@@ -1489,9 +1651,27 @@ def _native(network: Network) -> NativeNetwork:
     if not isinstance(network, Network) and isinstance(getattr(network, "network", None), Network):
         raise TypeError(f"expected an openflux.Network; give the .network of this {type(network).__name__}")
     if not isinstance(network, Network):
-        hint = f"; read a file with openflux.load({os.fspath(network)!r})" if isinstance(network, (str, os.PathLike)) else ""
+        hint = _other_package(network)
+        if isinstance(network, (str, os.PathLike)):
+            hint = f"; read a file with openflux.load({os.fspath(network)!r})"
         raise TypeError(f"expected an openflux.Network, got {type(network).__name__}{hint}")
     return network._native
+
+
+def _other_package(value: Any) -> str:
+    """Where to go with a network of pandapower or PyPSA."""
+    package = type(value).__module__.partition(".")[0]
+    if package == "pandapower":
+        return (
+            ": a pandapower net. openflux.pandapower.runpp(net) solves it, and "
+            "openflux.pandapower.from_pandapower(net).network is the network for the other functions"
+        )
+    if package == "pypsa":
+        return (
+            ": a PyPSA network. openflux.pypsa.pf(n) solves it, and "
+            "openflux.pypsa.from_pypsa(n, snapshot).network is the network for the other functions"
+        )
+    return ""
 
 
 def _profile_text(profile: Any) -> str:
@@ -1499,6 +1679,10 @@ def _profile_text(profile: Any) -> str:
     if isinstance(profile, (str, os.PathLike)):
         with open(profile, encoding="utf-8-sig") as file:
             return file.read()
+    if hasattr(profile, "to_frame") and getattr(profile, "ndim", 0) == 1:
+        if profile.name is None:
+            raise ValueError('the Series needs the name of a column, such as "load"')
+        profile = profile.to_frame()
     if not hasattr(profile, "keys"):
         kind = type(profile).__name__
         raise TypeError(f"expected a path, a DataFrame or a mapping of columns, got {kind}")
@@ -1520,8 +1704,16 @@ def _profile_text(profile: Any) -> str:
 
 
 def _outage_sets(outages: Iterable[int | Iterable[int]]) -> list[tuple[int, ...]]:
+    def position(k: Any) -> int:
+        if isinstance(k, str):
+            raise ValueError(
+                f"an outage is the position of a branch, counted from 0, not {k!r}; "
+                "net.branches_between(69, 77) finds the branches between two buses"
+            )
+        return int(k)
+
     sets = [
-        (int(entry),) if isinstance(entry, (int, np.integer)) else tuple(int(k) for k in entry)
+        (position(entry),) if isinstance(entry, (int, np.integer, str)) else tuple(position(k) for k in entry)
         for entry in outages
     ]
     if any(k < 0 for entry in sets for k in entry):
@@ -1576,9 +1768,23 @@ _ORDER = {
 }  # fmt: skip
 
 
-def _from_bytes(columns: Mapping[str, Any], key: str) -> dict[str, np.ndarray]:
+# The main columns of the tables of a network; those that few networks have come after them.
+_ELEMENTS = {
+    "buses": ("id", "kind", "base_kv", "vm_min_pu", "vm_max_pu"),
+    "branches": (
+        "from", "to", "kind", "r_pu", "x_pu", "b_pu", "tap_ratio", "phase_shift_deg", "rate_a_mva", "in_service",
+    ),
+    "generators": (
+        "bus", "p_mw", "q_mvar", "vm_setpoint_pu", "p_min_mw", "p_max_mw", "q_min_mvar", "q_max_mvar", "in_service",
+    ),
+    "loads": ("bus", "p_mw", "q_mvar", "in_service"),
+    "shunts": ("bus", "g_mw", "b_mvar", "in_service"),
+}  # fmt: skip
+
+
+def _from_bytes(columns: Mapping[str, Any], key: str) -> Table:
     """A table of the engine as new arrays."""
-    out: dict[str, np.ndarray] = {}
+    out = Table()
     for name in _ORDER[key]:
         if name == "index":
             out[name] = np.arange(1, len(columns["in_service"]) + 1)
@@ -1590,11 +1796,14 @@ def _from_bytes(columns: Mapping[str, Any], key: str) -> dict[str, np.ndarray]:
     return out
 
 
-def _columns(rows: list[dict[str, Any]]) -> dict[str, np.ndarray]:
+def _columns(rows: list[dict[str, Any]]) -> Table:
     names = dict.fromkeys(k for row in rows for k in row)
-    return {
-        name: np.array([np.nan if (v := row.get(name)) is None else v for row in rows]) for name in names
-    }
+    table = Table()
+    for name in names:
+        values = [row.get(name) for row in rows]
+        missing: Any = "" if any(isinstance(v, str) for v in values) else np.nan
+        table[name] = np.array([missing if v is None else v for v in values])
+    return table
 
 
 # Last, because the module builds on the names above.

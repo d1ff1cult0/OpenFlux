@@ -379,7 +379,7 @@ def test_outages_and_profiles_in_a_wrong_form_say_what_is_right():
     with pytest.raises(TypeError, match="must be a pandas.DataFrame"):
         run_timeseries(net, {("load", "p_mw"): np.ones((2, 3))})
     network = from_pandapower(net).network
-    with pytest.raises(ValueError, match=r'one column for each entry of network.to_dict\(\)\["loads"\]'):
+    with pytest.raises(ValueError, match=r'one column for each row of network.loads'):
         openflux.solve_scenarios(network, load_p_mw=np.ones((2, 7)))
 
 

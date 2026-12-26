@@ -74,6 +74,7 @@ MATPOWER `.m`, PSS/E `.raw`, pandapower `.json` or OpenFlux `.json` file.
 
 ```python
 import openflux
+import pandas as pd
 
 net = openflux.load("example:ieee118")    # or a file, such as "grid.raw"
 result = openflux.solve(net)
@@ -84,6 +85,7 @@ print(result)
 # voltage     0.954 pu at bus 38 to 1.016 pu at bus 9
 # loading     at most 196.7 %, branch 69-77; 10 overloaded
 result.buses["vm_pu"]                     # NumPy arrays
+pd.DataFrame(result.buses)                # with pandas
 net.link()                                # a link that opens the network in the browser
 
 limit = openflux.maximum_loading(net)

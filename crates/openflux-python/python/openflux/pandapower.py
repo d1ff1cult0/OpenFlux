@@ -58,6 +58,7 @@ from . import (
     PowerFlowResult,
     _BRANCH_PARAMETERS,
     _columns,
+    _native,
     _shunts,
     capacity_scenarios,
     connection_capacity,
@@ -178,6 +179,9 @@ class PandapowerCase:
     ``("line", 7)``: the table of the net and the index in it. ``positions`` gives the place of
     every pandapower bus among the buses of ``network``, counted from 0, which is its row and
     column in :mod:`openflux.matrices`.
+
+    :meth:`solve`, :meth:`screen` and :meth:`capacity` answer in the terms of the net. The functions of
+    :mod:`openflux` take ``case.network``: ``openflux.maximum_loading(case.network)``.
     """
 
     network: Network
@@ -468,7 +472,9 @@ class PandapowerCase:
 
         A table with the index of ``net.bus``: ``max_mw``, the ``limit`` that a little more would
         violate, such as ``line 7 (North)`` or ``voltage at bus 3``, and the ``outage`` in which that
-        happens. ``options`` are those of :func:`openflux.connection_capacity`, with ``buses`` as
+        happens. An empty ``limit`` means that nothing is in the way up to the largest power that was tried,
+        which is ``max_mw`` in the options or else the load of the whole net.
+        ``options`` are those of :func:`openflux.connection_capacity`, with ``buses`` as
         indices of ``net.bus``, and ``outages`` are those of :meth:`screen`: ``"branches"`` for N-1. Buses
         that are out of service or without supply are left out. The limits are ``max_loading_percent`` of
         lines and transformers, and ``min_vm_pu`` and ``max_vm_pu`` of buses. ``attrs["result"]`` has the
@@ -793,6 +799,7 @@ def runpp(net: Any, *, ignore_unsupported: bool = False, **options: Any) -> Pand
     is in the band. The positions are in ``tap_pos`` of the result, and ``write_to(net)`` puts them
     in the net, where ``pandapower.runpp`` leaves them. ``ConstControl`` does nothing in a single power flow.
     """
+    _check_net(net)
     model = {k: options.pop(k) for k in list(options) if k in _RUNPP_OPTIONS}
     control = model.get("run_control")
     if control is None:
@@ -1514,6 +1521,9 @@ def _tap_table(table: pd.DataFrame, element: str, taps: _Taps | None, positions:
 def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) -> _Series:
     import pandas as pd
 
+    _check_net(net)
+    if isinstance(profiles, pd.DataFrame):
+        raise TypeError('profiles is a mapping from element and column to a table, such as {("load", "p_mw"): df}')
     controls: list[Any] = []
     given = _controlled(net, profiles is not None, model["ignore_unsupported"], controls)
     if profiles is not None:
@@ -1538,7 +1548,8 @@ def _prepare(net: Any, profiles: Any, time_steps: Any, model: dict[str, Any]) ->
     allowed |= {("gen", "vm_pu"), ("ext_grid", "vm_pu"), ("trafo", "tap_pos"), ("trafo3w", "tap_pos")}
     for element, column in given:
         if (element, column) not in allowed:
-            raise ValueError(f"a profile for {element}.{column} is not supported")
+            there = ", ".join(sorted(f"{e}.{c}" for e, c in allowed))
+            raise ValueError(f"a profile for {element}.{column} is not supported; there is {there}")
     (first, table), *_ = given.items()
     index = table.index if time_steps is None else pd.Index(time_steps)
     if not len(index):
@@ -2016,6 +2027,7 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
     With ``ignore_unsupported=True``, elements that OpenFlux cannot represent are left out with a note
     instead of raising :class:`UnsupportedElementsError`.
     """
+    _check_net(net)
     import pandas as pd
     from pandapower.auxiliary import _init_runpp_options
     from pandapower.pd2ppc import _pd2ppc
@@ -2427,6 +2439,18 @@ def _limited(result: PowerFlowResult) -> bool:
     return bool(result.reproducibility["options"].get("enforce_q_limits", False))
 
 
+def _check_net(net: Any) -> None:
+    """Refuse what is not a pandapower net before something inside fails on it."""
+    if isinstance(net, Mapping) and "bus" in net:
+        return
+    hint = ""
+    if isinstance(net, (Network, PandapowerCase)):
+        hint = "; openflux.solve(network) and case.solve() are for networks that are converted already"
+    elif isinstance(net, str):
+        hint = "; read a file with pandapower.from_json, or with openflux.load for a network of OpenFlux"
+    raise TypeError(f"expected a pandapower net, got {type(net).__name__}{hint}")
+
+
 def _check_buses(net: Any) -> None:
     """Name the element that refers to a missing bus; pandapower fails with an IndexError."""
     for element, columns in (
@@ -2484,6 +2508,7 @@ def to_pandapower(network: Network, *, f_hz: float = 50.0) -> Any:
     """
     import pandapower as pp
 
+    _native(network)  # says what is wrong if this is no network
     doc = network.to_dict()
     base = doc["base_mva"]
     net = pp.create_empty_network(name=doc["name"], f_hz=f_hz, sn_mva=base, add_stdtypes=False)

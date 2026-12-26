@@ -482,7 +482,7 @@ pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
     }
     let bus = |net: &Network, id: u64, what: &str| {
         net.bus_by_external_id(id)
-            .ok_or_else(|| IoError::Unsupported(format!("{what} refers to unknown bus {id}")))
+            .ok_or_else(|| IoError::Element(format!("{what} refers to unknown bus {id}")))
     };
     for (k, br) in doc.branches.iter().enumerate() {
         let what = format!("branch {}", k + 1);
@@ -492,7 +492,7 @@ pub fn from_doc(doc: &NetworkDoc) -> Result<Network, IoError> {
             None if br.tap_ratio != 1.0 || br.phase_shift_deg != 0.0 => BranchKind::Transformer,
             None => BranchKind::Line,
             Some(other) => {
-                return Err(IoError::Unsupported(format!(
+                return Err(IoError::Element(format!(
                     "{what}: unknown kind {other:?}"
                 )));
             }

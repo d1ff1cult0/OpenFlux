@@ -67,6 +67,9 @@ pub enum IoError {
     /// JSON syntax or schema error.
     #[error("JSON: {0}")]
     Json(#[from] serde_json::Error),
+    /// An element of a network document with an impossible value, such as a bus that does not exist.
+    #[error("{0}")]
+    Element(String),
     /// Unknown or unsupported format.
     #[error("unsupported format: {0}")]
     Unsupported(String),
