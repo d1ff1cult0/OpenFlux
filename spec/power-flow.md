@@ -370,6 +370,42 @@ In 120 power flows of pandapower for its Oberrhein network, with the iron losses
 zero, the answers and their limits hold too. OpenFlux puts those losses at the bus instead of in the loading of the
 transformer; with them, capacities that a transformer limits came out up to 0.4 % higher than in pandapower.
 
+## 6e. Diagnosis of a power flow without a solution
+
+`openflux diagnose` (`crates/openflux-solver/src/diagnose.rs`) solves the AC power flow
+and, if that fails, looks for the reason. Every finding rests on a calculation, and one
+without a result is not reported. A finding is *shown* if the calculation establishes
+it, and *suspected* if data stand out and the power flow converges once they are replaced:
+that shows that they matter, not that they are wrong.
+
+| Order | Test | Code |
+|---|---|---|
+| 1 | Validation has errors. For an island without a generator that holds a voltage: its load, and the branches out of service that lead to it | `no_supply`, or the code of the validation |
+| 2 | With the reactive limits not enforced it converges | `reactive_limits` |
+| 3 | It converges within 50 iterations; from the other start (flat, or the voltages in the network); from 1 pu with the angles of the DC power flow. Of several solutions the one with the highest lowest voltage | `iterations`, `start` |
+| 4 | It converges with 1e-5 pu in place of the impedances below that | `near_zero_impedance` |
+| 5 | Load and generation are halved, up to 20 times, until there is a solution, which a continuation (section 6b) follows upwards. If it reaches the given load, there is a solution after all | `start`; `too_much_load` with the end of the curve; `converges_at_lower_load` if the continuation fails; `not_the_load` if a millionth has no solution either |
+| 6 | Set points and load differ by more than a tenth of the load, and it converges with the difference shared (section 6c). Then the network can carry the load, and tests 5 and 7 are reported only as far as they are about single powers | `generation_far_from_load`; `load_above_capacity` if the limits leave no such dispatch |
+| 7 | Data that stand out are replaced, each kind by itself, and if that is not enough all together, without those that prove unnecessary | see below |
+
+Tests 2 to 5 end the search when they find a solution. The end of the curve in test 5 is
+the largest loading *along that path*, with load and generation in fixed proportions.
+
+| Code | What stands out | Replaced by |
+|---|---|---|
+| `large_load`, `large_generation`, `large_impedance` | Values at least ten times the next largest one (at most half of all) | a thousandth |
+| `all_impedances` | A quarter of the lines have the reactance of more than 1000 km of overhead line, at 0.4 ohm/km | impedances read as ohm; a hundredth; a thousandth of impedance and capacitance of the lines |
+| `negative_reactance` | $x < 0$ | $\lvert x \rvert$ |
+| `line_charging` | More than 3 times the load | a thousandth |
+| `large_shunt` | More than all loads together | a thousandth |
+| `voltage_set_point` | Outside 0.85 to 1.15 pu | 1 pu |
+| `tap_ratio` | Outside 0.8 to 1.25 | 1 |
+| `phase_shift` | More than 1 degree | 0 |
+
+**Limits of the result.** A power flow that converges is not examined, though its data can
+be wrong too. A wrong value that does not stand out is not found. The test of all
+impedances needs real base voltages; files that say 1 kV everywhere give it nothing.
+
 ## 7. DC power flow
 
 Assumptions: $|V| = 1$ pu, $r \ll x$ (lossless), small angle differences

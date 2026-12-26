@@ -18,9 +18,10 @@
 //!    and a continuation power flow ([`crate::cpf`]) follows it from there. If it
 //!    passes the given load, a solution exists and the start is to blame. If it
 //!    ends before, that is the largest loading *along this path*. If even a
-//!    thousandth of the load has no solution, the load is not the reason.
+//!    millionth of the load has no solution, the load is not the reason.
 //! 6. **The dispatch.** Generation and load differ by more than a tenth of the load,
 //!    and it converges once [`crate::balance`] shares the difference.
+//!    The network can then carry the load, and only the set points are reported.
 //! 7. **Suspicious data.** Values that stand out (at least ten times the next
 //!    largest, or outside a usual range) are replaced; if it then converges, they
 //!    are reported as [`Certainty::Suspected`]: the calculation shows that they
@@ -142,10 +143,10 @@ pub struct Diagnosis {
 const SMALLEST_IMPEDANCE_PU: f64 = 1e-5;
 /// Reactance of an overhead line, which turns an impedance into a length.
 const OHM_PER_KM: f64 = 0.4;
-/// Median length of the lines, by their reactance, above which all impedances are suspicious.
+/// Length by their reactance of a quarter of the lines above which all of them are suspicious.
 const LONG_LINE_KM: f64 = 1000.0;
 /// Halvings of the load before it is ruled out as the reason.
-const HALVINGS: i32 = 10;
+const HALVINGS: i32 = 20;
 /// Buses or branches named in a message.
 const NAMED: usize = 8;
 
@@ -249,7 +250,7 @@ fn search(net: &Network, given: &AcOptions, out: &mut Diagnosis) {
         return;
     }
 
-    match loading(net, &options) {
+    let limit = match loading(net, &options) {
         Loading::Solved(sol) => {
             let start = "from the solution at a lower load";
             out.findings.push(bad_start(net, start, &sol));
@@ -258,22 +259,34 @@ fn search(net: &Network, given: &AcOptions, out: &mut Diagnosis) {
         }
         Loading::Nose { factor, critical } => {
             out.loading_factor = Some(factor);
-            out.findings.push(too_much_load(net, factor, critical));
+            too_much_load(net, factor, critical)
         }
-        Loading::UpTo(factor) => out.findings.push(Finding::shown(
+        Loading::UpTo(factor) => Finding::shown(
             "converges_at_lower_load",
             format!(
                 "It converges with {} % of the load and generation, and not with all of it.",
                 num(100.0 * factor)
             ),
-        )),
-        Loading::Nowhere => out.findings.push(Finding::shown(
+        ),
+        Loading::Nowhere => Finding::shown(
             "not_the_load",
-            "It does not converge with a thousandth of the load and generation either, so the load is not the reason. Look at impedances, taps, phase shifts, shunts and voltage set points.".into(),
-        )),
+            "It does not converge with a millionth of the load and generation either, so the load is not the reason. Look at impedances, taps, phase shifts, shunts and voltage set points.".into(),
+        ),
+    };
+    let data = suspicious_data(net, &options);
+    match dispatch(net, &options) {
+        // The network can carry the load, so only the set points can be at fault.
+        Some(finding) if finding.remedy.is_some() => {
+            out.findings.push(finding);
+            let powers = |f: &Finding| matches!(f.code, "large_load" | "large_generation");
+            out.findings.extend(data.into_iter().filter(powers));
+        }
+        other => {
+            out.findings.push(limit);
+            out.findings.extend(other);
+            out.findings.extend(data);
+        }
     }
-    out.findings.extend(dispatch(net, &options));
-    out.findings.extend(suspicious_data(net, &options));
 }
 
 // Starts ----------------------------------------------------------------------
@@ -302,12 +315,24 @@ fn other_start(
         initialization: other,
         ..*options
     };
-    if let Ok(sol) = solver.solve(net, &flipped, None) {
-        return Some((Some(name), sol));
-    }
-    let start = dc_start(net)?;
-    let sol = solver.solve(net, options, Some(&start)).ok()?;
-    Some((Some("from the angles of the DC power flow"), sol))
+    let from_dc = dc_start(net).and_then(|v| solver.solve(net, options, Some(&v)).ok());
+    let found = [
+        (name, solver.solve(net, &flipped, None).ok()),
+        ("from the angles of the DC power flow", from_dc),
+    ];
+    // A bad start can also lead to a solution with low voltages that no network has.
+    found
+        .into_iter()
+        .filter_map(|(name, sol)| Some((Some(name), sol?)))
+        .max_by(|a, b| lowest(&a.1).1.total_cmp(&lowest(&b.1).1))
+}
+
+/// The bus with the lowest voltage, and that voltage.
+fn lowest(sol: &PowerFlowSolution) -> (usize, f64) {
+    let live = (0..sol.vm_pu.len()).filter(|&i| sol.bus_kinds[i] != BusKind::Isolated);
+    live.map(|i| (i, sol.vm_pu[i]))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .unwrap_or((0, 0.0))
 }
 
 fn few_iterations(limit: usize, sol: &PowerFlowSolution) -> Finding {
@@ -322,27 +347,19 @@ fn few_iterations(limit: usize, sol: &PowerFlowSolution) -> Finding {
 }
 
 fn bad_start(net: &Network, start: &str, sol: &PowerFlowSolution) -> Finding {
-    let low = (0..sol.vm_pu.len())
-        .filter(|&i| sol.bus_kinds[i] != BusKind::Isolated)
-        .min_by(|&a, &b| sol.vm_pu[a].total_cmp(&sol.vm_pu[b]));
-    let lowest = low.map_or(String::new(), |i| {
-        format!(
-            " Its lowest voltage is {:.3} pu, at bus {}.",
-            sol.vm_pu[i],
-            net.buses()[i].external_id
-        )
-    });
+    let (low, vm) = lowest(sol);
     Finding::shown(
         "start",
         format!(
-            "There is a solution. Newton's method reaches it {start}, in {} iterations.{lowest}",
-            sol.convergence.iterations
+            "There is a solution. Newton's method reaches it {start}, in {} iterations. Its lowest voltage is {vm:.3} pu, at bus {}.",
+            sol.convergence.iterations,
+            net.buses()[low].external_id
         ),
     )
     .with(Remedy::Start)
 }
 
-/// Whether `net` has a power flow, from a flat start or the angles of the DC one.
+/// Whether `net` has a power flow, from the angles of the DC one or a flat start.
 fn solvable(net: &Network, options: &AcOptions) -> bool {
     solution(net, options).is_some()
 }
@@ -354,10 +371,9 @@ fn solution(net: &Network, options: &AcOptions) -> Option<PowerFlowSolution> {
         max_iterations: 20,
         ..*options
     };
-    solver.solve(net, &options, None).ok().or_else(|| {
-        let start = dc_start(net)?;
-        solver.solve(net, &options, Some(&start)).ok()
-    })
+    dc_start(net)
+        .and_then(|v| solver.solve(net, &options, Some(&v)).ok())
+        .or_else(|| solver.solve(net, &options, None).ok())
 }
 
 // Reactive limits ---------------------------------------------------------------
@@ -484,8 +500,9 @@ fn too_much_load(net: &Network, factor: f64, critical: Option<BusId>) -> Finding
     Finding::shown(
         "too_much_load",
         format!(
-            "The network cannot carry this load. When load and generation grow together from a low level, the solutions end at {} % of the {} MW.{bus}",
+            "The network cannot carry this load and generation. When both grow together from a low level, the solutions end at {} % of them, a load of {} MW instead of {} MW.{bus}",
             num(100.0 * factor),
+            num(factor * load),
             num(load)
         ),
     )
@@ -520,18 +537,24 @@ fn dispatch(net: &Network, options: &AcOptions) -> Option<Finding> {
         num(generation),
         num(load)
     );
-    let solved = [Initialization::Flat, Initialization::CaseData]
+    // Not from the voltages in the network, which may be bad as well.
+    let mut started = net.clone();
+    let angles = dc_start(net);
+    for i in 0..net.buses().len() {
+        let v = angles.as_ref().map(|v| v[i]);
+        started.update_bus(BusId::new(i), |b| {
+            b.vm_init_pu = 1.0;
+            b.va_init_rad = v.map_or(b.va_init_rad, |v| v.arg());
+        });
+    }
+    let options = AcOptions {
+        max_iterations: 20,
+        initialization: Initialization::CaseData,
+        ..*options
+    };
+    let solved = [&started, net]
         .into_iter()
-        .map(|initialization| {
-            balance_generation(
-                net,
-                &AcOptions {
-                    initialization,
-                    max_iterations: 20,
-                    ..*options
-                },
-            )
-        })
+        .map(|n| balance_generation(n, &options))
         .find(|r| !matches!(r, Err(e) if !matches!(e, PowerFlowError::GenerationLimits { .. })));
     match solved? {
         Ok(_) => Some(
@@ -617,13 +640,13 @@ impl Suspect<'_> {
         let with = if alone {
             ""
         } else {
-            ", and the other changes in this list,"
+            " and the other changes in this list"
         };
         Finding {
             code: self.code,
             certainty: Certainty::Suspected,
             message: format!(
-                "{} With {}{with} it converges. {}",
+                "{} It converges with {}{with}. {}",
                 self.evidence, self.without, self.guess
             )
             .trim_end()
@@ -677,11 +700,11 @@ fn suspicious_data(net: &Network, options: &AcOptions) -> Vec<Finding> {
 }
 
 /// Positions of the values that are at least ten times the next smaller one, and that one.
-/// At most half of the values stand out, and it takes three to tell.
-fn outliers(values: &[(usize, f64)]) -> Option<(Vec<usize>, f64)> {
+/// At most half of the values stand out, and it takes `least` to tell.
+fn outliers(values: &[(usize, f64)], least: usize) -> Option<(Vec<usize>, f64)> {
     let mut sorted: Vec<(usize, f64)> = values.iter().copied().filter(|v| v.1 > 0.0).collect();
     sorted.sort_by(|a, b| b.1.total_cmp(&a.1));
-    if sorted.len() < 3 {
+    if sorted.len() < least {
         return None;
     }
     let ratio = |k: usize| sorted[k - 1].1 / sorted[k].1;
@@ -703,7 +726,7 @@ fn suspects(net: &Network) -> Vec<Suspect<'_>> {
         .filter(|(_, l)| l.in_service && live(l.bus))
         .map(|(k, l)| (k, l.p_pu.hypot(l.q_pu) * base))
         .collect();
-    if let Some((out, next)) = outliers(&loads) {
+    if let Some((out, next)) = outliers(&loads, 3) {
         let named = out.iter().map(|&k| {
             let l = &net.loads()[k];
             format!(
@@ -740,7 +763,7 @@ fn suspects(net: &Network) -> Vec<Suspect<'_>> {
         .filter(|(_, g)| g.in_service && live(g.bus))
         .map(|(k, g)| (k, g.p_pu.abs() * base))
         .collect();
-    if let Some((out, next)) = outliers(&generators) {
+    if let Some((out, next)) = outliers(&generators, 2) {
         let named = out.iter().map(|&k| {
             let g = &net.generators()[k];
             format!("{} MW at bus {}", num(g.p_pu * base), number(net, g.bus))
@@ -868,7 +891,7 @@ fn branch_suspects<'a>(net: &'a Network, found: &mut Vec<Suspect<'a>>) {
     };
 
     let sizes: Vec<(usize, f64)> = on.iter().map(|&k| (k, z(k))).collect();
-    if let Some((out, next)) = outliers(&sizes) {
+    if let Some((out, next)) = outliers(&sizes, 3) {
         let named = out
             .iter()
             .map(|&k| format!("{} pu on {}", num(z(k)), branch_name(net, k)));
@@ -895,13 +918,14 @@ fn branch_suspects<'a>(net: &'a Network, found: &mut Vec<Suspect<'a>>) {
         .map(|b| b.x_pu.abs() * ohms_per_pu(net, b) / OHM_PER_KM)
         .collect();
     lengths.sort_by(f64::total_cmp);
-    let median = lengths.get(lengths.len() / 2).copied().unwrap_or(0.0);
-    if median > LONG_LINE_KM {
+    // Not the median: a network can have a high voltage that is wrong and low ones that are short.
+    let long = lengths.get(3 * lengths.len() / 4).copied().unwrap_or(0.0);
+    if long > LONG_LINE_KM {
         let evidence = || {
             format!(
-                "Half of the lines have a reactance of at least {} ohm, that of {} km of overhead line.",
-                num(median * OHM_PER_KM),
-                num(median)
+                "A quarter of the lines have a reactance of at least {} ohm, that of {} km of overhead line.",
+                num(long * OHM_PER_KM),
+                num(long)
             )
         };
         add(
@@ -922,6 +946,18 @@ fn branch_suspects<'a>(net: &'a Network, found: &mut Vec<Suspect<'a>>) {
             "Are they in percent, or on another base?",
             on.clone(),
             |_, b| (b.r_pu, b.x_pu) = (b.r_pu / 100.0, b.x_pu / 100.0),
+        );
+        let lines = |k: &usize| net.branches()[*k].kind == BranchKind::Line;
+        add(
+            "all_impedances",
+            evidence(),
+            "a thousandth of the impedance and capacitance of the lines",
+            "Is their length in m instead of km?",
+            on.iter().copied().filter(lines).collect(),
+            |_, b| {
+                (b.r_pu, b.x_pu) = (b.r_pu / 1000.0, b.x_pu / 1000.0);
+                b.b_pu /= 1000.0;
+            },
         );
     }
 
@@ -1077,7 +1113,7 @@ mod tests {
 
     #[test]
     fn values_stand_out_by_the_gap_below_them() {
-        let of = |v: &[f64]| outliers(&v.iter().copied().enumerate().collect::<Vec<_>>());
+        let of = |v: &[f64]| outliers(&v.iter().copied().enumerate().collect::<Vec<_>>(), 3);
         assert_eq!(of(&[1.0, 2000.0, 3.0, 4.0]), Some((vec![1], 4.0)));
         assert_eq!(of(&[900.0, 1.0, 2.0, 800.0]), Some((vec![0, 3], 2.0)));
         assert_eq!(of(&[1.0, 2.0, 15.0]), None);

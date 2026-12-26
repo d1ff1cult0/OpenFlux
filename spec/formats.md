@@ -456,6 +456,26 @@ only with `status: "converged"`:
 If the limits of the generators leave no balanced dispatch, `status` is
 `"generation_limits"`.
 
+## `openflux.diagnosis` v0
+
+Why an AC power flow has no solution (spec/power-flow.md section 6e), defined in
+`crates/openflux-io/src/diagnosis.rs`. The request is an `openflux.powerflow-request`
+without `method: "dc"`. Accepted by the WebAssembly function `diagnosePowerflow`; written by
+`openflux diagnose --format json` and returned by `openflux.diagnose` in Python.
+
+| Field | Meaning |
+|---|---|
+| `status`, `error` | Those of the power flow (`openflux.powerflow-result`) |
+| `findings` | Empty if the power flow converges, or if no reason was found |
+| `loading_factor` | The largest load and generation with a solution, as a multiple of those in the network, if the continuation found it; else `null` |
+| `start` | `null`, or if there is a solution after all its voltages: `{id, vm_pu, va_deg}` per energized bus, the fields of a bus in `openflux.network` |
+| `case`, `reproducibility` | As in `openflux.powerflow-result` |
+
+A finding has a stable `code`, `certainty` (`"shown"` or `"suspected"`), `message`, the
+`buses` (numbers) and `branches` (1-based positions) it is about, and `remedy`: `null`,
+`"start"` (use the voltages in `start`), `"balance"` (`openflux balance`) or
+`"ignore_reactive_limits"`.
+
 ## `openflux.screening-request` v0
 
 Defined in `crates/openflux-io/src/screening.rs`. Accepted by the WebAssembly

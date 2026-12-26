@@ -11,9 +11,9 @@ before writing web code) and is maintained by Next.js tooling: keep it as is.
 | Path | What it is |
 |---|---|
 | `crates/openflux-core` | Network model, units, typed ids, topology, validation, structural fingerprint |
-| `crates/openflux-solver` | Ybus, AC Newton–Raphson (`ac.rs`), DC (`dc.rs`), continuation (`cpf.rs`), balancing (`balance.rs`), sparse LU (`sparse.rs`), dispatch (`solution.rs`) |
+| `crates/openflux-solver` | Ybus, AC Newton–Raphson (`ac.rs`), DC (`dc.rs`), continuation (`cpf.rs`), balancing (`balance.rs`), sparse LU (`sparse.rs`), dispatch (`solution.rs`), diagnosis of a failed solve (`diagnose.rs`) |
 | `crates/openflux-io` | MATPOWER reader, `openflux.network` JSON, result documents, request API (`api.rs`) |
-| `crates/openflux-cli` | `openflux solve|cpf|screen|series|balance|check|convert|mcp` |
+| `crates/openflux-cli` | `openflux solve|cpf|screen|series|balance|check|diagnose|convert|mcp` |
 | `crates/openflux-server` | HTTP API (`OPENFLUX_BIND`, `OPENFLUX_ROOT`) |
 | `crates/openflux-wasm` | WebAssembly binding |
 | `crates/openflux-python` | Python package `openflux` (PyO3, maturin; tests run with pytest, not cargo) |

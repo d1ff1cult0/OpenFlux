@@ -110,6 +110,7 @@ print(net.link())                            # https://openflux.eu/engineer/grid
 | `net.link()` | A link that opens the network in the [Grid workbench](https://openflux.eu/engineer/grid); `load(link)` reads one |
 | `convert(source, target=None)` | The `openflux.network` document, optionally written to a file (a MATPOWER case if it ends in `.m`) |
 | `check(net)` | Validation findings (`openflux.check-report`) |
+| `diagnose(net, enforce_q_limits=False, ...)` | Why the power flow of the network has no solution (`openflux.diagnosis`): what was found, whether it is shown or suspected, and where |
 | `solve(net, method="ac", tolerance_pu=1e-8, max_iterations=10, flat_start=False, enforce_q_limits=False)` | `PowerFlowResult` |
 | `balance(net, ...)` | `Network` whose generators share the load and losses, for files whose set points do not |
 | `screen(net, outages=None, pairs=False, method="ac", threads=0, ...)` | `ScreeningResult`: every outage of a branch, a generator or both against the limits; `overload_percent=120` allows branches 120 % of rating A |
