@@ -78,7 +78,8 @@ export default function Page() {
 
         <p>
           More detail with an example: <Link href="/learn/guides/psse-raw">opening a RAW file without PSS/E</Link>,{" "}
-          <Link href="/learn/guides/matpower-to-psse">converting a MATPOWER case to PSS/E</Link> and{" "}
+          <Link href="/learn/guides/matpower-to-psse">converting a MATPOWER case to PSS/E</Link>,{" "}
+          <Link href="/learn/guides/pandapower-to-psse">converting a pandapower net</Link> and{" "}
           <Link href="/learn/guides/matpower-without-matlab">running a MATPOWER case without MATLAB</Link>.
         </p>
 

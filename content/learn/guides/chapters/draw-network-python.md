@@ -6,7 +6,7 @@ MATPOWER and PSS/E files, pandapower nets and PyPSA networks. The picture is an 
 in a report or thesis at any size.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.17.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.18.0
 pip install matplotlib "pandapower==3.5.6" "pypsa==1.4.0"
 ```
 

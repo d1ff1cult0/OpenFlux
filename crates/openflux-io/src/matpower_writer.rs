@@ -127,6 +127,50 @@ pub(crate) fn rating_notes(net: &Network, program: &str) -> Vec<String> {
     notes
 }
 
+/// The numbers of the buses in the file: their own, or the lowest free ones for
+/// those that `program` does not allow.
+pub(crate) fn bus_numbers(
+    net: &Network,
+    program: &str,
+    max: u64,
+    notes: &mut Vec<String>,
+) -> Vec<u64> {
+    let allowed = |id: u64| (1..=max).contains(&id);
+    let ids = || net.buses().iter().map(|b| b.external_id);
+    let taken: HashSet<u64> = ids().filter(|id| allowed(*id)).collect();
+    let mut free = (1..).filter(|id| !taken.contains(id));
+    let mut changed = Vec::new();
+    let numbers = ids()
+        .map(|id| {
+            if allowed(id) {
+                return id;
+            }
+            let new = free.next().expect("numbers do not end");
+            changed.push(format!("{id} is now {new}"));
+            new
+        })
+        .collect();
+    if !changed.is_empty() {
+        let more = changed.len().saturating_sub(5);
+        changed.truncate(5);
+        notes.push(format!(
+            "gave other numbers to buses, as {program} allows {}: {}{}",
+            if max == u64::MAX {
+                "1 and above".to_owned()
+            } else {
+                format!("1 to {max}")
+            },
+            changed.join(", "),
+            if more > 0 {
+                format!(" and {more} more")
+            } else {
+                String::new()
+            }
+        ));
+    }
+    numbers
+}
+
 /// Writes a network as a MATPOWER case. Every line of `comment` becomes a
 /// comment line at the top (use it for the source and licence of the data).
 /// Returns the text and notes on what the format could not hold.
@@ -148,6 +192,7 @@ pub fn to_matpower(net: &Network, comment: &str) -> (String, Vec<String>) {
     let (shunts, merged_shunts) = per_bus(n, on_shunts.map(|s| (s.bus.index(), s.g_pu, s.b_pu)));
 
     let mut notes = Vec::new();
+    let numbers = bus_numbers(net, "MATPOWER", u64::MAX, &mut notes);
     let off = net.loads().iter().filter(|l| !l.in_service).count();
     if off > 0 {
         notes.push(format!(
@@ -215,7 +260,7 @@ pub fn to_matpower(net: &Network, comment: &str) -> (String, Vec<String>) {
             BusKind::Slack => 3.0,
             BusKind::Isolated => 4.0,
         };
-        let _ = write!(out, "\t{}", b.external_id);
+        let _ = write!(out, "\t{}", numbers[i]);
         row(
             &mut out,
             &[
@@ -239,7 +284,7 @@ pub fn to_matpower(net: &Network, comment: &str) -> (String, Vec<String>) {
         "];\n\n%% generator data\n%\tbus\tPg\tQg\tQmax\tQmin\tVg\tmBase\tstatus\tPmax\tPmin\tPc1\tPc2\tQc1min\tQc1max\tQc2min\tQc2max\tramp_agc\tramp_10\tramp_30\tramp_q\tapf\nmpc.gen = [\n",
     );
     for g in net.generators() {
-        let _ = write!(out, "\t{}", net.bus(g.bus).external_id);
+        let _ = write!(out, "\t{}", numbers[g.bus.index()]);
         let mut values = [0.0; 20];
         values[..9].copy_from_slice(&[
             mw(g.p_pu),
@@ -264,8 +309,8 @@ pub fn to_matpower(net: &Network, comment: &str) -> (String, Vec<String>) {
         let _ = write!(
             out,
             "\t{}\t{}",
-            net.bus(br.from).external_id,
-            net.bus(br.to).external_id
+            numbers[br.from.index()],
+            numbers[br.to.index()]
         );
         row(
             &mut out,

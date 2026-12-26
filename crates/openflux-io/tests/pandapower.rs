@@ -153,3 +153,31 @@ fn a_branch_whose_ends_are_joined_is_left_out() {
     );
     solve_ac(&import.network, &AcOptions::default()).unwrap();
 }
+
+#[test]
+fn bus_zero_gets_another_number_where_the_format_starts_at_one() {
+    // A MATPOWER case has no loads that depend on the voltage.
+    let net = with_constant_power(&read(NET).unwrap().network);
+    let before = solve_ac(&net, &AcOptions::default()).unwrap();
+    let raw = openflux_io::psse_writer::to_psse(&net, "").unwrap();
+    let case = openflux_io::matpower_writer::to_matpower(&net, "");
+    for ((text, notes), name) in [(raw, "net.raw"), (case, "net.m")] {
+        assert!(notes.iter().any(|n| n.contains("0 is now 3")), "{notes:?}");
+        let back = import_text(&text, name).unwrap().network;
+        let after = solve_ac(&back, &AcOptions::default()).unwrap();
+        for (a, b) in before.vm_pu.iter().zip(&after.vm_pu) {
+            assert!((a - b).abs() < 1e-8, "{name}: {a} {b}");
+        }
+    }
+}
+
+fn with_constant_power(net: &openflux_core::Network) -> openflux_core::Network {
+    let mut doc = openflux_io::json::to_doc(net);
+    for l in &mut doc.loads {
+        l.const_z_p_percent = 0.0;
+        l.const_i_p_percent = 0.0;
+        l.const_z_q_percent = 0.0;
+        l.const_i_q_percent = 0.0;
+    }
+    openflux_io::json::from_doc(&doc).unwrap()
+}

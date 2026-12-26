@@ -261,6 +261,7 @@ format version 2: `openflux convert grid.raw -o grid.m` (or `--to matpower`),
   B and C, areas, zones, angle limits and costs are not in the network model: they
   are written as 0, 0, 1, 1, ±360 degrees and not at all. The files therefore serve
   power flow and not optimal power flow.
+- Bus numbers start at 1: a bus 0 gets the lowest free number, with a note.
 - The case name is turned into a MATLAB identifier. Bus names go to `mpc.bus_name`,
   which the reader takes over if it has one name for every bus.
 

@@ -10,7 +10,7 @@ The quickest way is the converter page. It works in your browser: the file is no
 ## In Python
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.17.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.18.0
 curl -O https://openflux.eu/cases/pglib_case14_ieee.m
 curl -O https://openflux.eu/cases/pglib_case118_ieee.m
 ```
@@ -25,9 +25,9 @@ print("".join(open("case14.raw").readlines()[:5]), end="")
 ```
 
 ```text
-0, 100.0, 33, 0, 0, 60.0 / Written by OpenFlux 0.17.0
+0, 100.0, 33, 0, 0, 60.0 / Written by OpenFlux 0.18.0
 pglib_opf_case14_ieee
-Written by OpenFlux 0.17.0
+Written by OpenFlux 0.18.0
 1, '            ', 1.0, 3, 1, 1, 1, 1.0, 0.0, 1.06, 0.94, 1.06, 0.94
 2, '            ', 1.0, 2, 1, 1, 1, 1.0, 0.0, 1.06, 0.94, 1.06, 0.94
 ```
@@ -107,8 +107,7 @@ A MATPOWER case has no frequency, no machine reactances, no areas with names and
 reactance of 1 pu, which a power flow does not use. Do not use it for short circuits or dynamics before you replace them.
 
 Loads with constant current or impedance keep their shares, as `IP`, `IQ`, `YP` and `YQ`. MATPOWER files do not have them, but a network
-from pandapower does: `openflux.pandapower.from_pandapower(net).network.save("grid.raw")`. Bus numbers of pandapower start at 0, which PSS/E does not
-allow, so read the note on what bus 0 is called.
+from pandapower does: [Convert a pandapower net to PSS/E or MATPOWER](/learn/guides/pandapower-to-psse).
 
 One snapshot of a PyPSA network goes the same way: `openflux.pypsa.from_pypsa(n, n.snapshots[0]).network.save("grid.raw")`. The buses get
 numbers from 1, and their names go with them. For PyPSA's model of the German grid, with 585 buses, VeraGrid finds the same voltages and

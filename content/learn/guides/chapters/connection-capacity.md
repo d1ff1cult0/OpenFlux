@@ -7,7 +7,7 @@ lines, transformers and voltages stay within their limits, also after the outage
 or transformer (N-1), with six combinations of load, wind and sun.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.17.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.18.0
 pip install "pandapower==3.5.6" "simbench==1.6.3"
 ```
 

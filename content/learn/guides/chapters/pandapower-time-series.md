@@ -10,7 +10,7 @@ it without installing anything, open the notebook in
 [Google Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/simbench-year.ipynb).
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.17.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.18.0
 pip install "pandapower==3.5.6" "simbench==1.6.3"
 ```
 

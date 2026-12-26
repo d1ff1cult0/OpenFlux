@@ -12,7 +12,7 @@ use openflux_core::{BranchKind, BusId, BusKind, ElementId, Network};
 
 use crate::IoError;
 use crate::json::exact_inverse;
-use crate::matpower_writer::{count, rating_notes};
+use crate::matpower_writer::{bus_numbers, count, rating_notes};
 
 /// The highest bus number of PSS/E.
 const MAX_BUS: u64 = 999_997;
@@ -173,40 +173,6 @@ fn load_records(net: &Network) -> Vec<LoadRecord> {
     records
 }
 
-/// The numbers of the buses in the file: their own, or the lowest free ones for
-/// those that PSS/E does not allow.
-fn bus_numbers(net: &Network, notes: &mut Vec<String>) -> Vec<u64> {
-    let allowed = |id: u64| (1..=MAX_BUS).contains(&id);
-    let ids = || net.buses().iter().map(|b| b.external_id);
-    let taken: HashSet<u64> = ids().filter(|id| allowed(*id)).collect();
-    let mut free = (1..).filter(|id| !taken.contains(id));
-    let mut changed = Vec::new();
-    let numbers = ids()
-        .map(|id| {
-            if allowed(id) {
-                return id;
-            }
-            let new = free.next().expect("numbers do not end");
-            changed.push(format!("{id} is now {new}"));
-            new
-        })
-        .collect();
-    if !changed.is_empty() {
-        let more = changed.len().saturating_sub(5);
-        changed.truncate(5);
-        notes.push(format!(
-            "gave other numbers to buses, as PSS/E allows 1 to {MAX_BUS}: {}{}",
-            changed.join(", "),
-            if more > 0 {
-                format!(" and {more} more")
-            } else {
-                String::new()
-            }
-        ));
-    }
-    numbers
-}
-
 /// Writes a network as a PSS/E RAW file of version 33. The first line of
 /// `comment` becomes the second title line (up to 60 characters). Returns the
 /// text and notes on what the format could not hold as it is.
@@ -220,7 +186,7 @@ pub fn to_psse(net: &Network, comment: &str) -> Result<(String, Vec<String>), Io
     };
     let mut repeated = 0;
     let mut notes = Vec::new();
-    let numbers = bus_numbers(net, &mut notes);
+    let numbers = bus_numbers(net, "PSS/E", MAX_BUS, &mut notes);
     let at = |bus: BusId| numbers[bus.index()];
 
     let title = |text: &str| -> String {
