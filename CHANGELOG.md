@@ -20,7 +20,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
-- The 3-bus load flow guide installed NumPy only after its first use, so its notebook stopped in an empty environment. All notebooks were run as a reader does (`content/learn/run_notebooks.py`).
+- The 3-bus load flow guide installed NumPy only after its first use, so its notebook stopped in an empty environment. The tour and three other notebooks installed packages only in Google Colab; now they do so anywhere. All notebooks were run as a reader does (`content/learn/run_notebooks.py`).
 
 ### Changed
 

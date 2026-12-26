@@ -1,6 +1,6 @@
 """Runs notebooks of the guides as a reader does: packages from the internet, real downloads.
 
-    python content/learn/run_notebooks.py                       # all in examples/guides
+    python content/learn/run_notebooks.py                       # all in examples
     python content/learn/run_notebooks.py pypsa-n-1 psse-raw-to-pandapower
 
 Each gets a virtual environment and a folder of its own, removed afterwards, and must print what the
@@ -17,7 +17,7 @@ import tempfile
 import venv
 from pathlib import Path
 
-FOLDER = Path(__file__).resolve().parents[2] / "examples/guides"
+FOLDER = Path(__file__).resolve().parents[2] / "examples"
 
 # Runs inside the environment of one notebook.
 INSIDE = r'''
@@ -37,7 +37,7 @@ for cell in json.load(open(sys.argv[1], encoding="utf-8"))["cells"]:
     output = io.StringIO()
     with contextlib.redirect_stdout(output):
         exec(compile(code, "cell", "exec"), names)
-    results.append(["".join("".join(o["text"]) for o in cell["outputs"]), output.getvalue()])
+    results.append(["".join("".join(o.get("text", "")) for o in cell["outputs"]), output.getvalue()])
 json.dump(results, open(sys.argv[2], "w", encoding="utf-8"))
 '''
 
@@ -65,7 +65,8 @@ def run(notebook):
 
 def main():
     failed = 0
-    for path in [FOLDER / f"{name}.ipynb" for name in sys.argv[1:]] or sorted(FOLDER.glob("*.ipynb")):
+    every = {path.stem: path for path in sorted(FOLDER.rglob("*.ipynb"))}
+    for path in [every[name] for name in sys.argv[1:]] or every.values():
         wrong = run(path)
         failed += bool(wrong)
         print(f"{path.stem}: {'as printed' if not wrong else 'DIFFERENT'}", *wrong, sep="\n    ", flush=True)
