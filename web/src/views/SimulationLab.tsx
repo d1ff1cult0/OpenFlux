@@ -480,7 +480,6 @@ export function SimulationLabView() {
             }}
           />
         </div>
-        <div className="sep" />
         <div className="tool-group">
           <label>Experiment</label>
           <div className="segmented" role="group" aria-label="Experiment">

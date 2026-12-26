@@ -7,8 +7,10 @@ import { PageHead } from "@/components/Shell";
 import { StructuredData } from "@/components/StructuredData";
 import { fmt } from "@/components/format";
 import { ORIGINAL_CASES, originalPath } from "@/engine/originalCases";
+import { PRINT_BUSES } from "@/engine/networkDiagram";
 import { PLAY_BUSES, placeNetwork } from "@/engine/placing";
 import type { NetworkDoc } from "@/engine/types";
+import { caseDiagram } from "@/platform/caseDiagram";
 import { caseIndex, caseLicence, caseNetwork, caseSolution, caseTitle, type CaseMeta } from "@/platform/caseLibrary";
 import { NETWORK_NOTES, PGLIB_PAPER } from "@/platform/networkNotes";
 import { breadcrumbs } from "@/components/PageData";
@@ -70,6 +72,7 @@ function dataset(c: CaseMeta, net: NetworkDoc, about: string, cite: string[]) {
     creditText: licence.attribution.join("; "),
     citation: cite,
     isAccessibleForFree: true,
+    ...(c.buses <= PRINT_BUSES && { image: `${SITE_URL}/engineer/networks/${c.id}/diagram.svg` }),
     keywords: ["power flow", "test case", "electricity grid", `${net.buses.length} buses`, "MATPOWER", "PSS/E"],
     distribution: [
       file(`${c.id}.m`, "text/x-matlab", "MATPOWER case"),
@@ -96,6 +99,8 @@ export default async function NetworkPage({ params }: Params) {
   const f = facts(net);
   const balanced = c.dispatch === "balanced";
   const link = (path: string, query = "") => `/engineer/${path}?case=${id}${query}${balanced ? "&balance=1" : ""}`;
+
+  const diagram = c.buses <= PRINT_BUSES ? caseDiagram(c, net) : null;
 
   const at = (list: { bus: number; p_mw?: number; in_service?: boolean }[]) => {
     const sums = new Map<number, number>();
@@ -200,6 +205,22 @@ export default async function NetworkPage({ params }: Params) {
             <NetworkSketch net={net} label={`Diagram of the ${caseTitle(c)}: buses as dots, generators marked, arranged by a computer rather than by location.`} />
           )}
         </div>
+
+        {diagram && (
+          <section aria-labelledby="diagram">
+            <h2 id="diagram">Diagram for a report or slide</h2>
+            <p>
+              <a href={`/engineer/networks/${id}/diagram.svg`} download={`${id}-diagram.svg`}>
+                Download as SVG
+              </a>
+              , which Word, PowerPoint and Inkscape open. Use it freely with the credit in it. To move buses or show voltages and flows, open the network{" "}
+              <Link href={link("grid")}>in the workbench</Link> and choose Export.
+            </p>
+            {/* An SVG needs no other sizes. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="network-diagram" src={`/engineer/networks/${id}/diagram.svg`} width={diagram.width} height={diagram.height} loading="lazy" alt={`Diagram of the ${caseTitle(c)} with numbered buses: ${sentence(net)}`} />
+          </section>
+        )}
 
         <section aria-labelledby="buses">
           <h2 id="buses">Buses</h2>

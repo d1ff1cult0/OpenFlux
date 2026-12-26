@@ -1,5 +1,6 @@
 import { forceCenter, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from "d3-force";
 import { conventionalLayout } from "./conventional";
+import { stressLayout } from "./stressLayout";
 import type { NetworkDoc } from "./types";
 
 /** What the layout depends on. */
@@ -13,8 +14,10 @@ interface Graph {
 }
 type Point = { x: number; y: number };
 
-/** Above this size one simulation leaves a network folded up, and a multilevel layout is better and faster. */
-const MULTILEVEL = 200;
+/** Up to this size stress majorization gives fewer crossings than forces, and above it more. */
+const SMALL = 200;
+/** Between neighbours in a small network, about as far as the forces put them. */
+const SPACING = 44;
 /** A graph this small finds its shape from any start. */
 const COARSEST = 60;
 
@@ -90,8 +93,8 @@ function simulate(g: Graph, charge: number, ticks: number, start?: Point[], alph
 }
 
 /**
- * The usual drawing of a well-known network, or else a deterministic force-directed layout. A large network is first shrunk step by
- * step, by joining neighbours. The smallest version is laid out, and every
+ * The usual drawing of a well-known network, or else calculated places, the same every time. A small network gets those of
+ * `stressLayout`; a large one a force-directed layout, for which it is first shrunk step by step, by joining neighbours. The smallest version is laid out, and every
  * larger one starts from the positions of the one before it.
  */
 export function computeLayout(net: LayoutInput): Layout {
@@ -100,7 +103,7 @@ export function computeLayout(net: LayoutInput): Layout {
   const g = graphOf(net);
   const charge = g.n > 1000 ? -18 : -60;
   let points: Point[];
-  if (g.n <= MULTILEVEL) points = simulate(g, charge, 400);
+  if (g.n <= SMALL) points = stressLayout(g.n, g.links).map(({ x, y }) => ({ x: SPACING * x, y: SPACING * y }));
   else {
     const levels = [g];
     const maps: Int32Array[] = [];

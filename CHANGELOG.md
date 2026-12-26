@@ -9,6 +9,14 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- Website: a diagram with numbered buses, loads, generators and transformers for every test network of up to 200 buses, as an SVG for a report or slide.
+
+### Changed
+
+- Website: networks of up to 200 buses are drawn by stress majorization, as in the Python package. The IEEE 30-bus system has 4 crossing lines instead of 13.
+
 ## [0.17.0] - 2026-12-26
 
 ### Added

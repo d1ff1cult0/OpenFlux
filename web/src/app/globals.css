@@ -3620,3 +3620,12 @@ table.price-hours tr:hover td[aria-current] {
   margin: 8px 0;
   max-width: 68ch;
 }
+
+.network-diagram {
+  display: block;
+  max-width: min(100%, 900px);
+  height: auto;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
