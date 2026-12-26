@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import { Announce } from "@/components/Announce";
 import { CopyCode } from "@/components/CopyCode";
 import { LineOptions } from "@/components/LineOptions";
 import { CopyLink, useSharedNetwork } from "@/components/ShareNetwork";
@@ -663,6 +664,7 @@ export function StepsTool() {
           {steps.length > 0 && (
             <>
           <section aria-labelledby={`${id}all`}>
+            <Announce>{status === "converged" ? `${METHODS[method]}: solved in ${steps.length - 1} ${method === "gauss" ? "sweeps" : "iterations"}` : ""}</Announce>
             <h2 id={`${id}all`}>{status === "converged" ? `Solved in ${steps.length - 1} ${method === "gauss" ? "sweeps" : "iterations"}` : "No solution found"}</h2>
             {status !== "converged" && (
               <p className="notice bad" role="alert">

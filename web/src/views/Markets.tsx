@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Announce } from "@/components/Announce";
 import { Chart, withTable } from "@/components/Chart";
+import "@/components/chartsSoon";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, OutdatedNotice, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
 import { RangeControl, rangeForLink, rangeFromLink, type DayRange, type Query } from "@/components/RangeControl";
@@ -233,12 +235,13 @@ export function MarketsView({ query }: { query: Query }) {
         </div>
       </div>
       <div className="content">
+        <Announce>{data.loading ? "" : `Prices of ${frames.map(([z]) => z).join(", ") || "no zone"}, ${range.start} to ${range.end}.`}</Announce>
         <OutdatedNotice provenance={provenance} end={range.end} />
         {withheld.map((w, i) => <WithheldNotice key={i} w={w} />)}
         {Object.entries(data.data?.errors ?? {}).map(([z, e]) => (
           <div key={z} className="notice bad">The prices of {z} could not be loaded: {e}</div>
         ))}
-        {data.error && <div className="notice bad">The prices could not be loaded: {data.error}</div>}
+        {data.error && <div className="notice bad" role="alert">The prices could not be loaded: {data.error}</div>}
         <Figure
           title="Day-ahead prices"
           sub={res === "native" ? "as traded: per quarter-hour since 1 October 2025" : res === "60" ? "hourly means" : "daily means"}

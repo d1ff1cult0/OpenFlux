@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Announce } from "@/components/Announce";
 import { Chart, withTable } from "@/components/Chart";
+import "@/components/chartsSoon";
 import { timeLabel } from "@/components/chartTable";
 import { DataTable, fmt, type Column } from "@/components/DataTable";
 import { Figure, Placeholder, SourceLine, WithheldNotice } from "@/components/Figure";
@@ -468,8 +470,9 @@ export function ForecastingView({ query }: { query: Query }) {
         )}
       </div>
       <div className="content">
+        <Announce>{d && !res.loading ? `Backtest of ${what} ${d.zone} ready, ${d.period.days} days.` : ""}</Announce>
         {withheld && <WithheldNotice w={withheld} />}
-        {res.error && <div className="notice bad">The forecasts could not be tested: {res.error}</div>}
+        {res.error && <div className="notice bad" role="alert">The forecasts could not be tested: {res.error}</div>}
         {d?.warnings.map((w, i) => (
           <div key={i} className="notice warn">{w}</div>
         ))}

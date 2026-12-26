@@ -15,8 +15,55 @@
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 
+/*
+ * The Latin letters of Archivo in the widths and weights that the site uses: 54 kB instead of 90, on every
+ * page. The package above still has the letters outside this range. Made with
+ *   fonttools varLib.instancer archivo-latin-wdth-normal.woff2 wdth=80:100 wght=400:700
+ * The descriptors are those of the package, so that this face replaces the one with the same range there.
+ */
+@font-face {
+  font-family: "Archivo Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url("./fonts/archivo-latin.woff2") format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Until it is there: a font of the device, scaled to the same width, so that the text does not jump. */
+@font-face {
+  font-family: "Archivo Fallback";
+  src: local("Arial"), local("Roboto"), local("Liberation Sans"), local("Arimo");
+  font-weight: 400 500;
+  size-adjust: 98%;
+  ascent-override: 89.6%;
+  descent-override: 21.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src: local("Arial Bold"), local("Roboto Bold"), local("Liberation Sans Bold"), local("Arimo Bold");
+  font-weight: 600 700;
+  font-stretch: 100%;
+  size-adjust: 98%;
+  ascent-override: 89.6%;
+  descent-override: 21.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src: local("Arial Bold"), local("Roboto Bold"), local("Liberation Sans Bold"), local("Arimo Bold");
+  font-weight: 600 700;
+  font-stretch: 80% 95%;
+  size-adjust: 90%;
+  ascent-override: 97.6%;
+  descent-override: 23.3%;
+  line-gap-override: 0%;
+}
+
 :root {
-  --font-sans: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  --font-sans: "Archivo Variable", "Archivo", "Archivo Fallback", system-ui, sans-serif;
   --font-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
@@ -26,6 +73,7 @@
   --sunken: #eceff2;
   --rule: #dfe4e9;
   --rule-strong: #b9c2cc;
+  --control: #7d8994; /* edge of a field: 3.5:1 on --paper, 3.1:1 on --sunken (WCAG 1.4.11) */
   --ink: #16202a;
   --ink-2: #44505c;
   --ink-3: #5b6772; /* 5.0:1 on --ground, 5.7:1 on --paper */
@@ -91,6 +139,8 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* What gets the focus, or is linked to, stays clear of the top bar. */
+  scroll-padding-top: var(--topbar-h);
 }
 
 html,
@@ -156,6 +206,15 @@ a:hover {
 .mono {
   font-family: var(--font-mono);
   font-size: 0.93em;
+}
+
+/* A frame that cuts off what sticks out would cut off this line too. */
+.segmented button:focus-visible,
+.subnav a:focus-visible {
+  outline-offset: -3px;
+}
+.segmented button:is([aria-pressed="true"], [aria-selected="true"]):focus-visible {
+  outline-color: var(--signal);
 }
 
 .skip-link {
@@ -390,6 +449,10 @@ a:hover {
   color: var(--ink);
   font-weight: 600;
   border-bottom-color: var(--accent);
+}
+/* An element for its event handlers only. */
+.as-if-absent {
+  display: contents;
 }
 .main {
   flex: 1;
@@ -643,7 +706,7 @@ input,
 select {
   font: inherit;
   font-size: var(--fs);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--control);
   background: var(--paper);
   color: var(--ink);
   border-radius: var(--radius);
@@ -669,6 +732,10 @@ input[type="range"] {
   min-height: 24px;
 }
 
+/* As wide before the list of networks is there: the toolbar does not move. */
+.case-select {
+  width: 270px;
+}
 .load-slider {
   width: 90px;
 }
@@ -1356,6 +1423,20 @@ table.data td.ok {
   }
 }
 
+/* 400 % zoom on a small laptop (WCAG 1.4.10). */
+@media (max-width: 359px) {
+  .topbar {
+    gap: 6px;
+  }
+  .brand {
+    gap: 6px;
+  }
+  .topbar button {
+    gap: 5px;
+    padding: 5px 8px;
+  }
+}
+
 @media (pointer: coarse) {
   .site-footer h2 a,
   .crumbs a,
@@ -1469,7 +1550,8 @@ table.data td.ok {
   stroke-width: 3;
   stroke-linecap: round;
   stroke-dasharray: 2 22;
-  animation: flow linear infinite;
+  /* How long comes from the component: it stops within five seconds. */
+  animation: flow linear forwards;
 }
 @keyframes flow {
   to {
@@ -2296,7 +2378,7 @@ table.data td.ok {
 
 /* Teach (/teach) */
 .teach h2 {
-  scroll-margin-top: calc(var(--topbar-h) + 16px);
+  scroll-margin-top: 16px;
 }
 .teach-tool {
   display: grid;
@@ -2693,7 +2775,7 @@ table.data td.ok {
 .reference h2,
 .reference h3,
 .reference dl > div {
-  scroll-margin-top: 80px;
+  scroll-margin-top: 16px;
 }
 .reference dl > div {
   padding: 8px 0;
@@ -3046,6 +3128,10 @@ table.data td.ok {
 .fc-result {
   margin: 2px 0 8px;
   max-width: 80ch;
+}
+/* The room of the map and the readings above it, so that nothing below moves when they come. */
+.map-and-zones > .placeholder {
+  min-height: 570px;
 }
 .use-data .figure-body > p:first-child {
   display: flex;
@@ -3914,7 +4000,18 @@ table.price-hours tr:hover td[aria-current] {
   font-size: 11px;
 }
 .inspector .add-bus-here,
-.canvas-help .with-finger {
+.canvas-help .with-finger,
+.canvas-help .with-keys {
+  display: none;
+}
+/* Who comes to the diagram with the keyboard sees its keys instead. */
+.canvas-area canvas:focus-visible {
+  outline-offset: -3px;
+}
+.canvas-area canvas:focus-visible ~ .canvas-overlay .with-keys {
+  display: inline;
+}
+.canvas-area canvas:focus-visible ~ .canvas-overlay .with-mouse {
   display: none;
 }
 /* On a touch screen the notes on the diagram leave room for the diagram. */
@@ -3950,5 +4047,58 @@ table.price-hours tr:hover td[aria-current] {
 
 /* "Details" on the diagram leads here, below the header that stays in view. */
 #inspector-panel {
-  scroll-margin-top: calc(var(--topbar-h) + 8px);
+  scroll-margin-top: 8px;
+}
+
+/* ───────────── forced colours (high contrast) ───────────── */
+
+@media (forced-colors: active) {
+  /* Every border gets a colour, also those that were there to keep the place of one. */
+  .pillar-link:not([aria-current]),
+  .subnav-items a:not([aria-current]),
+  button.ghost {
+    border-color: Canvas;
+  }
+  button:is([aria-pressed="true"], [aria-selected="true"]) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .segmented button:is([aria-pressed="true"], [aria-selected="true"]):focus-visible {
+    outline-color: HighlightText;
+  }
+  /* This one lies over a canvas. */
+  main .newton-map svg[role="img"] {
+    background: none;
+  }
+  table tr:is(.chosen, [data-selected]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  /* Drawings keep their own colours, on their own ground. */
+  .canvas-area,
+  .chart-canvas,
+  main svg[role="img"] {
+    forced-color-adjust: none;
+    background-color: #fff;
+  }
+  .canvas-area :is(.canvas-note, .canvas-overlay) {
+    color: var(--ink-2);
+  }
+  /* These say something with their colour or length only. */
+  .swatch,
+  .bar,
+  .progress-fill,
+  .swing-key,
+  .capacity-key span,
+  .newton-map-key i,
+  .key::before,
+  [data-mark]::before,
+  .price-bar {
+    forced-color-adjust: none;
+  }
+  .status::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
+import { Announce } from "@/components/Announce";
 import { CopyCode } from "@/components/CopyCode";
 import { StandardTypeSource } from "@/components/StandardType";
 import { lineData, matpowerRow, short, transformerData } from "@/engine/parameters";
@@ -96,15 +97,19 @@ export function Calculator<F extends Record<string, Field>>({ name, fields, pres
 }
 
 function Results({ rows }: { rows: [label: string, value: number | null, unit: string][] }) {
+  const show = (value: number | null, unit: string) => (value === null ? "none" : `${short(value, 5)} ${unit}`);
   return (
-    <dl>
-      {rows.map(([label, value, unit]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value === null ? "none" : `${short(value, 5)} ${unit}`}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <Announce>{rows.slice(0, 3).map(([label, value, unit]) => `${label} ${show(value, unit)}`).join(", ")}</Announce>
+      <dl>
+        {rows.map(([label, value, unit]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{show(value, unit)}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   );
 }
 

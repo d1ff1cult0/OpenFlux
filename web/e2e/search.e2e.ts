@@ -4,7 +4,7 @@ test("the search finds a tool by another name, and a heading in a guide", async 
   await page.goto("/about");
   const dialog = page.getByRole("dialog", { name: "Search this site" });
   await expect(async () => {
-    await page.keyboard.press("/");
+    await page.keyboard.press("Control+k");
     await expect(dialog).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 15_000 });
   const field = dialog.getByRole("searchbox");
@@ -29,8 +29,16 @@ test("the search finds a tool by another name, and a heading in a guide", async 
   await expect(page).toHaveURL(/\/learn\/guides\/short-circuit-python#/);
   await expect(page.getByRole("heading", { name: /By the standard/ })).toBeInViewport();
 
-  // A slash in a field is a slash.
-  await page.goto("/engineer/transient-stability");
-  await page.getByLabel("Pmax before").press("/");
+  // Escape closes it, and the focus goes back to the button. No single character opens it (WCAG 2.1.4).
+  await page.goto("/about");
+  const button = page.getByRole("button", { name: "Search" });
+  await expect(async () => {
+    await button.press("Enter");
+    await expect(dialog).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(button).toBeFocused();
+  await page.keyboard.press("/");
   await expect(dialog).toBeHidden();
 });

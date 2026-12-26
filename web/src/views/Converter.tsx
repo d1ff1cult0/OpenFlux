@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { useKeptFocus } from "@/components/useKeptFocus";
 import { ImportNotes } from "@/components/ImportNotes";
 import { download, matpowerCase, NETWORK_FILES, psseCase, readNetworkFile } from "@/engine/client";
 import { keep } from "@/engine/current";
@@ -91,8 +92,11 @@ export function ConverterView() {
     }
   };
 
+  // The buttons rest while a file is converted.
+  const focus = useKeptFocus();
+
   return (
-    <div className="converter">
+    <div className="converter" {...focus}>
       <div
         className="drop-zone"
         data-over={over || undefined}

@@ -230,7 +230,8 @@ member states) that deploy OpenFlux may fall under the Web Accessibility
 Directive (EU) 2016/2102. Independently of legal scope, OpenFlux targets
 **WCAG 2.1 level AA**.
 
-**Status: partial. Audited 2026-12-09 (automated and scripted keyboard check).**
+**Status: no known failures. Audited 2026-12-09 and 2026-12-26 (automated and
+scripted; no check yet by a person with a screen reader).**
 
 Audit of 2026-12-09:
 - **Automated.** `npm run audit:a11y` (web/scripts/a11y-audit.mjs) runs
@@ -279,17 +280,39 @@ Audit of 2026-12-09:
   progressbar and a status message), errors were not announced (now
   `role="alert"`), and a layout bug squashed the inspector tabs to 6 px when a
   long table was open.
-- The network diagram itself is pointer-only (zoom, pan, click). Every
-  element it shows is reachable and editable through the Buses and Branches
-  tables, which is the keyboard and screen-reader route.
+- Every element of the network diagram is reachable and editable through the
+  Buses and Branches tables, which is the keyboard and screen-reader route.
+
+Audit of 2026-12-26, of what axe cannot test. The checks are in
+`web/e2e/accessibility.e2e.ts` and run in CI:
+- **Zoom and reflow (1.4.10).** Every page scrolled sideways by 10 px at 320 px
+  (400 % zoom): the top bar was too wide. Fixed; 23 pages are tested, also with
+  the text spacing of 1.4.12.
+- **Keyboard (2.1.1, 2.1.4).** The diagram has keys now: arrows, + and -, 0 for
+  the whole network, Shift and an arrow to move the chosen bus. The search opened
+  with `/`, a single character; it is Ctrl+K (or Cmd+K) only.
+- **Focus (2.4.3, 2.4.7).** The outline was cut off on grouped buttons and on
+  the second menu bar; it is drawn inside now. Where a button disappears or is
+  disabled when pressed (remove a load, use the original set points, convert a
+  file, an export menu), the focus went to the start of the page; it now stays
+  at that place.
+- **Status messages (4.1.3).** The workbench, the calculators, the filters of
+  tables and the dashboards now say their new result to a screen reader, once,
+  0.7 s after the last change.
+- **Contrast of fields (1.4.11).** The edge of inputs was 1.8:1; it is at least
+  3.1:1 on every surface.
+- **Movement (2.2.2).** The flow in the drawing on the home page went on for
+  ever; it stops within five seconds.
+- **Forced colours.** Chosen buttons, the current page and the selected row
+  looked like the others in a high-contrast theme, and labels in charts were
+  dark on dark. Fixed.
 
 Still in place from before: skip link, visible focus, `aria-current` on
 navigation, ARIA labels on charts, `prefers-reduced-motion`, text status
 labels next to colour.
 
 Open:
-- The walkthrough is scripted, not done by a person with a screen reader; a
-  manual screen-reader check (VoiceOver, NVDA) is still to do.
+- The walkthroughs are scripted and read the accessibility tree; a manual screen-reader check (VoiceOver, NVDA) is still to do.
 - No accessibility statement page yet.
 
 ## AI Act (Regulation (EU) 2024/1689)

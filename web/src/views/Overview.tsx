@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Chart, echarts } from "@/components/Chart";
+import { Announce } from "@/components/Announce";
+import { Chart } from "@/components/Chart";
+import "@/components/chartsSoon";
+import { loadEcharts } from "@/components/loadEcharts";
 import { Figure, OutdatedNotice, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
 import { DataTable, fmt } from "@/components/DataTable";
 import { PageHead } from "@/components/Shell";
@@ -60,16 +63,13 @@ function toHourly(f: Frame): Frame {
 }
 
 function useEuropeMap(): boolean {
-  const [ready, setReady] = useState(() => !!echarts.getMap("europe"));
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     if (ready) return;
-    fetch("/geo/europe.json")
-      .then((r) => r.json())
-      .then((geo) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        echarts.registerMap("europe", geo as any);
-        setReady(true);
-      });
+    Promise.all([loadEcharts(), fetch("/geo/europe.json").then((r) => r.json())]).then(([echarts, geo]) => {
+      echarts.registerMap("europe", geo);
+      setReady(true);
+    });
   }, [ready]);
   return ready;
 }
@@ -510,6 +510,7 @@ function MixFigures({ country, range, mix }: { country: string; range: DayRange;
 
   return (
     <>
+      <Announce>{mix.loading || flows.loading ? "" : `Figures of ${countryName}, ${range.start} to ${range.end}.`}</Announce>
       <Figure
         title={`${countryName}: electricity generation by source`}
         sub={`public net generation, stacked; black line: load${covers ? `; numbers for ${covers}` : ""}`}

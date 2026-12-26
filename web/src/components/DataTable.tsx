@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { download } from "@/engine/client";
+import { Announce } from "./Announce";
 import { tableCsv, type ChartTable } from "./chartTable";
 
 export { fmt } from "./format";
@@ -88,7 +89,7 @@ export function DataTable<T>({
   return (
     <div>
       {filterPlaceholder && (
-        <div style={{ padding: "2px 0 8px", display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ padding: "2px 0 8px", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <input
             type="search"
             placeholder={filterPlaceholder}
@@ -100,6 +101,7 @@ export function DataTable<T>({
           <span style={{ color: "var(--text-3)", fontSize: "var(--fs-xs)" }}>
             {shown.length} of {rows.length} rows{shown.length > maxRows ? `, first ${maxRows} listed` : ""}
           </span>
+          <Announce>{filter ? `${shown.length} of ${rows.length} rows` : ""}</Announce>
           {csv && (
             <button type="button" onClick={save} style={{ marginLeft: "auto" }} title={csv.table ? "Download all rows and all columns" : "Download these rows"}>
               CSV

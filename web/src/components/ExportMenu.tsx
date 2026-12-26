@@ -41,7 +41,10 @@ export function ExportMenu({ items }: { items: ExportItem[] }) {
             type="button"
             disabled={i.disabled}
             onClick={() => {
-              if (ref.current) ref.current.open = false;
+              if (ref.current) {
+                ref.current.open = false;
+                ref.current.querySelector("summary")?.focus();
+              }
               i.run();
             }}
           >

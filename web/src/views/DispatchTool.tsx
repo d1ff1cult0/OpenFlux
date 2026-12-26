@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { Announce } from "@/components/Announce";
 import { CopyValues, useLinkedValues } from "@/components/ShareValues";
 import { costOf, dispatch, marginalOf, parseUnits, range, type Dispatch, type Unit } from "@/engine/economic";
 import { toNumber } from "@/engine/table";
@@ -133,6 +134,7 @@ export function DispatchTool() {
   const saved = result?.d.proportional != null ? result.d.proportional - result.d.cost : null;
   return (
     <div className="ybus steps faults">
+      <Announce>{result ? `${free ? `λ is ${n(result.d.lambda, 4)}. ` : ""}${result.d.shares.map((x, i) => `${result.units[i].name} ${n(x.p)} MW`).join(", ")}, ${n(result.d.cost)} per hour.` : ""}</Announce>
       <div className="ybus-in">
         <div>
           <label htmlFor={`${id}units`}>Units</label>

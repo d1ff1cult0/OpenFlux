@@ -42,11 +42,10 @@ export function SiteSearch() {
 
   useEffect(() => {
     const press = (e: globalThis.KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
-      const slash = e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey;
+      // Not a single character: a voice command or a slip of the hand would set it off (WCAG 2.1.4).
       const k = e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey;
       // Another dialog that is open keeps the keyboard.
-      if ((!slash && !k) || document.querySelector("dialog[open]")) return;
+      if (!k || document.querySelector("dialog[open]")) return;
       e.preventDefault();
       open();
     };
@@ -65,13 +64,13 @@ export function SiteSearch() {
 
   return (
     <>
-      <button type="button" className="search-button" aria-haspopup="dialog" onClick={open}>
+      <button type="button" className="search-button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={open}>
         <svg width="17" height="17" viewBox="0 0 17 17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7">
           <circle cx="7" cy="7" r="5" />
           <path d="M11 11l4.5 4.5" strokeLinecap="round" />
         </svg>
         <span>Search</span>
-        <kbd aria-hidden="true">/</kbd>
+        <kbd aria-hidden="true">Ctrl K</kbd>
       </button>
       <dialog
         ref={dialog}

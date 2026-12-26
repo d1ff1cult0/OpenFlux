@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Announce } from "@/components/Announce";
 import { CopyCode } from "@/components/CopyCode";
 import { IEEE_13_NODE, lineParameters, misplaced, surgeImpedance, type LineGeometry, type Position } from "@/engine/lineGeometry";
 import { short } from "@/engine/parameters";
@@ -199,6 +200,7 @@ function Results({ line, kv, amps }: Exclude<Read, { error: string }>) {
   ];
   return (
     <>
+      <Announce>{rows.slice(0, 3).map(([label, one]) => `${label}: ${one}`).join("; ")}</Announce>
       <Tower line={line} />
       <div className="transmission-scroll" tabIndex={0} role="region" aria-label="Values per kilometre">
         <table className="sequences">

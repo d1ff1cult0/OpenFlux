@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Chart } from "@/components/Chart";
+import { loadEcharts } from "@/components/loadEcharts";
+import { useKeptFocus } from "@/components/useKeptFocus";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, Placeholder } from "@/components/Figure";
 import { DispatchNotice } from "@/components/DispatchNotice";
@@ -251,6 +253,8 @@ export function SimulationLabView() {
     const control = new AbortController();
     cancel.current = control;
     setError(null);
+    // The results have charts.
+    loadEcharts().catch(() => {});
     // So that Back and a reload come to the same experiment.
     if (ref && !(kind === "load-profile" && profile)) window.history.replaceState(null, "", `/engineer/lab?${query()}&run=1`);
     const t0 = performance.now();
@@ -441,10 +445,11 @@ export function SimulationLabView() {
     };
   }, [sweep]);
 
+  const focus = useKeptFocus();
   const lastOk = sweep?.filter((r) => r.status === "converged").at(-1);
 
   return (
-    <>
+    <div className="as-if-absent" {...focus}>
       <PageHead
         title="Simulation lab"
         lead={
@@ -459,7 +464,7 @@ export function SimulationLabView() {
       <div className="toolbar">
         <div className="tool-group">
           <label htmlFor="lab-case">Network</label>
-          <select id="lab-case" value={caseId} onChange={(e) => chooseCase(e.target.value)} disabled={running} style={{ maxWidth: 300 }}>
+          <select id="lab-case" value={caseId} onChange={(e) => chooseCase(e.target.value)} disabled={running} className="case-select">
             {uploaded && <option value={caseId}>{fileName}</option>}
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
@@ -729,7 +734,7 @@ export function SimulationLabView() {
               aria-valuenow={progress.done}
               style={{ flex: 1, height: 4, background: "var(--rule)" }}
             >
-              <div style={{ width: `${(100 * progress.done) / Math.max(1, progress.total)}%`, height: 4, background: "var(--accent)" }} />
+              <div className="progress-fill" style={{ width: `${(100 * progress.done) / Math.max(1, progress.total)}%`, height: 4, background: "var(--accent)" }} />
             </div>
             <span className="mono">
               {progress.done}/{progress.total}
@@ -787,6 +792,6 @@ export function SimulationLabView() {
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }

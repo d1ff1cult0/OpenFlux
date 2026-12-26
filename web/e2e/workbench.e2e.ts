@@ -257,7 +257,7 @@ test("a large network is solved before its diagram is arranged, in a worker", as
   const workers: string[] = [];
   page.on("worker", (w) => workers.push(w.url()));
   await open(page, "pglib_case1354_pegase");
-  await expect(page.getByRole("img", { name: "Network diagram with 1354 buses" })).toBeVisible();
+  await expect(page.getByRole("application", { name: "Network diagram with 1354 buses" })).toBeVisible();
   // One for the engine, one for the layout.
   expect(new Set(workers).size).toBe(2);
   await page.getByRole("tab", { name: "Branches" }).click();
@@ -411,9 +411,9 @@ test("builds a network from nothing, and shares it in a link", async ({ page, co
   await page.getByRole("button", { name: "Select bus 3", exact: true }).click();
   await page.getByRole("tab", { name: "Selection" }).click();
   await panel.getByRole("button", { name: "Remove bus" }).click();
-  await expect(page.getByRole("img", { name: "Network diagram with 2 buses and 1 branches" })).toBeVisible();
+  await expect(page.getByRole("application", { name: "Network diagram with 2 buses and 1 branches" })).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
+  await expect(page.getByRole("application", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
 
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.getByText("Link copied, with the network in it")).toBeVisible();
@@ -421,7 +421,7 @@ test("builds a network from nothing, and shares it in a link", async ({ page, co
   expect(link).toContain("/engineer/grid#network=");
   const other = await context.newPage();
   await other.goto(link);
-  await expect(other.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
+  await expect(other.getByRole("application", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
   await other.getByRole("tab", { name: "Buses" }).click();
   await expect(voltage(other, 3, true)).toHaveText("0.9866");
   await expect(other.getByRole("tabpanel")).toContainText("Harbour");
@@ -435,7 +435,7 @@ test("builds a network from nothing, and shares it in a link", async ({ page, co
   await expect(page.getByRole("alert").filter({ hasText: "The network in this link cannot be read" })).toBeVisible();
   // A good link after it, in the same tab.
   await page.goto(link);
-  await expect(page.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
+  await expect(page.getByRole("application", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
   await expect(page.getByText("cannot be read")).toHaveCount(0);
 });
 
@@ -443,14 +443,14 @@ test("the 3-bus exercise of the guide opens from its link, with the solution of 
   await page.goto("/learn/guides/three-bus-load-flow");
   const [text] = readFileSync(path.join(ROOT, "content/learn/guides/chapters/three-bus-load-flow.md"), "utf8").match(/\[1\.04 +1\.02 +(\d\.\d+)\s*\]/)!.slice(1);
   await page.getByRole("link", { name: "Open this 3-bus problem in the workbench" }).click();
-  await expect(page.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
+  await expect(page.getByRole("application", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
   await page.getByRole("tab", { name: "Buses" }).click();
   await expect(voltage(page, 3)).toHaveText(Number(text).toFixed(4));
   // Back to the guide and forward again.
   await page.goBack();
   await expect(page.getByRole("heading", { name: "A 3-bus load flow problem, solved step by step" })).toBeVisible();
   await page.goForward();
-  await expect(page.getByRole("img", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
+  await expect(page.getByRole("application", { name: "Network diagram with 3 buses and 3 branches" })).toBeVisible();
 });
 
 test("buses can be moved, and a link keeps their places", async ({ page, context }) => {
@@ -503,7 +503,7 @@ test("buses can be moved, and a link keeps their places", async ({ page, context
 
   // A network of your own keeps them in the link and in the tab.
   await page.getByRole("button", { name: "New", exact: true }).click();
-  await expect(page.getByRole("img", { name: "Network diagram with 2 buses" })).toBeVisible();
+  await expect(page.getByRole("application", { name: "Network diagram with 2 buses" })).toBeVisible();
   await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
   await drag(page, await place(page, 2), 150, -90);
   const own = between(await place(page, 1), await place(page, 2));
@@ -532,7 +532,7 @@ test("a network of your own is never sent to the server, also not when the brows
   await page.getByRole("button", { name: "New", exact: true }).click();
   await expect(page.getByText("a network of your own is not sent to the server")).toBeVisible();
   await page.getByRole("button", { name: "Add connected bus" }).click();
-  await expect(page.getByRole("img", { name: "Network diagram with 3 buses" })).toBeVisible();
+  await expect(page.getByRole("application", { name: "Network diagram with 3 buses" })).toBeVisible();
   await page.waitForTimeout(500);
   expect(sent).toHaveLength(1);
 });

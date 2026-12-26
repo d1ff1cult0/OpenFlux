@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { Announce } from "@/components/Announce";
 import { CopyValues, useLinkedValues } from "@/components/ShareValues";
 import { fault, faultNetwork, FAULTS, parseFaultLines, parseMachines, parseTransformers, sequenceNetworks, type FaultKind, type FaultNetwork, type FaultResult, type Matrices, type Phases } from "@/engine/faults";
 import { toNumber } from "@/engine/table";
@@ -185,6 +186,9 @@ export function FaultTool() {
   const r = "error" in s ? null : s.results[s.kind];
   return (
     <div className="ybus steps faults">
+      <Announce>
+        {"error" in s || !r ? "" : `${FAULTS.find((f) => f.kind === s.kind)!.label} at bus ${s.bus}: ${r.current.map((i, k) => `phase ${NAMES[k]} ${size(i)}`).join(", ")} pu, largest ${(Math.max(...r.current.map(abs)) * s.kA).toFixed(3)} kA.`}
+      </Announce>
       <div className="ybus-in">
         {area("machines", "Generators and grids", 4, "Bus, X1, X2 and X0, then the reactance Xn from neutral to ground if there is one. Write - for X0 if the neutral is not grounded.")}
         {area("transformers", "Transformers", 4, "From bus, to bus, X and the vector group, such as Dyn11, YNd1 or YNyn0. N is a grounded star.")}

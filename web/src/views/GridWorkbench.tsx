@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
+import { Announce } from "@/components/Announce";
 import { Changes } from "@/components/Changes";
 import { Chart } from "@/components/Chart";
 import { recordsTable } from "@/components/chartTable";
@@ -17,6 +18,7 @@ import { DispatchNotice } from "@/components/DispatchNotice";
 import { MissingNetwork } from "@/components/MissingNetwork";
 import { ExportMenu } from "@/components/ExportMenu";
 import { StandardType } from "@/components/StandardType";
+import { useKeptFocus } from "@/components/useKeptFocus";
 import { Ends } from "@/components/Ends";
 import { ImportNotes } from "@/components/ImportNotes";
 import { creditText, finishSvg, svgToPng } from "@/components/chartImage";
@@ -263,12 +265,32 @@ function NetworkCanvas({
 
   const chosen = describe(selection);
 
+  /** What the mouse does in the diagram; the tables choose buses and branches. */
+  const onKey = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    const z = zoomRef.current;
+    if (!z || e.ctrlKey || e.metaKey || e.altKey) return;
+    const el = select(e.currentTarget);
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const bus = selection?.type === "bus" ? layout.get(selection.id) : undefined;
+    if (way && e.shiftKey) {
+      if (bus && selection?.type === "bus") onMove(selection.id, { x: bus.x + (way[0] * 10) / transform.k, y: bus.y + (way[1] * 10) / transform.k });
+    } else if (way) el.call(z.translateBy, (-way[0] * 50) / transform.k, (-way[1] * 50) / transform.k);
+    else if (e.key === "+" || e.key === "=") el.call(z.scaleBy, 1.25);
+    else if (e.key === "-") el.call(z.scaleBy, 0.8);
+    else if (e.key === "0") fit();
+    else return;
+    e.preventDefault();
+  };
+
   return (
     <>
       <canvas
         ref={canvas}
-        role="img"
-        aria-label={`Network diagram with ${net.buses.length} buses and ${net.branches.length} branches. Use the tables in the inspector for an accessible view.`}
+        role="application"
+        tabIndex={0}
+        aria-label={`Network diagram with ${net.buses.length} buses and ${net.branches.length} branches`}
+        aria-describedby="diagram-keys"
+        onKeyDown={onKey}
         style={{ cursor: moving ? "grabbing" : hover ? "pointer" : "grab" }}
         onPointerDown={(e) => {
           if (e.button || !e.isPrimary) return;
@@ -315,6 +337,9 @@ function NetworkCanvas({
         <div className="canvas-help">
           <span className="with-mouse">Scroll to zoom · drag to pan, or to move a bus · click to select</span>
           <span className="with-finger">Pinch to zoom · tap to select</span>
+          <span className="with-keys" id="diagram-keys">
+            Arrow keys move the view, + and − zoom, 0 shows all, Shift and an arrow moves the chosen bus. Choose one in the Buses or Branches tab, which has every value.
+          </span>
           <button className="ghost" onClick={fit}>fit</button>
           <button className="ghost" onClick={onArrange} title="Give all buses a new place, for example after adding some">arrange</button>
         </div>
@@ -375,6 +400,11 @@ const INSPECTOR_TABS: readonly (readonly [InspectorTab, string])[] = [
 function LimitField({ value, onCommit, label, unit }: { value: number | null; onCommit: (v: number | null) => void; label: string; unit: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? (value === null ? "" : String(+value.toFixed(6)));
+  const commit = () => {
+    const v = text.trim() === "" ? null : Number(text);
+    setDraft(null);
+    if (v !== value && (v === null || Number.isFinite(v))) onCommit(v);
+  };
   return (
     <>
       <dt>
@@ -388,14 +418,8 @@ function LimitField({ value, onCommit, label, unit }: { value: number | null; on
           placeholder="no limit"
           aria-label={label}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => {
-            const v = text.trim() === "" ? null : Number(text);
-            setDraft(null);
-            if (v !== value && (v === null || Number.isFinite(v))) onCommit(v);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          }}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === "Enter" && commit()}
         />
       </dd>
     </>
@@ -406,6 +430,12 @@ function NumField({ value, onCommit, step = 1, label, unit }: { value: number; o
   const [draft, setDraft] = useState<string | null>(null);
   // The b of a cable can be less than a millionth.
   const text = draft ?? String(+(Math.abs(value) < 1e-3 && Math.abs(value) > 1e-12 ? value.toPrecision(4) : value.toFixed(6)));
+  const commit = () => {
+    const v = Number(text);
+    setDraft(null);
+    // What is shown is rounded: leaving the field without typing must not change the value.
+    if (draft !== null && Number.isFinite(v) && v !== value) onCommit(v);
+  };
   return (
     <>
       <dt>
@@ -419,15 +449,8 @@ function NumField({ value, onCommit, step = 1, label, unit }: { value: number; o
           value={text}
           aria-label={label}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => {
-            const v = Number(text);
-            setDraft(null);
-            // What is shown is rounded: leaving the field without typing must not change the value.
-            if (draft !== null && Number.isFinite(v) && v !== value) onCommit(v);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          }}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === "Enter" && commit()}
         />
       </dd>
     </>
@@ -436,6 +459,10 @@ function NumField({ value, onCommit, step = 1, label, unit }: { value: number; o
 
 function TextField({ value, onCommit, label }: { value: string; onCommit: (v: string) => void; label: string }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    setDraft(null);
+    if (draft !== null && draft.trim() !== value) onCommit(draft.trim());
+  };
   return (
     <>
       <dt>{label}</dt>
@@ -446,13 +473,8 @@ function TextField({ value, onCommit, label }: { value: string; onCommit: (v: st
           maxLength={60}
           aria-label={label}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => {
-            setDraft(null);
-            if (draft !== null && draft.trim() !== value) onCommit(draft.trim());
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          }}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === "Enter" && commit()}
         />
       </dd>
     </>
@@ -1240,8 +1262,18 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     [result],
   );
 
+  /** For a screen reader: what the last change led to. */
+  const outcome = !result
+    ? ""
+    : s && result.status === "converged"
+      ? `${net?.name || "Network"} solved. Load ${fmt(s.load_mw, powerDigits(s.load_mw))} MW, losses ${fmt(s.branch_losses_mw, powerDigits(s.load_mw) + 1)} MW${method === "ac" && extremes[0] ? `, lowest voltage ${fmt(s.vm_min_pu, 3)} at bus ${extremes[0].id}` : ""}, ${overloaded.length} overloaded${vViol.length ? `, ${vViol.length} voltages outside their limits` : ""}.`
+      : ""; // The notice about it is an alert.
+  const focus = useKeptFocus();
+
   return (
-    <div className="workbench-page">
+    <div className="workbench-page" {...focus}>
+      <Announce>{outcome}</Announce>
+      <Announce>{selection ? `${selection.type === "bus" ? `Bus ${selection.id}` : `Branch ${selection.index + 1}`} selected.` : ""}</Announce>
       <h1 className="sr-only">Grid workbench: online load flow calculator</h1>
       {lesson && (
         <p className="lesson-return">
@@ -1254,7 +1286,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           <select
             id="case"
             value={caseId}
-            style={{ maxWidth: 250 }}
+            className="case-select"
             onChange={(e) => {
               leave();
               followed.current = true;
