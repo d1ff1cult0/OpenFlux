@@ -6,7 +6,7 @@ import { CopyCode } from "@/components/CopyCode";
 import { LiveNetwork } from "@/components/LiveNetwork";
 import { StructuredData } from "@/components/StructuredData";
 import { TeX } from "@/learn/math";
-import { caseIndex } from "@/platform/caseLibrary";
+import { caseIndex, caseNetwork, caseSolution } from "@/platform/caseLibrary";
 import { report } from "@/platform/reports";
 import { REPO_URL, SITE_URL } from "@/site";
 
@@ -164,7 +164,11 @@ function Timings({ title, note, timings }: Comparison["groups"][number]) {
 export default async function Home() {
   const validation = report<{ passed: number; scored: number }>("validation.json");
   const comparison = report<Comparison>("comparison.json");
-  const networks = (await caseIndex().catch(() => [])).length;
+  const cases = await caseIndex().catch(() => []);
+  const networks = cases.length;
+  const shown = cases.find((c) => c.id === "pglib_case14_ieee");
+  const network = shown && (await caseNetwork(shown.id));
+  const solution = shown && (await caseSolution(shown));
   return (
     <div className="landing">
       <StructuredData
@@ -203,7 +207,7 @@ export default async function Home() {
             Also for <Link href="/engineer/install">Python and the command line</Link>. <a href={REPO_URL}>Source on GitHub</a>
           </p>
         </div>
-        <LiveNetwork />
+        {network && <LiveNetwork network={network} solution={solution ? { status: "converged", ...solution } : null} />}
       </section>
 
       <section className="band" aria-labelledby="studies-h">

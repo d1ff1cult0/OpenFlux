@@ -5,89 +5,8 @@ import { chartTable, formatCell, tableCsv, tableElsewhere, withTable, type Chart
 import { creditText, finishSvg, svgToPng } from "./chartImage";
 import { download } from "@/engine/client";
 import type { Provenance } from "@/platform/types";
-import * as echarts from "echarts/core";
-import { BarChart, HeatmapChart, LineChart, MapChart, SankeyChart, ScatterChart } from "echarts/charts";
-import {
-  DataZoomComponent,
-  GeoComponent,
-  GridComponent,
-  LegendComponent,
-  MarkAreaComponent,
-  MarkLineComponent,
-  TooltipComponent,
-  VisualMapComponent,
-  AriaComponent,
-} from "echarts/components";
-import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
-import type { EChartsCoreOption } from "echarts/core";
-
-echarts.use([
-  BarChart,
-  HeatmapChart,
-  LineChart,
-  MapChart,
-  SankeyChart,
-  ScatterChart,
-  DataZoomComponent,
-  GeoComponent,
-  GridComponent,
-  LegendComponent,
-  MarkAreaComponent,
-  MarkLineComponent,
-  TooltipComponent,
-  VisualMapComponent,
-  AriaComponent,
-  CanvasRenderer,
-  SVGRenderer,
-]);
-
-const AXIS = { color: "#5b6772", fontFamily: "Archivo Variable, Archivo, sans-serif", fontSize: 11 };
-
-/** Scientific-instrument chart theme: hairline axes, light grid, mono tooltips. */
-echarts.registerTheme("openflux", {
-  color: ["#0b6e69", "#d9853b", "#2d5fa8", "#7a5195", "#b3261e", "#3b8ea5", "#8a6d1f", "#5b5f66"],
-  backgroundColor: "transparent",
-  textStyle: { fontFamily: "Archivo Variable, Archivo, sans-serif", color: "#16202a" },
-  grid: { left: 56, right: 18, top: 22, bottom: 34, containLabel: false },
-  categoryAxis: {
-    axisLine: { lineStyle: { color: "#b9c2cc" } },
-    axisTick: { lineStyle: { color: "#b9c2cc" } },
-    axisLabel: AXIS,
-    splitLine: { show: false },
-    nameTextStyle: AXIS,
-  },
-  valueAxis: {
-    axisLine: { show: false },
-    axisTick: { show: false },
-    axisLabel: { ...AXIS, fontFamily: "IBM Plex Mono" },
-    splitLine: { lineStyle: { color: "#e6eaee" } },
-    nameTextStyle: AXIS,
-  },
-  timeAxis: {
-    axisLine: { lineStyle: { color: "#b9c2cc" } },
-    axisTick: { lineStyle: { color: "#b9c2cc" } },
-    axisLabel: { ...AXIS, hideOverlap: true },
-    splitLine: { show: false },
-  },
-  legend: { textStyle: { color: "#44505c", fontSize: 11 }, itemWidth: 12, itemHeight: 8, icon: "rect" },
-  tooltip: {
-    backgroundColor: "rgba(255,255,255,0.97)",
-    borderColor: "#b9c2cc",
-    borderWidth: 1,
-    padding: [6, 9],
-    textStyle: { color: "#16202a", fontSize: 12, fontFamily: "Archivo Variable, Archivo, sans-serif" },
-    extraCssText: "box-shadow:0 2px 8px rgba(0,0,0,0.08);border-radius:2px;",
-    axisPointer: { lineStyle: { color: "#5b6772", type: "dashed" }, crossStyle: { color: "#5b6772" } },
-  },
-  dataZoom: {
-    borderColor: "#d9dfe5",
-    fillerColor: "rgba(13,94,166,0.08)",
-    handleStyle: { color: "#fff", borderColor: "#8a95a0" },
-    textStyle: { color: "#5b6772", fontSize: 10 },
-    dataBackground: { lineStyle: { color: "#b9c2cc" }, areaStyle: { color: "#e6eaee" } },
-  },
-  line: { symbol: "none", lineStyle: { width: 1.4 } },
-});
+import type { ECharts, EChartsCoreOption } from "echarts/core";
+import { loadEcharts } from "./loadEcharts";
 
 export interface ChartProps {
   option: EChartsCoreOption;
@@ -111,7 +30,7 @@ const MAX_ROWS = 1000;
 const fileName = (caption: string) => caption.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "chart";
 
 /** The chart as it is on the screen, with the selected series and range, as an SVG document. */
-function chartSvg(live: echarts.ECharts, option: EChartsCoreOption, description: string, credit: string) {
+function chartSvg(echarts: Awaited<ReturnType<typeof loadEcharts>>, live: ECharts, option: EChartsCoreOption, description: string, credit: string) {
   const [width, height] = [live.getWidth(), live.getHeight()];
   const state = live.getOption() as { legend?: { selected?: object }[]; dataZoom?: { type: string; start: number; end: number }[] };
   const off = echarts.init(null, "openflux", { renderer: "svg", ssr: true, width, height });
@@ -187,45 +106,60 @@ function ChartData({ caption, get }: { caption: string; get: () => ChartTable | 
 
 export function Chart({ option, height = 300, ariaLabel, onEvent, className, table, credit }: ChartProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const chart = useRef<echarts.ECharts | null>(null);
+  const [chart, setChart] = useState<ECharts | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!ref.current) return;
-    const c = echarts.init(ref.current, "openflux", { renderer: "canvas" });
-    chart.current = c;
-    const ro = new ResizeObserver(() => c.resize());
-    ro.observe(ref.current);
+    const at = ref.current;
+    if (!at) return;
+    let stop: (() => void) | null = null;
+    let gone = false;
+    loadEcharts().then(
+      (echarts) => {
+        if (gone) return;
+        const c = echarts.init(at, "openflux", { renderer: "canvas" });
+        const ro = new ResizeObserver(() => c.resize());
+        ro.observe(at);
+        stop = () => {
+          ro.disconnect();
+          c.dispose();
+        };
+        setChart(c);
+      },
+      () => !gone && setFailed(true),
+    );
     return () => {
-      ro.disconnect();
-      c.dispose();
-      chart.current = null;
+      gone = true;
+      stop?.();
+      setChart(null);
     };
   }, []);
 
   useEffect(() => {
-    chart.current?.setOption({ aria: { enabled: true, label: { description: ariaLabel } }, ...option }, { notMerge: true });
-  }, [option, ariaLabel]);
+    chart?.setOption({ aria: { enabled: true, label: { description: ariaLabel } }, ...option }, { notMerge: true });
+  }, [chart, option, ariaLabel]);
 
   useEffect(() => {
-    const c = chart.current;
+    const c = chart;
     if (!c || !onEvent) return;
     for (const [name, fn] of Object.entries(onEvent)) c.on(name, fn);
     return () => {
       for (const name of Object.keys(onEvent)) c.off(name);
     };
-  }, [onEvent]);
+  }, [chart, onEvent]);
 
   const getTable = useMemo(() => (table === false || tableElsewhere(option) ? null : () => table || chartTable(option as Record<string, unknown>)), [option, table]);
-  const chartEl = <div ref={ref} className={className} style={{ width: "100%", height }} role="img" aria-label={ariaLabel} />;
+  const chartEl = <div ref={ref} className={className ? `chart-canvas ${className}` : "chart-canvas"} style={{ width: "100%", height }} role="img" aria-label={ariaLabel} />;
   const saveFigure = async (format: "svg" | "png") => {
-    if (!chart.current) return;
-    const { svg, width, height: total } = chartSvg(chart.current, option, ariaLabel, creditText(credit));
+    if (!chart) return;
+    const { svg, width, height: total } = chartSvg(await loadEcharts(), chart, option, ariaLabel, creditText(credit));
     if (format === "svg") download(`${fileName(ariaLabel)}.svg`, svg, "image/svg+xml");
     else download(`${fileName(ariaLabel)}.png`, await svgToPng(svg, width, total), "image/png");
   };
   return (
     <>
       {chartEl}
+      {failed && <p role="alert">The chart could not be loaded. Reload the page to try again; its numbers are in the table.</p>}
       <div className="chart-foot">
         <div className="chart-save" role="group" aria-label={`Save figure: ${ariaLabel}`}>
           Save figure
@@ -242,4 +176,4 @@ export function Chart({ option, height = 300, ariaLabel, onEvent, className, tab
   );
 }
 
-export { echarts, withTable };
+export { withTable };

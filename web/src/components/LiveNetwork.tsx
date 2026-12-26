@@ -7,7 +7,9 @@ import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
 
 /**
  * Live one-line diagram of the IEEE 14-bus system, solved by the OpenFlux
- * engine (Rust compiled to WebAssembly) every time the load changes. Only the
+ * engine (Rust compiled to WebAssembly) every time the load changes. It starts
+ * from the solution in the case library, which the same engine wrote, so that
+ * the engine (over half a megabyte) comes only for those who touch the slider. Only the
  * drawing positions are hand-placed (a conventional one-line layout);
  * every number shown comes from the engine's result.
  */
@@ -28,33 +30,31 @@ function loadingColour(pct: number | null): string {
   return "var(--ink)";
 }
 
-export function LiveNetwork({ caseUrl = "/cases/pglib_case14_ieee.json" }: { caseUrl?: string }) {
-  const [net, setNet] = useState<NetworkDoc | null>(null);
+type Shown = Pick<PowerFlowResult, "status" | "summary" | "buses" | "branches" | "convergence">;
+
+/** Movement that starts by itself and lasts longer than five seconds would need a button to stop it (WCAG 2.2.2). */
+const MOVES = 4.8;
+
+export function LiveNetwork({ network, solution }: { network: NetworkDoc; solution: Shown | null }) {
   const [scale, setScale] = useState(1);
-  const [result, setResult] = useState<PowerFlowResult | null>(null);
+  const [result, setResult] = useState<Shown | null>(solution);
   const [ms, setMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The engine runs: the visitor went to the slider, or there is no solution to start from. */
+  const [live, setLive] = useState(!solution);
   const latest = useRef(0);
 
-  useEffect(() => {
-    fetch(caseUrl)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(setNet)
-      .catch((e: Error) => setError(`Could not load the network: ${e.message}`));
-  }, [caseUrl]);
-
   const scaled = useMemo(() => {
-    if (!net) return null;
-    const n: NetworkDoc = structuredClone(net);
+    const n = structuredClone(network);
     for (const l of n.loads) {
       l.p_mw *= scale;
       if (l.q_mvar !== undefined) l.q_mvar *= scale;
     }
     return n;
-  }, [net, scale]);
+  }, [network, scale]);
 
   useEffect(() => {
-    if (!scaled) return;
+    if (!live) return;
     const id = ++latest.current;
     solve({ network: scaled, method: "ac" }, { library: true })
       .then((r) => {
@@ -64,19 +64,19 @@ export function LiveNetwork({ caseUrl = "/cases/pglib_case14_ieee.json" }: { cas
         setError(null);
       })
       .catch((e: Error) => id === latest.current && setError(`Engine unavailable: ${e.message}`));
-  }, [scaled]);
+  }, [live, scaled]);
 
   const ok = result?.status === "converged";
   const buses = new Map(result?.buses?.map((b) => [b.id, b]) ?? []);
-  const gens = new Set(net?.generators.filter((g) => g.in_service !== false).map((g) => g.bus) ?? []);
-  const loads = new Set(net?.loads.filter((l) => l.in_service !== false && l.p_mw > 0).map((l) => l.bus) ?? []);
+  const gens = new Set(network.generators.filter((g) => g.in_service !== false).map((g) => g.bus));
+  const loads = new Set(network.loads.filter((l) => l.in_service !== false && l.p_mw > 0).map((l) => l.bus));
   const vmin = ok && result?.buses ? result.buses.reduce((a, b) => (b.vm_pu < a.vm_pu ? b : a)) : null;
   const maxLoading = ok && result?.branches ? Math.max(...result.branches.map((b) => b.loading_percent ?? 0)) : null;
 
   return (
     <figure className="live-net" aria-labelledby="live-net-caption">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ok ? `IEEE 14-bus network solved at ${Math.round(scale * 100)}% load; lowest voltage ${vmin?.vm_pu.toFixed(3)} pu at bus ${vmin?.id}.` : "IEEE 14-bus network"}>
-        {net?.branches.map((br, i) => {
+        {network.branches.map((br, i) => {
           const r = result?.branches?.[i];
           const [x1, y1] = px(br.from);
           const [x2, y2] = px(br.to);
@@ -88,7 +88,7 @@ export function LiveNetwork({ caseUrl = "/cases/pglib_case14_ieee.json" }: { cas
           return (
             <g key={i}>
               <path d={`M${x1},${y1} L${x2},${y2}`} stroke={ok && r ? loadingColour(r.loading_percent) : "var(--rule-strong)"} strokeWidth={w} fill="none" />
-              {ok && Math.abs(flow) > 1 && <path d={d} className="flow" style={{ animationDuration: `${speed}s` }} />}
+              {ok && Math.abs(flow) > 1 && <path key={ms} d={d} className="flow" style={{ animationDuration: `${speed}s`, animationIterationCount: MOVES / speed }} />}
               {br.kind === "transformer" && <circle cx={(x1 + x2) / 2} cy={(y1 + y2) / 2} r={5} fill="var(--paper)" stroke="var(--ink)" strokeWidth={1.2} />}
             </g>
           );
@@ -123,7 +123,7 @@ export function LiveNetwork({ caseUrl = "/cases/pglib_case14_ieee.json" }: { cas
       </svg>
       <div className="live-controls">
         <label htmlFor="live-load">System load</label>
-        <input id="live-load" type="range" min={0.5} max={2.2} step={0.01} value={scale} onChange={(e) => setScale(Number(e.target.value))} aria-valuetext={`${Math.round(scale * 100)} percent of the case load`} />
+        <input id="live-load" type="range" min={0.5} max={2.2} step={0.01} value={scale} onPointerEnter={() => setLive(true)} onFocus={() => setLive(true)} onChange={(e) => setScale(Number(e.target.value))} aria-valuetext={`${Math.round(scale * 100)} percent of the case load`} />
         <output htmlFor="live-load">{Math.round(scale * 100)}%</output>
       </div>
       <dl className="live-readout" aria-live="polite">
@@ -150,7 +150,7 @@ export function LiveNetwork({ caseUrl = "/cases/pglib_case14_ieee.json" }: { cas
             <div>
               <dt>Newton-Raphson</dt>
               <dd>
-                {result.convergence?.iterations} iterations in {ms?.toFixed(1)} ms
+                {ms === null ? "runs here if you move the load" : `${result.convergence?.iterations} iterations in ${ms.toFixed(1)} ms`}
               </dd>
             </div>
           </>
@@ -162,7 +162,7 @@ export function LiveNetwork({ caseUrl = "/cases/pglib_case14_ieee.json" }: { cas
         )}
       </dl>
       <figcaption id="live-net-caption">
-        IEEE 14-bus test system (PGLib-OPF, CC BY 4.0), solved with AC power flow by the OpenFlux engine running in your browser. Bus labels show voltage magnitude in per unit;
+        IEEE 14-bus test system (PGLib-OPF, CC BY 4.0), solved with AC power flow by the OpenFlux engine, which runs in your browser when you move the load. Bus labels show voltage magnitude in per unit;
         line width follows active power, colour follows loading. The yellow bus is the slack bus.
       </figcaption>
     </figure>

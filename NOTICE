@@ -21,8 +21,10 @@ Third-party material distributed with this repository keeps its own licence:
   LICENSE.md in that directory).
 - web/public/geo/europe.json: derived from Natural Earth (public domain) via
   the world-atlas package (ISC licence).
-- Fonts: IBM Plex Sans and IBM Plex Mono (SIL Open Font License 1.1), bundled
-  through the @fontsource packages.
+- Fonts: Archivo, Source Serif 4 and IBM Plex Mono (SIL Open Font License 1.1),
+  bundled through the @fontsource packages. web/src/app/fonts/ has Archivo with
+  fewer widths and weights, Copyright 2020 The Archivo Project Authors (see
+  OFL-Archivo.txt there).
 
 Data retrieved at runtime from third-party services (Energy-Charts, SMARD,
 ENTSO-E, Open-Meteo) is not part of this software and is subject to the terms

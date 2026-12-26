@@ -6,9 +6,9 @@ import { solve } from "@/engine/client";
 import { keep } from "@/engine/current";
 import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
 import { ybus } from "../physics";
-import { fmt } from "./PerUnit";
 import type { InteractiveProps } from "./index";
 import { NumberField } from "./NumberField";
+import { fmt } from "./number";
 
 /**
  * A small network solved by the OpenFlux engine (WebAssembly) inside a
