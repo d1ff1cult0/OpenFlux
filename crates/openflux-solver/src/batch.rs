@@ -27,12 +27,11 @@ use openflux_core::{
     BranchId, Bus, BusId, BusKind, GenId, Generator, LoadId, Network, Shunt, ShuntId,
 };
 
-use crate::ac::{AcOptions, AcPowerFlow};
+use crate::ac::{AcOptions, AcPowerFlow, StartFactors};
 use crate::balance::share;
 use crate::dc::solve_dc;
 use crate::error::PowerFlowError;
 use crate::interrupt::{INTERVAL, checkpoint, join_in};
-use crate::lu::LuFactors;
 use crate::solution::{Method, PowerFlowSolution};
 
 /// Set points of many scenarios, in per unit. Each table is row-major with one
@@ -190,12 +189,12 @@ pub(crate) fn run<W, T: Send>(
 #[derive(Clone)]
 struct Start {
     voltages: Vec<Complex64>,
-    factors: Option<LuFactors>,
+    factors: StartFactors,
 }
 
 impl Start {
     fn new(solver: &AcPowerFlow, net: &Network, options: &AcOptions) -> Option<Self> {
-        let mut factors = None;
+        let mut factors = StartFactors::default();
         let solution = solver.solve_with(net, options, None, &mut factors).ok()?;
         Some(Self {
             voltages: solution.voltages(),
@@ -214,7 +213,11 @@ fn solve_from(
     same_pattern: bool,
 ) -> Result<PowerFlowSolution, PowerFlowError> {
     if let Some(start) = start {
-        let mut factors = start.factors.clone().filter(|_| same_pattern);
+        let mut factors = if same_pattern {
+            start.factors.clone()
+        } else {
+            StartFactors::default()
+        };
         let first = solver.solve_with(net, options, Some(&start.voltages), &mut factors);
         if first.is_ok() {
             return first;
@@ -263,7 +266,7 @@ impl Prepared {
     ) -> Result<Self, PowerFlowError> {
         let solver = AcPowerFlow::new(net)?;
         // Only for the factors, whose pivots are tried first later on.
-        let mut factors = None;
+        let mut factors = StartFactors::default();
         let _ = solver.solve_with(net, options, None, &mut factors);
         Ok(Self {
             solver,
@@ -633,7 +636,7 @@ pub struct OutageCase<'a> {
     /// The solver of this outage, if it has the structure of the whole network.
     solver: Option<AcPowerFlow>,
     /// Factors of the whole network.
-    factors: Option<&'a LuFactors>,
+    factors: Option<&'a StartFactors>,
 }
 
 impl OutageCase<'_> {
@@ -646,7 +649,7 @@ impl OutageCase<'_> {
                 solver,
                 start: Start {
                     voltages: solution.voltages(),
-                    factors: self.factors.cloned(),
+                    factors: self.factors.cloned().unwrap_or_default(),
                 },
             }),
             None => Prepared::new(self.network, solution, options).ok(),
@@ -748,7 +751,7 @@ pub fn screen_outages<T: Send>(
                 islands: parts,
                 result,
                 solver: reused,
-                factors: shared.start.as_ref().and_then(|s| s.factors.as_ref()),
+                factors: shared.start.as_ref().map(|s| &s.factors),
             });
             for (&b, &kind) in unsupplied.iter().zip(&kinds) {
                 net.update_bus(b, |bus| bus.kind = kind);

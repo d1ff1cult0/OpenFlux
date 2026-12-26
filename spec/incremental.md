@@ -15,6 +15,14 @@ for the current set points, and lets a solve start from a previous solution.
 `solve_ac` and `solve_dc` are convenience functions that prepare and solve in
 one call.
 
+With reactive limits enforced ([section 6a](power-flow.md)), the passes after the first differ in
+the bus kinds only. They keep Ybus and use one Jacobian that has a row and a column for the
+angle and the magnitude of every bus. The equation of an angle or magnitude that is known in a pass is
+$\Delta x = 0$, with zeros elsewhere in its row and column, so the steps of the others
+are those of the smaller system. Its pattern and symbolic analysis are made once, when a first
+generator reaches a limit, and serve all passes and all outages that keep the pattern of Ybus. The
+pivots of one factorization are tried first for the next.
+
 ## Structural fingerprint
 
 `Network::structural_fingerprint()` (`crates/openflux-core/src/network.rs`)
@@ -44,7 +52,7 @@ more reuse than the implementation does, the column "Minimum necessary" says so.
 |---|---|---|---|---|---|---|
 | Load P/Q, load added/removed/switched | no | reuse | reuse | every iteration (AC); reuse (DC) | yes | - |
 | Generator P, Q (at PQ buses), voltage set point | no | reuse | reuse | every iteration (AC); reuse (DC) | yes (PV magnitudes are reset to set points) | - |
-| Generator Q/P limits | no | reuse | reuse | - | yes | limits are only reported |
+| Generator Q/P limits | no | reuse | reuse | - | yes | limits are only reported, or enforced in passes that keep Ybus (above) |
 | Bus initial voltage | no | reuse | reuse | - | yes | affects only the starting point without warm start |
 | Branch rating | no | reuse | reuse | - | yes | affects only `loading_percent` |
 | Branch r, x, b, tap, shift | yes | re-prepare | re-prepare | re-prepare | yes | Ybus values and numeric LU only; pattern unchanged |

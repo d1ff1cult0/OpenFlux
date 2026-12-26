@@ -114,6 +114,68 @@ fn outages_match_single_solves_for_any_number_of_threads() {
 }
 
 #[test]
+fn outages_with_reactive_limits_match_single_solves_and_the_same_network_without_generators() {
+    let mut net = grid();
+    // Three more generators, which reach a limit in different passes and outages.
+    for (i, vm, q_max) in [(3, 1.03, 0.41), (7, 1.02, 0.14), (13, 0.98, 0.3)] {
+        let bus = net.buses().iter().position(|b| b.external_id == i).unwrap();
+        let bus = openflux_core::BusId::new(bus);
+        net.update_bus(bus, |b| b.kind = BusKind::Pv);
+        let mut g = Generator::new(bus, 0.1, vm);
+        (g.q_min_pu, g.q_max_pu) = (-0.21, q_max);
+        net.add_generator(g).unwrap();
+    }
+    let options = AcOptions {
+        enforce_q_limits: true,
+        ..options()
+    };
+    let sets: Vec<Vec<BranchId>> = (0..net.branches().len())
+        .map(|k| vec![BranchId::new(k)])
+        .collect();
+    let solve = |threads| {
+        let mut out: Vec<Option<Outcome>> = vec![None; sets.len()];
+        solve_outages(&net, &sets, &options, threads, |i, r| out[i] = Some(r));
+        out
+    };
+    let results = solve(1);
+    assert_eq!(solve(4), results);
+    let mut held_sets = std::collections::BTreeSet::new();
+    for (set, result) in sets.iter().zip(results) {
+        let mut single = net.clone();
+        single.branch_mut(set[0]).in_service = false;
+        let (a, b) = match (result.unwrap(), solve_ac(&single, &options)) {
+            (Ok(a), Ok(b)) => (a, b),
+            (Err(PowerFlowError::InvalidNetwork { .. }), Err(b)) => {
+                assert!(matches!(b, PowerFlowError::InvalidNetwork { .. }));
+                continue;
+            }
+            (a, b) => panic!("{set:?}: {a:?} but alone {b:?}"),
+        };
+        assert_close(&a, &b);
+        assert_eq!(a.notices, b.notices);
+        // A held generator is a constant injection.
+        let mut held = Vec::new();
+        for (i, kind) in a.bus_kinds.iter().enumerate() {
+            let bus = openflux_core::BusId::new(i);
+            if net.bus(bus).kind == BusKind::Pv && *kind == BusKind::Pq {
+                single.update_bus(bus, |b| b.kind = BusKind::Pq);
+                held.push(i);
+            }
+        }
+        for (k, q) in a.gen_q_pu.iter().enumerate() {
+            single.generator_mut(GenId::new(k)).q_pu = *q;
+        }
+        let fixed = AcOptions {
+            enforce_q_limits: false,
+            ..options
+        };
+        assert_close(&a, &solve_ac(&single, &fixed).unwrap());
+        held_sets.insert(held);
+    }
+    assert!(held_sets.len() >= 5, "{held_sets:?}");
+}
+
+#[test]
 fn scenarios_match_single_solves() {
     let net = grid();
     let nl = net.loads().len();

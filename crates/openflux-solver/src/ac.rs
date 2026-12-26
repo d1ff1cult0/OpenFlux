@@ -95,8 +95,16 @@
 //! pattern and the symbolic LU analysis. [`AcPowerFlow::solve`] reuses them, so
 //! a re-solve after a set-point change costs only numeric factorizations, and
 //! can be warm-started from a previous solution.
+//!
+//! The passes of reactive-limit enforcement differ in the bus kinds only. They share a
+//! Jacobian with a row and a column for the angle and the magnitude of *every* bus, in which
+//! the equation of a known one is `Δx = 0`. So one pattern, one ordering and nearly always the
+//! same pivots serve all passes, and also all outages of [`crate::batch`].
+
+use std::sync::{Arc, OnceLock};
 
 use num_complex::Complex64;
+use openflux_core::topology::{Islands, classify_buses, islands};
 use openflux_core::{BranchId, BusId, BusKind, GenId, Generator, Network};
 
 use crate::error::PowerFlowError;
@@ -169,6 +177,22 @@ struct JacobianMap {
     nnz: usize,
 }
 
+/// The Jacobian with the angle `i` and the magnitude `n + i` of all `n` buses as unknowns.
+#[derive(Debug)]
+struct EveryBus {
+    jac: JacobianMap,
+    lu: SparseLu,
+}
+
+/// Factorizations to start from: their pivots are tried before a fresh factorization.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct StartFactors {
+    /// Of the Jacobian for the bus kinds of the network.
+    given_kinds: Option<LuFactors>,
+    /// Of the Jacobian that the passes of reactive-limit enforcement share.
+    every_bus: Option<LuFactors>,
+}
+
 /// A Newton–Raphson power flow prepared for one network structure.
 #[derive(Clone, Debug)]
 pub struct AcPowerFlow {
@@ -186,20 +210,57 @@ pub struct AcPowerFlow {
     /// `(row, column)` of every Jacobian entry, by CSC storage position.
     pub(crate) jac_coords: Vec<(usize, usize)>,
     lu: SparseLu,
+    /// Positions of the ones in the rows of what is known, if those are part of the Jacobian.
+    known: Vec<u32>,
+    /// Prepared when it is first needed. It follows from the pattern of `Y`, which copies of
+    /// this solver share.
+    every_bus: Arc<OnceLock<EveryBus>>,
+}
+
+/// Coordinates, positions and symbolic analysis of a Jacobian with these unknowns.
+#[allow(clippy::type_complexity)]
+fn prepare_jacobian(
+    ybus: &Ybus,
+    ybus_rows: &[u32],
+    theta_idx: &[Option<usize>],
+    vm_idx: &[Option<usize>],
+    dim: usize,
+) -> Result<(Vec<(usize, usize)>, JacobianMap, SparseLu), PowerFlowError> {
+    let m = &ybus.matrix;
+    let mut coords = Vec::with_capacity(4 * m.nnz());
+    let mut owners = Vec::with_capacity(4 * m.nnz());
+    for p in 0..m.nnz() {
+        let (i, k) = (ybus_rows[p] as usize, m.col(p));
+        let rows = [theta_idx[i], theta_idx[i], vm_idx[i], vm_idx[i]];
+        let cols = [theta_idx[k], vm_idx[k], theta_idx[k], vm_idx[k]];
+        for block in 0..4 {
+            if let (Some(r), Some(c)) = (rows[block], cols[block]) {
+                coords.push((r, c));
+                owners.push((p, block));
+            }
+        }
+    }
+    let (pattern, pos) = CscPattern::from_coordinates(dim, &coords);
+    let mut jac_coords = vec![(0, 0); pattern.nnz()];
+    for (e, &p) in pos.iter().enumerate() {
+        jac_coords[p] = coords[e];
+    }
+    let mut slots = vec![[NONE; 4]; m.nnz()];
+    for (e, &(p, block)) in owners.iter().enumerate() {
+        slots[p][block] = pos[e] as u32;
+    }
+    let lu = SparseLu::analyze(&pattern).map_err(|source| PowerFlowError::Linear {
+        context: "Jacobian symbolic analysis".into(),
+        source,
+    })?;
+    let nnz = pattern.nnz();
+    Ok((jac_coords, JacobianMap { slots, nnz }, lu))
 }
 
 impl AcPowerFlow {
     /// Validates the network and performs all structure-dependent work.
     pub fn new(net: &Network) -> Result<Self, PowerFlowError> {
-        Self::with_free_magnitudes(net, &[])
-    }
-
-    /// [`Self::new`], with the voltage magnitude of the slack buses `free` unknown and
-    /// their reactive power given. Their angle stays known and their active power unknown.
-    fn with_free_magnitudes(net: &Network, free: &[usize]) -> Result<Self, PowerFlowError> {
-        let (mut partition, _report) = checked_partition(net)?;
-        partition.pq.extend_from_slice(free);
-        partition.pq.sort_unstable();
+        let (partition, _report) = checked_partition(net)?;
         let ybus = Ybus::build(net);
         let n = partition.kinds.len();
 
@@ -212,38 +273,11 @@ impl AcPowerFlow {
             vm_idx[i] = Some(partition.pvpq.len() + k);
         }
         let dim = partition.pvpq.len() + partition.pq.len();
-
-        let m = &ybus.matrix;
-        let mut ybus_rows = vec![0u32; m.nnz()];
-        let mut coords = Vec::with_capacity(4 * m.nnz());
-        let mut owners = Vec::with_capacity(4 * m.nnz());
+        let mut ybus_rows = vec![0u32; ybus.matrix.nnz()];
         for i in 0..n {
-            for p in m.row_range(i) {
-                ybus_rows[p] = i as u32;
-                let k = m.col(p);
-                let rows = [theta_idx[i], theta_idx[i], vm_idx[i], vm_idx[i]];
-                let cols = [theta_idx[k], vm_idx[k], theta_idx[k], vm_idx[k]];
-                for block in 0..4 {
-                    if let (Some(r), Some(c)) = (rows[block], cols[block]) {
-                        coords.push((r, c));
-                        owners.push((p, block));
-                    }
-                }
-            }
+            ybus_rows[ybus.matrix.row_range(i)].fill(i as u32);
         }
-        let (pattern, pos) = CscPattern::from_coordinates(dim, &coords);
-        let mut jac_coords = vec![(0, 0); pattern.nnz()];
-        for (e, &p) in pos.iter().enumerate() {
-            jac_coords[p] = coords[e];
-        }
-        let mut slots = vec![[NONE; 4]; m.nnz()];
-        for (e, &(p, block)) in owners.iter().enumerate() {
-            slots[p][block] = pos[e] as u32;
-        }
-        let lu = SparseLu::analyze(&pattern).map_err(|source| PowerFlowError::Linear {
-            context: "Jacobian symbolic analysis".into(),
-            source,
-        })?;
+        let (jac_coords, jac, lu) = prepare_jacobian(&ybus, &ybus_rows, &theta_idx, &vm_idx, dim)?;
 
         Ok(Self {
             fingerprint: net.structural_fingerprint(),
@@ -253,13 +287,94 @@ impl AcPowerFlow {
             theta_idx,
             vm_idx,
             dim,
+            jac,
             jac_coords,
-            jac: JacobianMap {
-                slots,
-                nnz: pattern.nnz(),
-            },
             lu,
+            known: Vec::new(),
+            every_bus: Arc::default(),
         })
+    }
+
+    /// A solver for the same `Y` whose bus kinds can be changed with [`Self::set_kinds`],
+    /// which has to be called before the first solution.
+    fn for_any_kinds(&self) -> Result<Self, PowerFlowError> {
+        let n = self.partition.kinds.len();
+        let all = match self.every_bus.get() {
+            Some(all) => all,
+            None => {
+                let theta_idx: Vec<_> = (0..n).map(Some).collect();
+                let vm_idx: Vec<_> = (n..2 * n).map(Some).collect();
+                let (_, jac, lu) =
+                    prepare_jacobian(&self.ybus, &self.ybus_rows, &theta_idx, &vm_idx, 2 * n)?;
+                self.every_bus.get_or_init(|| EveryBus { jac, lu })
+            }
+        };
+        Ok(Self {
+            fingerprint: self.fingerprint,
+            partition: self.partition.clone(),
+            ybus: self.ybus.clone(),
+            ybus_rows: self.ybus_rows.clone(),
+            theta_idx: vec![None; n],
+            vm_idx: vec![None; n],
+            dim: 2 * n,
+            jac: all.jac.clone(),
+            jac_coords: Vec::new(),
+            lu: all.lu.clone(),
+            known: Vec::new(),
+            every_bus: Arc::clone(&self.every_bus),
+        })
+    }
+
+    /// Takes over the bus kinds of `net`, whose islands are `islands`, in a solver made by
+    /// [`Self::for_any_kinds`]. The voltage magnitude of the slack buses `free` is unknown and
+    /// their reactive power given; their angle stays known and their active power unknown.
+    fn set_kinds(
+        &mut self,
+        net: &Network,
+        islands: &Islands,
+        free: &[usize],
+    ) -> Result<(), PowerFlowError> {
+        let classified = classify_buses(net, islands);
+        // What the kinds and limits can do to a network that was valid. The full check
+        // decides, and has the message.
+        let odd = |g: &Generator| !g.q_pu.is_finite() || !(g.vm_setpoint_pu > 0.0);
+        if !classified.islands_without_slack.is_empty() || net.generators().iter().any(odd) {
+            checked_partition(net)?;
+        }
+        self.partition = BusPartition::from_kinds(classified.kinds);
+        self.partition.pq.extend_from_slice(free);
+        self.partition.pq.sort_unstable();
+
+        let n = self.partition.kinds.len();
+        self.theta_idx.fill(None);
+        self.vm_idx.fill(None);
+        for &i in &self.partition.pvpq {
+            self.theta_idx[i] = Some(i);
+        }
+        for &i in &self.partition.pq {
+            self.vm_idx[i] = Some(n + i);
+        }
+        let all = self.every_bus.get().expect("made by for_any_kinds");
+        for (p, slot) in self.jac.slots.iter_mut().enumerate() {
+            let (i, k) = (self.ybus_rows[p] as usize, self.ybus.matrix.col(p));
+            let row = [self.theta_idx[i].is_some(), self.vm_idx[i].is_some()];
+            let col = [self.theta_idx[k].is_some(), self.vm_idx[k].is_some()];
+            for block in 0..4 {
+                let used = row[block / 2] && col[block % 2];
+                slot[block] = if used { all.jac.slots[p][block] } else { NONE };
+            }
+        }
+        self.known.clear();
+        for i in 0..n {
+            let own = all.jac.slots[self.ybus.diag_pos[i]];
+            if self.theta_idx[i].is_none() {
+                self.known.push(own[0]);
+            }
+            if self.vm_idx[i].is_none() {
+                self.known.push(own[3]);
+            }
+        }
+        Ok(())
     }
 
     /// The bus admittance matrix this solver was prepared with.
@@ -317,30 +432,33 @@ impl AcPowerFlow {
     ///
     /// With [`AcOptions::enforce_q_limits`], buses whose generators reach a
     /// reactive limit are switched to PQ and the problem is solved again (see
-    /// the module documentation); the passes after the first prepare their
-    /// own structure.
+    /// the module documentation).
     pub fn solve(
         &self,
         net: &Network,
         options: &AcOptions,
         warm_start: Option<&[Complex64]>,
     ) -> Result<PowerFlowSolution, PowerFlowError> {
-        self.solve_with(net, options, warm_start, &mut None)
+        self.solve_with(net, options, warm_start, &mut StartFactors::default())
     }
 
-    /// [`Self::solve`] with a factorization to start from: its pivots are tried
-    /// before a fresh factorization, and it is left with the last one computed.
+    /// [`Self::solve`] with factorizations to start from. They are left with the last
+    /// ones computed.
     pub(crate) fn solve_with(
         &self,
         net: &Network,
         options: &AcOptions,
         warm_start: Option<&[Complex64]>,
-        factors: &mut Option<LuFactors>,
+        factors: &mut StartFactors,
     ) -> Result<PowerFlowSolution, PowerFlowError> {
-        let first = self.solve_fixed_types(net, options, warm_start, factors)?;
+        if net.structural_fingerprint() != self.fingerprint {
+            return Err(PowerFlowError::StaleStructure);
+        }
+        let first = self.solve_fixed_types(net, options, warm_start, &mut factors.given_kinds)?;
         if options.enforce_q_limits {
-            self.enforce_q_limits(net, options, first.clone())
-                .or_else(|e| self.settle_q_limits(net, options, first).ok_or(e))
+            let factors = &mut factors.every_bus;
+            self.enforce_q_limits(net, options, first.clone(), factors)
+                .or_else(|e| self.settle_q_limits(net, options, first, factors).ok_or(e))
                 .map_err(PowerFlowError::within_reactive_limits)
         } else {
             Ok(first)
@@ -420,7 +538,10 @@ impl AcPowerFlow {
         net: &Network,
         options: &AcOptions,
         mut sol: PowerFlowSolution,
+        factors: &mut Option<LuFactors>,
     ) -> Result<PowerFlowSolution, PowerFlowError> {
+        let islands = islands(net);
+        let mut solver = None;
         let base = net.base_mva();
         let tol = Q_LIMIT_ENFORCE_TOL_MVAR / base;
         let mut held: Vec<Option<QLimit>> = vec![None; net.generators().len()];
@@ -506,20 +627,26 @@ impl AcPowerFlow {
                     b.va_init_rad = va;
                 });
             }
-            let solver = AcPowerFlow::new(&work).map_err(|e| match e {
-                PowerFlowError::InvalidNetwork { errors } => {
-                    PowerFlowError::ReactiveLimitsInfeasible {
-                        reason: format!(
-                            "after switching buses to PQ the network is invalid: {}",
-                            errors.first().map(|e| e.message.as_str()).unwrap_or("")
-                        ),
+            let solver = match &mut solver {
+                Some(solver) => solver,
+                none => none.insert(self.for_any_kinds()?),
+            };
+            solver
+                .set_kinds(&work, &islands, &[])
+                .map_err(|e| match e {
+                    PowerFlowError::InvalidNetwork { errors } => {
+                        PowerFlowError::ReactiveLimitsInfeasible {
+                            reason: format!(
+                                "after switching buses to PQ the network is invalid: {}",
+                                errors.first().map(|e| e.message.as_str()).unwrap_or("")
+                            ),
+                        }
                     }
-                }
-                other => other,
-            })?;
+                    other => other,
+                })?;
             let v = sol.voltages();
             sol = solver
-                .solve_fixed_types(&work, options, Some(&v), &mut None)
+                .solve_fixed_types(&work, options, Some(&v), factors)
                 .map_err(|e| e.after_iterations(iterations))?;
             iterations += sol.convergence.iterations;
             history.extend_from_slice(&sol.convergence.mismatch_history);
@@ -528,7 +655,6 @@ impl AcPowerFlow {
         sol.convergence.mismatch_history = history;
 
         // Keep the original slack angles where the slack moved.
-        let islands = openflux_core::topology::islands(net);
         for &s in &self.partition.slack {
             if sol.bus_kinds[s] == BusKind::Slack {
                 continue;
@@ -571,7 +697,7 @@ impl AcPowerFlow {
         if self.partition.slack.iter().all(|&s| fits(s)) {
             return None;
         }
-        let islands = openflux_core::topology::islands(net);
+        let islands = islands(net);
         let mut turns = vec![Complex64::new(1.0, 0.0); v.len()];
         for island in &islands.islands {
             let is_slack = |s: &usize| self.partition.kinds[*s] == BusKind::Slack;
@@ -626,6 +752,7 @@ impl AcPowerFlow {
         net: &Network,
         options: &AcOptions,
         mut sol: PowerFlowSolution,
+        factors: &mut Option<LuFactors>,
     ) -> Option<PowerFlowSolution> {
         const VOLTAGE_TOL_PU: f64 = 1e-7;
         let tol = Q_LIMIT_ENFORCE_TOL_MVAR / net.base_mva();
@@ -652,6 +779,8 @@ impl AcPowerFlow {
         for &s in &self.partition.slack {
             work.update_bus(BusId::new(s), |b| b.kind = BusKind::Slack);
         }
+        let islands = islands(net);
+        let mut solver = self.for_any_kinds().ok()?;
         for _ in 0..4 * self.partition.pv.len() + 20 {
             let mut load = vec![0.0; n];
             for l in net.loads().iter().filter(|l| l.in_service) {
@@ -737,8 +866,9 @@ impl AcPowerFlow {
             let slack = self.partition.slack.iter().copied();
             let free: Vec<usize> = slack.filter(|&i| state[i].is_some()).collect();
             let start = sol.voltages();
-            sol = AcPowerFlow::with_free_magnitudes(&work, &free)
-                .and_then(|s| s.solve_fixed_types(&work, options, Some(&start), &mut None))
+            solver.set_kinds(&work, &islands, &free).ok()?;
+            sol = solver
+                .solve_fixed_types(&work, options, Some(&start), factors)
                 .ok()?;
             iterations += sol.convergence.iterations;
             history.extend_from_slice(&sol.convergence.mismatch_history);
@@ -758,7 +888,7 @@ impl AcPowerFlow {
         limit: QLimit,
         from_set_point: impl Fn(usize) -> f64,
     ) -> Option<Option<usize>> {
-        let island_of = openflux_core::topology::islands(net).island_of;
+        let island_of = islands(net).island_of;
         let controls = self.partition.pv.iter().chain(&self.partition.slack);
         let others = controls
             .copied()
@@ -805,7 +935,7 @@ impl AcPowerFlow {
         });
         for &i in &self.partition.slack {
             let Some(limit) = state[i] else { continue };
-            let island_of = openflux_core::topology::islands(net).island_of;
+            let island_of = islands(net).island_of;
             let bus = net.buses()[i].external_id;
             let left = |j: &&usize| state[**j].is_none() && island_of[**j] == island_of[i];
             let controls = self.partition.pv.iter().chain(&self.partition.slack);
@@ -826,7 +956,8 @@ impl AcPowerFlow {
         Some(sol)
     }
 
-    /// One Newton–Raphson solve with the bus types of this solver's structure.
+    /// One Newton–Raphson solve with the bus types of this solver's structure, which must be
+    /// those of `net`.
     fn solve_fixed_types(
         &self,
         net: &Network,
@@ -835,9 +966,6 @@ impl AcPowerFlow {
         factors: &mut Option<LuFactors>,
     ) -> Result<PowerFlowSolution, PowerFlowError> {
         crate::interrupt::checkpoint();
-        if net.structural_fingerprint() != self.fingerprint {
-            return Err(PowerFlowError::StaleStructure);
-        }
         let part = &self.partition;
         let n = part.kinds.len();
         let s_spec = Injections::new(net, &part.kinds)?;
@@ -888,6 +1016,9 @@ impl AcPowerFlow {
         let mut history = vec![norm.0];
         let mut iterations = 0;
         let mut jac_values = vec![0.0; self.jac.nnz];
+        for &p in &self.known {
+            jac_values[p as usize] = 1.0;
+        }
 
         while !(norm.0 < options.tolerance_pu) {
             if !norm.0.is_finite() {

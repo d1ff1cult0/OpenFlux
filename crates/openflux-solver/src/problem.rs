@@ -25,7 +25,7 @@ pub struct BusPartition {
 }
 
 impl BusPartition {
-    fn from_kinds(kinds: Vec<BusKind>) -> Self {
+    pub(crate) fn from_kinds(kinds: Vec<BusKind>) -> Self {
         let pick =
             |k: BusKind| -> Vec<usize> { (0..kinds.len()).filter(|&i| kinds[i] == k).collect() };
         let (slack, pv, pq) = (pick(BusKind::Slack), pick(BusKind::Pv), pick(BusKind::Pq));
