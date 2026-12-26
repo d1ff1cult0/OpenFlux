@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { preload } from "react-dom";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { DecimalComma } from "@/components/DecimalComma";
@@ -15,6 +16,8 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // Every page has it; without this the browser finds it only after the style sheet, and lines wrap anew when it comes.
+  preload(new URL("./fonts/archivo-latin.woff2", import.meta.url).href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   return (
     <html lang="en">
       <body>
