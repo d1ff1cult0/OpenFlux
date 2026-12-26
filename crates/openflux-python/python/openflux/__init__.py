@@ -22,6 +22,7 @@ import io
 import json
 import math
 import os
+import sys
 import warnings
 import zlib
 from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -306,6 +307,26 @@ class Network:
                 raise ValueError(f"positions has no place for {len(missing)} of {len(ids)} buses, such as bus {missing[0]}")
             at = {bus: (float(positions[bus][0]), float(positions[bus][1])) for bus in ids}
         return Drawing(_drawing.draw(document, result, at, width), at)
+
+    def solve(self, method: str = "ac", **options: Any) -> PowerFlowResult:
+        """The same as :func:`openflux.solve` with this network, with its options."""
+        return solve(self, method, **options)
+
+    def diagnose(self, **options: Any) -> dict[str, Any]:
+        """The same as :func:`openflux.diagnose` with this network, with its options."""
+        return diagnose(self, **options)
+
+    def screen(self, outages: Any = None, **options: Any) -> ScreeningResult:
+        """The same as :func:`openflux.screen` with this network, with its options."""
+        return screen(self, outages, **options)
+
+    def connection_capacity(self, direction: str = "generation", **options: Any) -> CapacityResult:
+        """The same as :func:`openflux.connection_capacity` with this network, with its options."""
+        return connection_capacity(self, direction, **options)
+
+    def maximum_loading(self, direction: str = "load_and_generation", **options: Any) -> ContinuationResult:
+        """The same as :func:`openflux.maximum_loading` with this network, with its options."""
+        return maximum_loading(self, direction, **options)
 
     def _with_warnings(self) -> Network:
         for note in self.notes:
@@ -1586,9 +1607,13 @@ def _outage_choice(outages: Any) -> tuple[str, list[tuple[str | None, list[int],
 
 
 def _warn_without_ratings(result: _Result) -> None:
+    # The warning is about the line that called this package, through a function or a method.
+    level, frame = 2, sys._getframe(1)
+    while frame.f_back and frame.f_globals.get("__name__", "").partition(".")[0] == "openflux":
+        level, frame = level + 1, frame.f_back
     for issue in result.document.get("validation", ()):
         if issue["code"] == "no_branch_ratings":
-            warnings.warn(issue["message"], stacklevel=3)
+            warnings.warn(issue["message"], stacklevel=level)
 
 
 def solve_profile(

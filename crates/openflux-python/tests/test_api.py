@@ -468,3 +468,25 @@ def test_the_start_of_a_diagnosis_can_be_used():
     for bus, voltage in zip(document["buses"], openflux.diagnose(net)["start"], strict=True):
         bus |= voltage
     assert openflux.solve(openflux.Network.from_dict(document)).iterations == 0
+
+
+def test_the_main_functions_are_methods_too():
+    net = openflux.load("example:ieee14")
+    assert net.solve().document == openflux.solve(net).document
+    assert net.solve("dc").document == openflux.solve(net, "dc").document
+    assert net.solve(max_iterations=1).status == "not_converged"
+    assert net.diagnose(flat_start=True) == openflux.diagnose(net, flat_start=True)
+    assert net.screen("generators").document == openflux.screen(net, "generators").document
+    assert net.screen(pairs=True).summary["outages"] == 190
+    options = {"buses": [4], "outages": "branches"}
+    assert net.connection_capacity("load", **options).document == openflux.connection_capacity(net, "load", **options).document
+    assert net.maximum_loading("load_only").document == openflux.maximum_loading(net, "load_only").document
+    with pytest.raises(TypeError, match="tolerance"):
+        net.solve(tolerance=1e-6)
+
+
+def test_a_warning_points_at_the_line_that_asked(net):
+    for study in (lambda: net.screen(), lambda: openflux.screen(net)):
+        with pytest.warns(UserWarning, match="rating") as found:
+            study()
+        assert [w.filename for w in found] == [__file__]

@@ -112,6 +112,7 @@ print(net.link())                            # https://openflux.eu/engineer/grid
 | `check(net)` | Validation findings (`openflux.check-report`) |
 | `diagnose(net, enforce_q_limits=False, ...)` | Why the power flow of the network has no solution (`openflux.diagnosis`): what was found, whether it is shown or suspected, and where |
 | `solve(net, method="ac", tolerance_pu=1e-8, max_iterations=10, flat_start=False, enforce_q_limits=False)` | `PowerFlowResult` |
+| `net.solve(...)`, `net.diagnose()`, `net.screen(...)`, `net.connection_capacity(...)`, `net.maximum_loading(...)` | The same as the functions of these names with `net` as the first argument |
 | `balance(net, ...)` | `Network` whose generators share the load and losses, for files whose set points do not |
 | `screen(net, outages=None, pairs=False, method="ac", threads=0, ...)` | `ScreeningResult`: every outage of a branch, a generator or both against the limits; `overload_percent=120` allows branches 120 % of rating A |
 | `connection_capacity(net, direction="generation", outages=None, q_per_p=0, ...)` | `CapacityResult`: the largest generation or `"load"` at every bus without a new violation, optionally after every outage too, and what limits it |
