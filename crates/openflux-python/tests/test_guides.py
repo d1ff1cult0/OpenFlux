@@ -38,6 +38,8 @@ DOWNLOADS_LATER = {"draw-network-python": "scigrid_de", "line-rating-ka-mva": "s
 # Times and versions, and rounding errors in every guide, may differ from what is printed.
 VARIES = {
     "fast-decoupled-python": r" +[\d.]+ ms",
+    # From a random start it depends on the machine whether the solver gets anywhere.
+    "ac-opf-python": r"\d+ of 20",
     "matpower-to-psse": r"OpenFlux [\d.]+",
     "power-flow-dataset": r"in +[\d.]+ s",
 }
@@ -106,7 +108,7 @@ def says(guide, *phrases):
 
 def guides():
     """The guides with Python code or a command, except those that have a test of their own below."""
-    own = ("distributed-slack-python", "distributed-generation-33-bus", "transformer-tap-y-bus", "reactive-limits-python", "unit-commitment-python")
+    own = ("distributed-slack-python", "distributed-generation-33-bus", "transformer-tap-y-bus", "reactive-limits-python", "unit-commitment-python", "ac-opf-python")
     names = [path.stem for path in sorted(CHAPTERS.glob("*.md")) if BLOCK.search(path.read_text(encoding="utf-8"))]
     return [name for name in names if name not in own and name not in BY_HAND]
 
@@ -280,6 +282,26 @@ def test_unit_commitment(tmp_path, monkeypatch):
         cost += sum(fuel_of(names, on[:, t], count * load[t]) for t in range(24))
         assert f"{cost:,.0f}" == text, cost
         says(guide, text)
+
+
+def test_ac_opf(tmp_path, monkeypatch):
+    guide = "ac-opf-python"
+    names = run(guide, tmp_path, monkeypatch)
+    opf, result, case = names["opf"], names["result"], names["cases"]["case118_ieee"]
+    bus, gen, branch, *costs = case
+    row = list(bus[:, 0]).index(42)
+
+    more = bus.copy()
+    more[row, 2] += 1
+    says(guide, f"needs {opf((more, gen, branch, *costs))['P'].sum() - result['P'].sum():.2f} MW more")
+    free = branch.copy()
+    free[:, 5] = 1e5
+    says(guide, f"the highest price is {opf((bus, gen, free, *costs))['price'].max():.2f}")
+    higher = bus.copy()
+    higher[:, 11] = 1.10
+    other = opf((higher, gen, branch, *costs))
+    says(guide, f"costs {100 * (1 - other['cost'] / result['cost']):.1f} % less")
+    says(guide, f"loses {other['P'].sum() - bus[:, 2].sum():.0f} MW instead of {result['P'].sum() - bus[:, 2].sum():.0f}")
 
 
 def fuel_of(names, on, demand):

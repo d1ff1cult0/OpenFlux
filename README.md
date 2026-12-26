@@ -29,7 +29,7 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 [practice problems](https://openflux.eu/learn/practice) with checked answers, calculators that show every step
 ([load flow](https://openflux.eu/engineer/newton-raphson), [short circuit](https://openflux.eu/engineer/short-circuit),
 [economic dispatch](https://openflux.eu/engineer/economic-dispatch), [and more](https://openflux.eu/engineer/calculators)), and
-[52 guides](https://openflux.eu/learn/guides), most with a notebook.
+[53 guides](https://openflux.eu/learn/guides), most with a notebook.
 
 **Teach.** The [Teach page](https://openflux.eu/teach) turns a network into an assignment with a different case for every student
 and an answer key, or into a live figure for Moodle or Canvas.

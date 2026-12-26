@@ -73,7 +73,7 @@ jobs:
       - name: Test the exchange with pandapower, and the guides
         if: matrix.artifact == 'linux-x86_64'
         run: |
-          python -m pip install --only-binary :all: pandapower==3.5.6 pypower matplotlib simbench==1.6.3 pypowsybl==1.18.0 matpowercaseframes
+          python -m pip install --only-binary :all: pandapower==3.5.6 pypower matplotlib simbench==1.6.3 pypowsybl==1.18.0 matpowercaseframes casadi
           python -m pytest -q -rs -n auto crates/openflux-python/tests/test_pandapower*.py crates/openflux-python/tests/test_readme.py crates/openflux-python/tests/test_guides.py
       - name: Test the exchange with PyPSA
         if: matrix.artifact == 'linux-x86_64'

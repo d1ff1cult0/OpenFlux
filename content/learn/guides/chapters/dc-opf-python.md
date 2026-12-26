@@ -241,7 +241,7 @@ line 47-69     94.5 %, in the linear program  94.5 %
 cost 98327
 ```
 
-What is left are errors of a few percent of the limits, and the cost now has the losses in it. PGLib's best AC solution costs 97,214. It is cheaper because it also counts
+What is left are errors of a few percent of the limits, and the cost now has the losses in it. PGLib's best AC solution costs 97,214, and [one function in Python](/learn/guides/ac-opf-python) finds it too. It is cheaper because it also counts
 losses when it chooses *where* to produce, which spreading them over the loads does not. So check the result of a linear program with an AC power flow before you rely on it.
 
 ## How far to trust it
@@ -257,6 +257,7 @@ For studies, use [PyPSA](https://pypsa.org), [pandapower](https://www.pandapower
 ## Next
 
 - Smaller examples to move with a slider: [the calculator for locational prices](/engineer/locational-prices).
+- The same with losses, reactive power and voltage limits: [AC optimal power flow in Python](/learn/guides/ac-opf-python).
 - What a grid operator does when the market ignored the lines: [redispatch in Python](/learn/guides/redispatch-python).
 - To practise with new numbers: [the problems](/learn/practice).
 
