@@ -142,27 +142,39 @@ impl CscPattern {
     /// # Panics
     /// Panics on out-of-bounds or duplicate coordinates.
     pub fn from_coordinates(n: usize, coords: &[(usize, usize)]) -> (Self, Vec<usize>) {
-        let mut order: Vec<usize> = (0..coords.len()).collect();
-        order.sort_unstable_by_key(|&k| (coords[k].1, coords[k].0));
+        // Two stable counting sorts, by row and then by column.
+        let mut row_ptr = vec![0usize; n + 1];
         let mut col_ptr = vec![0usize; n + 1];
-        let mut row_idx = Vec::with_capacity(coords.len());
-        let mut position = vec![0usize; coords.len()];
-        for (pos, &k) in order.iter().enumerate() {
-            let (r, c) = coords[k];
+        for &(r, c) in coords {
             assert!(
                 r < n && c < n,
                 "coordinate ({r}, {c}) out of bounds for {n}x{n}"
             );
-            if pos > 0 {
-                let (pr, pc) = coords[order[pos - 1]];
-                assert!((pr, pc) != (r, c), "duplicate coordinate ({r}, {c})");
-            }
+            row_ptr[r + 1] += 1;
             col_ptr[c + 1] += 1;
-            row_idx.push(r);
-            position[k] = pos;
         }
-        for c in 0..n {
-            col_ptr[c + 1] += col_ptr[c];
+        for i in 0..n {
+            row_ptr[i + 1] += row_ptr[i];
+            col_ptr[i + 1] += col_ptr[i];
+        }
+        let mut by_row = vec![0usize; coords.len()];
+        for (k, &(r, _)) in coords.iter().enumerate() {
+            by_row[row_ptr[r]] = k;
+            row_ptr[r] += 1;
+        }
+        let mut next = col_ptr.clone();
+        let mut row_idx = vec![0usize; coords.len()];
+        let mut position = vec![0usize; coords.len()];
+        for k in by_row {
+            let (r, c) = coords[k];
+            let pos = next[c];
+            assert!(
+                pos == col_ptr[c] || row_idx[pos - 1] != r,
+                "duplicate coordinate ({r}, {c})"
+            );
+            next[c] += 1;
+            row_idx[pos] = r;
+            position[k] = pos;
         }
         (
             Self {

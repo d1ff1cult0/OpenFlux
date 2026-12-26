@@ -35,6 +35,7 @@ pub mod problem;
 pub mod sensitivity;
 pub mod solution;
 pub mod sparse;
+mod supernodal;
 pub mod ybus;
 
 pub use ac::{AcOptions, AcPowerFlow, solve_ac};

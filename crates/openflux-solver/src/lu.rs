@@ -20,7 +20,7 @@
 //! Matrices whose factors fill in heavily, as those of large regular meshes do,
 //! are better served by dense blocks. The ordering predicts the arithmetic, and
 //! above [`SUPERNODAL_RATIO`] operations per entry of `L` the supernodal method
-//! of `faer` takes over (CHOLMOD chooses its method by the same ratio).
+//! of `supernodal.rs` takes over (CHOLMOD chooses its method by the same ratio).
 //!
 //! Newton's method checks the power mismatch in full precision after every
 //! step, so the pivot tolerances influence speed, never the accuracy that a
@@ -29,24 +29,23 @@
 use std::sync::Arc;
 
 use faer::dyn_stack::{MemBuffer, MemStack};
-use faer::linalg::solvers::Solve;
-use faer::sparse::linalg::solvers::{Lu, SymbolicLu};
-use faer::sparse::linalg::{LuError, amd};
-use faer::sparse::{SparseColMatRef, SymbolicSparseColMat, SymbolicSparseColMatRef};
+use faer::sparse::SymbolicSparseColMatRef;
+use faer::sparse::linalg::amd;
 
 use crate::sparse::{CscPattern, LinearError};
+use crate::supernodal::{self, Failure};
 
 /// The diagonal is the pivot if it is at least this fraction of the largest
 /// candidate in its column (KLU's default).
-const DIAGONAL_PREFERENCE: f64 = 1e-3;
+pub(crate) const DIAGONAL_PREFERENCE: f64 = 1e-3;
 /// A refactorization is refused if a pivot is smaller than this fraction of its
 /// column.
 const REFACTOR_PIVOT_MIN: f64 = 1e-6;
 
 /// Predicted multiplications per entry of `L` above which the supernodal
-/// method is used. Measured: on regular grids the two methods cross between 52
-/// and 69; the Jacobians of the PGLib transmission cases have 4 to 8.
-const SUPERNODAL_RATIO: f64 = 60.0;
+/// method is used. Measured: refactorizations take the same time at about 20;
+/// the Jacobians of the validation cases have 4 to 8.
+const SUPERNODAL_RATIO: f64 = 25.0;
 
 const NONE: u32 = u32::MAX;
 
@@ -57,7 +56,7 @@ pub struct SparseLu(Analysis);
 #[derive(Clone, Debug)]
 enum Analysis {
     Columns(Arc<Symbolic>),
-    Supernodal(Arc<SupernodalSymbolic>),
+    Supernodal(Arc<supernodal::Analysis>),
 }
 
 /// Numeric factors.
@@ -67,7 +66,7 @@ pub struct LuFactors(Factors);
 #[derive(Clone, Debug)]
 enum Factors {
     Columns(ColumnFactors),
-    Supernodal(Arc<SupernodalFactors>),
+    Supernodal(Arc<supernodal::Factors>),
 }
 
 impl SparseLu {
@@ -75,7 +74,7 @@ impl SparseLu {
     pub fn analyze(pattern: &CscPattern) -> Result<Self, LinearError> {
         let (symbolic, ratio) = Symbolic::new(pattern)?;
         Ok(Self(if ratio > SUPERNODAL_RATIO {
-            Analysis::Supernodal(Arc::new(SupernodalSymbolic::new(pattern)?))
+            Analysis::Supernodal(Arc::new(supernodal::Analysis::new(symbolic)))
         } else {
             Analysis::Columns(Arc::new(symbolic))
         }))
@@ -86,7 +85,13 @@ impl SparseLu {
     pub fn factor(&self, values: &[f64]) -> Result<LuFactors, LinearError> {
         Ok(LuFactors(match &self.0 {
             Analysis::Columns(s) => Factors::Columns(ColumnFactors::new(s, values)?),
-            Analysis::Supernodal(s) => Factors::Supernodal(Arc::new(s.factor(values)?)),
+            Analysis::Supernodal(s) => {
+                match supernodal::Factors::new(s, values, DIAGONAL_PREFERENCE) {
+                    Ok(factors) => Factors::Supernodal(Arc::new(factors)),
+                    Err(Failure::NotFinite) => return Err(LinearError::NumericallySingular),
+                    Err(Failure::Pivot) => Factors::Columns(ColumnFactors::new(&s.matrix, values)?),
+                }
+            }
         }))
     }
 }
@@ -99,7 +104,12 @@ impl LuFactors {
     pub fn refactor(&mut self, values: &[f64]) -> bool {
         match &mut self.0 {
             Factors::Columns(f) => f.refactor(values),
-            Factors::Supernodal(_) => false,
+            Factors::Supernodal(shared) => match Arc::get_mut(shared) {
+                Some(factors) => factors.refactor(values, REFACTOR_PIVOT_MIN).is_ok(),
+                None => supernodal::Factors::new(shared.analysis(), values, REFACTOR_PIVOT_MIN)
+                    .map(|factors| *shared = Arc::new(factors))
+                    .is_ok(),
+            },
         }
     }
 
@@ -111,7 +121,6 @@ impl LuFactors {
             Factors::Columns(f) => f.solve_in_place(rhs),
             Factors::Supernodal(f) => f.solve_in_place(rhs),
         }
-        // faer does not report zero pivots itself.
         if rhs.iter().all(|v| v.is_finite()) {
             Ok(())
         } else {
@@ -120,64 +129,16 @@ impl LuFactors {
     }
 }
 
-#[derive(Debug)]
-struct SupernodalSymbolic {
-    pattern: SymbolicSparseColMat<usize>,
-    symbolic: SymbolicLu<usize>,
-}
-
-#[derive(Debug)]
-struct SupernodalFactors {
-    lu: Lu<usize, f64>,
-    n: usize,
-}
-
-impl SupernodalSymbolic {
-    fn new(pattern: &CscPattern) -> Result<Self, LinearError> {
-        let n = pattern.n();
-        let pattern = SymbolicSparseColMat::new_checked(
-            n,
-            n,
-            pattern.col_ptr().to_vec(),
-            None,
-            pattern.row_idx().to_vec(),
-        );
-        let symbolic = SymbolicLu::try_new(pattern.as_ref())
-            .map_err(|e| LinearError::Backend(format!("{e:?}")))?;
-        Ok(Self { pattern, symbolic })
-    }
-
-    fn factor(&self, values: &[f64]) -> Result<SupernodalFactors, LinearError> {
-        let mat = SparseColMatRef::new(self.pattern.as_ref(), values);
-        let lu = Lu::try_new_with_symbolic(self.symbolic.clone(), mat).map_err(|e| match e {
-            LuError::SymbolicSingular { index } => LinearError::StructurallySingular { index },
-            other => LinearError::Backend(format!("{other:?}")),
-        })?;
-        Ok(SupernodalFactors {
-            lu,
-            n: self.pattern.nrows(),
-        })
-    }
-}
-
-impl SupernodalFactors {
-    fn solve_in_place(&self, rhs: &mut [f64]) {
-        assert_eq!(rhs.len(), self.n, "right-hand side has wrong length");
-        self.lu
-            .solve_in_place(faer::MatMut::from_column_major_slice_mut(rhs, self.n, 1));
-    }
-}
-
 /// The pattern in elimination order: column `k` is column `order[k]` of `A`,
 /// with rows renumbered in the same way.
 #[derive(Debug)]
-struct Symbolic {
-    n: usize,
-    order: Vec<u32>,
-    col_ptr: Vec<usize>,
-    rows: Vec<u32>,
+pub(crate) struct Symbolic {
+    pub(crate) n: usize,
+    pub(crate) order: Vec<u32>,
+    pub(crate) col_ptr: Vec<usize>,
+    pub(crate) rows: Vec<u32>,
     /// Position of each entry in the value array of `A`.
-    source: Vec<u32>,
+    pub(crate) source: Vec<u32>,
 }
 
 /// Columns of a triangular factor without its diagonal. Row indices are
@@ -256,6 +217,35 @@ impl Symbolic {
         };
         let ratio = count.n_mult_subs_lu / count.n_div.max(1.0);
         Ok((symbolic, ratio))
+    }
+
+    /// The same matrix with column `order[k]` of this one as column `k`.
+    pub(crate) fn reordered(&self, order: &[u32]) -> Self {
+        let mut position = vec![0u32; self.n];
+        for (k, &c) in order.iter().enumerate() {
+            position[c as usize] = k as u32;
+        }
+        let mut col_ptr = Vec::with_capacity(self.n + 1);
+        col_ptr.push(0);
+        let mut rows = Vec::with_capacity(self.rows.len());
+        let mut source = Vec::with_capacity(self.rows.len());
+        for &c in order {
+            let range = self.col_ptr[c as usize]..self.col_ptr[c as usize + 1];
+            rows.extend(
+                self.rows[range.clone()]
+                    .iter()
+                    .map(|&i| position[i as usize]),
+            );
+            source.extend_from_slice(&self.source[range]);
+            col_ptr.push(rows.len());
+        }
+        Self {
+            n: self.n,
+            order: order.iter().map(|&c| self.order[c as usize]).collect(),
+            col_ptr,
+            rows,
+            source,
+        }
     }
 }
 
@@ -499,8 +489,8 @@ mod tests {
                 .unwrap();
             let b: Vec<f64> = (0..w * w).map(|i| (i % 5) as f64 - 2.0).collect();
             assert!(backward_error(&pattern, &values, &lu, &b) < 1e-13);
-            let supernodal = ratio > SUPERNODAL_RATIO;
-            assert_eq!(lu.refactor(&values), !supernodal);
+            assert!(lu.refactor(&values));
+            assert!(backward_error(&pattern, &values, &lu, &b) < 1e-13);
         }
         assert!(
             ratios[0] < SUPERNODAL_RATIO && ratios[1] > SUPERNODAL_RATIO,
@@ -574,9 +564,10 @@ mod tests {
             let mut lu = analyzed.factor(&values).unwrap();
             let b: Vec<f64> = (0..n).map(|_| r.next() - 0.5).collect();
             assert!(backward_error(&pattern, &values, &lu, &b) < 1e-9, "n = {n}");
-            let dense = SparseLu(Analysis::Supernodal(Arc::new(
-                SupernodalSymbolic::new(&pattern).unwrap(),
-            )));
+            let (symbolic, _) = Symbolic::new(&pattern).unwrap();
+            let dense = SparseLu(Analysis::Supernodal(Arc::new(supernodal::Analysis::new(
+                symbolic,
+            ))));
             let dense = dense.factor(&values).unwrap();
             assert!(backward_error(&pattern, &values, &dense, &b) < 1e-9);
 
