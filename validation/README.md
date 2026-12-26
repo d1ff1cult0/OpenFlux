@@ -210,11 +210,11 @@ case179_goc, case240_pserc, case300_ieee, case500_goc). PGLib-OPF cases are
 OPF benchmarks, so their stored set points need not give a power flow that
 Newton's method solves from case data; this has not been analysed per case.
 DC: 26/26. AC with reactive limits enforced (`ac-qlim`): 26 checks, 16 scored
-and passed, 10 `both_nonconvergent`: the seven above, plus case73_ieee_rts
-and case2383wp_k (a later Newton pass fails in the reference; OpenFlux finds a solution its
-second way, see `spec/power-flow.md`, section 6a) and case30_as (both
-report that every remaining PV and slack generator violates a limit). 10 of
-the 16 scored cases hold at least one generator (up to 135 in
+and passed, 9 `both_nonconvergent`: the seven above, plus case73_ieee_rts
+(a later Newton pass fails in both) and case30_as (both
+report that every remaining PV and slack generator violates a limit). In case2383wp_k a later pass fails in the reference only: OpenFlux
+finds a solution within the limits in its second way (`spec/power-flow.md`, section 6a),
+which is not scored. 10 of the 16 scored cases hold at least one generator (up to 135 in
 case1354_pegase); the slack moves in case14_ieee, case30_ieee,
 case89_pegase and case588_sdet.
 
