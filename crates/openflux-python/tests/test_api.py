@@ -4,6 +4,7 @@ import base64
 import json
 import math
 import pickle
+import sys
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -521,3 +522,40 @@ def test_a_warning_points_at_the_line_that_asked(net):
         with pytest.warns(UserWarning, match="three-winding") as found:
             read(RAW_FILES / "three_winding_mag_test.raw")
         assert {w.filename for w in found} == {__file__}
+
+
+def test_errors_say_what_to_write_instead(monkeypatch: pytest.MonkeyPatch) -> None:
+    ieee = openflux.load("example:ieee14")
+    for name, example in (("ieee14", "ieee14"), ("case14", "ieee14"), ("case118.m", "ieee118"), ("case39", "epri39")):
+        with pytest.raises(FileNotFoundError, match=f'{name}.*load."example:{example}"'):
+            openflux.load(name)
+    with pytest.raises(FileNotFoundError, match="openflux.eu/engineer/networks"):
+        openflux.load("case57")
+    with pytest.raises(FileNotFoundError) as plain:
+        openflux.load("grid2030.raw")
+    assert "example" not in str(plain.value)
+
+    result = openflux.solve(ieee)
+    with pytest.raises(KeyError, match="no column 'vm' .did you mean 'vm_pu'.*id, kind, vm_pu"):
+        result.buses["vm"]
+    assert "vm" not in result.buses and result.buses.get("vm") is None
+    for thing, name, instead in (
+        (ieee, "lines", ".branches"),
+        (ieee, "runpp", ".solve()"),
+        (result, "vm_pu", '.buses["vm_pu"]'),
+        (result, "loading_percent", '.branches["loading_percent"]'),
+        (result, "losses_mw", '.summary["branch_losses_mw"]'),
+    ):
+        with pytest.raises(AttributeError) as error:
+            getattr(thing, name)
+        assert str(error.value).endswith(f"use {instead}")
+        # What it says does work.
+        eval(f"thing{instead}", {"thing": thing})
+    with pytest.raises(AttributeError, match="has no attribute 'nonsense'$"):
+        ieee.nonsense  # noqa: B018
+    assert not hasattr(result, "_ipython_canary_method_should_not_exist_")
+
+    monkeypatch.setitem(sys.modules, "pandas", None)
+    with pytest.raises(ModuleNotFoundError, match="pip install pandas"):
+        result.buses.to_pandas()
+    assert str(result.buses) == repr(result.buses)

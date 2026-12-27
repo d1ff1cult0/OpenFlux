@@ -18,10 +18,12 @@ from __future__ import annotations
 import base64
 import binascii
 import csv
+import difflib
 import io
 import json
 import math
 import os
+import re
 import sys
 import warnings
 import zlib
@@ -95,13 +97,21 @@ class Table(dict[str, np.ndarray]):
 
     __slots__ = ()
 
+    def __missing__(self, name: str) -> np.ndarray:
+        text = str(name)
+        near = [c for c in self if text and c.startswith(text)] or difflib.get_close_matches(text, self, 1)
+        raise KeyError(f"no column {name!r}{f' (did you mean {near[0]!r}?)' if near else ''}; the columns are {', '.join(self)}")
+
     def to_pandas(self) -> pd.DataFrame:
         """The table as a pandas ``DataFrame``.
 
         The rows of a table of buses have the number of the bus as index, so ``df.loc[38]`` is bus 38. Those of
         all other tables count from 0.
         """
-        import pandas as pd
+        try:
+            import pandas as pd
+        except ModuleNotFoundError as e:
+            raise ModuleNotFoundError("to_pandas() needs pandas, which is not installed: pip install pandas", name=e.name) from None
 
         # "bus" says where a generator or load is, but in a CapacityResult it is the bus of the row.
         first = next(iter(self), "")
@@ -150,6 +160,31 @@ class Drawing:
         return f"<openflux.Drawing of {len(self.positions)} buses; save('name.svg') writes it>"
 
 
+#: What people look for who know another package, and what it is called here.
+_OTHER_NAMES = {
+    **dict.fromkeys(("bus", "nodes"), "buses"),
+    **dict.fromkeys(("line", "lines", "trafo", "transformers", "branch", "edges"), "branches"),
+    **dict.fromkeys(("gen", "gens", "generator", "sgen"), "generators"),
+    "load": "loads",
+    "shunt": "shunts",
+    **dict.fromkeys(("runpp", "runpf", "run", "pf"), "solve()"),
+    **dict.fromkeys(("rundcpp", "rundcpf", "lpf"), 'solve(method="dc")'),
+    "plot": "draw()",
+}
+#: The same for the totals of a power flow.
+_SUMMARY = {
+    **dict.fromkeys(("losses", "losses_mw", "loss_mw", "branch_losses_mw"), 'summary["branch_losses_mw"]'),
+    **{name: f'summary["{name}"]' for name in ("load_mw", "generation_mw", "vm_min_pu", "vm_max_pu", "overloaded_branches")},
+    **dict.fromkeys(("bus", "res_bus"), "buses"),
+    **dict.fromkeys(("line", "lines", "res_line", "res_trafo"), "branches"),
+}
+
+
+def _no_attribute(thing: object, name: str, instead: str | None) -> AttributeError:
+    hint = f"; use .{instead}" if instead else ""
+    return AttributeError(f"{type(thing).__name__!r} object has no attribute {name!r}{hint}", name=name, obj=thing)
+
+
 class Network:
     """An immutable network. To change one, edit ``to_dict()`` and use ``from_dict``.
 
@@ -166,6 +201,11 @@ class Network:
 
     def __init__(self, native: NativeNetwork) -> None:
         self._native = native
+
+    if not TYPE_CHECKING:  # a type checker would take every name for one that exists
+
+        def __getattr__(self, name: str) -> Any:
+            raise _no_attribute(self, name, _OTHER_NAMES.get(name))
 
     @classmethod
     def from_file(cls, path: str | os.PathLike[str]) -> Network:
@@ -526,6 +566,12 @@ class PowerFlowResult(_Result):
     def __init__(self, document: dict[str, Any], columns: dict[str, dict[str, Any]] | None = None) -> None:
         super().__init__(document)
         self._columns = columns  # the lists that the document lacks, until somebody wants them there
+
+    if not TYPE_CHECKING:
+
+        def __getattr__(self, name: str) -> Any:
+            where = next((f'{table}["{name}"]' for table, columns in _ORDER.items() if name in columns), None)
+            raise _no_attribute(self, name, where or _SUMMARY.get(name))
 
     @property
     def document(self) -> dict[str, Any]:
@@ -1096,7 +1142,16 @@ def load(path: str | os.PathLike[str]) -> Network:
         return Network.from_link(path)
     if not isinstance(path, (str, os.PathLike)):
         raise TypeError(f"expected the path of a file, got {type(path).__name__}{_other_package(path)}")
-    return Network.from_file(path)
+    try:
+        return Network.from_file(path)
+    except FileNotFoundError as e:
+        # "ieee14", "case118" or "case39.m": most likely a network that somebody expects to be there.
+        case = re.fullmatch(r"(?:ieee|case|epri|pglib_opf_case)[ _-]?(\d+)[a-z_]*(?:\.m)?", os.path.basename(os.fspath(path)).lower())
+        if not case:
+            raise
+        inside = {"14": "ieee14", "39": "epri39", "118": "ieee118"}.get(case[1])
+        hint = f'openflux.load("example:{inside}") is part of the package' if inside else "networks to download are at https://openflux.eu/engineer/networks"
+        raise FileNotFoundError(f"{e}; {hint}") from None
 
 
 def convert(
