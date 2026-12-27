@@ -15,7 +15,8 @@ Numerical-behaviour changes must state before/after validation numbers
 - The calculators print as a calculation, on paper or as a PDF: the values, the answer and the steps, with the address they come from.
 - Calculator for overcurrent relays: trip times of seven IEC and IEEE curves, and the time multiplier with which one relay waits for another at every current. With a table of trip times and practice problems.
 - Calculator for an induction motor: current, torque, power and efficiency from the equivalent circuit, the torque-speed curve, and the start in star and delta, checked against published examples of two universities. With a table of speeds and practice problems.
-- The 19 calculators can be put on another website or a course page, with your own numbers in them; the code is at the bottom of each.
+- Calculator for frequency control: the first drop, the lowest point and where the frequency settles after a change of the load, for two generators with droop, limits and inertia. Checked against published examples. With tables and practice problems.
+- The 20 calculators can be put on another website or a course page, with your own numbers in them; the code is at the bottom of each.
 - Practice problems: a set prints with all its solutions, as an answer key to the worksheet.
 - Teach: the practice problems as a question bank for Moodle (Moodle XML), with a hint for common mistakes and the worked solution. Tested in Moodle 4.5: 2,575 answers to 500 questions are marked as on the website.
 - Guide with a notebook: overcurrent relay coordination in Python as a linear program. A feeder by hand and with SciPy, relays in a loop, and the 3-bus case of the literature, in which no coordination rule is active when the pick-up currents are fixed.

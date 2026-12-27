@@ -7,6 +7,7 @@ import { prices } from "../engine/lmp";
 import { SUBJECTS, TOPICS } from "./practiceTopics";
 import { dispatch, parseUnits } from "../engine/economic";
 import { fault, faultNetwork, parseMachines, parseTransformers } from "../engine/faults";
+import { settled } from "../engine/frequency";
 import { synchronous } from "../engine/inductionMotor";
 import { lineParameters, type LineGeometry } from "../engine/lineGeometry";
 import { lineData, transformerData } from "../engine/parameters";
@@ -85,6 +86,17 @@ describe("practice problems, solved again by the calculators", () => {
       [abs(s.zero), abs(s.pos), abs(s.neg), 3 * abs(s.zero)].forEach((want, i) => close(want, text.ask[i].value));
       // Large enough to answer within the tolerance with rounded steps.
       expect(Math.min(abs(s.zero), abs(s.neg))).toBeGreaterThan(4.99);
+    }
+  });
+
+  it("generators with droop", () => {
+    for (const set of SETS) {
+      const { n: [hz, rated1, r1, p1, rated2, r2, p2, change], a } = read(set, "droop");
+      const end = settled({ hz, change, damping: 0, inertia: 5, governor: 0.2, turbine: 0.5, units: [{ rated: rated1, output: p1, droop: r1 }, { rated: rated2, output: p2, droop: r2 }] })!;
+      expect(end.limited).toEqual([false, false]);
+      close(-end.df, a[0]);
+      close(p1 + end.more[0], a[1]);
+      close(p2 + end.more[1], a[2]);
     }
   });
 

@@ -553,6 +553,37 @@ function cheapest({ from }: Draw): Omit<Problem, "id"> {
   };
 }
 
+function droop({ from, of }: Draw): Omit<Problem, "id"> {
+  const hz = of([50, 60]);
+  const [rated1, rated2] = [from(100, 300, 50), from(350, 600, 50)];
+  const [r1, r2] = of([[4, 5], [3, 5], [5, 4], [4, 6], [5, 3], [6, 4]] as const);
+  // Half loaded, with room for the change.
+  const [p1, p2] = [rated1 / 2, rated2 / 2];
+  const change = from(20, 60, 5);
+  const [k1, k2] = [rated1 / ((r1 / 100) * hz), rated2 / ((r2 / 100) * hz)];
+  const df = change / (k1 + k2);
+  return {
+    title: "Two generators with droop",
+    chapter: "/engineer/frequency-control",
+    text: [
+      tex`Two generators feed a grid of ${hz} Hz. The first is rated ${rated1} MW with a droop of ${r1} % and gives ${p1} MW. The second is rated ${rated2} MW with a droop of ${r2} % and gives ${p2} MW. The load grows by ${change} MW, and does not depend on the frequency.`,
+      "At which frequency does the grid settle, and how much does each generator give then?",
+    ],
+    ask: [
+      { label: "Drop of the frequency", unit: "Hz", value: df, digits: 4, traps: [{ value: change / ((rated1 + rated2) / (((r1 + r2) / 200) * hz)), hint: "The droops do not average. Take the MW per Hz of each generator, and add those." }] },
+      { label: "Output of generator 1", unit: "MW", value: p1 + k1 * df, digits: 2, tolerance: 0.003, traps: [{ value: k1 * df, hint: "This is the change. Add what it gave before." }, { value: p1 + (change * rated1) / (rated1 + rated2), hint: "They only share by their ratings if their droops are the same." }] },
+      { label: "Output of generator 2", unit: "MW", value: p2 + k2 * df, digits: 2, tolerance: 0.003, traps: [{ value: k2 * df, hint: "This is the change. Add what it gave before." }] },
+    ],
+    solution: [
+      tex`$$K_1 = \frac{${rated1}}{${r1 / 100} \cdot ${hz}} = ${f(k1, 2)}\ \text{MW/Hz}, \qquad K_2 = \frac{${rated2}}{${r2 / 100} \cdot ${hz}} = ${f(k2, 2)}\ \text{MW/Hz}$$`,
+      tex`$$\Delta f = \frac{-${change}}{${f(k1, 2)} + ${f(k2, 2)}} = -${f(df, 4)}\ \text{Hz}$$`,
+      tex`The grid settles at $${hz} - ${f(df, 4)} = ${f(hz - df, 3)}$ Hz, and the generators give:`,
+      tex`$$P_1 = ${p1} + ${f(k1, 2)} \cdot ${f(df, 4)} = ${f(p1 + k1 * df, 2)}\ \text{MW}, \qquad P_2 = ${p2} + ${f(k2, 2)} \cdot ${f(df, 4)} = ${f(p2 + k2 * df, 2)}\ \text{MW}$$`,
+      `Together that is ${change} MW more than before.`,
+    ],
+  };
+}
+
 function motor({ from, of }: Draw): Omit<Problem, "id"> {
   const poles = of([2, 4, 6, 8]);
   const hz = of([50, 60]);
@@ -700,6 +731,7 @@ const KINDS = {
   "ground-fault": groundFault,
   "relay-grading": relays,
   "clearing-time": clearing,
+  droop,
   dispatch: cheapest,
   congestion,
 };

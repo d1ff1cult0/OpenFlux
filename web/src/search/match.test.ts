@@ -77,6 +77,7 @@ describe("the search of the site", () => {
       ...["kw to amps", "kva to ampere", "star delta", "wye delta", "motor current", "3 phase power", "power triangle", "driefasig vermogen", "drehstrom"].map((q): [string, string] => [q, "/engineer/three-phase-power"]),
       ...["cable size", "cable sizing", "wire size", "awg", "spanningsval", "spannungsfall", "chute de tension"].map((q): [string, string] => [q, "/engineer/voltage-drop"]),
       ...["capacitor bank", "cos phi", "facteur de puissance"].map((q): [string, string] => [q, "/engineer/power-factor"]),
+      ...["droop", "inertia", "nadir", "rocof", "load frequency control", "statiek"].map((q): [string, string] => [q, "/engineer/frequency-control"]),
       ...["slip", "asynchronous motor", "torque speed", "star-delta starter", "inductiemotor", "schlupf"].map((q): [string, string] => [q, "/engineer/induction-motor"]),
       ...["idmt", "time dial", "tms", "selectivity", "relay"].map((q): [string, string] => [q, "/engineer/relay-coordination"]),
       ...["fault level", "breaker", "breaking capacity", "iec 60909", "peak current", "kortsluiting", "kurzschluss", "court-circuit"].map((q): [string, string] => [q, "/engineer/transformer-short-circuit"]),

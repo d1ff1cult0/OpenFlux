@@ -329,9 +329,10 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 ### 2026-12-25: locational marginal prices
 
 - `/engineer/transformer-short-circuit` (`src/engine/supplyFault.ts`): IEC 60909 for grid, transformer and cable in series; equal to pandapower 3.5.6 `calc_sc` in four cases.
+- `/engineer/frequency-control` (`src/engine/frequency.ts`): one frequency, two generators with governor, turbine and limits; two worked examples and a published transfer function in the tests.
 - `/engineer/induction-motor` (`src/engine/inductionMotor.ts`): steady state from the equivalent circuit; examples of Calgary and Utah in the tests.
 - `/engineer/relay-coordination` (`src/engine/relay.ts`): seven IEC and IEEE curves, six of them equal to the trip times in a GE manual; the multiplier of the second relay for a margin at every current.
-- `/engineer/three-phase-power` (`src/engine/threePhase.ts`): kW, A and kVA of a balanced load, and three impedances in star or delta; five published examples and phasors in the tests. All 19 calculators can be embedded (`/embed/calculators/<id>`), and `e2e/touch.e2e.ts` checks every tool on a phone.
+- `/engineer/three-phase-power` (`src/engine/threePhase.ts`): kW, A and kVA of a balanced load, and three impedances in star or delta; five published examples and phasors in the tests. All 20 calculators can be embedded (`/embed/calculators/<id>`), and `e2e/touch.e2e.ts` checks every tool on a phone.
 - `/engineer/locational-prices` (`src/engine/lmp.ts`): DC optimal power flow of a small network with a simplex method in the browser. Prices and cost of the PJM 5-bus system are those of pandapower's `rundcopp` (17 479.90 per hour); 400 random networks meet the conditions of an optimum. Practice problems have a fifteenth kind. Guide `dc-opf-python`: the same with SciPy; its 118-bus cost, 93,101, is the one in PGLib's BASELINE.md, with x/(r² + x²) and without tap ratios.
 - Verification: `npm test` 423 passed, 6 skipped; typecheck and lint clean; browser tests 105 passed.
 

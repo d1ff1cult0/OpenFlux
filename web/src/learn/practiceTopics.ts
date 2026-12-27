@@ -264,6 +264,19 @@ export const TOPICS: Topic[] = [
     tool: { href: "/engineer/transient-stability", label: "Critical clearing time calculator" },
   },
   {
+    id: "droop",
+    title: "Droop and frequency",
+    search: "Governor droop: practice problems with solutions",
+    summary: "The frequency after a change of the load, and how two generators share it by their droop.",
+    method: [
+      tex`A droop of $R$ percent means that a drop of $R$ percent in frequency takes a generator from zero to its rated power. In MW per Hz:`,
+      tex`$$K = \frac{P_\text{rated}}{(R / 100)\, f_0}$$`,
+      "Both generators see the same frequency, so their values add up:",
+      tex`$$\Delta f = \frac{-\Delta P}{K_1 + K_2}, \qquad \Delta P_1 = -K_1\, \Delta f$$`,
+    ],
+    tool: { href: "/engineer/frequency-control", label: "Frequency control calculator" },
+  },
+  {
     id: "dispatch",
     title: "Economic dispatch",
     search: "Economic dispatch practice problems with solutions",
@@ -304,7 +317,7 @@ export const SUBJECTS: Subject[] = [
   { id: "lines", title: "Lines and transformers", kinds: ["per-unit", "transformer", "transformer-tests", "line-geometry"] },
   { id: "loads", title: "Loads and voltage", kinds: ["current", "compensation", "cable-voltage-drop", "voltage-drop"] },
   { id: "load-flow", title: "Load flow", kinds: ["y-bus", "dc-power-flow", "newton-raphson", "n-1", "collapse"] },
-  { id: "machines", title: "Machines and stability", kinds: ["induction-motor", "synchronous-generator", "clearing-time"] },
+  { id: "machines", title: "Machines and stability", kinds: ["induction-motor", "synchronous-generator", "clearing-time", "droop"] },
   { id: "faults", title: "Faults and protection", kinds: ["symmetrical-components", "short-circuit", "ground-fault", "relay-grading"] },
   { id: "prices", title: "Dispatch and prices", kinds: ["dispatch", "congestion"] },
 ];

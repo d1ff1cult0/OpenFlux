@@ -47,6 +47,7 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 [symmetrical and unsymmetrical faults](https://openflux.eu/engineer/short-circuit),
 [overcurrent relay coordination](https://openflux.eu/engineer/relay-coordination),
 [critical clearing time](https://openflux.eu/engineer/transient-stability),
+[frequency control](https://openflux.eu/engineer/frequency-control),
 [economic dispatch](https://openflux.eu/engineer/economic-dispatch) and
 [locational marginal prices](https://openflux.eu/engineer/locational-prices).
 

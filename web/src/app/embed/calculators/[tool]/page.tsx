@@ -5,6 +5,7 @@ import { PILLARS, SITE_URL } from "@/site";
 import { DispatchTool } from "@/views/DispatchTool";
 import { FactorsTool } from "@/views/FactorsTool";
 import { FaultTool } from "@/views/FaultTool";
+import { FrequencyTool } from "@/views/FrequencyTool";
 import { GeneratorTool } from "@/views/GeneratorTool";
 import { InductionMotorTool } from "@/views/InductionMotorTool";
 import { LineGeometryTool } from "@/views/LineGeometryTool";
@@ -56,6 +57,7 @@ const TOOLS: Record<string, [className: string, tool: ReactNode]> = {
   "short-circuit": ["per-unit-page", <FaultTool key="t" />],
   "induction-motor": ["per-unit-page transmission-page", <InductionMotorTool key="t" />],
   "synchronous-generator": ["per-unit-page transmission-page", <GeneratorTool key="t" />],
+  "frequency-control": ["per-unit-page transmission-page", <FrequencyTool key="t" />],
   "transient-stability": ["per-unit-page", <SwingTool key="t" />],
   "newton-raphson": ["per-unit-page", <StepsTool key="t" />],
   "y-bus": ["per-unit-page", <YbusTool key="t" />],
