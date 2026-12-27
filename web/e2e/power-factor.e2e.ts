@@ -6,6 +6,9 @@ test("the capacitors that raise a power factor", async ({ page }) => {
   // 100 (tan acos 0.75 - tan acos 0.95)
   await expect(results.locator("dl")).toContainText("55.32 kvar");
 
+  // The table for each kW, with the same load in the example under it.
+  await expect(page.getByRole("region", { name: "Capacitors for each kW" }).getByRole("row", { name: /^0\.75 / })).toContainText("0.553");
+
   // The published example: three capacitors of 8.75 µF in delta.
   const fields = { "Active power": "1.134", Voltage: "207.8", "Power factor now, lagging": "0.9357", "Power factor wanted": "1", Frequency: "60" };
   for (const [name, value] of Object.entries(fields)) await page.getByLabel(name, { exact: true }).fill(value);

@@ -6,6 +6,8 @@ test("the voltage drop calculator finds the drop, the smallest size and the grea
   // √3 × 63 × 0.08 × (1.15 × 1.1965 × 0.85 + 0.08 × 0.5268) = 10.58 V
   await expect(results.locator("dl")).toContainText("10.6 V, 2.64 %");
   await expect(results.locator("dl")).toContainText("16 mm²");
+  // The table: √3 × (1.15 × 1.1965 × 0.85 + 0.08 × 0.5268) = 2.10, and the example under it.
+  await expect(page.getByRole("region", { name: "Voltage drop per ampere and kilometre" }).getByRole("row", { name: /^16 / })).toContainText("2.10");
   await page.getByLabel("Length, one way").fill("160");
   await expect(results.locator("dl")).toContainText("no");
   await expect(results.locator("dl")).toContainText("35 mm²");

@@ -2,12 +2,17 @@ import Link from "next/link";
 import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
+import { correct } from "@/engine/powerFactor";
 import { TeX } from "@/learn/math";
 import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { PowerFactorTool } from "@/views/PowerFactorTool";
 
 export const metadata = pageMetadata("/engineer/power-factor");
+
+const NOW = [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9];
+const TARGETS = [0.9, 0.95, 0.98, 1];
+const kvarPerKw = (now: number, target: number) => (target > now ? correct({ kw: 1, v: 400, now, target, hz: 50, phases: 3 }).kvar.toFixed(3) : "");
 
 export default function Page() {
   return (
@@ -29,6 +34,35 @@ export default function Page() {
           </p>
           <TeX display math={String.raw`C_\Delta = \frac{Q_c}{3 \cdot 2\pi f\,V^2}, \qquad C_Y = 3\,C_\Delta`} />
           <p>The last steps to 1 need many capacitors and save little current, as the table shows. That is why targets are often about 0.95.</p>
+        </section>
+        <section className="prose" aria-labelledby="table">
+          <h2 id="table">Table: kvar for each kW</h2>
+          <p>The power factor now is in the first column, the one that is wanted in the top row. Multiply by the active power in kW.</p>
+          <div className="transmission-scroll" tabIndex={0} role="region" aria-label="Capacitors for each kW">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">cos φ</th>
+                  {TARGETS.map((target) => (
+                    <th key={target} scope="col">
+                      {target}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {NOW.map((now) => (
+                  <tr key={now}>
+                    <th scope="row">{now}</th>
+                    {TARGETS.map((target) => (
+                      <td key={target}>{kvarPerKw(now, target)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p>For example, a load of 100 kW from 0.75 to 0.95: 100 × 0.553 = 55.3 kvar.</p>
         </section>
         <section className="prose" aria-labelledby="input">
           <h2 id="input">If your data looks different</h2>

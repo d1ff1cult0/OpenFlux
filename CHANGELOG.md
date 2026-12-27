@@ -22,8 +22,8 @@ Numerical-behaviour changes must state before/after validation numbers
 - Calculator for a synchronous generator: excitation, load angle and pull-out power, and the capability curve with the reactive limits for a power flow. With practice problems.
 - Calculator for symmetrical components: from three phasors to zero, positive and negative sequence and back, with a phasor diagram of each set and every step. With practice problems.
 - Calculator for three-phase power: from kW to ampere and back, kvar and kVA, and a load of three impedances in star or delta, checked against five published examples. With a table from kW to ampere at 400 V.
-- Calculator for the voltage drop in a cable: volt and percent, the smallest cross-section within a limit and the greatest length, for copper and aluminium, with three phases, one phase and DC. With practice problems.
-- Calculator for power factor correction: the capacitors in kvar and in µF for star and delta, the power triangle, and what they save in current and losses.
+- Calculator for the voltage drop in a cable: volt and percent, the smallest cross-section within a limit and the greatest length, for copper and aluminium, with three phases, one phase and DC. With practice problems. With a table of the drop per ampere and kilometre.
+- Calculator for power factor correction: the capacitors in kvar and in µF for star and delta, the power triangle, and what they save in current and losses. With a table of kvar for each kW.
 - The prices of today and tomorrow in Dutch (Belgium, Netherlands), German (Germany, Austria, Switzerland) and French (France, Belgium, Switzerland), also in the frame for other websites with `?lang=nl`.
 - Market explorer: the prices of tomorrow, as soon as they are out (about 13 h in Brussels), a period of two days, and a line at the present moment.
 - Tables that are wider than the screen have a shadow at the side where there are more columns.

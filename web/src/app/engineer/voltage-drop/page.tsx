@@ -2,12 +2,18 @@ import Link from "next/link";
 import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
+import { dropOf, sizesOf, type Metal, type Supply } from "@/engine/voltageDrop";
 import { TeX } from "@/learn/math";
 import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { VoltageDropTool } from "@/views/VoltageDropTool";
 
 export const metadata = pageMetadata("/engineer/voltage-drop");
+
+const COLUMNS: [supply: Supply, metal: Metal][] = [["three", "cu"], ["one", "cu"], ["three", "al"], ["one", "al"]];
+/** Volt for each ampere and kilometre, warm, with the power factor and reactance that the calculator starts with. */
+const perAmpereKm = (supply: Supply, metal: Metal, area: number) =>
+  sizesOf(metal).includes(area) ? dropOf({ supply, metal, area, v: 400, amps: 1, pf: 0.85, length: 1000, celsius: 70, x: 0.08 }).volts.toPrecision(3) : "";
 
 export default function Page() {
   return (
@@ -28,6 +34,46 @@ export default function Page() {
           <p>
             The resistances are the largest that IEC 60228 allows for stranded conductors at 20 °C. A warm conductor has more: at 70 °C it is 20 % for copper. The formula leaves out a small part of the voltage across the current. The last line of the calculation shows how little that is.
           </p>
+        </section>
+        <section className="prose" aria-labelledby="table">
+          <h2 id="table">Table: voltage drop per ampere and kilometre</h2>
+          <p>
+            Multiply by the current in ampere and the length in kilometre, one way. In V/(A km), which is the same as mV/(A m), at 70 °C, a power factor of 0.85 and 0.08 Ω/km.
+          </p>
+          <div className="transmission-scroll" tabIndex={0} role="region" aria-label="Voltage drop per ampere and kilometre">
+            <table>
+              <thead>
+                <tr>
+                  <td />
+                  <th scope="colgroup" colSpan={2}>
+                    Copper
+                  </th>
+                  <th scope="colgroup" colSpan={2}>
+                    Aluminium
+                  </th>
+                </tr>
+                <tr>
+                  <th scope="col">mm²</th>
+                  {COLUMNS.map(([supply, metal]) => (
+                    <th key={supply + metal} scope="col">
+                      {supply === "three" ? "3 phases" : "1 phase"}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {sizesOf("cu").map((area) => (
+                  <tr key={area}>
+                    <th scope="row">{area}</th>
+                    {COLUMNS.map(([supply, metal]) => (
+                      <td key={supply + metal}>{perAmpereKm(supply, metal, area)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p>For example, 63 A through 80 m of 16 mm² copper with three phases: 2.10 × 63 × 0.08 = 10.6 V, which is 2.6 % of 400 V. The table does not say how much current a size may carry.</p>
         </section>
         <section className="prose" aria-labelledby="input">
           <h2 id="input">What to fill in</h2>
