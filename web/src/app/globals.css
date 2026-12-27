@@ -572,7 +572,7 @@ a:hover {
 }
 .site-footer nav {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 20px;
 }
 .site-footer h2 {

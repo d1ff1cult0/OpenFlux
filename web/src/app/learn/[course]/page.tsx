@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { Fragment } from "react";
 import { StructuredData } from "@/components/StructuredData";
 import { Collection } from "@/learn/Collection";
-import { partsOf } from "@/learn/model";
+import { anchor, partsOf } from "@/learn/model";
 import { CourseProgress, ReadMark } from "@/learn/reader";
 import { chapterMinutes, findCourse, subjects } from "@/learn/store";
 import { SITE_URL } from "@/site";
@@ -34,7 +34,6 @@ export default async function CoursePage({ params }: Params) {
   const parts = partsOf(m.chapters);
   /** A collection to pick from, not a course to follow. */
   const loose = m.chapters.length > 12 && parts.length > 1;
-  const anchor = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
   return (
     <div className="course-page">

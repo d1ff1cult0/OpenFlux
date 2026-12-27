@@ -3,13 +3,19 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Bookmarks } from "@/learn/reader";
 import { pageMetadata, REPO_URL } from "@/site";
-import { partsOf } from "@/learn/model";
+import { anchor, partsOf } from "@/learn/model";
+import { SUBJECTS, TOPICS } from "@/learn/practiceTopics";
 import { chapterMinutes, listCourses, subjects } from "@/learn/store";
 
 export const metadata: Metadata = {
   ...pageMetadata("/learn"),
   description: "Courses on energy systems with live equations, worked examples, self-tests and networks solved by the OpenFlux engine.",
 };
+
+/** Guides shown of each part; the rest is on the page of the guides. */
+const SHOWN = 5;
+/** A title inside a sentence: "Load flow" as "load flow", but "Y-bus" and "DC power flow" as they are. */
+const inSentence = (title: string) => (/^[A-Z][a-z]/.test(title) && !title.startsWith("Newton") ? title[0].toLowerCase() + title.slice(1) : title);
 
 export default async function LearnPage() {
   await connection();
@@ -29,7 +35,7 @@ export default async function LearnPage() {
           the same engine as the grid workbench.
         </p>
         <p>
-          Exam coming up? The <Link href="/learn/practice">practice problems</Link> have new numbers every time, and worked solutions.
+          Exam coming up? The <Link href="/learn/practice">practice problems</Link> have new numbers every time, and the <Link href="/engineer/calculators">calculators</Link> show the steps for yours.
         </p>
       </header>
 
@@ -62,12 +68,17 @@ export default async function LearnPage() {
                           <section key={part.chapters[0].id}>
                             <h4>{part.title}</h4>
                             <ul>
-                              {part.chapters.map((ch) => (
+                              {part.chapters.slice(0, SHOWN).map((ch) => (
                                 <li key={ch.id}>
                                   <Link href={`/learn/${c.meta.id}/${ch.id}`}>{ch.title}</Link>
                                 </li>
                               ))}
                             </ul>
+                            {part.title && part.chapters.length > SHOWN && (
+                              <Link className="course-more" href={`/learn/${c.meta.id}#${anchor(part.title)}`}>
+                                All {part.chapters.length} on {inSentence(part.title)}
+                              </Link>
+                            )}
                           </section>
                         ))}
                       </div>
@@ -88,6 +99,21 @@ export default async function LearnPage() {
           </section>
         );
       })}
+
+      <section className="learn-subject" aria-labelledby="practice-h">
+        <div className="learn-subject-head">
+          <h2 id="practice-h">Practice</h2>
+          <p>Problems with new numbers every time, a check of your answer and a worked solution.</p>
+        </div>
+        <ul className="learn-practice">
+          {SUBJECTS.map((x) => (
+            <li key={x.id}>
+              <Link href={`/learn/practice?subject=${x.id}`}>{x.title}</Link>
+              <p>{x.kinds.map((kind, i) => (i ? inSentence(TOPICS.find((t) => t.id === kind)!.title) : TOPICS.find((t) => t.id === kind)!.title)).join(", ")}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {priv.length > 0 && (
         <section className="learn-subject learn-private" aria-labelledby="private-h">

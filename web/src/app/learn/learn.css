@@ -135,6 +135,26 @@
   padding: 8px 0 0;
   border: 0;
 }
+.course-more {
+  display: inline-block;
+  padding-top: 8px;
+  color: var(--ink-2);
+}
+.learn-practice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px 40px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.learn-practice a {
+  font-weight: 600;
+}
+.learn-practice p {
+  color: var(--ink-2);
+  margin: 2px 0 0;
+}
 .learn-private {
   border-top-color: var(--warn);
 }

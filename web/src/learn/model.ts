@@ -230,3 +230,6 @@ export function words(blocks: Block[]): number {
   blocks.forEach(walk);
   return n;
 }
+
+/** The address of a part on the page of its course. */
+export const anchor = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
