@@ -28,7 +28,7 @@ This is the AC power flow of the IEEE 14-bus system with its original set points
 | 6 | 0 | 12.731 |
 | 8 | 0 | 17.623 |
 
-::tool[Open this solution in the Grid workbench]{href="/engineer/grid?case=pglib_case14_ieee&set=g1v:1.06,g2v:1.045,g2p:40,g3v:1.01,g4v:1.07,g5v:1.09&lesson=guides/ieee-14-bus"}
+::tool[Open this solution in the Grid workbench]{href="/engineer/grid?case=pglib_case14_ieee&set=g1v:1.06,g1p:232.4,g2v:1.045,g2p:40,g3v:1.01,g4v:1.07,g5v:1.09&lesson=guides/ieee-14-bus"}
 
 The link solves the network in your browser. There you can change a load or take out a
 branch, and see the flows on all 20 branches. The workbench marks buses 6, 7 and 8 in red,

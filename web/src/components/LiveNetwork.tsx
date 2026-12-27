@@ -8,7 +8,7 @@ import type { NetworkDoc, PowerFlowResult } from "@/engine/types";
 /**
  * Live one-line diagram of the IEEE 14-bus system, solved by the OpenFlux
  * engine (Rust compiled to WebAssembly) every time the load changes. It starts
- * from the solution in the case library, which the same engine wrote, so that
+ * from a stored solution, which the same engine wrote (conventional.test.ts checks it), so that
  * the engine (over half a megabyte) comes only for those who touch the slider. Only the
  * drawing positions are hand-placed (a conventional one-line layout);
  * every number shown comes from the engine's result.
@@ -162,7 +162,7 @@ export function LiveNetwork({ network, solution }: { network: NetworkDoc; soluti
         )}
       </dl>
       <figcaption id="live-net-caption">
-        IEEE 14-bus test system (PGLib-OPF, CC BY 4.0), solved with AC power flow by the OpenFlux engine, which runs in your browser when you move the load. Bus labels show voltage magnitude in per unit;
+        IEEE 14-bus test system (PGLib-OPF, CC BY 4.0) with the generator set points of textbooks, solved with AC power flow by the OpenFlux engine, which runs in your browser when you move the load. Bus labels show voltage magnitude in per unit;
         line width follows active power, colour follows loading. The yellow bus is the slack bus.
       </figcaption>
     </figure>

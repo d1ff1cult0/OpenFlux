@@ -34,7 +34,7 @@ import { MAX_BUSES as STEPS_BUSES } from "@/engine/steps";
 import { MAX_BUSES as MATRIX_BUSES } from "@/engine/ybus";
 import { branchNames, busNames, endNames, withVoltages } from "@/engine/names";
 import { LOAD_MODELS, modelOf, setModel, SHARES, type LoadModel } from "@/engine/loads";
-import { applyOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
+import { applyOriginal, besidesOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
 import { packNetwork, packPlaces, placesIn, SHARED, unpackNetwork, unpackPlaces } from "@/engine/sharedNetwork";
 import type { BranchResult, BusResult, CaseInfo, NetworkDoc, PowerFlowResult } from "@/engine/types";
 
@@ -776,6 +776,10 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   /** The network that `original` and `net` belong to: `caseId` changes before its network is there. */
   const [loaded, setLoaded] = useState<string | null>(null);
   const [{ net, past, edits }, setWork] = useState<Work>({ net: null, past: [], edits: 0 });
+  /** It was opened with the set points of the original IEEE case, which are the first of the edits. */
+  const [textbook, setTextbook] = useState(false);
+  /** The changes that somebody made here. */
+  const ownEdits = edits - (textbook ? 1 : 0);
   const [layout, setLayout] = useState<Layout>(new Map());
   const [arranged, setArranged] = useState(0);
   /** Who gave the buses their places: the program, what was opened, or someone who moved a bus or pressed "arrange". */
@@ -838,8 +842,9 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   }, []);
 
   /** Shows the network `id`, or `edited` with `doc` as what Reset goes back to; `at` is where the buses are drawn. */
-  const loadNetwork = useCallback((id: string, doc: NetworkDoc, edited?: NetworkDoc, at?: Layout | null) => {
+  const loadNetwork = useCallback((id: string, doc: NetworkDoc, edited?: NetworkDoc, at?: Layout | null, asPublished = false) => {
     setLoaded(id);
+    setTextbook(asPublished);
     setOriginal(doc);
     setWork({ net: clone(edited ?? doc), past: [], edits: edited ? 1 : 0 });
     arrange(edited ?? doc, at);
@@ -855,8 +860,12 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   }, [arrange, setSelection]);
 
   const router = useRouter();
-  // The changes of a link are made once the case itself is solved, so that it is the baseline.
-  const pending = useRef<GridLink | null>(link.outages || isChanged(link) ? link : null);
+  /** The link asks for the set points of the original case: the network starts with them. */
+  const besides = balance ? null : besidesOriginal(initialCase, link.set);
+  const published = besides !== null;
+  // The other changes of a link are made once the case itself is solved, so that it is the baseline.
+  const [later] = useState<GridLink>(besides !== null ? { ...link, set: besides || undefined } : link);
+  const pending = useRef<GridLink | null>(later.outages || isChanged(later) ? later : null);
   /** The edits that a kept network came with. */
   const openedEdits = useRef(0);
   /** Without a network in the address, the one that was open last in this tab. */
@@ -887,7 +896,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
       };
     }
     if (resume.current) {
-      const last = current(DEFAULT_CASE);
+      const last = current();
       if (last) {
         router.replace(`/engineer/grid?${refQuery(last, "load")}${last.at ? `#at=${last.at}` : ""}`);
         return;
@@ -921,13 +930,17 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
       .then(async (doc: NetworkDoc) => {
         // A link from the Simulation lab may ask for the network that was screened there.
         const balanced = balance && caseId === initialCase ? await balanceGeneration(doc).catch(() => undefined) : undefined;
-        if (!stale.signal.aborted) loadNetwork(caseId, doc, balanced, unpackPlaces(placesIn(hash), doc));
+        // The case that opens by itself has the voltages of textbooks, also when it is chosen in the list.
+        const asPublished = caseId === initialCase ? published : caseId === DEFAULT_CASE;
+        const start = asPublished ? clone(doc) : balanced;
+        if (asPublished) applyOriginal(start!, caseId);
+        if (!stale.signal.aborted) loadNetwork(caseId, doc, start, unpackPlaces(placesIn(hash), doc), asPublished);
       })
       .catch((e) => {
         if (!stale.signal.aborted) setError(`case ${caseId}: ${e.message}`);
       });
     return () => stale.abort();
-  }, [caseId, loadNetwork, initialCase, balance, from, router, visit]);
+  }, [caseId, loadNetwork, initialCase, balance, published, from, router, visit]);
 
   /** Effective network = edited network with load scaling applied. */
   const effective = useMemo(() => {
@@ -991,9 +1004,9 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     if (!past.length) return;
     setWork({ net: past.at(-1)!, past: past.slice(0, -1), edits: edits - 1 });
     // The baseline may be from set points that this takes back.
-    if (edits === 1 && loadScale === 1) setBaseline(null);
+    if (ownEdits === 1 && loadScale === 1) setBaseline(null);
     setLinkNote("");
-  }, [past, edits, loadScale]);
+  }, [past, edits, ownEdits, loadScale]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const field = e.target instanceof HTMLElement && e.target.closest("input:not([type=checkbox]):not([type=range]), textarea, [contenteditable]");
@@ -1023,11 +1036,10 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
     for (const k of outages) if (changed.branches[k - 1]) changed.branches[k - 1].in_service = false;
     const unfit = applyChanges(changed, { add, set });
     edit((n) => Object.assign(n, changed));
-    if (caseId in ORIGINAL_CASES && set === ORIGINAL_CASES[caseId].set && !outages.length && !add) setBaseline(null);
     if (unfit) setLinkNote(`${unfit} change(s) of this link do not fit this network`);
     const branch = outages[0] ?? Number(/^b(\d+)/.exec(set ?? "")?.[1]);
     if (changed.branches[branch - 1]) setSelection({ type: "branch", index: branch - 1 });
-  }, [result, net, edit, caseId]);
+  }, [result, net, edit]);
 
   /** The id under which the tab keeps this network, once it does. */
   const keptAs = useRef<string | null>(null);
@@ -1074,7 +1086,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
       unsaved.current = null;
       const ref = reference();
       if (!ref) return;
-      if (ref.caseId !== DEFAULT_CASE || isChanged(ref) || ref.at) unasked.current = false;
+      if (ref.caseId !== DEFAULT_CASE || isChanged({ ...ref, set: undefined }) || besidesOriginal(DEFAULT_CASE, ref.set) !== "" || ref.at) unasked.current = false;
       if (!unasked.current) remember(ref);
       if (follow && inAddress) {
         const lesson = new URLSearchParams(window.location.search).get("lesson");
@@ -1190,7 +1202,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   /** The power flow to find the reason for, if it has no solution. */
   const unsolved = useMemo(() => (failed && effective ? { network: effective, method: "ac" as const, options: { enforce_q_limits: qLimits } } : null), [failed, effective, qLimits]);
   const s = result?.summary;
-  const changed = (edits > 0 || loadScale !== 1) && !!baseline && result !== baseline;
+  const changed = (ownEdits > 0 || loadScale !== 1) && !!baseline && result !== baseline;
   const was = changed ? baseline.summary : null;
   useEffect(() => {
     if (!result || busy || !header.current) return;
@@ -1249,7 +1261,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
   const solvedNetwork = effective && !busy && method === "ac" && result?.status === "converged" ? withVoltages(effective, result.buses ?? []) : effective;
   const exportMatpower = async () => {
     if (!solvedNetwork) return;
-    const changes = [edits > 0 && `${edits} edit(s)`, loadScale !== 1 && `loads scaled to ${(loadScale * 100).toFixed(0)}%`].filter(Boolean);
+    const changes = [textbook && "set points of the original IEEE case", ownEdits > 0 && `${ownEdits} edit(s)`, loadScale !== 1 && `loads scaled to ${(loadScale * 100).toFixed(0)}%`].filter(Boolean);
     const comment = [info && `Source: ${info.source}`, info && `Licence: ${info.license}`, changes.length > 0 && `Changed in OpenFlux: ${changes.join(", ")}`, ...importNotes.map((n) => `Import: ${n}`)];
     try {
       const { name, text } = await matpowerCase(solvedNetwork, comment.filter(Boolean).join("\n"));
@@ -1391,9 +1403,11 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           </button>
           <button onClick={() => {
               if (!original) return;
-              loadNetwork(loaded!, original, undefined, layout);
+              const start = textbook ? clone(original) : undefined;
+              if (start) applyOriginal(start, loaded!);
+              loadNetwork(loaded!, original, start, layout, textbook);
               setPlacing(placing);
-            }} disabled={!edits && loadScale === 1} title="Take back all changes">
+            }} disabled={!ownEdits && loadScale === 1} title="Take back all changes">
             Reset
           </button>
           <button onClick={() => void copyLink()} disabled={!net} title={info ? "A link that opens this case with your changes" : "A link with the network itself in it, if it is not too large. The network is not sent to this website; whoever has the link can open it."}>
@@ -1456,7 +1470,8 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                 {result?.convergence && solveInfo ? `${result.convergence.iterations} it · ‖F‖ ${result.convergence.max_mismatch_pu.toExponential(1)} · ${solveInfo.ms.toFixed(1)} ms ${solveInfo.where === "browser" ? "in your browser" : "on the server"}` : "\u00a0"}
               </div>
             )}
-            {(edits > 0 || loadScale !== 1) && <div style={{ fontSize: 11, color: "var(--warn)", marginTop: 4 }}>Modified: {edits} edit(s){loadScale !== 1 ? `, loads × ${loadScale.toFixed(2)}` : ""}</div>}
+            {textbook && <div style={{ fontSize: 12, color: "var(--text-2)", marginTop: 4 }}>With the generator set points of the original IEEE case, as in textbooks</div>}
+            {(ownEdits > 0 || loadScale !== 1) && <div style={{ fontSize: 11, color: "var(--warn)", marginTop: 4 }}>Modified: {[ownEdits > 0 && `${ownEdits} edit(s)`, loadScale !== 1 && `loads × ${loadScale.toFixed(2)}`].filter(Boolean).join(", ")}</div>}
             <BeyondLimits net={effective} result={result} onEnforce={method === "ac" && !qLimits ? () => setQLimits(true) : undefined} />
             <ImportNotes notes={importNotes} />
             {result && result.status !== "converged" && result.error && <div className="notice bad" role="alert" style={{ marginTop: 6 }}>{String(result.error.message).replace(/\d+\.\d{4,}/g, (x) => Number(x).toFixed(3))}</div>}
@@ -1497,6 +1512,11 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                 <p>
                   {net?.name ?? info.name}: {info.source} · {info.license}
                 </p>
+                {textbook && (
+                  <p>
+                    PGLib has other generator voltages and outputs: <a href={`/engineer/grid?case=${shown}`}>open it with those</a>.
+                  </p>
+                )}
                 {info.tags.includes("pglib") && <p>PGLib cases are optimal-power-flow benchmarks; the stored dispatch is not an OPF solution, so overloads at base case are expected.</p>}
               </details>
             )}

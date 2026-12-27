@@ -7,9 +7,11 @@ import { expect, readJson, ROOT, test } from "./fixtures";
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 
 async function open(page: Page, id: string) {
-  await page.goto("/engineer/grid");
+  // The 14-bus case has the set points of textbooks when it is chosen in the list, and those of the library by its address.
+  const library = id === "pglib_case14_ieee";
+  await page.goto(library ? `/engineer/grid?case=${id}` : "/engineer/grid");
   await page.locator(`#case option[value="${id}"]`).waitFor({ state: "attached" });
-  await page.selectOption("#case", id);
+  if (!library) await page.selectOption("#case", id);
   // The name of the network that is shown, not of the one that is still on its way.
   const { cases } = readJson(ROOT, "web/public/cases/index.json") as { cases: { id: string; name: string; description?: string }[] };
   const { name, description } = cases.find((c) => c.id === id)!;

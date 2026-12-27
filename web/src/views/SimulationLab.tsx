@@ -20,7 +20,7 @@ import { current, LAB_CASE, isChanged, keep, kept, refQuery, remember, type Netw
 import { setPoints } from "@/engine/dispatch";
 import { applyChanges, scaleLoads } from "@/engine/gridLink";
 import { EXPERIMENTS, labQuery, OVERLOAD, parseLabQuery, ratingsOf, unrated, type Connect, type Experiment } from "@/engine/lab";
-import { ORIGINAL_CASES } from "@/engine/originalCases";
+import { besidesOriginal, ORIGINAL_CASES } from "@/engine/originalCases";
 import { bySeverity, ELEMENTS, isQuick, outageList, pairCount, summarize, type Elements } from "@/engine/screening";
 import type { CapacityResult, CapacityRow, CaseInfo, ContinuationResult, LoadingDirection, NetworkDoc, NetworkLimits, OutageRow, PowerFlowResult, Rating, Reproducibility, SeriesRequest } from "@/engine/types";
 import { bySeverity as byStepSeverity, exampleYear, finished, join, stepCount, summarize as summarizeSeries, type Profile, type SeriesRun } from "@/engine/series";
@@ -753,7 +753,7 @@ export function SimulationLabView() {
         <ImportNotes notes={importNotes} />
         {!uploaded && isChanged(changes) ? (
           <p className="violations-note">
-            {changes.set === ORIGINAL_CASES[caseId]?.set && !changes.add && !changes.loadScale ? "With the set points of the original IEEE case." : changes.loadScale && !changes.set && !changes.add ? `With ${fmt(100 * changes.loadScale, 0)} % of the load.` : "With the changes made in the Grid workbench."}{" "}
+            {besidesOriginal(caseId, changes.set) === "" && !changes.add && !changes.loadScale ? "With the set points of the original IEEE case." : changes.loadScale && !changes.set && !changes.add ? `With ${fmt(100 * changes.loadScale, 0)} % of the load.` : "With the changes made in the Grid workbench."}{" "}
             <Link href={`/engineer/grid?${refQuery({ ...changes, caseId }, "load")}`}>Open in the workbench</Link>{" "}
             <button disabled={running} onClick={() => change({})}>Use the case of the library</button>
           </p>

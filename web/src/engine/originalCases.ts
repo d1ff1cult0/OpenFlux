@@ -17,7 +17,7 @@ export interface OriginalCase {
 
 export const ORIGINAL_CASES: Record<string, OriginalCase> = {
   pglib_case14_ieee: {
-    set: "g1v:1.06,g2v:1.045,g2p:40,g3v:1.01,g4v:1.07,g5v:1.09",
+    set: "g1v:1.06,g1p:232.4,g2v:1.045,g2p:40,g3v:1.01,g4v:1.07,g5v:1.09",
     losses: 13.393,
   },
   pglib_case30_ieee: {
@@ -46,4 +46,12 @@ export const originalPath = (caseId: string) => `/engineer/grid?case=${caseId}&s
 
 export function applyOriginal(net: NetworkDoc, caseId: string): void {
   applyChanges(net, { set: ORIGINAL_CASES[caseId].set });
+}
+
+/** The changes in `set` besides the original set points, in any order; null if those are not all in it. */
+export function besidesOriginal(caseId: string | undefined, set: string | undefined): string | null {
+  const wanted = (caseId && ORIGINAL_CASES[caseId]?.set.split(",")) || null;
+  const asked = set?.split(",") ?? [];
+  if (!wanted?.every((token) => asked.includes(token))) return null;
+  return asked.filter((token) => !wanted.includes(token)).join(",");
 }

@@ -5,8 +5,12 @@ import { Cite } from "@/components/Cite";
 import { CopyCode } from "@/components/CopyCode";
 import { LiveNetwork } from "@/components/LiveNetwork";
 import { StructuredData } from "@/components/StructuredData";
+import { DEFAULT_CASE } from "@/engine/current";
+import IEEE_14_SOLUTION from "@/engine/ieee14Solution.json";
+import { applyOriginal, originalPath } from "@/engine/originalCases";
+import type { PowerFlowResult } from "@/engine/types";
 import { TeX } from "@/learn/math";
-import { caseIndex, caseNetwork, caseSolution } from "@/platform/caseLibrary";
+import { caseIndex, caseNetwork } from "@/platform/caseLibrary";
 import { report } from "@/platform/reports";
 import { REPO_URL, SITE_URL } from "@/site";
 
@@ -77,7 +81,7 @@ const AUDIENCES = [
     links: [
       { href: "/learn/power-flow-fundamentals", label: "Course: power flow fundamentals" },
       { href: "/engineer/newton-raphson", label: "Check your own exercise, step by step" },
-      { href: "/engineer/grid?case=pglib_case14_ieee", label: "Solve the IEEE 14-bus system" },
+      { href: originalPath(DEFAULT_CASE), label: "Solve the IEEE 14-bus system" },
       { href: "/learn/practice", label: "Practice problems with new numbers" },
       { href: "/engineer/calculators", label: "Calculators for faults and stability" },
     ],
@@ -167,9 +171,8 @@ export default async function Home() {
   const comparison = report<Comparison>("comparison.json");
   const cases = await caseIndex().catch(() => []);
   const networks = cases.length;
-  const shown = cases.find((c) => c.id === "pglib_case14_ieee");
-  const network = shown && (await caseNetwork(shown.id));
-  const solution = shown && (await caseSolution(shown));
+  const network = await caseNetwork(DEFAULT_CASE).catch(() => null);
+  if (network) applyOriginal(network, DEFAULT_CASE);
   return (
     <div className="landing">
       <StructuredData
@@ -208,7 +211,7 @@ export default async function Home() {
             Also for <Link href="/engineer/install">Python and the command line</Link>. <a href={REPO_URL}>Source on GitHub</a>
           </p>
         </div>
-        {network && <LiveNetwork network={network} solution={solution ? { status: "converged", ...solution } : null} />}
+        {network && <LiveNetwork network={network} solution={IEEE_14_SOLUTION as Pick<PowerFlowResult, "status" | "summary" | "buses" | "branches">} />}
       </section>
 
       <section className="band" aria-labelledby="studies-h">

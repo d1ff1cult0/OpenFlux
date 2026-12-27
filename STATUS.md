@@ -329,6 +329,7 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 ### 2026-12-25: locational marginal prices
 
 - `/engineer/transformer-short-circuit` (`src/engine/supplyFault.ts`): IEC 60909 for grid, transformer and cable in series; equal to pandapower 3.5.6 `calc_sc` in four cases.
+- The workbench without an address, and the diagram of the home page, open the IEEE 14-bus case with the original set points (`originalCases.ts`); `?case=pglib_case14_ieee` keeps those of PGLib, so old links show what they did. The home page starts from `src/engine/ieee14Solution.json`, checked by a unit and an e2e test.
 - `/engineer/frequency-control` (`src/engine/frequency.ts`): one frequency, two generators with governor, turbine and limits; two worked examples and a published transfer function in the tests.
 - `/engineer/induction-motor` (`src/engine/inductionMotor.ts`): steady state from the equivalent circuit; examples of Calgary and Utah in the tests.
 - `/engineer/relay-coordination` (`src/engine/relay.ts`): seven IEC and IEEE curves, six of them equal to the trip times in a GE manual; the multiplier of the second relay for a margin at every current.
