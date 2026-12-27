@@ -67,7 +67,7 @@ const DEFAULT_ZONES = ["BE", "NL", "FR", "DE-LU"];
 
 export function MarketsView({ query }: { query: Query }) {
   const [zones, setZones] = useState<string[]>(() => {
-    const asked = typeof query.zones === "string" ? [...new Set(query.zones.split(","))].filter((c) => OPEN_PRICE_ZONES.some((z) => z.code === c)).slice(0, 8) : [];
+    const asked = typeof query.zones === "string" ? [...new Set(query.zones.toUpperCase().split(","))].filter((c) => OPEN_PRICE_ZONES.some((z) => z.code === c)).slice(0, 8) : [];
     return asked.length ? asked : DEFAULT_ZONES;
   });
   const [now] = useState(() => Date.now());

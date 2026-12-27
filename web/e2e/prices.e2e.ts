@@ -86,3 +86,23 @@ test("another website can show the prices of a zone", async ({ page, request }) 
   await renewed;
   expect((await request.get("/embed/prices/xx")).status()).toBe(404);
 });
+
+test("the prices of a zone are also in the languages of its country", async ({ page, request }) => {
+  await page.goto("/explore/prices/be");
+  await expect(page.locator('link[rel="alternate"][hreflang="nl"]')).toHaveAttribute("href", /\/nl\/stroomprijs\/be$/);
+  await page.getByRole("link", { name: "Nederlands" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Stroomprijs in België");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/nl\/stroomprijs\/be$/);
+  // It keeps its place in the menus.
+  await expect(page.getByRole("link", { name: "Prices today" }).first()).toHaveAttribute("aria-current");
+  await page.getByRole("link", { name: "Français" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prix de l’électricité en Belgique");
+  await page.goto("/de/strompreis");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Börsenstrompreis Deutschland");
+  // Only where the language is spoken.
+  expect((await request.get("/nl/stroomprijs/pl")).status()).toBe(404);
+  await page.goto("/embed/prices/at?lang=de");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Strompreis Österreich");
+  await page.goto("/embed/prices/pl?lang=de");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Electricity price Poland");
+});

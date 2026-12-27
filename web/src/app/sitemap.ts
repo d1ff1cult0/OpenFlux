@@ -4,6 +4,7 @@ import { TOPICS, topicPath } from "@/learn/practiceTopics";
 import { PRINT_BUSES } from "@/engine/networkDiagram";
 import { caseIndex } from "@/platform/caseLibrary";
 import { OPEN_PRICE_ZONES, pricePath } from "@/platform/catalog";
+import { localPricePaths } from "@/platform/priceLang";
 import { requestSiteUrl } from "@/platform/siteUrl";
 import { PILLARS } from "@/site";
 
@@ -17,7 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const cases = await caseIndex();
   const networks = cases.map((c) => `/engineer/networks/${c.id}`);
   const diagrams = new Map(cases.filter((c) => c.buses <= PRINT_BUSES).map((c) => [`/engineer/networks/${c.id}`, `${base}/engineer/networks/${c.id}/diagram.svg`]));
-  return [...new Set([...pages, ...OPEN_PRICE_ZONES.map(pricePath), ...TOPICS.map((t) => topicPath(t.id)), ...lessons, ...networks])].map((path) => ({
+  return [...new Set([...pages, ...OPEN_PRICE_ZONES.map(pricePath), ...localPricePaths, ...TOPICS.map((t) => topicPath(t.id)), ...lessons, ...networks])].map((path) => ({
     url: `${base}${path}`,
     ...(diagrams.has(path) && { images: [diagrams.get(path)!] }),
   }));

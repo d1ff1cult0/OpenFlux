@@ -47,7 +47,7 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 and an answer key, or into a live figure for Moodle or Canvas.
 
 **Data.** [38 test networks](https://openflux.eu/engineer/networks) with solutions,
-[European electricity prices](https://openflux.eu/explore/prices), generation and flows, and an [HTTP API](https://openflux.eu/engineer/api) without a key.
+[European electricity prices](https://openflux.eu/explore/prices) (also in [Dutch](https://openflux.eu/nl/stroomprijs/be), [German](https://openflux.eu/de/strompreis/de-lu) and [French](https://openflux.eu/fr/prix-electricite/fr)), generation and flows, and an [HTTP API](https://openflux.eu/engineer/api) without a key.
 
 ## Install
 

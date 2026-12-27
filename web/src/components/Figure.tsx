@@ -62,13 +62,13 @@ export function SourceLine({ provenance }: { provenance: Provenance[] }) {
   );
 }
 
-const moment = (ms: number) => new Date(ms).toLocaleString("en-GB", { timeZone: "Europe/Brussels", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const moment = (ms: number, locale = "en-GB") => new Date(ms).toLocaleString(locale, { timeZone: "Europe/Brussels", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 /** Data of a period that includes today is renewed every 15 minutes; older than this means that the source does not answer. */
 const OUTDATED_MS = 3 * 3_600_000;
 
 /** Says so when the figures of a current period rest on data that could not be renewed. */
-export function OutdatedNotice({ provenance: all, end, frame }: { provenance: Provenance[]; end: string; frame?: Frame | null }) {
+export function OutdatedNotice({ provenance: all, end, frame, words }: { provenance: Provenance[]; end: string; frame?: Frame | null; /** In another language, with {source} and {time}. */ words?: { locale: string; text: string } }) {
   const [now] = useState(() => Date.now());
   const age = (p: Provenance) => Date.parse(p.latestRetrievedAt ?? p.retrievedAt);
   // Of a dataset from two sources, the one that answered last has the current period.
@@ -79,6 +79,7 @@ export function OutdatedNotice({ provenance: all, end, frame }: { provenance: Pr
     // The source answers, but it has nothing newer.
     return until ? <div className="notice" role="status">There are no data after {moment(until.start)} (Brussels) yet. That time stays empty: nothing is estimated.</div> : null;
   }
+  if (words) return <div className="notice" role="status">{words.text.replace("{source}", oldest.source).replace("{time}", moment(age(oldest), words.locale))}</div>;
   return (
     <div className="notice" role="status">
       {oldest.source} is not answering at the moment. OpenFlux last received data from it on {moment(age(oldest))}

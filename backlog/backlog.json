@@ -714,7 +714,7 @@
         "NL and FR complete for navigation, legal and privacy pages",
         "language selection without cookies"
       ],
-      "notes": ""
+      "notes": "2026-12-27: the pages with the prices of a zone are in Dutch, German and French where these are spoken (web/src/platform/priceLang.ts and priceTexts.tsx; routes under /nl, /de and /fr). The rest is in English."
     },
     {
       "id": "forecasting-extensions",

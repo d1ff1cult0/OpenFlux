@@ -1,5 +1,6 @@
 "use client";
 
+import { englishPath } from "@/platform/priceLang";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -96,7 +97,7 @@ function MenuDrawer({ path }: { path: string }) {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const path = usePathname();
+  const path = englishPath(usePathname());
   const pillar = pillarOf(path);
   const app = isAppPage(path);
   const subnavItems = useRef<HTMLDivElement>(null);

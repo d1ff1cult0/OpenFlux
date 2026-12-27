@@ -616,9 +616,9 @@ function MixFigures({ country, range, mix }: { country: string; range: DayRange;
 }
 
 export function OverviewView({ query }: { query: Query }) {
-  const [country, setCountryOnly] = useState(() => MIX_COUNTRIES.find((c) => c.code === query.country)?.code ?? "be");
+  const [country, setCountryOnly] = useState(() => MIX_COUNTRIES.find((c) => c.code === String(query.country).toLowerCase())?.code ?? "be");
   const zoneOf = (c: string) => OPEN_PRICE_ZONES.find((z) => z.country === c)?.code;
-  const [zone, setZone] = useState(() => OPEN_PRICE_ZONES.find((z) => z.code === query.zone)?.code ?? zoneOf(country) ?? "BE");
+  const [zone, setZone] = useState(() => OPEN_PRICE_ZONES.find((z) => z.code === String(query.zone).toUpperCase())?.code ?? zoneOf(country) ?? "BE");
   const [range, setRange] = useState<DayRange>(() => rangeFromLink(query, 7, 90));
   // The price next to the map follows the country, and the other way round.
   const setCountry = (c: string) => {

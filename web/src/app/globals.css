@@ -3922,6 +3922,11 @@ table.price-hours tr:hover td[aria-current] {
   max-width: 68ch;
   margin: 0 0 10px;
 }
+.price-langs {
+  display: flex;
+  gap: 16px;
+  font-size: var(--fs-sm);
+}
 .price-zones {
   display: flex;
   flex-wrap: wrap;

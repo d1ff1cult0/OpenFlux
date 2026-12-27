@@ -63,6 +63,9 @@ const nextConfig: NextConfig = {
   // Pillar routes (ARCHITECTURE.md, ADR-008); the old paths stay valid.
   async redirects() {
     return [
+      { source: "/nl/stroomprijs", destination: "/nl/stroomprijs/be", permanent: false },
+      { source: "/de/strompreis", destination: "/de/strompreis/de-lu", permanent: false },
+      { source: "/fr/prix-electricite", destination: "/fr/prix-electricite/fr", permanent: false },
       // One address for every page: search engines see http:// and www. as other sites. Cloudflare
       // tells in this header that a visitor came without encryption.
       { source: "/:path*", has: [{ type: "host", value: "www\\.(?<domain>.+)" }], destination: "https://:domain/:path*", permanent: true },
