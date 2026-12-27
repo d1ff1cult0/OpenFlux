@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Line parameters: a table with typical R, X, C, surge impedance and natural load of overhead lines from 0.4 to 380 kV.
 - The calculators print as a calculation, on paper or as a PDF: the values, the answer and the steps, with the address they come from.
 - The 17 calculators can be put on another website or a course page, with your own numbers in them; the code is at the bottom of each.
 - Practice problems: a set prints with all its solutions, as an answer key to the worksheet.

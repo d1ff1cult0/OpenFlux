@@ -2,12 +2,30 @@ import Link from "next/link";
 import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
+import { short } from "@/engine/parameters";
+import { bundle, HZ, LINE_TYPES } from "@/engine/standardTypes";
+import { StandardTypeSource } from "@/components/StandardType";
 import { TeX } from "@/learn/math";
 import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { LineGeometryTool } from "@/views/LineGeometryTool";
 
 export const metadata = pageMetadata("/engineer/line-parameters");
+
+const OVERHEAD = LINE_TYPES.filter((t) => t.kind === "overhead");
+/** The standard lines of each voltage, from the lowest value to the highest. */
+const LEVELS = [...new Set(OVERHEAD.map((t) => t.kv))]
+  .sort((a, b) => a - b)
+  .map((kv) => {
+    const types = OVERHEAD.filter((t) => t.kv === kv);
+    const range = (value: (t: (typeof types)[number]) => number, digits = 2) => {
+      const all = types.map(value);
+      const [low, high] = [Math.min(...all), Math.max(...all)].map((x) => short(x, digits));
+      return low === high ? low : `${low}–${high}`;
+    };
+    const wave = (t: (typeof types)[number]) => Math.sqrt(t.x / (2 * Math.PI * HZ * t.c * 1e-9));
+    return { kv, wires: bundle(types[0]), r: range((t) => t.r / bundle(t)), x: range((t) => t.x), c: range((t) => t.c), wave: range(wave), natural: range((t) => kv ** 2 / wave(t)) };
+  });
 
 export default function Page() {
   return (
@@ -37,6 +55,42 @@ export default function Page() {
             with <TeX math="d" /> the distance between neighbours. For <TeX math="C'" />, use the outer radius <TeX math="r" /> instead of the GMR. A solid round conductor has a GMR of 0.7788 times its radius,
             and stranded aluminium about 0.81 times. For a wire with much steel, take it from the datasheet, because it is far lower.
           </p>
+        </section>
+        <section className="prose" aria-labelledby="table">
+          <h2 id="table">Table: typical values by voltage</h2>
+          <p>For when only the voltage of a line is known. A range covers the usual conductors of that voltage, for one circuit at {HZ} Hz.</p>
+          <div className="transmission-scroll" tabIndex={0} role="region" aria-label="Typical line parameters by voltage">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">kV</th>
+                  <th scope="col">n</th>
+                  <th scope="col">R, Ω/km</th>
+                  <th scope="col">X, Ω/km</th>
+                  <th scope="col">C, nF/km</th>
+                  <th scope="col">Z, Ω</th>
+                  <th scope="col">P, MW</th>
+                </tr>
+              </thead>
+              <tbody>
+                {LEVELS.map((l) => (
+                  <tr key={l.kv}>
+                    <th scope="row">{l.kv}</th>
+                    <td>{l.wires}</td>
+                    <td>{l.r}</td>
+                    <td>{l.x}</td>
+                    <td>{l.c}</td>
+                    <td>{l.wave}</td>
+                    <td>{l.natural}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p>
+            There are <TeX math="n" /> conductors in each phase. <TeX math={String.raw`Z = \sqrt{X'/(\omega C')}`} /> is the surge impedance, and <TeX math="P = V^2/Z" /> the natural load, at which the line makes as much reactive power as it takes.
+          </p>
+          <StandardTypeSource />
         </section>
         <section className="prose" aria-labelledby="how">
           <h2 id="how">What the calculator does</h2>

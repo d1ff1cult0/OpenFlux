@@ -32,3 +32,11 @@ test("line parameters follow the geometry and say what is wrong", async ({ page 
   await page.getByRole("spinbutton", { name: "Phase a, sideways, m" }).fill("0");
   await expect(results.getByRole("alert")).toHaveText("Phase a and phase b touch.");
 });
+
+test("the table of typical values has every voltage, with bundles for the high ones", async ({ page }) => {
+  await page.goto("/engineer/line-parameters");
+  const table = page.getByRole("region", { name: "Typical line parameters by voltage" });
+  // 380 kV in pandapower's standard types: 0.25 to 0.253 ohm/km, and four conductors of 0.042 to 0.059 ohm/km.
+  await expect(table.getByRole("row", { name: /^380 / })).toHaveText(/^3804(0\.011–0\.015)0\.2511–15230–270530–620$/);
+  await expect(table.getByRole("row")).toHaveCount(7);
+});
