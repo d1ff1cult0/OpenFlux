@@ -11,7 +11,7 @@ const GROUPS: [title: string, pages: string[]][] = [
   ["Lines and transformers", ["per-unit", "transformer-tests", "transmission-line", "line-parameters"]],
   ["Cables and loads", ["three-phase-power", "voltage-drop", "power-factor"]],
   ["Generators and stability", ["synchronous-generator", "transient-stability"]],
-  ["Faults", ["transformer-short-circuit", "symmetrical-components", "short-circuit"]],
+  ["Faults and protection", ["transformer-short-circuit", "symmetrical-components", "short-circuit", "relay-coordination"]],
   ["Dispatch and prices", ["economic-dispatch", "locational-prices"]],
 ];
 

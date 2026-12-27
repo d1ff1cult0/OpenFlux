@@ -13,7 +13,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 - Line parameters: a table with typical R, X, C, surge impedance and natural load of overhead lines from 0.4 to 380 kV.
 - The calculators print as a calculation, on paper or as a PDF: the values, the answer and the steps, with the address they come from.
-- The 17 calculators can be put on another website or a course page, with your own numbers in them; the code is at the bottom of each.
+- Calculator for overcurrent relays: trip times of seven IEC and IEEE curves, and the time multiplier with which one relay waits for another at every current. With a table of trip times and practice problems.
+- The 18 calculators can be put on another website or a course page, with your own numbers in them; the code is at the bottom of each.
 - Practice problems: a set prints with all its solutions, as an answer key to the worksheet.
 - Teach: the practice problems as a question bank for Moodle (Moodle XML), with a hint for common mistakes and the worked solution. Tested in Moodle 4.5: 2,575 answers to 500 questions are marked as on the website.
 - Guide with a notebook: battery storage in optimal power flow, in Python. Where in a network a battery saves most, what its owner earns, and when a stronger line is better. Checked against PyPSA.

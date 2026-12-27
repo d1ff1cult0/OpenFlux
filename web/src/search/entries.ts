@@ -12,6 +12,7 @@ const WORDS: Record<string, string> = {
   "/engineer/three-phase-power": "amps wye y motor full load current hp horsepower power triangle active reactive apparent impedance driefasig vermogen stroom ster driehoek drehstrom leistung strom stern dreieck puissance triphase courant etoile",
   "/engineer/voltage-drop": "cable size sizing wire size conductor awg section wiring spanningsval kabel doorsnede spannungsfall spannungsabfall querschnitt chute de tension",
   "/engineer/power-factor": "capacitor bank power triangle cos phi arbeidsfactor condensator blindleistung kompensation facteur de puissance",
+  "/engineer/relay-coordination": "idmt tms time dial time multiplier setting inverse time curve iec 60255 c37.112 protection grading discrimination selectivity pickup plug setting tcc 50 51 overstroombeveiliging relais selectiviteit überstromschutz staffelung schutz protection à maximum de courant sélectivité",
   "/engineer/transformer-short-circuit": "fault level breaker breaking capacity icu isc ik peak current prospective low voltage protection x/r xr ratio kortsluiting kortsluitstroom kurzschluss kurzschlussstrom court-circuit",
   "/engineer/short-circuit": "fault level breaker protection earth ground kortsluiting kurzschluss court-circuit",
   "/engineer/transient-stability": "inertia h constant rotor angle",

@@ -10,6 +10,7 @@ import { fault, faultNetwork, parseMachines, parseTransformers } from "../engine
 import { lineParameters, type LineGeometry } from "../engine/lineGeometry";
 import { lineData, transformerData } from "../engine/parameters";
 import { dcFlow, newton, parseBuses, problem } from "../engine/steps";
+import { grade } from "../engine/relay";
 import { study } from "../engine/swing";
 import { circuitAt, impossible, underLoad } from "../engine/transformerTests";
 import { degrees, loadOf, sendingEnd, size } from "../engine/transmission";
@@ -79,6 +80,15 @@ describe("practice problems, solved again by the calculators", () => {
       [abs(s.zero), abs(s.pos), abs(s.neg), 3 * abs(s.zero)].forEach((want, i) => close(want, text.ask[i].value));
       // Large enough to answer within the tolerance with rounded steps.
       expect(Math.min(abs(s.zero), abs(s.neg))).toBeGreaterThan(4.99);
+    }
+  });
+
+  it("overcurrent relays", () => {
+    for (const set of SETS) {
+      const { n: [pickup1, tms1, pickup2, fault, margin], a } = read(set, "relay-grading");
+      const r = grade({ curve1: "si", curve2: "si", pickup1, tms1, pickup2, fault, margin })!;
+      close(r.t1, a[0]);
+      close(r.needed, a[1]);
     }
   });
 

@@ -225,6 +225,19 @@ export const TOPICS: Topic[] = [
     tool: { href: "/engineer/short-circuit", label: "Short-circuit calculator" },
   },
   {
+    id: "relay-grading",
+    title: "Overcurrent relays in series",
+    search: "Overcurrent relay coordination: solved problems",
+    summary: "The trip time of a standard inverse relay, and the time multiplier of the relay behind it for a given grading margin.",
+    method: [
+      tex`A standard inverse relay (IEC 60255) with pick-up current $I_s$ trips after:`,
+      tex`$$t = \mathrm{TMS} \cdot \frac{0.14}{(I/I_s)^{0.02} - 1}$$`,
+      "Calculate it for the relay nearest the fault and add the grading margin. Divide that by the time that the relay behind it would take with a multiplier of 1.",
+      "Do this at the largest fault current: there two of these curves come closest.",
+    ],
+    tool: { href: "/engineer/relay-coordination", label: "Relay coordination calculator" },
+  },
+  {
     id: "clearing-time",
     title: "Critical clearing time",
     search: "Equal-area criterion practice problems with solutions",

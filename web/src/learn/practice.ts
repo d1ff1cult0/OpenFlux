@@ -235,6 +235,39 @@ function cable({ from, of }: Draw): Omit<Problem, "id"> {
   };
 }
 
+function relays({ from, of }: Draw): Omit<Problem, "id"> {
+  const pick1 = from(100, 300, 20);
+  const pick2 = pick1 + from(60, 300, 20);
+  const fault = pick2 * from(5, 12, 1);
+  const tms1 = of([0.05, 0.1, 0.15, 0.2]);
+  const margin = of([0.3, 0.35, 0.4]);
+  const unit = (pick: number) => 0.14 / ((fault / pick) ** 0.02 - 1);
+  const [u1, u2] = [unit(pick1), unit(pick2)];
+  const t1 = tms1 * u1;
+  const tms2 = (t1 + margin) / u2;
+  return {
+    title: "Overcurrent relays in series",
+    chapter: "/engineer/relay-coordination",
+    text: [
+      tex`Two standard inverse relays protect a feeder. Relay A, nearest the fault, picks up at ${pick1} A and has a time multiplier of ${tms1}. Relay B, nearer the source, picks up at ${pick2} A. The largest fault current behind both is ${fault} A.`,
+      `When does relay A trip, and which time multiplier lets relay B trip ${margin} s later?`,
+    ],
+    ask: [
+      { label: "Trip time of relay A", unit: "s", value: t1, digits: 3, traps: [{ value: u1, hint: "This is the time with a multiplier of 1. Multiply it by the one of relay A." }, { value: (tms1 * 13.5) / (fault / pick1 - 1), hint: "This is the very inverse curve. For standard inverse the constants are 0.14 and 0.02." }] },
+      { label: "Time multiplier of relay B", unit: "", value: tms2, digits: 3, traps: [{ value: t1 / u2, hint: "Relay B would then trip together with relay A. Add the margin first." }, { value: (t1 + margin) / u1, hint: "Relay B has its own pick-up current, so another multiple of it." }] },
+    ],
+    solution: [
+      tex`Relay A sees $${fault} / ${pick1} = ${f(fault / pick1, 3)}$ times its pick-up current:`,
+      tex`$$t_A = ${tms1} \cdot \frac{0.14}{${f(fault / pick1, 3)}^{0.02} - 1} = ${tms1} \cdot ${f(u1, 3)} = ${f(t1, 3)}\ \text{s}$$`,
+      tex`Relay B sees $${fault} / ${pick2} = ${f(fault / pick2, 3)}$ times its own. With a multiplier of 1 it would take:`,
+      tex`$$\frac{0.14}{${f(fault / pick2, 3)}^{0.02} - 1} = ${f(u2, 3)}\ \text{s}$$`,
+      tex`It has to trip at $${f(t1, 3)} + ${margin} = ${f(t1 + margin, 3)}$ s, so:`,
+      tex`$$\mathrm{TMS}_B = \frac{${f(t1 + margin, 3)}}{${f(u2, 3)}} = ${f(tms2, 3)}$$`,
+      "On the relay, round it up to the next step.",
+    ],
+  };
+}
+
 function components(draw: Draw): Omit<Problem, "id"> {
   const { from, of } = draw;
   const [ia, ib, ic] = [from(80, 140, 5), from(40, 110, 5), from(60, 130, 5)];
@@ -627,6 +660,7 @@ const KINDS = {
   collapse,
   "short-circuit": gridFault,
   "ground-fault": groundFault,
+  "relay-grading": relays,
   "clearing-time": clearing,
   dispatch: cheapest,
   congestion,

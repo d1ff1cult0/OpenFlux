@@ -3114,6 +3114,10 @@ table.data td.ok {
 .fault-along .smallest {
   stroke: var(--warn);
 }
+.power-triangle.relay-curves .grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
 .drop-warning {
   max-width: 62ch;
 }

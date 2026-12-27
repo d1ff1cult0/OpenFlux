@@ -87,6 +87,9 @@ export default function Page() {
               Faults to ground, sequence networks and more than one source: <Link href="/engineer/short-circuit">the short-circuit calculator</Link>.
             </li>
             <li>
+              The settings of the relays that must switch it off: <Link href="/engineer/relay-coordination">overcurrent relay coordination</Link>.
+            </li>
+            <li>
               A whole network in code: <Link href="/learn/guides/short-circuit-python">short circuits in Python</Link>.
             </li>
             <li>

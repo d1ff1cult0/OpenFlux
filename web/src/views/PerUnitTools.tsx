@@ -21,7 +21,7 @@ export interface Field {
 
 type Values<F> = { [K in keyof F]: number };
 
-/** One of a few options, as buttons; the first is there at the start. */
+/** One of a few options, as buttons, or as a list when there are more than four; the first is there at the start. */
 export interface Choice {
   label: string;
   options: readonly (readonly [value: string, name: string])[];
@@ -137,6 +137,21 @@ export function Calculator<F extends Record<string, Field>, C extends Record<str
 
 /** A few options as buttons, among the inputs of a calculator. */
 function ChoiceButtons({ label, options, value, onChange }: Choice & { value: string; onChange: (value: string) => void }) {
+  const id = useId();
+  // Too many for a row of buttons.
+  if (options.length > 4)
+    return (
+      <div className="calculator-preset">
+        <label htmlFor={id}>{label}</label>
+        <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+          {options.map(([option, name]) => (
+            <option key={option} value={option}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
   return (
     <div className="calculator-choice">
       <span>{label}</span>

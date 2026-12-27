@@ -10,6 +10,7 @@ import { LineGeometryTool } from "@/views/LineGeometryTool";
 import { LmpTool } from "@/views/LmpTool";
 import { BaseCalculator, LineCalculator, TransformerCalculator } from "@/views/PerUnitTools";
 import { PowerFactorTool } from "@/views/PowerFactorTool";
+import { RelayTool } from "@/views/RelayTool";
 import { StepsTool } from "@/views/StepsTool";
 import { SupplyFaultTool } from "@/views/SupplyFaultTool";
 import { SwingTool } from "@/views/SwingTool";
@@ -50,6 +51,7 @@ const TOOLS: Record<string, [className: string, tool: ReactNode]> = {
   "power-factor": ["per-unit-page transmission-page", <PowerFactorTool key="t" />],
   "symmetrical-components": ["per-unit-page transmission-page", <SymmetricalTool key="t" />],
   "transformer-short-circuit": ["per-unit-page transmission-page", <SupplyFaultTool key="t" />],
+  "relay-coordination": ["per-unit-page transmission-page", <RelayTool key="t" />],
   "short-circuit": ["per-unit-page", <FaultTool key="t" />],
   "synchronous-generator": ["per-unit-page transmission-page", <GeneratorTool key="t" />],
   "transient-stability": ["per-unit-page", <SwingTool key="t" />],

@@ -48,6 +48,7 @@ const SHOTS = [
   { ...TOOL, file: "tool-symmetrical-components", path: "/engineer/symmetrical-components", at: ".dials", margin: 16, width: 740 },
   { ...TOOL, file: "tool-three-phase-power", path: "/engineer/three-phase-power", at: ".power-triangle", margin: 16, width: 600 },
   { ...TOOL, file: "tool-transformer-short-circuit", path: "/engineer/transformer-short-circuit", at: ".fault-along", margin: 16, width: 600 },
+  { ...TOOL, file: "tool-relay-coordination", path: "/engineer/relay-coordination", at: ".relay-curves", margin: 16, width: 600 },
   { ...TOOL, file: "tool-voltage-drop", path: "/engineer/voltage-drop", at: ".drop-along", margin: 16, width: 600 },
   { ...TOOL, file: "tool-power-factor", path: "/engineer/power-factor", at: ".power-triangle", margin: 16, width: 600 },
   { ...TOOL, file: "tool-transmission-line", path: "/engineer/transmission-line", at: ".phasors", margin: 16, width: 600 },
@@ -61,7 +62,7 @@ const SHOTS = [
   // Link previews: the top of the page as somebody sees it who opens the link.
   { ...SHARE, file: "share-grid", path: "/engineer/grid?case=pglib_case118_ieee", window: 630 },
   { ...SHARE, file: "share-lab", path: `${LAB}load-profile&case=pglib_case39_epri&balance=1`, at: ".content" },
-  ...["networks", "forecasting", "convert", "calculators", "newton-raphson", "per-unit", "y-bus", "short-circuit", "economic-dispatch", "locational-prices", "transient-stability", "ptdf-lodf", "line-parameters", "transformer-tests", "symmetrical-components", "synchronous-generator", "three-phase-power", "transformer-short-circuit", "voltage-drop", "power-factor", "transmission-line", "api", "install", "python"].map((page) => ({ ...SHARE, file: `share-${page}`, path: `/engineer/${page}` })),
+  ...["networks", "forecasting", "convert", "calculators", "newton-raphson", "per-unit", "y-bus", "short-circuit", "economic-dispatch", "locational-prices", "transient-stability", "ptdf-lodf", "line-parameters", "transformer-tests", "symmetrical-components", "synchronous-generator", "three-phase-power", "transformer-short-circuit", "relay-coordination", "voltage-drop", "power-factor", "transmission-line", "api", "install", "python"].map((page) => ({ ...SHARE, file: `share-${page}`, path: `/engineer/${page}` })),
 ].filter((s) => s.file.includes(process.argv[3] ?? ""));
 
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
