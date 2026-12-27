@@ -83,6 +83,9 @@ export default async function TeachPage() {
               <Link href="/engineer/short-circuit">Short circuits</Link>: the four kinds of faults with symmetrical components, vector groups and every step.
             </li>
             <li>
+              <Link href="/engineer/transformer-short-circuit">Short circuit behind a transformer</Link>: the largest and smallest current by IEC 60909, also at the end of a cable.
+            </li>
+            <li>
               <Link href="/engineer/transient-stability">Critical clearing time</Link>: equal areas, the swing curve, and the table by hand.
             </li>
             <li>

@@ -3087,6 +3087,16 @@ table.data td.ok {
 .drop-along .start {
   stroke: var(--rule);
 }
+.fault-along path {
+  fill: none;
+  stroke-width: 2;
+}
+.fault-along .largest {
+  stroke: var(--accent);
+}
+.fault-along .smallest {
+  stroke: var(--warn);
+}
 .drop-warning {
   max-width: 62ch;
 }

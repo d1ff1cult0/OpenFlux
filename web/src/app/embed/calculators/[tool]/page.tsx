@@ -11,6 +11,7 @@ import { LmpTool } from "@/views/LmpTool";
 import { BaseCalculator, LineCalculator, TransformerCalculator } from "@/views/PerUnitTools";
 import { PowerFactorTool } from "@/views/PowerFactorTool";
 import { StepsTool } from "@/views/StepsTool";
+import { SupplyFaultTool } from "@/views/SupplyFaultTool";
 import { SwingTool } from "@/views/SwingTool";
 import { SymmetricalTool } from "@/views/SymmetricalTool";
 import { LoadImpedanceCalculator, LoadPowerCalculator } from "@/views/ThreePhaseTool";
@@ -48,6 +49,7 @@ const TOOLS: Record<string, [className: string, tool: ReactNode]> = {
   "voltage-drop": ["per-unit-page transmission-page", <VoltageDropTool key="t" />],
   "power-factor": ["per-unit-page transmission-page", <PowerFactorTool key="t" />],
   "symmetrical-components": ["per-unit-page transmission-page", <SymmetricalTool key="t" />],
+  "transformer-short-circuit": ["per-unit-page transmission-page", <SupplyFaultTool key="t" />],
   "short-circuit": ["per-unit-page", <FaultTool key="t" />],
   "synchronous-generator": ["per-unit-page transmission-page", <GeneratorTool key="t" />],
   "transient-stability": ["per-unit-page", <SwingTool key="t" />],

@@ -11,7 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
-- The 16 calculators can be put on another website or a course page, with your own numbers in them; the code is at the bottom of each.
+- The 17 calculators can be put on another website or a course page, with your own numbers in them; the code is at the bottom of each.
 - Practice problems: a set prints with all its solutions, as an answer key to the worksheet.
 - Teach: the practice problems as a question bank for Moodle (Moodle XML), with a hint for common mistakes and the worked solution. Tested in Moodle 4.5: 2,575 answers to 500 questions are marked as on the website.
 - Guide with a notebook: battery storage in optimal power flow, in Python. Where in a network a battery saves most, what its owner earns, and when a stronger line is better. Checked against PyPSA.
@@ -21,6 +21,7 @@ Numerical-behaviour changes must state before/after validation numbers
 - Calculator for the open-circuit and short-circuit test of a transformer, with one or three phases: equivalent circuit, voltage regulation, efficiency and every step, checked against published examples of two universities. With practice problems.
 - Calculator for a synchronous generator: excitation, load angle and pull-out power, and the capability curve with the reactive limits for a power flow. With practice problems.
 - Calculator for symmetrical components: from three phasors to zero, positive and negative sequence and back, with a phasor diagram of each set and every step. With practice problems.
+- Calculator for the short-circuit current at a distribution transformer and at the end of a cable, by IEC 60909: largest, peak and smallest, with every step. The same as pandapower in four cases.
 - Calculator for three-phase power: from kW to ampere and back, kvar and kVA, and a load of three impedances in star or delta, checked against five published examples. With a table from kW to ampere at 400 V.
 - Calculator for the voltage drop in a cable: volt and percent, the smallest cross-section within a limit and the greatest length, for copper and aluminium, with three phases, one phase and DC. With practice problems. With a table of the drop per ampere and kilometre.
 - Calculator for power factor correction: the capacitors in kvar and in µF for star and delta, the power triangle, and what they save in current and losses. With a table of kvar for each kW.

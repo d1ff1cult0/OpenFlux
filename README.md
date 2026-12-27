@@ -42,6 +42,7 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 [line parameters from the tower geometry](https://openflux.eu/engineer/line-parameters),
 [synchronous generators and their capability curve](https://openflux.eu/engineer/synchronous-generator),
 [symmetrical components](https://openflux.eu/engineer/symmetrical-components),
+[short circuits behind a transformer](https://openflux.eu/engineer/transformer-short-circuit),
 [symmetrical and unsymmetrical faults](https://openflux.eu/engineer/short-circuit),
 [critical clearing time](https://openflux.eu/engineer/transient-stability),
 [economic dispatch](https://openflux.eu/engineer/economic-dispatch) and
