@@ -3049,7 +3049,7 @@ table.data td.ok {
 .moodle-maker fieldset {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
-  gap: 6px 16px;
+  gap: 14px 16px;
   margin: 0 0 14px;
   padding: 0;
   border: 0;
@@ -3059,7 +3059,14 @@ table.data td.ok {
   font-weight: 600;
 }
 .moodle-maker fieldset label {
+  display: block;
   line-height: 24px;
+}
+.moodle-maker fieldset label:not(.moodle-subject) {
+  padding-left: 22px;
+}
+.moodle-maker fieldset .moodle-subject {
+  font-weight: 600;
 }
 .moodle-maker input[type="checkbox"] {
   vertical-align: -3px;

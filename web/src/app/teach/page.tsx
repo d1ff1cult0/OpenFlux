@@ -9,7 +9,7 @@ import { labQuery } from "@/engine/lab";
 import { PLAY_BUSES } from "@/engine/placing";
 import { caseIndex, caseTitle } from "@/platform/caseLibrary";
 import { LAST_SET } from "@/learn/practice";
-import { TOPICS } from "@/learn/practiceTopics";
+import { SUBJECTS, TOPICS } from "@/learn/practiceTopics";
 import { pageMetadata, REPO_URL, SITE_URL } from "@/site";
 import { AssignmentMaker, EmbedMaker } from "@/views/Teach";
 import { MoodleMaker } from "@/views/MoodleMaker";
@@ -141,7 +141,7 @@ export default async function TeachPage() {
               solution afterwards.
             </p>
           </div>
-          <MoodleMaker topics={TOPICS.map(({ id, title }) => ({ id, title }))} />
+          <MoodleMaker subjects={SUBJECTS.map(({ title, kinds }) => ({ title, kinds: kinds.map((id) => ({ id, title: TOPICS.find((x) => x.id === id)!.title })) }))} />
           <div className="prose">
             <ol>
               <li>

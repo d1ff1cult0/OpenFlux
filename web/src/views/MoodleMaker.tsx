@@ -7,7 +7,8 @@ import type { Kind } from "@/learn/practice";
 const MOST = 200;
 
 /** Chooses kinds of practice problems and saves them as a question bank for Moodle. */
-export function MoodleMaker({ topics }: { topics: { id: Kind; title: string }[] }) {
+export function MoodleMaker({ subjects }: { subjects: { title: string; kinds: { id: Kind; title: string }[] }[] }) {
+  const every = subjects.flatMap((s) => s.kinds.map((k) => k.id));
   const id = useId();
   const [chosen, setChosen] = useState<readonly Kind[]>(["per-unit", "newton-raphson"]);
   const [count, setCount] = useState("30");
@@ -17,7 +18,7 @@ export function MoodleMaker({ topics }: { topics: { id: Kind; title: string }[] 
     setNote("");
     setChosen((c) => (c.includes(kind) ? c.filter((k) => k !== kind) : [...c, kind]));
   };
-  const all = chosen.length === topics.length;
+  const all = chosen.length === every.length;
   const make = async (e: FormEvent) => {
     e.preventDefault();
     const { moodleXml } = await import("@/learn/moodle");
@@ -28,14 +29,36 @@ export function MoodleMaker({ topics }: { topics: { id: Kind; title: string }[] 
     <form className="teach-tool moodle-maker" onSubmit={make}>
       <fieldset>
         <legend>Kinds of problems</legend>
-        {topics.map((t) => (
-          <label key={t.id}>
-            <input type="checkbox" checked={chosen.includes(t.id)} onChange={() => toggle(t.id)} /> {t.title}
-          </label>
-        ))}
+        {subjects.map((s) => {
+          const own = s.kinds.map((k) => k.id);
+          const picked = own.filter((k) => chosen.includes(k)).length;
+          return (
+            <div key={s.title} role="group" aria-label={s.title}>
+              <label className="moodle-subject">
+                <input
+                  type="checkbox"
+                  checked={picked === own.length}
+                  ref={(box) => {
+                    if (box) box.indeterminate = picked > 0 && picked < own.length;
+                  }}
+                  onChange={() => {
+                    setNote("");
+                    setChosen((c) => [...c.filter((k) => !own.includes(k)), ...(picked === own.length ? [] : own)]);
+                  }}
+                />{" "}
+                {s.title}
+              </label>
+              {s.kinds.map((k) => (
+                <label key={k.id}>
+                  <input type="checkbox" checked={chosen.includes(k.id)} onChange={() => toggle(k.id)} /> {k.title}
+                </label>
+              ))}
+            </div>
+          );
+        })}
       </fieldset>
       <div className="play-controls">
-        <button type="button" onClick={() => (setNote(""), setChosen(all ? [] : topics.map((t) => t.id)))}>
+        <button type="button" onClick={() => (setNote(""), setChosen(all ? [] : every))}>
           {all ? "Select none" : "Select all"}
         </button>
         <div className="tool-group">

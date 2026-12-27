@@ -18,6 +18,13 @@ test("the practice problems can be saved as a question bank for Moodle", async (
     return [doc.querySelectorAll("parsererror").length, doc.querySelectorAll('question[type="category"]').length, doc.querySelectorAll('question[type="cloze"]').length];
   }, text);
   expect(counts).toEqual([0, 3, 12]);
+  // A whole subject at once.
+  await form.getByRole("button", { name: "Select all" }).click();
+  await form.getByRole("button", { name: "Select none" }).click();
+  await form.getByRole("checkbox", { name: "Faults and protection" }).check();
+  await expect(form.locator("input[type=checkbox]:checked")).toHaveCount(5);
+  await form.getByLabel("Faults to ground").uncheck();
+  await expect(form.getByRole("checkbox", { name: "Faults and protection" })).toHaveJSProperty("indeterminate", true);
   await form.getByRole("button", { name: "Select all" }).click();
   await form.getByRole("button", { name: "Select none" }).click();
   await expect(form.getByRole("button", { name: "Download for Moodle" })).toBeDisabled();

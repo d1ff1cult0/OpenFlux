@@ -47,7 +47,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
-- Practice problems by subject: a set of only machines, faults or load flow, to work on or to print, and the kinds listed by subject.
+- Practice problems by subject: a set of only machines, faults or load flow, to work on, to print or as a question bank for Moodle, and the kinds listed by subject.
 - Charts are drawn when they are about to come into view. On a slow phone the energy overview is busy for less than half as long while it loads, and the market explorer a third less.
 - The price chart of the energy overview follows the chosen period.
 - The calculators for per-unit values, transmission lines, line parameters, transformer tests and power factor have a link with your values in it, as the others already had.
