@@ -64,3 +64,17 @@ test("a chapter ends with the practice problems that go with it", async ({ page 
 test("the formulas of every kind of problem can be read", async ({ request }) => {
   for (const { id } of TOPICS) expect(await (await request.get(`/learn/practice/${id}`)).text(), id).not.toContain("katex-error");
 });
+
+test("a set prints as a worksheet, and with its solutions as an answer key", async ({ page }) => {
+  await page.goto("/learn/practice?set=12");
+  const problems = page.locator(".problems > li");
+  await expect(problems).toHaveCount(TOPICS.length);
+  await expect(page.locator(".problems h4")).toHaveCount(0);
+  await page.getByRole("link", { name: "the set with its solutions" }).click();
+  await expect(page.getByRole("heading", { name: "Set 12, with solutions" })).toBeVisible();
+  await expect(page.locator(".problems h4")).toHaveCount(TOPICS.length);
+  // The same numbers as on the worksheet.
+  await expect(problems.first()).toContainText("35 km");
+  await page.getByRole("link", { name: "Without them" }).click();
+  await expect(page.locator(".problems h4")).toHaveCount(0);
+});

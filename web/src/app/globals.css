@@ -3322,7 +3322,13 @@ table.data td.ok {
 }
 
 /* On paper: the page itself, without the navigation. */
+.print-only {
+  display: none;
+}
 @media print {
+  .print-only {
+    display: block;
+  }
   .topbar,
   .pillars,
   .subnav,
