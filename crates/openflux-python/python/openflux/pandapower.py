@@ -2133,13 +2133,16 @@ def from_pandapower(net: Any, *, ignore_unsupported: bool = False, **options: An
     names = net.bus["name"].to_dict() if "name" in net.bus else {}
 
     kinds = [_KINDS[int(k)] for k in bus[:, _BUS_TYPE]]
+    # Start from the mean of the voltage set points, as runpp does by default.
+    points = np.concatenate([net[e].vm_pu.to_numpy(float)[net[e].in_service.to_numpy(bool)] for e in ("ext_grid", "gen")])
+    start = float(points.mean()) if len(points) else 1.0
     buses = []
     for i, row in enumerate(bus.tolist()):
         doc = {
             "id": numbers[i],
             "kind": kinds[i],
             "base_kv": row[_BASE_KV],
-            "vm_pu": 1.0,
+            "vm_pu": start if start > 0 else 1.0,
             "va_deg": row[_VA] if kinds[i] == "slack" else 0.0,
         }
         if isinstance(name := names.get(numbers[i]), str) and name:

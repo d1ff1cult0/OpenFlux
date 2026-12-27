@@ -214,8 +214,15 @@ impl Row<'_> {
     }
 
     fn bus(&self, column: &str) -> Result<i64, IoError> {
+        let at = self.get(column).ok_or_else(|| {
+            unsupported(format!(
+                "{} has no {column}. In a net made from a CIM or CGMES model the boundary files were \
+                 probably left out: give them to from_cim together with the model",
+                self.what()
+            ))
+        })?;
         #[expect(clippy::cast_possible_truncation, reason = "a row number of a table")]
-        self.need(column).map(|v| v as i64)
+        Ok(at as i64)
     }
 }
 
@@ -279,9 +286,52 @@ struct Tap {
     steps: f64,
     percent: f64,
     degree: f64,
+    /// The ratio and the angle in degrees at this position, if a table has them.
+    tabular: Option<(f64, f64)>,
+}
+
+/// The row of `tables` for the position of `r`, if it has a table (pandapower 3).
+/// Without a row for the position pandapower calculates with ones; that is refused here.
+fn characteristic<'a>(
+    tables: &'a Table,
+    r: &Row<'_>,
+    flag: &str,
+    position: &str,
+) -> Result<Option<Row<'a>>, IoError> {
+    if !r.on() || !r.flag(flag, false) {
+        return Ok(None);
+    }
+    let (id, step) = (r.need("id_characteristic_table")?, r.need(position)?);
+    let row = tables
+        .rows()
+        .find(|t| t.get("id_characteristic") == Some(id) && t.get("step") == Some(step));
+    row.map(Some).ok_or_else(|| {
+        unsupported(format!(
+            "{} has {position} {step}, and number {id} of {} has no row for it",
+            r.what(),
+            tables.name
+        ))
+    })
 }
 
 impl Tap {
+    /// The tap changer of a transformer whose table has this row for its position.
+    fn from_table(r: &Row<'_>, row: &Row<'_>) -> Result<Option<Self>, IoError> {
+        let direction = match r.text("tap_side") {
+            "" => return Ok(None),
+            "hv" => 1.0,
+            _ => -1.0,
+        };
+        Ok(Some(Self {
+            direction,
+            ideal: false,
+            steps: 0.0,
+            percent: 0.0,
+            degree: 0.0,
+            tabular: Some((row.need("voltage_ratio")?, row.need("angle_deg")?)),
+        }))
+    }
+
     /// The tap changer `""` or `"2"` of a transformer. `None` if it has no
     /// effect; `idle` counts those that are away from neutral all the same.
     fn read(row: Row<'_>, which: &str, idle: &mut usize) -> Option<Self> {
@@ -316,11 +366,16 @@ impl Tap {
             steps,
             percent,
             degree,
+            tabular: None,
         })
     }
 
     /// Applies the tap to the rated voltages, and returns its phase shift in degrees.
     fn apply(&self, hv: &mut f64, lv: &mut f64) -> f64 {
+        if let Some((ratio, angle)) = self.tabular {
+            *(if self.direction > 0.0 { hv } else { lv }) *= ratio;
+            return self.direction * angle;
+        }
         if self.ideal {
             return self.direction
                 * if self.degree == 0.0 {
@@ -656,8 +711,6 @@ pub fn parse(text: &str, name: &str) -> Result<Import, IoError> {
         }
     }
     for (name, column, what) in [
-        ("trafo", "tap_dependency_table", "with a tap table"),
-        ("trafo3w", "tap_dependency_table", "with a tap table"),
         (
             "trafo",
             "tap_dependent_impedance",
@@ -668,7 +721,6 @@ pub fn parse(text: &str, name: &str) -> Result<Import, IoError> {
             "tap_dependent_impedance",
             "with an impedance that depends on the tap",
         ),
-        ("shunt", "step_dependency_table", "with a table of steps"),
     ] {
         let table = Table::read(net, name)?;
         // pandapower 3 has tap tables instead, and leaves the older column unread.
@@ -775,8 +827,21 @@ pub fn parse(text: &str, name: &str) -> Result<Import, IoError> {
     }
 
     let mut network = json::from_doc(&b.doc)?;
-    // Transformers shift the phase by up to 180 degrees, so start from the
-    // angles of the DC power flow, as runpp does.
+    // Start as runpp does: from the mean of the voltage set points, and from the
+    // angles of the DC power flow, for transformers shift the phase by up to 180 degrees.
+    let set: Vec<f64> = [&ext_grids, &gens]
+        .into_iter()
+        .flat_map(Table::rows)
+        .filter(Row::on)
+        .map(|r| r.or("vm_pu", 1.0))
+        .collect();
+    #[expect(clippy::cast_precision_loss, reason = "a number of generators")]
+    let start = set.iter().sum::<f64>() / set.len() as f64;
+    if start > 0.0 {
+        for i in 0..network.buses().len() {
+            network.update_bus(BusId::new(i), |b| b.vm_init_pu = start);
+        }
+    }
     if let Ok(solution) = solve_dc(&network) {
         for (i, va) in solution.va_rad.into_iter().enumerate() {
             network.update_bus(BusId::new(i), |b| b.va_init_rad = va);
@@ -1132,24 +1197,31 @@ fn read_branches(
 
     let mut iron = false;
     let mut idle = 0;
+    let tables = Table::read(net, "trafo_characteristic_table")?;
     for r in Table::read(net, "trafo")?.rows() {
         let what = r.what();
+        let row = characteristic(&tables, &r, "tap_dependency_table", "tap_pos")?;
+        let first = match &row {
+            Some(row) => Tap::from_table(&r, row)?,
+            None => Tap::read(r, "", &mut idle),
+        };
+        let leakage = row.unwrap_or(r);
         let parallel = r.or("parallel", 1.0);
         let t = Transformer {
             hv_kv: r.need("vn_hv_kv")?,
             lv_kv: r.need("vn_lv_kv")?,
             shift_deg: r.or("shift_degree", 0.0),
             sn_mva: r.need("sn_mva")?,
-            vk_percent: r.need("vk_percent")?,
-            vkr_percent: r.need("vkr_percent")?,
+            vk_percent: leakage.need("vk_percent")?,
+            vkr_percent: leakage.need("vkr_percent")?,
             pfe_kw: r.or("pfe_kw", 0.0),
             i0_percent: r.or("i0_percent", 0.0),
             parallel,
             r_part: r.or("leakage_resistance_ratio_hv", 0.5),
             x_part: r.or("leakage_reactance_ratio_hv", 0.5),
-            taps: ["", "2"]
+            taps: first
                 .into_iter()
-                .filter_map(|which| Tap::read(r, which, &mut idle))
+                .chain(Tap::read(r, "2", &mut idle))
                 .collect(),
         };
         iron |= t.pfe_kw != 0.0;
@@ -1167,7 +1239,7 @@ fn read_branches(
 
     let three = Table::read(net, "trafo3w")?;
     for r in three.rows() {
-        let star_losses = read_three_windings(b, &r, &end, &mut idle)?;
+        let star_losses = read_three_windings(b, &r, &tables, &end, &mut idle)?;
         iron |= star_losses;
     }
     if !three.index.is_empty() {
@@ -1236,6 +1308,7 @@ fn read_branches(
 fn read_three_windings(
     b: &mut Builder,
     r: &Row<'_>,
+    tables: &Table,
     end: &impl Fn(&Row<'_>, &str) -> Result<End, IoError>,
     idle: &mut usize,
 ) -> Result<bool, IoError> {
@@ -1245,23 +1318,25 @@ fn read_three_windings(
     let star = b.add_bus(format!("star point of {what}"), star_kv);
     b.off[star] = !r.on();
     let sides = ["hv", "mv", "lv"];
-    let each = |what: &str, unit: &str| -> Result<[f64; 3], IoError> {
+    let row = characteristic(tables, r, "tap_dependency_table", "tap_pos")?;
+    let each = |from: &Row<'_>, what: &str, unit: &str| -> Result<[f64; 3], IoError> {
         let mut out = [0.0; 3];
         for (o, side) in out.iter_mut().zip(sides) {
-            *o = r.need(&format!("{what}_{side}_{unit}"))?;
+            *o = from.need(&format!("{what}_{side}_{unit}"))?;
         }
         Ok(out)
     };
-    let sn = each("sn", "mva")?;
+    let sn = each(r, "sn", "mva")?;
     // Between two windings each: hv-mv, mv-lv, lv-hv, first on the base of the
     // high-voltage winding.
     let smallest = [sn[0].min(sn[1]), sn[1].min(sn[2]), sn[0].min(sn[2])];
     let on_hv = |v: [f64; 3]| [0, 1, 2].map(|k| sn[0] * v[k] / smallest[k]);
     let star_of = |v: [f64; 3]| [v[0] + v[2] - v[1], v[1] + v[0] - v[2], v[2] + v[1] - v[0]];
     let scaled = |v: [f64; 3]| [0, 1, 2].map(|k| 0.5 * sn[k] / sn[0] * v[k]);
+    let leakage = row.unwrap_or(*r);
     let (vk, vkr) = (
-        on_hv(each("vk", "percent")?),
-        on_hv(each("vkr", "percent")?),
+        on_hv(each(&leakage, "vk", "percent")?),
+        on_hv(each(&leakage, "vkr", "percent")?),
     );
     let vki = [0, 1, 2].map(|k| (vk[k] * vk[k] - vkr[k] * vkr[k]).max(0.0).sqrt());
     let (vkr, vki) = (scaled(star_of(vkr)), scaled(star_of(vki)));
@@ -1283,7 +1358,10 @@ fn read_three_windings(
         b.shunt(star, pfe * ratio, -q * ratio, true);
     }
     let tap_side = r.text("tap_side").to_owned();
-    let mut tap = Tap::read(*r, "", idle);
+    let mut tap = match &row {
+        Some(row) => Tap::from_table(r, row)?,
+        None => Tap::read(*r, "", idle),
+    };
     if let Some(tap) = &mut tap {
         tap.direction = if tap_side == "hv" { 1.0 } else { -1.0 };
         if r.flag("tap_at_star_point", false) {
@@ -1295,6 +1373,7 @@ fn read_three_windings(
             tap.percent = t.0.hypot(t.1);
             tap.degree = t.1.atan2(t.0).to_degrees() - 180.0;
             tap.direction = -tap.direction;
+            tap.tabular = tap.tabular.map(|(ratio, angle)| (1.0 / ratio, -angle));
         }
     }
     for (k, side) in sides.into_iter().enumerate() {
@@ -1463,14 +1542,18 @@ fn read_injections(
             count(mixed, "bus has", "buses have")
         ));
     }
+    let tables = Table::read(net, "shunt_characteristic_table")?;
     for r in Table::read(net, "shunt")?.rows() {
         let at = b.at(r.bus("bus")?, &r.what())?;
         let rated = r.get("vn_kv").unwrap_or_else(|| b.kv(at));
-        let scale = r.or("step", 1.0) * (b.kv(at) / rated).powi(2);
+        // A table has the power of all steps together.
+        let row = characteristic(&tables, &r, "step_dependency_table", "step")?;
+        let (power, steps) = row.map_or_else(|| (r, r.or("step", 1.0)), |row| (row, 1.0));
+        let scale = steps * (b.kv(at) / rated).powi(2);
         b.shunt(
             at,
-            r.or("p_mw", 0.0) * scale,
-            -r.need("q_mvar")? * scale,
+            power.or("p_mw", 0.0) * scale,
+            -power.need("q_mvar")? * scale,
             r.on(),
         );
     }

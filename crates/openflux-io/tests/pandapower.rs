@@ -124,13 +124,22 @@ fn what_cannot_be_represented_is_named() {
     let tables = with(NET, "trafo", |columns, rows| {
         rows[0][at(columns, "tap_dependency_table")] = json!(true);
     });
-    assert!(message(tables).contains("1 trafo with a tap table"));
+    // The table itself is missing, or has no row for the position.
+    let lost = message(tables);
+    assert!(
+        lost.contains("id_characteristic_table") || lost.contains("has no row"),
+        "{lost}"
+    );
     let nothing = with(NET, "ext_grid", |_, rows| rows.clear());
     assert!(message(nothing).contains("no external grid"));
     let lost = with(NET, "load", |columns, rows| {
         rows[1][at(columns, "bus")] = json!(77)
     });
     assert!(message(lost).contains("load 1 refers to bus 77"));
+    let boundary = with(NET, "load", |columns, rows| {
+        rows[1][at(columns, "bus")] = Value::Null;
+    });
+    assert!(message(boundary).contains("load 1 has no bus. In a net made from a CIM"));
     // Version 1 wrote the tables without their types.
     let first = r#"{"bus":{"vn_kv":{"0":110.0}},"ext_grid":{"bus":{"0":0}}}"#;
     assert!(message(first.to_owned()).contains("save it again"));

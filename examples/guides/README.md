@@ -2,7 +2,7 @@
 
 # Power-system analysis in Python: guides and notebooks
 
-57 short guides with code that runs, 51 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
+58 short guides with code that runs, 52 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
 
 ## Outages and limits
 
@@ -58,6 +58,8 @@
   Convert MATPOWER .m files to PSS/E RAW version 33 in the browser, in Python or on the command line, without MATLAB or PSS/E, and check that the power flow stays the same.
 - **[Convert a pandapower net to PSS/E or MATPOWER](https://openflux.eu/learn/guides/pandapower-to-psse)** · [notebook](pandapower-to-psse.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/pandapower-to-psse.ipynb)  
   A RAW file or a MATPOWER case from a pandapower net, in Python or in the browser, with the same voltages in VeraGrid and ANDES, and what switches, taps and iron losses become.
+- **[Open a CIM (CGMES) model in Python, and convert it to PSS/E or MATPOWER](https://openflux.eu/learn/guides/cgmes-python)** · [notebook](cgmes-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/cgmes-python.ipynb)  
+  Read a CGMES model with pandapower, solve it, compare the voltages with the SV profile of the sender, and save it as PSS/E RAW, MATPOWER or a file for the browser. With what the boundary files are for.
 - **[Read the IEEE test cases in Common Data Format (CDF)](https://openflux.eu/learn/guides/ieee-common-data-format)** · [notebook](ieee-common-data-format.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/ieee-common-data-format.ipynb)  
   Open ieee14cdf.txt to ieee300cdf.txt in Python or the browser, convert them to MATPOWER or PSS/E, and compare with the published solution, also for the lost phase shift of the 300-bus case.
 - **[Which IEEE 118-bus system? The versions of the test cases compared](https://openflux.eu/learn/guides/ieee-test-case-versions)** · [notebook](ieee-test-case-versions.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/ieee-test-case-versions.ipynb)  

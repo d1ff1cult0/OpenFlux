@@ -108,8 +108,8 @@ net if a controller should set it.
 - **Short-circuit and zero-sequence data.** Neither file has them.
 - **Coordinates and profiles.** They have no place in either format. The Grid workbench does use coordinates: import `net.json` there to see
   the network on its map.
-- **SVCs, converters and transformers with a tap table.** The converter names them and stops, because results without them would be wrong. Take
-  them out of service to convert the rest.
+- **SVCs and converters.** The converter names them and stops, because results without them would be wrong. Take them out of service to
+  convert the rest. A transformer with a tap table gets the ratio, angle and impedance of its present position.
 
 If the voltages differ in the other program, look at the reactive limits of generators first: `runpp` ignores them unless you pass
 `enforce_q_lims=True`. More on that is in [Convert a MATPOWER case to a PSS/E RAW file](/learn/guides/matpower-to-psse). For the

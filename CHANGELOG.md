@@ -18,6 +18,8 @@ Numerical-behaviour changes must state before/after validation numbers
 - The Grid workbench and the home page start with the IEEE 14-bus system as in textbooks (losses 13.39 MW), instead of the set points of the Power Grid Library.
 - Python: a wrong name says what to write instead, such as `load("ieee14")`, `buses["vm"]`, `net.lines` or `result.losses_mw`.
 - A file of another program (PSS/E .sav, PowerWorld, CIM, UCTE, PyPSA, Excel) says how to get one that opens, in the browser, the command line and Python.
+- pandapower nets with tap tables (`trafo_characteristic_table`) and step tables of shunts open: the values of the present position count, as in `runpp`. This opens CIM models such as RealGrid of ENTSO-E (6,258 buses) after a conversion with pandapower.
+- Guide with a notebook: open a CIM (CGMES) model in Python, compare it with the voltages of the sender, and save it as PSS/E or MATPOWER.
 - Pages of large test networks open without the wait of over a second for their layout.
 - Guide: load frequency control in Python, with droop, inertia, the limits of stability and secondary control of two areas.
 - Calculator for frequency control: the first drop, the lowest point and where the frequency settles after a change of the load, for two generators with droop, limits and inertia. Checked against published examples. With tables and practice problems.

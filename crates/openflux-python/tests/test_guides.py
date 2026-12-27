@@ -29,7 +29,8 @@ BY_HAND = {
     "ieee-common-data-format",  # files of the University of Washington
     "ieee-test-case-versions",  # the same files, and those of MATPOWER
     "pypsa-ac-power-flow",  # the German network of PyPSA, from its first block on
-    "pypsa-n-1",  # the same network; the dispatch, and so the counts, depend on the version of the solver
+    "cgmes-python",  # a CGMES test configuration of ENTSO-E
+    "pypsa-n-1",  # the same German network; the dispatch, and so the counts, depend on the version of the solver
     # Four minutes on six cores:
     "flexible-connection",
 }
