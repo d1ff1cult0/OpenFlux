@@ -29,27 +29,14 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 [practice problems](https://openflux.eu/learn/practice) with checked answers, and
 [56 guides](https://openflux.eu/learn/guides), most with a [notebook](examples/guides/README.md).
 
-**Calculate.** For an exercise or a quick check, with every step:
-[load flow by Newton-Raphson, Gauss-Seidel and fast decoupled](https://openflux.eu/engineer/newton-raphson),
-[Y-bus matrix](https://openflux.eu/engineer/y-bus),
-[PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf),
-[per-unit values](https://openflux.eu/engineer/per-unit),
-[transformer open-circuit and short-circuit tests](https://openflux.eu/engineer/transformer-tests),
-[three-phase power in star and delta](https://openflux.eu/engineer/three-phase-power),
-[voltage drop in a cable](https://openflux.eu/engineer/voltage-drop),
-[power factor correction](https://openflux.eu/engineer/power-factor),
-[transmission line models](https://openflux.eu/engineer/transmission-line),
-[line parameters from the tower geometry](https://openflux.eu/engineer/line-parameters),
-[induction motors](https://openflux.eu/engineer/induction-motor),
-[synchronous generators and their capability curve](https://openflux.eu/engineer/synchronous-generator),
-[symmetrical components](https://openflux.eu/engineer/symmetrical-components),
-[short circuits behind a transformer](https://openflux.eu/engineer/transformer-short-circuit),
-[symmetrical and unsymmetrical faults](https://openflux.eu/engineer/short-circuit),
-[overcurrent relay coordination](https://openflux.eu/engineer/relay-coordination),
-[critical clearing time](https://openflux.eu/engineer/transient-stability),
-[frequency control](https://openflux.eu/engineer/frequency-control),
-[economic dispatch](https://openflux.eu/engineer/economic-dispatch) and
-[locational marginal prices](https://openflux.eu/engineer/locational-prices).
+**Calculate.** Twenty [calculators](https://openflux.eu/engineer/calculators) for an exercise or a quick check, with every step:
+
+- Load flow: [step by step with Newton-Raphson, Gauss-Seidel and fast decoupled](https://openflux.eu/engineer/newton-raphson), [Y-bus matrix](https://openflux.eu/engineer/y-bus), [PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf)
+- Lines and transformers: [per-unit values](https://openflux.eu/engineer/per-unit), [open-circuit and short-circuit tests of a transformer](https://openflux.eu/engineer/transformer-tests), [transmission line models](https://openflux.eu/engineer/transmission-line), [line parameters from the tower](https://openflux.eu/engineer/line-parameters)
+- Cables and loads: [three-phase power](https://openflux.eu/engineer/three-phase-power), [voltage drop in a cable](https://openflux.eu/engineer/voltage-drop), [power factor correction](https://openflux.eu/engineer/power-factor)
+- Machines and stability: [induction motors](https://openflux.eu/engineer/induction-motor), [synchronous generators](https://openflux.eu/engineer/synchronous-generator), [critical clearing time](https://openflux.eu/engineer/transient-stability), [frequency control](https://openflux.eu/engineer/frequency-control)
+- Faults and protection: [short circuit behind a transformer](https://openflux.eu/engineer/transformer-short-circuit), [symmetrical components](https://openflux.eu/engineer/symmetrical-components), [faults in a network](https://openflux.eu/engineer/short-circuit), [relay coordination](https://openflux.eu/engineer/relay-coordination)
+- Dispatch and prices: [economic dispatch](https://openflux.eu/engineer/economic-dispatch), [locational marginal prices](https://openflux.eu/engineer/locational-prices)
 
 **Teach.** The [Teach page](https://openflux.eu/teach) turns a network into an assignment with a different case for every student
 and an answer key, or into a live figure for Moodle or Canvas. It also makes a Moodle question bank

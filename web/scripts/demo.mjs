@@ -15,7 +15,7 @@ const folder = mkdtempSync(path.join(os.tmpdir(), "openflux-demo-"));
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
 try {
   const page = await browser.newPage({ viewport: { width: 1180, height: 740 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
-  await page.goto(`${BASE}/engineer/grid?case=pglib_case14_ieee`);
+  await page.goto(`${BASE}/engineer/grid`);
   await page.locator(".inspector").getByText("converged", { exact: true }).waitFor();
   await page.waitForTimeout(3000);
   // The browser does not draw a pointer in a picture.
