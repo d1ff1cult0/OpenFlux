@@ -3342,6 +3342,61 @@ table.data td.ok {
   body {
     background: #fff;
   }
+  /* Browsers leave out backgrounds, and without its own the chosen option is white on white. */
+  .segmented button[aria-pressed="true"],
+  .chip[aria-pressed="true"] {
+    print-color-adjust: exact;
+  }
+  /* A calculator prints as a calculation: values, answer and steps. */
+  .per-unit-page > .prose,
+  .per-unit-page > .calculator-embed,
+  .per-unit-page > .price-embed,
+  .per-unit-page button:not([aria-pressed]),
+  .per-unit-page .ybus .copy-code,
+  .per-unit-page .ybus-code,
+  .per-unit-page textarea ~ button,
+  .per-unit-page div:has(> b + div > button),
+  .page-head:has(+ .per-unit-page) .btn {
+    display: none !important;
+  }
+  .per-unit-page .copy-link .print-only {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: 8.5pt;
+    color: var(--ink-2);
+  }
+  .per-unit-page textarea {
+    field-sizing: content;
+    height: auto !important;
+    resize: none;
+  }
+  .per-unit-page .ybus-scroll,
+  .per-unit-page .transmission-scroll {
+    overflow: visible;
+    max-height: none;
+    background: none !important;
+  }
+  .per-unit-page table {
+    font-size: 8.5pt;
+  }
+  .per-unit-page th {
+    position: static !important;
+    background: none !important;
+  }
+  /* Side by side on the paper, as on a wide screen. */
+  .per-unit-page .swing-charts {
+    grid-template-columns: 1fr 1fr;
+    break-inside: avoid;
+  }
+  .per-unit-page :is(.swing-key, .key, [data-mark]) {
+    print-color-adjust: exact;
+  }
+  .per-unit-page :is(tr, svg, figure, li, dl > div) {
+    break-inside: avoid;
+  }
+  .per-unit-page :is(h2, h3) {
+    break-after: avoid;
+  }
 }
 
 /* Explore: the price map next to its zones, and the panel with the data as files. */

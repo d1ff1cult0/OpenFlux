@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- The calculators print as a calculation, on paper or as a PDF: the values, the answer and the steps, with the address they come from.
 - The 17 calculators can be put on another website or a course page, with your own numbers in them; the code is at the bottom of each.
 - Practice problems: a set prints with all its solutions, as an answer key to the worksheet.
 - Teach: the practice problems as a question bank for Moodle (Moodle XML), with a hint for common mistakes and the worked solution. Tested in Moodle 4.5: 2,575 answers to 500 questions are marked as on the website.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
-import { ownPage } from "./ShareValues";
+import { ownPage, PrintCalculation } from "./ShareValues";
 import { readNetworkFile } from "@/engine/client";
 import { packNetwork, SHARED, unpackNetwork } from "@/engine/sharedNetwork";
 import type { NetworkDoc } from "@/engine/types";
@@ -44,6 +44,7 @@ export function CopyLink({ network, settings = {} }: { network: () => NetworkDoc
       <button type="button" onClick={() => void copy()} onBlur={() => setNote("")} title="A link to this page with these values in it. They are not sent to this website; whoever has the link can open it.">
         Copy link
       </button>
+      <PrintCalculation />
       <span role="status">{note}</span>
     </span>
   );
