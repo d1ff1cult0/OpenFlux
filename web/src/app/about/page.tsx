@@ -39,7 +39,7 @@ export default function Page() {
         <h2>What it does not do</h2>
         <p>
           OpenFlux computes power flows in steady state, for balanced three-phase networks. Its engine has no optimal power flow, unit commitment,
-          dynamics or unbalanced phases. Short circuits, the stability of one machine, and prices with line limits are only in <Link href="/engineer/calculators">calculators</Link> for small systems, with the methods of textbooks. <Link href="/engineer/install#limits">The page on installing it</Link> says when pandapower, PyPSA or MATPOWER is the better choice.
+          dynamics or unbalanced phases. Short circuits, the stability of one machine, and prices with line limits are only in <Link href="/engineer/calculators">calculators</Link> for small systems, with the methods of textbooks. <Link href="/learn/guides/load-flow-software">A comparison of ten free programs</Link> says when another one is the better choice.
         </p>
         <h2>Licence</h2>
         <p>Software: Apache License 2.0. Data: see <Link href="/trust/sources">Data sources &amp; licences</Link>.</p>

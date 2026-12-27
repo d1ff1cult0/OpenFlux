@@ -218,7 +218,7 @@ export default function Page() {
           <li>Reactive limits of generators are reported, and enforced only if you ask for it. They are not enforced along a PV curve.</li>
         </ul>
         <p>
-          The two connections above exist for this reason: keep your model in pandapower or PyPSA, and let OpenFlux solve the many power flows. The full list is in the{" "}
+          <Link href="/learn/guides/load-flow-software">Which free program for which job</Link> compares ten of them. The two connections above exist for this reason: keep your model in pandapower or PyPSA, and let OpenFlux solve the many power flows. The full list is in the{" "}
           <a href={`${REPO_URL}#what-it-does-not-do`}>README</a>, and the comparison with PYPOWER on <Link href="/trust/validation">Validation &amp; benchmarks</Link>.
         </p>
 

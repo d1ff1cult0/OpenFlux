@@ -102,6 +102,7 @@ const AUDIENCES = [
       { href: "/engineer/lab?case=cigre_mv&experiment=capacity&connect=generation&run=1", label: "Does a solar park fit on a feeder?" },
       { href: "/learn/guides/flexible-connection", label: "What curtailment costs a wind farm" },
       { href: "/learn/guides/n-1-every-hour", label: "N-1 for every hour of a year" },
+      { href: "/engineer/voltage-drop", label: "Voltage drop in a cable" },
     ],
   },
   {
@@ -247,7 +248,7 @@ export default async function Home() {
         </ul>
         <p className="scope">
           The engine computes steady-state power flows of balanced networks. Unbalanced faults, stability and optimal dispatch are only in the <Link href="/engineer/calculators">calculators</Link>, for small systems.{" "}
-          <Link href="/engineer/install#limits">When to use another tool</Link>
+          <Link href="/learn/guides/load-flow-software">Which free program for which job</Link>
         </p>
       </section>
 
