@@ -93,6 +93,18 @@ export const TOPICS: Topic[] = [
     tool: { href: "/engineer/line-parameters", label: "Line parameters from geometry" },
   },
   {
+    id: "cable-voltage-drop",
+    title: "Voltage drop in a cable",
+    search: "Voltage drop in a cable: practice problems with solutions",
+    summary: "The voltage that a three-phase cable of low voltage loses, in volt and percent, and the greatest length for a limit of 3 %.",
+    method: [
+      tex`The current meets the resistance and the reactance of the cable. Of the voltage between the lines, with $\ell$ in km, it takes:`,
+      tex`$$\Delta V = \sqrt{3}\, I\, \ell\, (R'\cos\varphi + X'\sin\varphi)$$`,
+      "Divide by the voltage between the lines for the drop in percent. It is proportional to the length, so the greatest length follows from a ratio.",
+    ],
+    tool: { href: "/engineer/voltage-drop", label: "Voltage drop calculator" },
+  },
+  {
     id: "voltage-drop",
     title: "Voltage along a line",
     search: "Transmission line voltage drop: practice problems",

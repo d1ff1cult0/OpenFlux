@@ -2974,6 +2974,15 @@ table.data td.ok {
   stroke: var(--warn);
   stroke-width: 4;
 }
+.drop-along circle {
+  fill: var(--accent);
+}
+.drop-along .start {
+  stroke: var(--rule);
+}
+.drop-warning {
+  max-width: 62ch;
+}
 .power-triangle text {
   fill: var(--ink);
   font-size: 14px;

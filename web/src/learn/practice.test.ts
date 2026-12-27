@@ -13,6 +13,7 @@ import { dcFlow, newton, parseBuses, problem } from "../engine/steps";
 import { study } from "../engine/swing";
 import { circuitAt, impossible, underLoad } from "../engine/transformerTests";
 import { degrees, loadOf, sendingEnd, size } from "../engine/transmission";
+import { dropOf, longest } from "../engine/voltageDrop";
 import { parseLines, ybus } from "../engine/ybus";
 import { abs, argDeg, iBaseKA, pvVoltages } from "./physics";
 import { judge, LAST_SET, lessonOf, practiceSet, problemOf, setOf, type Kind } from "./practice";
@@ -55,6 +56,18 @@ describe("practice problems, solved again by the calculators", () => {
       close(circuit.x, a[1]);
       // The current in the question is rounded to 0.01 A, up to 0.2 % off, so the copper losses are too.
       expect(Math.abs(underLoad(t, { share: 1, pf, leading: false }).efficiency - a[2])).toBeLessThan(0.01);
+    }
+  });
+
+  it("cables of low voltage", () => {
+    for (const set of SETS) {
+      const { n: [area, amps, length, pf, v, r, x], a } = read(set, "cable-voltage-drop");
+      const input = { supply: "three" as const, metal: "cu" as const, v, amps, pf, length, area, celsius: 20, x };
+      const d = dropOf(input);
+      close(d.r, r);
+      close(d.volts, a[0]);
+      close(d.percent, a[1]);
+      close(longest(input, 3), a[2]);
     }
   });
 

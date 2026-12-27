@@ -202,6 +202,39 @@ function compensation({ from }: Draw): Omit<Problem, "id"> {
   };
 }
 
+function cable({ from, of }: Draw): Omit<Problem, "id"> {
+  // Cross-section and the resistance of copper at 20 °C.
+  const [area, r] = of([[10, 1.83], [16, 1.15], [25, 0.727], [35, 0.524], [50, 0.387], [70, 0.268]] as const);
+  const x = 0.08;
+  const amps = Math.round((area ** 0.62 * from(7, 11, 0.5)) / 5) * 5;
+  const metres = from(60, 180, 5);
+  const pf = from(0.8, 0.95, 0.01);
+  const sin = Math.sqrt(1 - pf * pf);
+  const ohm = r * pf + x * sin;
+  const volts = (Math.sqrt(3) * amps * metres * ohm) / 1000;
+  const percent = volts / 4;
+  const longest = (3 * metres) / percent;
+  return {
+    title: "Voltage drop in a cable",
+    chapter: "/engineer/voltage-drop",
+    text: [
+      tex`A three-phase cable of ${area} mm² copper brings ${amps} A over ${metres} m to a load with a power factor of ${pf} lagging. The voltage at its start is 400 V between the lines. The cable has $R' = ${r}\ \Omega$/km and $X' = ${x}\ \Omega$/km.`,
+      "How much is the voltage drop between the lines, by the usual formula, and how long may this cable be if the drop has to stay within 3 %?",
+    ],
+    ask: [
+      { label: "Voltage drop", unit: "V", value: volts, digits: 2, traps: [{ value: volts / Math.sqrt(3), hint: "This is the drop per phase. Between the lines it is √3 times as much." }, { value: (2 * volts) / Math.sqrt(3), hint: "The factor 2 is for one phase, where the current comes back through the same cable. For three phases it is √3." }] },
+      { label: "As a share of 400 V", unit: "%", value: percent, digits: 2, traps: [{ value: percent * Math.sqrt(3), hint: "Divide by the voltage between the lines, as the drop is between the lines too." }] },
+      { label: "Greatest length", unit: "m", value: longest, digits: 0 },
+    ],
+    solution: [
+      tex`With $\sin\varphi = \sqrt{1 - ${pf}^2} = ${f(sin, 4)}$ and the length in km:`,
+      tex`$$\Delta V = \sqrt{3}\, I\, \ell\, (R'\cos\varphi + X'\sin\varphi) = \sqrt{3} \cdot ${amps} \cdot ${metres / 1000} \cdot (${r} \cdot ${pf} + ${x} \cdot ${f(sin, 4)}) = ${f(volts, 2)}\ \text{V}$$`,
+      tex`$$\frac{${f(volts, 2)}}{400} = ${f(percent, 2)}\ \%$$`,
+      tex`The drop is proportional to the length, so 3 % is reached at $${metres} \cdot 3 / ${f(percent, 2)} = ${f(longest, 0)}$ m.`,
+    ],
+  };
+}
+
 function voltageDrop({ from, of }: Draw): Omit<Problem, "id"> {
   const v = of([70, 110, 150]);
   const p = from(0.3, 0.7, 0.02) * (v * v) / 200;
@@ -517,6 +550,7 @@ const KINDS = {
   current,
   compensation,
   "line-geometry": lineGeometry,
+  "cable-voltage-drop": cable,
   "voltage-drop": voltageDrop,
   "y-bus": admittance,
   "dc-power-flow": dcPowerFlow,
