@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
@@ -111,6 +112,7 @@ export default function Page() {
             or transformer; the standard types come from pandapower. Everything is calculated in your browser.
           </p>
         </section>
+        <CalculatorEmbed id="per-unit" />
       </div>
     </>
   );

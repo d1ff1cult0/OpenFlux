@@ -4163,6 +4163,17 @@ table.price-hours tr:hover td[aria-current] {
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
+.calculator-embed {
+  padding: 14px 16px;
+}
+.calculator-embed > h1 {
+  margin: 0 0 10px;
+  font-size: var(--fs-lg);
+}
+.calculator-embed > footer {
+  margin-top: 12px;
+  font-size: var(--fs-sm);
+}
 .price-embed summary {
   cursor: pointer;
   font-weight: 600;

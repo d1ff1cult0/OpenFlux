@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import { useWorkbench } from "@/components/useWorkbench";
 import { Announce } from "@/components/Announce";
 import { CopyCode } from "@/components/CopyCode";
 import { LineOptions } from "@/components/LineOptions";
@@ -484,7 +484,7 @@ const ENDS: Record<Status, string> = {
 
 export function StepsTool() {
   const id = useId();
-  const router = useRouter();
+  const openWorkbench = useWorkbench();
   const [text, setText] = useState(START);
   const [method, setMethod] = useState<Method>("newton");
   const [relative, setRelative] = useState(false);
@@ -542,7 +542,7 @@ export function StepsTool() {
   const solve = async () => {
     if (!("p" in input)) return;
     const packed = await packNetwork(networkOf(input.lines, input.shunts, input.buses)).catch(() => null);
-    if (packed) router.push(`/engineer/grid#${packed}`);
+    if (packed) openWorkbench(packed);
     else setNote("This browser cannot make the link to the workbench.");
   };
 

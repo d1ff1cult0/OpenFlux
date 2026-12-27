@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
@@ -68,6 +69,7 @@ export default function Page() {
             It gives the answers of <a href="https://my.ece.utah.edu/~ece3600/Notes_3p_Sync_Ex.pdf">three worked examples</a> of the University of Utah (ECE 3600), which are among the <a href={`${REPO_URL}/blob/main/web/src/engine/generator.test.ts`}>tests</a>. Everything is calculated in your browser.
           </p>
         </section>
+        <CalculatorEmbed id="synchronous-generator" />
       </div>
     </>
   );

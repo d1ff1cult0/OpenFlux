@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
@@ -57,6 +58,7 @@ export default function Page() {
             <PracticeFor href="/engineer/transient-stability" />
           </p>
         </section>
+        <CalculatorEmbed id="transient-stability" />
       </div>
     </>
   );

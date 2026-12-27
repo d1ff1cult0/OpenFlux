@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
@@ -63,6 +64,7 @@ export default function Page() {
             <a href="https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electronics/AC_Electrical_Circuit_Analysis%3A_A_Practical_Approach_(Fiore)/09%3A_Polyphase_Power/9.4%3A_Power_Factor_Correction">an example in an open textbook</a>. The <a href={`${REPO_URL}/blob/main/web/src/engine/powerFactor.test.ts`}>tests</a> also connect the capacitors to the load and calculate the current again. Everything is calculated in your browser.
           </p>
         </section>
+        <CalculatorEmbed id="power-factor" />
       </div>
     </>
   );

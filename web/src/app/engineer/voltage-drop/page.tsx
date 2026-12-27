@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
@@ -71,6 +72,7 @@ export default function Page() {
             It gives the voltage of <a href="https://edshare.gcu.ac.uk/2855/2/Week8/solutions/Ex_1%20Solution.pdf">an exercise of Glasgow Caledonian University</a>. The <a href={`${REPO_URL}/blob/main/web/src/engine/voltageDrop.test.ts`}>tests</a> also calculate both ends of each cable with phasors. Everything is calculated in your browser.
           </p>
         </section>
+        <CalculatorEmbed id="voltage-drop" />
       </div>
     </>
   );

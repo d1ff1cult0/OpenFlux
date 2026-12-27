@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
@@ -79,6 +80,7 @@ export default function Page() {
             </li>
           </ul>
         </section>
+        <CalculatorEmbed id="short-circuit" />
       </div>
     </>
   );

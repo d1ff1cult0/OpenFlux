@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useWorkbench } from "@/components/useWorkbench";
 import { short } from "@/engine/parameters";
 import { packNetwork } from "@/engine/sharedNetwork";
 import { degrees, loadOf, sendingEnd, size, twoBuses, type Model, type SendingEnd, type TransmissionInput } from "@/engine/transmission";
@@ -97,11 +97,11 @@ function Phasors({ input, s }: { input: TransmissionInput; s: SendingEnd }) {
 }
 
 export function TransmissionTool() {
-  const router = useRouter();
+  const openWorkbench = useWorkbench();
   const [note, setNote] = useState("");
   const solve = async (input: TransmissionInput) => {
     const packed = await packNetwork(twoBuses(input)).catch(() => null);
-    if (packed) router.push(`/engineer/grid#${packed}`);
+    if (packed) openWorkbench(packed);
     else setNote("This browser cannot make the link to the workbench.");
   };
   return (

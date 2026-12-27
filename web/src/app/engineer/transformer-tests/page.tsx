@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
@@ -67,6 +68,7 @@ export default function Page() {
             <a href="https://www.site.uottawa.ca/~rhabash/ELG4125LN22012.pdf">one of the University of Ottawa</a>. The <a href={`${REPO_URL}/blob/main/web/src/engine/transformerTests.test.ts`}>tests</a> have the numbers. Everything is calculated in your browser.
           </p>
         </section>
+        <CalculatorEmbed id="transformer-tests" />
       </div>
     </>
   );

@@ -24,11 +24,14 @@ export function useLinkedValues<T extends Record<string, string>>(name: string, 
   return [values, (part) => setValues((now) => ({ ...now, ...part }))];
 }
 
+/** The address of the page, also when it is the calculator alone inside somebody else's page. */
+export const ownPage = () => window.location.pathname.replace(/^\/embed\/calculators\//, "/engineer/");
+
 export function CopyValues({ name, values }: { name: string; values: Record<string, string> }) {
   const [note, setNote] = useState("");
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}#${name}=${new URLSearchParams(values)}`);
+      await navigator.clipboard.writeText(`${window.location.origin}${ownPage()}#${name}=${new URLSearchParams(values)}`);
       setNote("Link copied");
     } catch {
       setNote("Your browser blocks copying");

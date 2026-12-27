@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import { useWorkbench } from "@/components/useWorkbench";
 import { CopyCode } from "@/components/CopyCode";
 import { LineOptions } from "@/components/LineOptions";
 import { CopyLink, useSharedNetwork } from "@/components/ShareNetwork";
@@ -38,7 +38,7 @@ function read({ lines, shunts, form }: typeof START): { y: Ybus; network: Networ
 
 export function YbusTool() {
   const id = useId();
-  const router = useRouter();
+  const openWorkbench = useWorkbench();
   const [text, setText] = useState(START);
   const [form, setForm] = useState<"rectangular" | "polar">("rectangular");
   const [language, setLanguage] = useState<Language>("python");
@@ -68,7 +68,7 @@ export function YbusTool() {
   const solve = async () => {
     if (!("network" in result)) return;
     const packed = await packNetwork(result.network).catch(() => null);
-    if (packed) router.push(`/engineer/grid#${packed}`);
+    if (packed) openWorkbench(packed);
     else setNote("This network is too large to hand over.");
   };
 

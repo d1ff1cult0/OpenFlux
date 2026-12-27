@@ -67,7 +67,7 @@ export default async function TeachPage() {
           <h2 id="calculators">Calculators for checking homework</h2>
           <p>
             They take the numbers of any exercise, and show the steps or formulas next to the answer. <i>Copy link</i> puts your own exercise in a link for the class, and
-            students can send you theirs.
+            students can send you theirs. At the bottom of each is the code to put it on your course page.
           </p>
           <ul>
             <li>

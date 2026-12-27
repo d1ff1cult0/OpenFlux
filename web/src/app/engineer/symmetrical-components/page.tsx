@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { TeX } from "@/learn/math";
@@ -65,6 +66,7 @@ export default function Page() {
             It gives the voltages of <a href="https://library.e.abb.com/public/d7f7e098beb9e7e085257ba300736a86/Symmetrical%20Components%20Examples%20and%20Application.pdf">an example of ABB</a> (slide 53) in both directions, up to its rounding. The <a href={`${REPO_URL}/blob/main/web/src/engine/symmetrical.test.ts`}>tests</a> also add the sets up again. Everything is calculated in your browser.
           </p>
         </section>
+        <CalculatorEmbed id="symmetrical-components" />
       </div>
     </>
   );

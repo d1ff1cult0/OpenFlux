@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
+import { ownPage } from "./ShareValues";
 import { readNetworkFile } from "@/engine/client";
 import { packNetwork, SHARED, unpackNetwork } from "@/engine/sharedNetwork";
 import type { NetworkDoc } from "@/engine/types";
@@ -32,7 +33,7 @@ export function CopyLink({ network, settings = {} }: { network: () => NetworkDoc
     if (!packed) return setNote("Too large for a link");
     const query = new URLSearchParams(settings).toString();
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}${query && `?${query}`}#${packed}`);
+      await navigator.clipboard.writeText(`${window.location.origin}${ownPage()}${query && `?${query}`}#${packed}`);
       setNote("Link copied");
     } catch {
       setNote("Your browser blocks copying");
