@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { fmt, powerDigits } from "@/components/format";
+import { casePlacing } from "@/platform/casePlacing";
 import { NetworkMarks } from "@/components/NetworkSketch";
 import { PageHead } from "@/components/Shell";
 import { caseIndex, caseNetwork, caseSolution, caseTitle, type CaseMeta } from "@/platform/caseLibrary";
@@ -63,7 +64,7 @@ export default async function NetworksPage() {
           {known.map(({ c, net }) => c && net && (
             <li key={c.id}>
               <Link href={`/engineer/networks/${c.id}`}>
-                <NetworkMarks net={net} />
+                <NetworkMarks placing={casePlacing(c.id, net)} />
                 {caseTitle(c)}
               </Link>
             </li>

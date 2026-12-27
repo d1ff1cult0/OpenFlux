@@ -8,10 +8,11 @@ import { StructuredData } from "@/components/StructuredData";
 import { fmt, powerDigits } from "@/components/format";
 import { ORIGINAL_CASES, originalPath } from "@/engine/originalCases";
 import { PRINT_BUSES } from "@/engine/networkDiagram";
-import { PLAY_BUSES, placeNetwork } from "@/engine/placing";
+import { PLAY_BUSES } from "@/engine/placing";
 import type { NetworkDoc } from "@/engine/types";
 import { caseDiagram } from "@/platform/caseDiagram";
 import { caseIndex, caseLicence, caseNetwork, caseSolution, caseTitle, type CaseMeta } from "@/platform/caseLibrary";
+import { casePlacing } from "@/platform/casePlacing";
 import { NETWORK_NOTES, PGLIB_PAPER } from "@/platform/networkNotes";
 import { breadcrumbs } from "@/components/PageData";
 import { pageTitle, SITE_URL } from "@/site";
@@ -216,9 +217,9 @@ export default async function NetworkPage({ params }: Params) {
             </ul>
           </div>
           {net.buses.length <= PLAY_BUSES ? (
-            <NetworkPlay caseId={id} title={caseTitle(c)} placing={placeNetwork(net)} balance={balanced} site={SITE_URL} />
+            <NetworkPlay caseId={id} title={caseTitle(c)} placing={casePlacing(id, net)} balance={balanced} site={SITE_URL} />
           ) : (
-            <NetworkSketch net={net} label={`Diagram of the ${caseTitle(c)}: buses as dots, generators marked, arranged by a computer rather than by location.`} />
+            <NetworkSketch placing={casePlacing(id, net)} label={`Diagram of the ${caseTitle(c)}: buses as dots, generators marked, arranged by a computer rather than by location.`} />
           )}
         </div>
 

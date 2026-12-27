@@ -1,5 +1,4 @@
-import { placeNetwork } from "@/engine/placing";
-import type { NetworkDoc } from "@/engine/types";
+import type { Placing } from "@/engine/placing";
 
 /** What the marks in the drawings of networks mean. */
 export function NetworkKey() {
@@ -13,8 +12,8 @@ export function NetworkKey() {
 }
 
 /** The lines, transformers and buses of a network, one path for each kind of mark. Without a label it is decoration. */
-export function NetworkMarks({ net, label }: { net: NetworkDoc; label?: string }) {
-  const { viewBox, dot, buses, branches } = placeNetwork(net);
+export function NetworkMarks({ placing, label }: { placing: Placing; label?: string }) {
+  const { viewBox, dot, buses, branches } = placing;
   const at = new Map(buses.map((b) => [b.id, `${b.x} ${b.y}`]));
   const lines = (transformer: boolean) =>
     branches
@@ -38,7 +37,7 @@ export function NetworkMarks({ net, label }: { net: NetworkDoc; label?: string }
 }
 
 /** A still picture of a large network, drawn on the server. */
-export function NetworkSketch(props: { net: NetworkDoc; label: string }) {
+export function NetworkSketch(props: { placing: Placing; label: string }) {
   return (
     <figure className="network-sketch">
       <NetworkMarks {...props} />

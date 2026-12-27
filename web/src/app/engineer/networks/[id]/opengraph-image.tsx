@@ -1,8 +1,8 @@
 import { ImageResponse } from "next/og";
 import { fmt } from "@/components/format";
-import { placeNetwork } from "@/engine/placing";
-import type { NetworkDoc } from "@/engine/types";
+import type { Placing } from "@/engine/placing";
 import { caseIndex, caseNetwork, caseTitle } from "@/platform/caseLibrary";
+import { casePlacing } from "@/platform/casePlacing";
 
 /** The preview of a shared link: the network itself, with its size. */
 
@@ -13,8 +13,8 @@ export const alt = "Diagram of the network, with its number of buses, branches a
 const INK = "#16202a";
 const PICTURE = { width: 560, height: 534 };
 
-function picture(net: NetworkDoc): string {
-  const { viewBox, dot, buses, branches } = placeNetwork(net);
+function picture(placing: Placing): string {
+  const { viewBox, dot, buses, branches } = placing;
   const at = new Map(buses.map((b) => [b.id, `${b.x} ${b.y}`]));
   const lines = branches.map((b) => `M${at.get(b.from)}L${at.get(b.to)}`).join("");
   const dots = (generator: boolean) =>
@@ -51,7 +51,7 @@ export default async function Preview({ params }: { params: Promise<{ id: string
           <div style={{ fontSize: 25, lineHeight: 1.35, color: "#c5cdd4", marginTop: "auto" }}>Data, solved power flow and downloads. Solve it yourself in the browser.</div>
         </div>
         <div style={{ margin: 48, display: "flex", background: "#fff" }}>
-          <img src={picture(net)} width={PICTURE.width - 24} height={PICTURE.height} alt="" />
+          <img src={picture(casePlacing(id, net))} width={PICTURE.width - 24} height={PICTURE.height} alt="" />
         </div>
       </div>
     ),
