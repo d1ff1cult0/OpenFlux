@@ -21,6 +21,8 @@ export interface Hit {
 
 /** What has more than one name or spelling in this field, and one word for it. */
 const NAMES: [RegExp, string][] = [
+  // Before "power flow", which is a part of it.
+  [/\bopf\b|\boptimal (?:power|load)[ -]?flows?\b/g, "optimalpowerflow"],
   [/\b(?:power|load)[ -]?flows?\b/g, "powerflow"],
   [/\bper[ -]unit\b|\bpu\b/g, "perunit"],
   [/\by[ -]?bus\b|\b(?:bus )?admittance matri(?:x|ces)\b/g, "ybus"],
@@ -32,6 +34,9 @@ const NAMES: [RegExp, string][] = [
   [/\bnewton(?:[ -]raphson)?\b/g, "newtonraphson"],
   [/\b(?:(?:day[ -]ahead|spot) )?(?:electricity|power|energy) prices?\b|\b(?:day[ -]ahead|spot) prices?\b/g, "electricityprice"],
   [/\bpss[ /®-]?e\b/g, "psse"],
+  [/\bamp(?:s|eres?)?\b/g, "ampere"],
+  [/\b(?:3|three)[ -]?phases?\b/g, "threephase"],
+  [/\b(?:wye|star)\b/g, "star"],
 ];
 /** Where somebody goes who asks for only this: the tool that does it, before all pages about it. */
 const MAIN: Record<string, string> = { powerflow: "/engineer/grid", n1: "/engineer/lab", n2: "/engineer/lab", pvcurve: "/engineer/lab", psse: "/engineer/convert", electricityprice: "/explore/prices" };

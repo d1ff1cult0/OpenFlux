@@ -72,6 +72,28 @@ describe("the search of the site", () => {
     expect(missed).toEqual([]);
   });
 
+  it("knows the words of the workshop and of other languages", () => {
+    const wanted: [string, string][] = [
+      ...["kw to amps", "kva to ampere", "star delta", "wye delta", "motor current", "3 phase power", "power triangle", "driefasig vermogen", "drehstrom"].map((q): [string, string] => [q, "/engineer/three-phase-power"]),
+      ...["cable size", "cable sizing", "wire size", "awg", "spanningsval", "spannungsfall", "chute de tension"].map((q): [string, string] => [q, "/engineer/voltage-drop"]),
+      ...["capacitor bank", "cos phi", "facteur de puissance"].map((q): [string, string] => [q, "/engineer/power-factor"]),
+      ...["fault level", "breaker", "breaking capacity", "iec 60909", "peak current", "kortsluiting", "kurzschluss", "court-circuit"].map((q): [string, string] => [q, "/engineer/transformer-short-circuit"]),
+      ...["stroomprijs", "elektriciteitsprijs", "strompreis", "prix electricite", "negative prices"].map((q): [string, string] => [q, "/explore/prices"]),
+      ["opf", "/engineer/locational-prices"],
+      ["optimal power flow", "/engineer/locational-prices"],
+      ["lastfluss", "/engineer/grid"],
+      ["inertia", "/engineer/transient-stability"],
+      ["gmr", "/engineer/line-parameters"],
+      ["surge impedance", "/engineer/transmission-line"],
+      ["co2", "/explore/overview"],
+      ["mcp", "/engineer/install"],
+      ["iframe", "/teach"],
+      ["csv", "/engineer/api"],
+    ];
+    const missed = wanted.filter(([query, href]) => !first(query, 4).includes(href)).map(([query]) => [query, first(query, 4)]);
+    expect(missed).toEqual([]);
+  });
+
   it("offers pages with some of the words when no page has all", () => {
     expect(first("2 MW windmill on my feeder")).toEqual([]);
     expect(near(index, "2 MW windmill on my feeder")[0].entry.href).toBe("/engineer/lab");
