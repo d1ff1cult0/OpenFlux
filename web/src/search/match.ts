@@ -85,6 +85,17 @@ export function near(index: Index, query: string, most = 6): Hit[] {
   return rank(index, wanted, (missed) => missed < wanted.length).slice(0, most);
 }
 
+/** For an address that does not exist: the pages closest to its last part, or else to the part before. */
+export function guess(index: Index, path: string, most = 5): Entry[] {
+  for (const part of path.split("/").filter(Boolean).reverse()) {
+    const query = part.replace(/%[0-9a-f]{0,2}|\.\w+$|[-_+]/gi, " ");
+    const hits = search(index, query, most);
+    const all = hits.length ? hits : near(index, query, most);
+    if (all.length) return all.map((h) => h.entry);
+  }
+  return [];
+}
+
 function rank(index: Index, wanted: string[], enough: (missed: number) => boolean): Hit[] {
   if (!wanted.length) return [];
   const hits = index.flatMap(({ entry, title, also, words: extra, text, sections }) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { entries } from "./entries";
-import { near, prepare, search, terms } from "./match";
+import { guess, near, prepare, search, terms } from "./match";
 
 const index = prepare(await entries());
 const first = (query: string, n = 1) => search(index, query).slice(0, n).map((h) => h.entry.href);
@@ -102,6 +102,16 @@ describe("the search of the site", () => {
     expect(near(index, "2 MW windmill on my feeder")[0].entry.href).toBe("/engineer/lab");
     expect(near(index, "dispatch zebra")[0].entry.href).toBe("/engineer/economic-dispatch");
     expect(near(index, "zebra")).toEqual([]);
+  });
+
+  it("guesses the page from an address that does not exist", () => {
+    const best = (path: string) => guess(index, path)[0]?.href;
+    expect(best("/engineer/simulation")).toBe("/engineer/lab");
+    expect(best("/learn/guides/n-1")).toBe("/engineer/lab");
+    expect(best("/engineer/short_circuit.html")).toBe("/engineer/short-circuit");
+    expect(best("/tools/voltage-drop-calculator/")).toBe("/engineer/voltage-drop");
+    expect(best("/engineer/induction-motor/xyzzy")).toBe("/engineer/induction-motor");
+    expect(guess(index, "/%E0%A4%A/xyzzy")).toEqual([]);
   });
 
   it("points to the heading", () => {

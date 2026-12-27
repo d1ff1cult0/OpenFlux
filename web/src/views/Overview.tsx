@@ -496,7 +496,8 @@ function MixFigures({ country, range, mix, flows }: { country: string; range: Da
           top: 8,
           bottom: 8,
           nodeWidth: 10,
-          nodeGap: 7,
+          // Room for a label of 11 px beside the thinnest flow.
+          nodeGap: 14,
           draggable: false,
           layoutIterations: 32,
           label: { fontSize: 11, color: "#1b1d1f" },

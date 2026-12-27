@@ -3,12 +3,14 @@ import { expect, test } from "./fixtures";
 /** What programs, lost visitors and readers in a hurry see. */
 
 test("an address without a page answers 404 and shows the way", async ({ page, problems }) => {
-  const response = await page.goto("/engineer/no-such-tool");
+  const response = await page.goto("/engineer/simulation");
   expect(response?.status()).toBe(404);
   // The browser reports the status itself, and nothing else.
   expect(problems.splice(0)).toEqual([expect.stringContaining("404")]);
-  await page.locator("main").getByRole("link", { name: "Grid workbench" }).click();
-  await expect(page).toHaveURL(/\/engineer\/grid/);
+  await expect(page.locator("main").getByRole("link", { name: "Engineer", exact: true })).toHaveAttribute("href", "/engineer");
+  // The page that was probably meant, from the words in the address.
+  await page.getByRole("status").getByRole("link", { name: "Simulation lab" }).click();
+  await expect(page).toHaveURL(/\/engineer\/lab$/);
 });
 
 test("the plain-text overview lists the tools and the open lessons", async ({ request }) => {
