@@ -13,6 +13,7 @@ import { PowerFactorTool } from "@/views/PowerFactorTool";
 import { StepsTool } from "@/views/StepsTool";
 import { SwingTool } from "@/views/SwingTool";
 import { SymmetricalTool } from "@/views/SymmetricalTool";
+import { LoadImpedanceCalculator, LoadPowerCalculator } from "@/views/ThreePhaseTool";
 import { TransformerTestTool } from "@/views/TransformerTestTool";
 import { TransmissionTool } from "@/views/TransmissionTool";
 import { VoltageDropTool } from "@/views/VoltageDropTool";
@@ -36,6 +37,14 @@ const TOOLS: Record<string, [className: string, tool: ReactNode]> = {
   "transformer-tests": ["per-unit-page transmission-page transformer-page", <TransformerTestTool key="t" />],
   "transmission-line": ["per-unit-page transmission-page", <TransmissionTool key="t" />],
   "line-parameters": ["per-unit-page line-page", <LineGeometryTool key="t" />],
+  "three-phase-power": [
+    "per-unit-page transmission-page",
+    <>
+      <LoadPowerCalculator />
+      <h2>From an impedance in star or delta</h2>
+      <LoadImpedanceCalculator />
+    </>,
+  ],
   "voltage-drop": ["per-unit-page transmission-page", <VoltageDropTool key="t" />],
   "power-factor": ["per-unit-page transmission-page", <PowerFactorTool key="t" />],
   "symmetrical-components": ["per-unit-page transmission-page", <SymmetricalTool key="t" />],

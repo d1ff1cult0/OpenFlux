@@ -65,6 +65,7 @@ export const TOPICS: Topic[] = [
       tex`$$P = \sqrt{3}\, V I \cos\varphi, \qquad Q = P\tan\varphi, \qquad P_\text{loss} = 3 R I^2$$`,
       tex`The first has one $\sqrt{3}$ and the last a 3: there the current of one phase counts in each of the three conductors.`,
     ],
+    tool: { href: "/engineer/three-phase-power", label: "Three-phase power" },
   },
   {
     id: "compensation",

@@ -95,6 +95,9 @@ export default async function TeachPage() {
               <Link href="/engineer/per-unit">Per unit</Link>: lines, cables, transformers and changes of base.
             </li>
             <li>
+              <Link href="/engineer/three-phase-power">Three-phase power</Link>: kW, A, kvar and kVA, and one phase of the load in star and in delta.
+            </li>
+            <li>
               <Link href="/engineer/voltage-drop">Voltage drop in a cable</Link>: the drop, the smallest cross-section and the greatest length, for three phases, one phase and DC.
             </li>
             <li>
