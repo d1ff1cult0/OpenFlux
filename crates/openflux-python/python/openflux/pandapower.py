@@ -1855,7 +1855,8 @@ class TimeseriesScreening:
             "at": when,
             "outage": pd.Series(outage, index=loading.columns, dtype=object),
         }
-        return pd.DataFrame(table).sort_values("max_loading_percent", ascending=False, kind="stable")
+        # Parallel lines have the same loading but for rounding: they stay in the order of the net.
+        return pd.DataFrame(table).sort_values("max_loading_percent", ascending=False, kind="stable", key=lambda x: x.round(6))
 
     def __repr__(self) -> str:
         good = int(self.secure.all(axis=1).sum())

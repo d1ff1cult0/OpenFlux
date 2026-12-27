@@ -30,6 +30,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Python: the summary of `screen_timeseries` keeps elements with equal loadings, such as parallel lines, in the order of the network, on every computer.
+- Energy overview: the citation names the sources of the prices and the flows too, and the map the source of every zone.
 - On a phone, tapping a field no longer zooms the page in, and the small text buttons are easier to hit.
 - Forecasting lab: the page was built twice in the browser of everyone outside UTC. The browser tests now run in another time zone than the server.
 - Data pages: for a minute after a restart every visitor waited 2.5 seconds for a source that did not answer. Now only the first one does.

@@ -913,3 +913,12 @@ def test_the_identifiers_of_a_psse_file_are_in_the_net():
     assert {row.from_bus, row.to_bus} == {15, 21}
     assert net.bus.area.tolist() == [bus.get("area", 1) for bus in doc["buses"]]
     assert to_pandapower(openflux.load("example:ieee14")).load.name.isna().all()
+
+
+def test_the_summary_of_a_year_keeps_equal_loadings_in_the_order_of_the_net():
+    labels = ["line 0", "line 1", "line 2"]
+    table = pd.DataFrame([[80.0, 80.0 + 1e-12, 90.0]], columns=labels)
+    none = pd.DataFrame()
+    outage = pd.DataFrame([["", "", ""]], columns=labels)
+    result = openflux.pandapower.TimeseriesScreening(none, none, none, none, table, outage, case=None, reproducibility={})
+    assert list(result.summary.index) == ["line 2", "line 0", "line 1"]

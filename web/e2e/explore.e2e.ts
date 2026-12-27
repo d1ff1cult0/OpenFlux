@@ -97,6 +97,9 @@ test("the overview says that generation is old, also when the prices are current
   const figure = (title: string) => page.locator("section, figure, .panel").filter({ has: page.getByRole("heading", { name: title }) }).last();
   await expect(figure("electricity generation by source")).toContainText("Source of generation is not answering at the moment");
   await expect(figure("Cross-border physical flows")).toContainText("Source of flows is not answering at the moment");
+  // Every source is named: at the map, and in the citation of the page.
+  await expect(figure("Day-ahead prices across Europe")).toContainText("Source: First source; Second source");
+  await expect(page.getByText(/^To cite: /)).toHaveText(/^To cite: Source of generation; Source of flows\. Through OpenFlux, /);
 });
 
 test("the overview says where the data of a silent source end, once for the figures of that source", async ({ page }) => {

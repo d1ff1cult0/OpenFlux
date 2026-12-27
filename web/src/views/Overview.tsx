@@ -156,6 +156,10 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
 
   const ranked = zones.filter((z) => value(z) !== null).sort((a, b) => (value(b) ?? 0) - (value(a) ?? 0));
   const provenance = zones.flatMap((z) => z.provenance ?? []);
+  // Zones can have different sources; one line for each, not for each zone.
+  const sources = provenance
+    .filter((p, i) => provenance.findIndex((x) => x.license.attribution === p.license.attribution) === i)
+    .map((p) => ({ ...p, dataset: p.dataset.replace(/, .*/, "") }));
   const latestDay = zones.flatMap((z) => z.day?.day ?? []).sort().at(-1);
 
   return (
@@ -175,7 +179,7 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
       }
       foot={
         <>
-          <SourceLine provenance={provenance.slice(0, 1)} />
+          <SourceLine provenance={sources} />
           <span>Grey: no openly licensed day-ahead price. Drag to pan, scroll to zoom, click a zone to inspect it.</span>
         </>
       }
@@ -252,13 +256,10 @@ function untilLast(f: Frame): Frame | null {
   return { ...f, timestamps: cut(f.timestamps), series: f.series.map((s) => ({ ...s, values: cut(s.values) })) };
 }
 
-function ZonePrice({ zone, range }: { zone: string; range: DayRange }) {
+type Prices = ReturnType<typeof useApi<{ frames: Record<string, FrameOrWithheld>; errors: Record<string, string> }>>;
+
+function ZonePrice({ zone, res }: { zone: string; res: Prices }) {
   const [now] = useState(() => Date.now());
-  // A period up to today goes on with the prices of tomorrow, once the auction has cleared.
-  const end = range.end === lastDays(1).end ? lastDays(1, true).end : range.end;
-  const res = useApi<{ frames: Record<string, FrameOrWithheld>; errors: Record<string, string> }>(
-    `/api/data/prices?zones=${zone}&start=${range.start}&end=${end}`,
-  );
   const f = res.data?.frames[zone];
   const frame = useMemo(() => (f && !isWithheld(f) ? untilLast(f) : null), [f]);
   const stats = frame ? summarize(frame.series[0].values) : null;
@@ -319,8 +320,7 @@ function ZonePrice({ zone, range }: { zone: string; range: DayRange }) {
 
 type Mix = ReturnType<typeof useApi<{ frame: FrameOrWithheld }>>;
 
-function MixFigures({ country, range, mix }: { country: string; range: DayRange; mix: Mix }) {
-  const flows = useApi<{ frame: FrameOrWithheld }>(`/api/data/flows?country=${country}&start=${range.start}&end=${range.end}`);
+function MixFigures({ country, range, mix, flows }: { country: string; range: DayRange; mix: Mix; flows: Mix }) {
   const mf = mix.data?.frame;
   const ff = flows.data?.frame;
   const frame = mf && !isWithheld(mf) ? mf : null;
@@ -626,7 +626,12 @@ export function OverviewView({ query }: { query: Query }) {
     setZone(zoneOf(c) ?? zone);
   };
   const mix = useApi<{ frame: FrameOrWithheld }>(`/api/data/mix?country=${country}&start=${range.start}&end=${range.end}`);
-  const provenance = mix.data?.frame && !isWithheld(mix.data.frame) ? mix.data.frame.provenance : [];
+  const flows = useApi<{ frame: FrameOrWithheld }>(`/api/data/flows?country=${country}&start=${range.start}&end=${range.end}`);
+  // A period up to today goes on with the prices of tomorrow, once the auction has cleared.
+  const pricesEnd = range.end === lastDays(1).end ? lastDays(1, true).end : range.end;
+  const prices = useApi<{ frames: Record<string, FrameOrWithheld>; errors: Record<string, string> }>(`/api/data/prices?zones=${zone}&start=${range.start}&end=${pricesEnd}`);
+  // Everything on the page, so a citation is right for whichever figure is used.
+  const provenance = [prices.data?.frames[zone], mix.data?.frame, flows.data?.frame].flatMap((f) => (f && !isWithheld(f) ? f.provenance : []));
   useQueryInAddress({ country: country === "be" ? null : country, zone: zone === zoneOf(country) ? null : zone, ...rangeForLink(range, 7) });
   const selectZone = (code: string) => {
     setZone(code);
@@ -656,9 +661,9 @@ export function OverviewView({ query }: { query: Query }) {
       <div className="content">
         <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1.35fr) minmax(0,1fr)" }}>
           <PriceMap selected={zone} onSelect={selectZone} />
-          <ZonePrice zone={zone} range={range} />
+          <ZonePrice zone={zone} res={prices} />
         </div>
-        <MixFigures country={country} range={range} mix={mix} />
+        <MixFigures country={country} range={range} mix={mix} flows={flows} />
         <UseData
           path="/explore/overview"
           provenance={provenance}
