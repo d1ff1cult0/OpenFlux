@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-26. Version: 0.22.0.
+Last updated: 2026-12-27. Version: 0.22.0.
 
 ## What works
 
@@ -74,6 +74,7 @@ Last updated: 2026-12-26. Version: 0.22.0.
 
 ## Log
 
+- 2026-12-27: Three calculators with practice problems: cable voltage drop, symmetrical components and synchronous generator (round rotor only; salient poles and saturation are left out). Each is tested against published examples.
 - 2026-12-27: Guide 17 compares ten free load flow programs; the same 118-bus file gives the same voltages in six of them once reactive limits, slack and transformer model agree. Price pages in Dutch, German and French (`web/src/platform/priceLang.ts`): a new language needs its texts in `priceTexts.tsx` and a page under its own address.
 
 - 2026-12-26: Transformer test calculator with practice problems; AC optimal power flow and unit commitment guides; an overview of all guides beside the notebooks. A web search still finds only the GitHub pages, not openflux.eu: waits for the owner (Google Search Console).
