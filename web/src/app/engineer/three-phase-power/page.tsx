@@ -2,12 +2,17 @@ import Link from "next/link";
 import { CalculatorEmbed } from "@/components/CalculatorEmbed";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
+import { powerOf } from "@/engine/threePhase";
 import { TeX } from "@/learn/math";
 import { PracticeFor } from "@/learn/PracticeFor";
 import { pageMetadata, REPO_URL } from "@/site";
 import { LoadImpedanceCalculator, LoadPowerCalculator } from "@/views/ThreePhaseTool";
 
 export const metadata = pageMetadata("/engineer/three-phase-power");
+
+const LOADS = [1.5, 2.2, 3, 4, 5.5, 7.5, 11, 15, 22, 30, 45, 55, 75, 110];
+const FACTORS = [0.8, 0.85, 0.9, 1];
+const amps = (load: number, pf: number) => powerOf({ v: 400, load, known: "kw", pf, leading: false, phases: 3 }).amps.toPrecision(3);
 
 export default function Page() {
   return (
@@ -33,6 +38,35 @@ export default function Page() {
           <p>
             Both have one <TeX math={String.raw`\sqrt{3}`} />, so the power formula is the same. But the same three impedances take three times the power in delta. That is why a motor can start in star, with a third of the current, and then run in delta.
           </p>
+        </section>
+        <section className="prose" aria-labelledby="table">
+          <h2 id="table">Table: kW to ampere at 400 V</h2>
+          <p>Current in each line of a three-phase load, by the active power it takes (first column, kW) and its power factor (top row).</p>
+          <div className="transmission-scroll" tabIndex={0} role="region" aria-label="Current by power at 400 V">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">kW, cos φ</th>
+                  {FACTORS.map((pf) => (
+                    <th key={pf} scope="col">
+                      {pf}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {LOADS.map((kw) => (
+                  <tr key={kw}>
+                    <th scope="row">{kw}</th>
+                    {FACTORS.map((pf) => (
+                      <td key={pf}>{amps(kw, pf)} A</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p>At another voltage, multiply by 400 and divide by that voltage. At 230 V between the lines, for example, the current is 1.74 times as high.</p>
         </section>
         <section className="prose" aria-labelledby="input">
           <h2 id="input">If your data looks different</h2>

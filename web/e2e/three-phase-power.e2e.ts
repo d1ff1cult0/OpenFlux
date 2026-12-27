@@ -13,6 +13,9 @@ test("the current of a three-phase load, and a load of three impedances", async 
   await page.getByRole("button", { name: "Leading" }).click();
   await expect(results.locator("dl")).toContainText("−3.161 kvar");
 
+  // The table: 11 kW at 400 V with power factor 0.8 takes 19.8 A.
+  await expect(page.getByRole("region", { name: "Current by power at 400 V" }).getByRole("row", { name: /^11 / })).toContainText("19.8 A");
+
   // The published example: 50 ohm with power factor 0.8 in delta on 173.2 V takes 6 A and 1440 W.
   const load = page.getByRole("group", { name: "Load impedance: values" });
   for (const [name, value] of [["Voltage between lines", "173.205"], ["Resistance of one phase", "40"], ["Reactance of one phase", "30"]]) await load.getByLabel(name).fill(value);

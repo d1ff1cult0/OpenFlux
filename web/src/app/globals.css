@@ -2852,6 +2852,9 @@ table.data td.ok {
   left: 0;
   background: var(--paper);
 }
+.prose .transmission-scroll th:first-child {
+  background: var(--ground);
+}
 .transmission-scroll.formulas th,
 .transmission-scroll.formulas td {
   text-align: left;
