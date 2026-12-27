@@ -55,7 +55,7 @@ const SHOTS = [
   { ...TOOL, file: "tool-transmission-line", path: "/engineer/transmission-line", at: ".phasors", margin: 16, width: 600 },
   { ...TOOL, file: "tool-api", path: "/engineer/api" },
   { ...TOOL, file: "tool-install", path: "/engineer/install" },
-  { ...TOOL, file: "tool-prices", path: "/explore/prices/be", at: ".content" },
+  { ...TOOL, file: "tool-prices", path: "/explore/prices/be", at: ".content", down: 425, width: 1010 },
   { ...TOOL, file: "tool-overview", path: "/explore/overview", at: ".content" },
   { ...TOOL, file: "tool-markets", path: "/explore/markets", at: ".content" },
   { ...TOOL, file: "tool-validation", path: "/trust/validation" },

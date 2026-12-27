@@ -337,6 +337,8 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 
 ### 2026-12-25: prices from SMARD.de while Energy-Charts is down
 
+- 2026-12-27: Energy-Charts answers again. The generation and flows of the missing days came in by themselves; SMARD.de stays as the second source.
+
 - Energy-Charts has answered 503 since 23 December. `sources/smard.ts` takes the same prices from SMARD.de when its stored copy is more than an hour old. The number of each series was identified by comparing a week of prices for all 15 zones (at most 2e-5 EUR/MWh apart). Licence and its safeguard: COMPLIANCE.md. If the log says that the terms of SMARD.de have changed, a person has to read them.
 - Generation, load and flows have no second source.
 
