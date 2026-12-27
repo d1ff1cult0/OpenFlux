@@ -129,6 +129,18 @@ export const TOPICS: Topic[] = [
     tool: { href: "/engineer/symmetrical-components", label: "Symmetrical components calculator" },
   },
   {
+    id: "synchronous-generator",
+    title: "Synchronous generators",
+    search: "Synchronous generator: practice problems with solutions",
+    summary: "The EMF, the load angle and the pull-out power of a generator at its rating.",
+    method: [
+      tex`Work in per unit on the rating of the machine, with the terminal voltage $V$ as reference. The current is $I = (P - jQ)/V$, with $Q$ positive when the machine supplies it.`,
+      tex`$$E = V + jX_s I, \qquad P = \frac{E V}{X_s}\sin\delta, \qquad Q = \frac{E V}{X_s}\cos\delta - \frac{V^2}{X_s}$$`,
+      tex`$\delta$ is the angle of $E$. The active power is largest at $\delta = 90^\circ$; beyond that the machine loses step.`,
+    ],
+    tool: { href: "/engineer/synchronous-generator", label: "Synchronous generator calculator" },
+  },
+  {
     id: "y-bus",
     title: "The Y-bus matrix",
     search: "Y-bus matrix practice problems with solutions",

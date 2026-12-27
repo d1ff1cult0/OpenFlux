@@ -15,6 +15,7 @@ Numerical-behaviour changes must state before/after validation numbers
 - Guide with a notebook: unit commitment in Python with SciPy. The 10-unit test case solved in a second with a proof of the optimum (563,938 dollars), what each rule costs, why the price does not pay for the starts, and 100 units.
 - Guide with a notebook: AC optimal power flow in Python with CasADi and IPOPT. The published costs of five PGLib networks up to 118 buses, a check with OpenFlux's power flow, prices per bus, and a lower bound from the second-order cone relaxation.
 - Calculator for the open-circuit and short-circuit test of a transformer, with one or three phases: equivalent circuit, voltage regulation, efficiency and every step, checked against published examples of two universities. With practice problems.
+- Calculator for a synchronous generator: excitation, load angle and pull-out power, and the capability curve with the reactive limits for a power flow. With practice problems.
 - Calculator for symmetrical components: from three phasors to zero, positive and negative sequence and back, with a phasor diagram of each set and every step. With practice problems.
 - Calculator for the voltage drop in a cable: volt and percent, the smallest cross-section within a limit and the greatest length, for copper and aluminium, with three phases, one phase and DC. With practice problems.
 - Calculator for power factor correction: the capacitors in kvar and in µF for star and delta, the power triangle, and what they save in current and losses.

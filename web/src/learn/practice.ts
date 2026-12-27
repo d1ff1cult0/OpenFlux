@@ -274,6 +274,33 @@ function components(draw: Draw): Omit<Problem, "id"> {
   };
 }
 
+function generator({ from, of }: Draw): Omit<Problem, "id"> {
+  const [mva, kv, pf, x] = [of([50, 100, 200, 300, 500]), of([11, 13.8, 15, 20]), of([0.8, 0.85, 0.9]), from(1.2, 2, 0.1)];
+  const [p, q] = [pf, Math.sqrt(1 - pf * pf)];
+  const [re, im] = [1 + x * q, x * p];
+  const e = Math.hypot(re, im);
+  const delta = Math.atan2(im, re) * DEG;
+  return {
+    title: "Excitation of a synchronous generator",
+    chapter: "/engineer/synchronous-generator",
+    text: [
+      tex`A generator with a round rotor is rated ${mva} MVA, ${kv} kV and power factor ${pf} lagging. Its synchronous reactance is ${x} pu and its resistance is negligible. It works at its rating.`,
+      "How large is the internal voltage (EMF), how far does it lead the terminal voltage, and what is the most active power the machine could give with this excitation?",
+    ],
+    ask: [
+      { label: "EMF", unit: "pu", value: e, digits: 3, traps: [{ value: 1 + x, hint: "The voltage across the reactance is not in phase with the terminal voltage: add them as phasors." }, { value: Math.hypot(1 - x * q, im), hint: "This is for a leading power factor. With a lagging one the EMF is higher." }, { value: e * kv, hint: "This is in kV. The question is in per unit." }] },
+      { label: "Load angle", unit: "degrees", value: delta, digits: 2, traps: [{ value: Math.acos(pf) * DEG, hint: "This is the angle between the voltage and the current. The load angle is that between the EMF and the voltage." }] },
+      { label: "Most active power", unit: "MW", value: (mva * e) / x, digits: 1, traps: [{ value: mva / x, hint: "The EMF is not 1 pu here: P = E V sin δ / X." }, { value: e / x, hint: "This is in per unit. Multiply it by the rating." }] },
+    ],
+    solution: [
+      tex`In per unit $P = ${pf}$ and $Q = \sqrt{1 - ${pf}^2} = ${f(q, 4)}$. With the terminal voltage as reference, $I = P - jQ$:`,
+      tex`$$E = V + jX_s I = 1 + ${x} \cdot ${f(q, 4)} + j\,${x} \cdot ${pf} = ${f(re, 4)} + ${f(im, 4)}j$$`,
+      tex`$$|E| = ${f(e, 3)}\ \text{pu}, \qquad \delta = \arctan\frac{${f(im, 4)}}{${f(re, 4)}} = ${f(delta, 2)}^\circ$$`,
+      tex`The active power is largest at a load angle of 90°: $$P_{max} = \frac{E V}{X_s} = \frac{${f(e, 3)}}{${x}} = ${f(e / x, 3)}\ \text{pu} = ${f((mva * e) / x, 1)}\ \text{MW}$$ The turbine cannot give that. It shows how far the machine is from losing step.`,
+    ],
+  };
+}
+
 function voltageDrop({ from, of }: Draw): Omit<Problem, "id"> {
   const v = of([70, 110, 150]);
   const p = from(0.3, 0.7, 0.02) * (v * v) / 200;
@@ -592,6 +619,7 @@ const KINDS = {
   "cable-voltage-drop": cable,
   "voltage-drop": voltageDrop,
   "symmetrical-components": components,
+  "synchronous-generator": generator,
   "y-bus": admittance,
   "dc-power-flow": dcPowerFlow,
   "newton-raphson": newton,

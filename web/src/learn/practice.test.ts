@@ -15,6 +15,7 @@ import { circuitAt, impossible, underLoad } from "../engine/transformerTests";
 import { degrees, loadOf, sendingEnd, size } from "../engine/transmission";
 import { dropOf, longest } from "../engine/voltageDrop";
 import { parseLines, ybus } from "../engine/ybus";
+import { excitation } from "../engine/generator";
 import { abs, argDeg, iBaseKA, polar, pvVoltages, sequence } from "./physics";
 import { judge, LAST_SET, lessonOf, practiceSet, problemOf, setOf, type Kind } from "./practice";
 
@@ -56,6 +57,17 @@ describe("practice problems, solved again by the calculators", () => {
       close(circuit.x, a[1]);
       // The current in the question is rounded to 0.01 A, up to 0.2 % off, so the copper losses are too.
       expect(Math.abs(underLoad(t, { share: 1, pf, leading: false }).efficiency - a[2])).toBeLessThan(0.01);
+    }
+  });
+
+  it("synchronous generators", () => {
+    for (const set of SETS) {
+      const { text, ask } = practiceSet(set).find((p) => p.id === "synchronous-generator")!;
+      const [, mva, pf, x] = text[0].match(/rated (\d+) MVA.*factor ([\d.]+) lagging.*reactance is ([\d.]+) pu/)!.map(Number);
+      const at = excitation(pf, Math.sqrt(1 - pf ** 2), 1, x);
+      close(at.e, ask[0].value);
+      close(at.delta, ask[1].value);
+      close((mva * at.e) / x, ask[2].value);
     }
   });
 

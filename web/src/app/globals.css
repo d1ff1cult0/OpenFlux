@@ -2974,6 +2974,68 @@ table.data td.ok {
   stroke: var(--warn);
   stroke-width: 4;
 }
+.capability {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  margin: 16px 0 4px;
+}
+.capability text {
+  font-size: 12px;
+  fill: var(--ink-2);
+}
+.capability .grid {
+  stroke: var(--rule);
+}
+.capability .axis {
+  stroke: var(--ink-3);
+}
+.capability .region {
+  fill: var(--accent-wash);
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.capability .phasor {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.capability .phasor.emf {
+  stroke-dasharray: 5 4;
+}
+.capability .angle {
+  fill: none;
+  stroke: var(--ink-3);
+}
+.capability .point {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+.capability .point.out {
+  fill: var(--bad);
+}
+@media (max-width: 640px) {
+  .capability text {
+    font-size: 19px;
+  }
+}
+.capability .limit,
+.capability .name {
+  stroke: var(--accent-wash);
+  stroke-width: 4;
+  paint-order: stroke;
+}
+.capability .limit {
+  fill: var(--accent-ink);
+}
+.swing-verdict + dl {
+  margin-top: 12px;
+}
+.capability .name {
+  font-style: italic;
+  fill: var(--ink);
+}
 .dials {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
