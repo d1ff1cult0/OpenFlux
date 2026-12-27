@@ -58,7 +58,7 @@ export default function Page() {
         </section>
         <section className="prose" aria-labelledby="table">
           <h2 id="table">Table: typical values by voltage</h2>
-          <p>For when only the voltage of a line is known. A range covers the usual conductors of that voltage, for one circuit at {HZ} Hz.</p>
+          <p>For when only the voltage of a line is known. Each voltage has one or two standard conductors, for one circuit at {HZ} Hz: a guide, not the data of a real line.</p>
           <div className="transmission-scroll" tabIndex={0} role="region" aria-label="Typical line parameters by voltage">
             <table>
               <thead>

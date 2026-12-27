@@ -33,6 +33,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Learn: the text no longer moves when its font arrives on a slow connection.
 - Search on the website: finds a page by the words of practice ("kW to amps", "cable size", "fault level") and by common words in Dutch, German and French.
 - Python: the summary of `screen_timeseries` keeps elements with equal loadings, such as parallel lines, in the order of the network, on every computer.
 - Energy overview: the citation names the sources of the prices and the flows too, and the map the source of every zone.

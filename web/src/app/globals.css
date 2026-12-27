@@ -61,10 +61,27 @@
   descent-override: 23.3%;
   line-gap-override: 0%;
 }
+/* The same for the reading text. Georgia is on Windows and Apple, and Noto Serif on Android. */
+@font-face {
+  font-family: "Source Serif Fallback";
+  src: local("Georgia");
+  size-adjust: 107%;
+  ascent-override: 96.8%;
+  descent-override: 31.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Source Serif Fallback Android";
+  src: local("Noto Serif"), local("NotoSerif-Regular");
+  size-adjust: 99%;
+  ascent-override: 104.6%;
+  descent-override: 33.8%;
+  line-gap-override: 0%;
+}
 
 :root {
   --font-sans: "Archivo Variable", "Archivo", "Archivo Fallback", system-ui, sans-serif;
-  --font-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+  --font-serif: "Source Serif 4 Variable", "Source Serif 4", "Source Serif Fallback", "Source Serif Fallback Android", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   /* surfaces and ink */
