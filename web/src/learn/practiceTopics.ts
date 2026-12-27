@@ -117,6 +117,18 @@ export const TOPICS: Topic[] = [
     tool: { href: "/engineer/transmission-line", label: "Transmission line calculator" },
   },
   {
+    id: "symmetrical-components",
+    title: "Symmetrical components",
+    search: "Symmetrical components: practice problems with solutions",
+    summary: "The zero, positive and negative sequence of three unbalanced currents, and the current in the neutral.",
+    method: [
+      tex`With $a = 1\angle 120^\circ$, which turns a phasor by 120°, each component is a third of a sum:`,
+      tex`$$I_0 = \tfrac13(I_a + I_b + I_c), \qquad I_1 = \tfrac13(I_a + aI_b + a^2I_c), \qquad I_2 = \tfrac13(I_a + a^2I_b + aI_c)$$`,
+      "Turn the phasors first, write them with a real and an imaginary part, and then add. The neutral carries the sum of the three currents.",
+    ],
+    tool: { href: "/engineer/symmetrical-components", label: "Symmetrical components calculator" },
+  },
+  {
     id: "y-bus",
     title: "The Y-bus matrix",
     search: "Y-bus matrix practice problems with solutions",

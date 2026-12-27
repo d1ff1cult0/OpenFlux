@@ -15,7 +15,7 @@ import { circuitAt, impossible, underLoad } from "../engine/transformerTests";
 import { degrees, loadOf, sendingEnd, size } from "../engine/transmission";
 import { dropOf, longest } from "../engine/voltageDrop";
 import { parseLines, ybus } from "../engine/ybus";
-import { abs, argDeg, iBaseKA, pvVoltages } from "./physics";
+import { abs, argDeg, iBaseKA, polar, pvVoltages, sequence } from "./physics";
 import { judge, LAST_SET, lessonOf, practiceSet, problemOf, setOf, type Kind } from "./practice";
 
 const SETS = Array.from({ length: 300 }, (_, i) => i + 1);
@@ -56,6 +56,17 @@ describe("practice problems, solved again by the calculators", () => {
       close(circuit.x, a[1]);
       // The current in the question is rounded to 0.01 A, up to 0.2 % off, so the copper losses are too.
       expect(Math.abs(underLoad(t, { share: 1, pf, leading: false }).efficiency - a[2])).toBeLessThan(0.01);
+    }
+  });
+
+  it("symmetrical components", () => {
+    for (const set of SETS) {
+      const text = practiceSet(set).find((p) => p.id === "symmetrical-components")!;
+      const [ia, za, ib, b, ic, c] = [...text.text[0].matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+      const s = sequence(polar(ia, za), polar(ib, b), polar(ic, c));
+      [abs(s.zero), abs(s.pos), abs(s.neg), 3 * abs(s.zero)].forEach((want, i) => close(want, text.ask[i].value));
+      // Large enough to answer within the tolerance with rounded steps.
+      expect(Math.min(abs(s.zero), abs(s.neg))).toBeGreaterThan(4.99);
     }
   });
 

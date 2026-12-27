@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { abs, add, argDeg, polar, sequence, sub, type C } from "../physics";
 import type { InteractiveProps } from "./index";
+import { PHASE_COLOURS } from "./phaseColours";
 import { Slider } from "./Slider";
 
 /**
@@ -11,8 +12,7 @@ import { Slider } from "./Slider";
  * and the symmetrical components (Fortescue) follow.
  */
 
-// Phase colours after the European wiring convention (IEC 60445): L1 brown, L2 black, L3 grey.
-const COL = ["#8a4b1d", "#16202a", "#6b7685"];
+const COL = PHASE_COLOURS;
 const NAMES = ["a", "b", "c"];
 
 const PRESETS: Record<string, { label: string; m: number[]; d: number[] }> = {

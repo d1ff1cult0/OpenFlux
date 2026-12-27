@@ -182,7 +182,8 @@ what drives current through a neutral or through earth.
 
 Symmetrical components are the tool for short-circuit and protection studies,
 which are outside this course; the
-[short-circuit calculator](/engineer/short-circuit) shows how the three sequences give a fault current. For now, try the presets in the figure above:
+[short-circuit calculator](/engineer/short-circuit) shows how the three sequences give a fault current. The [symmetrical components calculator](/engineer/symmetrical-components) does the steps
+with your own numbers. For now, try the presets in the figure above:
 a dip on one phase, a lost phase and a reversed sequence each produce a
 distinct mix of components.
 

@@ -2974,6 +2974,40 @@ table.data td.ok {
   stroke: var(--warn);
   stroke-width: 4;
 }
+.dials {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.transmission-scroll + .fault-steps {
+  margin-top: 16px;
+}
+.dials figure {
+  margin: 0;
+}
+.dials svg {
+  display: block;
+  width: 100%;
+}
+.dials .axis {
+  stroke: var(--rule);
+}
+.dials text {
+  font-size: 15px;
+  font-style: italic;
+  fill: var(--ink);
+}
+.dials figcaption {
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+@media (max-width: 640px) {
+  .dials {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .drop-along circle {
   fill: var(--accent);
 }

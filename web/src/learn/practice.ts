@@ -235,6 +235,45 @@ function cable({ from, of }: Draw): Omit<Problem, "id"> {
   };
 }
 
+function components(draw: Draw): Omit<Problem, "id"> {
+  const { from, of } = draw;
+  const [ia, ib, ic] = [from(80, 140, 5), from(40, 110, 5), from(60, 130, 5)];
+  const [b, c] = [of([-105, -110, -115, -125, -130, -135]), of([100, 105, 110, 125, 130, 140])];
+  const rect = (m: number, deg: number) => [m * Math.cos(deg / DEG), m * Math.sin(deg / DEG)];
+  /** A third of the sum, with b and c turned. */
+  const third = (turnB: number, turnC: number) => {
+    const parts = [rect(ia, 0), rect(ib, b + turnB), rect(ic, c + turnC)];
+    const [re, im] = [0, 1].map((k) => (parts[0][k] + parts[1][k] + parts[2][k]) / 3);
+    return { re, im, size: Math.hypot(re, im) };
+  };
+  const [zero, pos, neg] = [third(0, 0), third(120, 240), third(240, 120)];
+  // Too small to find from rounded steps: draw other currents.
+  if (Math.min(zero.size, neg.size) < 5) return components(draw);
+  const line = (name: string, turnB: number, turnC: number, r: typeof zero) =>
+    tex`$$${name} = \tfrac13\left(${ia} + ${ib}\angle ${b + turnB}^\circ + ${ic}\angle ${c + turnC}^\circ\right) = ${f(r.re, 2)} ${plus(r.im, 2).replace(/ /, " j")}, \qquad |${name}| = ${f(r.size, 2)}\ \text{A}$$`;
+  return {
+    title: "Symmetrical components",
+    chapter: "/engineer/symmetrical-components",
+    text: [
+      tex`The currents in the three phases are $I_a = ${ia}$ A at $0^\circ$, $I_b = ${ib}$ A at $${b}^\circ$ and $I_c = ${ic}$ A at $${c}^\circ$.`,
+      "How large are the zero, positive and negative sequence, and the current in the neutral?",
+    ],
+    ask: [
+      { label: "Zero sequence", unit: "A", value: zero.size, digits: 2, tolerance: 0.02, traps: [{ value: 3 * zero.size, hint: "This is the sum of the three. The zero sequence is a third of it." }] },
+      { label: "Positive sequence", unit: "A", value: pos.size, digits: 2, traps: [{ value: 3 * pos.size, hint: "The third is missing." }, { value: neg.size, hint: "This is the negative sequence. For the positive one, turn b by 120° and c by 240°." }] },
+      { label: "Negative sequence", unit: "A", value: neg.size, digits: 2, tolerance: 0.02, traps: [{ value: 3 * neg.size, hint: "The third is missing." }, { value: pos.size, hint: "This is the positive sequence. For the negative one, turn b by 240° and c by 120°." }] },
+      { label: "Current in the neutral", unit: "A", value: 3 * zero.size, digits: 2, tolerance: 0.02, traps: [{ value: zero.size, hint: "Every phase has this current, so the neutral carries three times as much." }] },
+    ],
+    solution: [
+      tex`Turning by $a = 1\angle 120^\circ$ adds 120° to an angle, and by $a^2$ 240°:`,
+      line("I_0", 0, 0, zero),
+      line("I_1", 120, 240, pos),
+      line("I_2", 240, 120, neg),
+      tex`The neutral carries the sum of the three phases, which is $3 I_0$: ${f(3 * zero.size, 2)} A.`,
+    ],
+  };
+}
+
 function voltageDrop({ from, of }: Draw): Omit<Problem, "id"> {
   const v = of([70, 110, 150]);
   const p = from(0.3, 0.7, 0.02) * (v * v) / 200;
@@ -552,6 +591,7 @@ const KINDS = {
   "line-geometry": lineGeometry,
   "cable-voltage-drop": cable,
   "voltage-drop": voltageDrop,
+  "symmetrical-components": components,
   "y-bus": admittance,
   "dc-power-flow": dcPowerFlow,
   "newton-raphson": newton,

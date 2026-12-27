@@ -39,6 +39,7 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 [power factor correction](https://openflux.eu/engineer/power-factor),
 [transmission line models](https://openflux.eu/engineer/transmission-line),
 [line parameters from the tower geometry](https://openflux.eu/engineer/line-parameters),
+[symmetrical components](https://openflux.eu/engineer/symmetrical-components),
 [symmetrical and unsymmetrical faults](https://openflux.eu/engineer/short-circuit),
 [critical clearing time](https://openflux.eu/engineer/transient-stability),
 [economic dispatch](https://openflux.eu/engineer/economic-dispatch) and

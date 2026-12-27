@@ -67,7 +67,7 @@ export default function Page() {
               The same in Python, and by IEC 60909 with pandapower: <Link href="/learn/guides/short-circuit-python">a guide with a notebook</Link>.
             </li>
             <li>
-              Where the three sequences come from: <Link href="/learn/power-flow-fundamentals/three-phase">the lesson on three-phase power</Link>, with a figure that takes any
+              Three phasors to sequences and back: <Link href="/engineer/symmetrical-components">the symmetrical components calculator</Link>. Where they come from: <Link href="/learn/power-flow-fundamentals/three-phase">the lesson on three-phase power</Link>, with a figure that takes any
               unbalance apart.
             </li>
             <li>
