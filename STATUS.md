@@ -80,6 +80,7 @@ Last updated: 2026-12-27. Version: 0.22.0.
 - 2026-12-27: Guide 17 compares ten free load flow programs; the same 118-bus file gives the same voltages in six of them once reactive limits, slack and transformer model agree. Price pages in Dutch, German and French (`web/src/platform/priceLang.ts`): a new language needs its texts in `priceTexts.tsx` and a page under its own address.
 
 - 2026-12-26: Transformer test calculator with practice problems; AC optimal power flow and unit commitment guides; an overview of all guides beside the notebooks. A web search still finds only the GitHub pages, not openflux.eu: waits for the owner (Google Search Console).
+- 2026-12-27: For the next release, 0.23.0 (not made yet): tap tables of pandapower nets, start as in `runpp`, advice for files of other programs, guide on CGMES. Checked with the CGMES configurations SmallGrid and RealGrid against pandapower and the SV profile.
 - 2026-12-26: Release 0.22.0: slack bus at its own reactive limit, notice `held_on_wrong_side`, calmer workbench and lab. Waits for the owner: whether reactive limits release generators by default (backlog `qlim-release-by-default`).
 - 2026-12-26: Release 0.21.0. Every guide that can run offline is run by the tests; 7 are run by hand (`BY_HAND` in `test_guides.py`).
 - 2026-12-26: The site walked as five kinds of first-time visitor, and what stopped them fixed (`web/e2e/first-visit.e2e.ts`).

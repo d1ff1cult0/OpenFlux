@@ -42,6 +42,8 @@ VARIES = {
     # From a random start it depends on the machine whether the solver gets anywhere.
     "ac-opf-python": r"\d+ of 20",
     "matpower-to-psse": r"OpenFlux [\d.]+",
+    # Lines 53 and 74 are parallel and equal: each is the worst without the other.
+    "n-1-every-hour": r"(?<=worst: )line (53 \(HV1 Line 54|74 \(HV1 Line 75)\)|(?<=, without )line (53 \(HV1 Line 54|74 \(HV1 Line 75)\)",
     "power-flow-dataset": r"in +[\d.]+ s",
 }
 # Lines of the output that may change places: two equal circuits have the same loading but for rounding.

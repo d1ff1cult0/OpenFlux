@@ -166,7 +166,8 @@ An `IndexError` from `runpp` on a converted model is nearly always this. Add the
 
 **Tap tables.** In CGMES a phase shifter can have a table with a ratio, an angle and an impedance for every position. pandapower keeps it in
 `net.trafo_characteristic_table`, and the present position counts. If the table has no row for that position, pandapower calculates with a ratio
-and a short-circuit voltage of 1 without a message; `openflux.load` refuses the file and names the transformer.
+and a short-circuit voltage of 1 without a message. The Grid workbench refuses such a file and names the transformer. In Python,
+`openflux.load` of version 0.22.0 does not read tap tables yet; the next version does.
 
 **It does not converge.** Large models need a good start. `runpp` begins with the angles of a DC power flow and the mean of the voltage set points; with
 `init="flat"` pandapower does not converge for RealGrid, below. More causes are in
@@ -181,7 +182,7 @@ RealGrid, from the same series, is the size of a national grid. The same compari
 | SmallGrid | 118 | 0.000005 pu | 0.00014 pu |
 | RealGrid | 6,051 | 0.00025 pu | 0.032 pu |
 
-In RealGrid 160 buses are more than 0.01 pu off. pandapower and OpenFlux agree with each other within 1e-9 pu there, so the difference is in the
+In RealGrid 160 buses are more than 0.01 pu off. pandapower and OpenFlux (the version after 0.22.0) agree with each other within 1e-9 pu there, so the difference is in the
 conversion or in the model, not in the solution. We have not traced it further. The other 207 of its 6,258 buses have no supply or are out of service.
 
 To go on with the network, see [N-1 contingency analysis in Python](/learn/guides/n-1-python), or

@@ -32,6 +32,7 @@ const WORDS: Record<string, string> = {
   "/engineer/per-unit": "ohm km datasheet",
   "/learn/practice": "homework exercises quiz test exam",
   "/teach": "teacher lecturer professor homework exercises quiz exam class students moodle canvas question bank xml embed iframe widget",
+  "/learn/guides/cgmes-python": "cim cgmes xml entso-e entsoe grid model exchange eq ssh tp sv profile boundary import open file",
   "/learn/guides/connection-capacity": "solar park pv wind farm hosting connect grid connection",
   "/learn/guides/hosting-capacity": "solar park pv rooftop feeder low voltage rise",
 };

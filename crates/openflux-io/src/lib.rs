@@ -113,7 +113,7 @@ fn way_out(extension: &str) -> Option<&'static str> {
             "a PowerWorld case does not open here. In PowerWorld, choose File > Save Case As, pick the PTI (PSS/E) raw format, and open that .raw file."
         }
         "xml" | "zip" | "rdf" => {
-            "a CIM or CGMES model does not open here, but pandapower reads it (with lxml installed). In Python: from pandapower.converter.cim import from_cim; net = from_cim.from_cim(file_list=[\"model.zip\"]), then pandapower.to_json(net, \"net.json\"), and open that file."
+            "a CIM or CGMES model does not open here, but pandapower reads it (with lxml installed). In Python: from pandapower.converter.cim import from_cim; net = from_cim.from_cim(file_list=[\"model.zip\"]), then pandapower.to_json(net, \"net.json\"), and open that file. More: https://openflux.eu/learn/guides/cgmes-python"
         }
         "uct" => {
             "a UCTE file does not open here, but pandapower reads it. In Python: from pandapower.converter.ucte import from_ucte; net = from_ucte(\"net.uct\"), then pandapower.to_json(net, \"net.json\"), and open that file."
