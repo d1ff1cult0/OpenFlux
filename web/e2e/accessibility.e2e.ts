@@ -187,6 +187,24 @@ test("the focus stays with the example of the converter while it is converted", 
   expect(await page.evaluate(() => document.activeElement!.closest("main") !== null && document.activeElement!.tagName !== "MAIN")).toBe(true);
 });
 
+test("the focus also stays when it was on the button before the page had its script", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/engineer/convert", { waitUntil: "commit" });
+  const button = page.getByRole("button", { name: "IEEE 118-bus system (.raw)" });
+  await button.focus();
+  release();
+  await expect(async () => {
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: /Download/ }).first()).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  expect(await page.evaluate(() => document.activeElement!.closest("main") !== null && document.activeElement!.tagName !== "MAIN")).toBe(true);
+});
+
 test("nothing keeps moving on the home page", async ({ browser }) => {
   const page = await browser.newPage({ reducedMotion: "no-preference" });
   await page.goto("/");

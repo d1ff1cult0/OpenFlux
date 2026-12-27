@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type FocusEvent } from "react";
+import { useEffect, useRef, type SyntheticEvent } from "react";
 
 /**
  * For a view with buttons that disappear, or can no longer be used, when they are pressed. Without this
@@ -20,12 +20,15 @@ export function useKeptFocus() {
     if (next.tabIndex < 0) next.tabIndex = -1;
     next.focus({ preventScroll: true });
   });
+  const note = (e: SyntheticEvent) => {
+    const all: Element[] = [];
+    for (let at: Element | null = e.target as Element; at; at = at === e.currentTarget ? null : at.parentElement) all.push(at);
+    path.current = all;
+  };
   return {
-    onFocus: (e: FocusEvent) => {
-      const all: Element[] = [];
-      for (let at: Element | null = e.target; at; at = at === e.currentTarget ? null : at.parentElement) all.push(at);
-      path.current = all;
-    },
+    onFocus: note,
+    // The focus can be there from before the page had its script, so that nobody saw it arrive.
+    onKeyDown: note,
     onPointerDown: () => {
       path.current = [];
     },

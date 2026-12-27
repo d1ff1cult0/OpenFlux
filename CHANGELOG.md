@@ -35,6 +35,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- With the keyboard on a slow connection: a button that had the focus before the page was ready keeps your place on the page after it is pressed.
 - Learn: the text no longer moves when its font arrives on a slow connection.
 - Search on the website: finds a page by the words of practice ("kW to amps", "cable size", "fault level") and by common words in Dutch, German and French.
 - Python: the summary of `screen_timeseries` keeps elements with equal loadings, such as parallel lines, in the order of the network, on every computer.
