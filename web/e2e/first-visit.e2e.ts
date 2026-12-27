@@ -49,6 +49,8 @@ test("a file that cannot be read says how to get one that can", async ({ page })
   await expect(page.getByText('pandapower.to_json(net, "net.json")')).toBeVisible();
   await input.setInputFiles({ name: "case.mat", mimeType: "application/octet-stream", buffer: Buffer.from("MATLAB") });
   await expect(page.getByText('savecase("case.m", mpc)')).toBeVisible();
+  await input.setInputFiles({ name: "grid.sav", mimeType: "application/octet-stream", buffer: Buffer.from([0, 255, 1, 254]) });
+  await expect(page.getByText("Save the case there as a RAW file")).toBeVisible();
 });
 
 test("an exercise in per unit is found from the workbench, and a load typed as such is explained", async ({ page }) => {

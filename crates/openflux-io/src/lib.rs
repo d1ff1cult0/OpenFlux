@@ -75,6 +75,9 @@ pub enum IoError {
     /// Unknown or unsupported format.
     #[error("unsupported format: {0}")]
     Unsupported(String),
+    /// A file of another program, that opens after a conversion: which one.
+    #[error("{0}")]
+    OtherProgram(String),
     /// A built-in example that does not exist: its name, and those that do.
     #[error("no example {0:?}; the examples are {1}")]
     UnknownExample(String, String),
@@ -91,6 +94,57 @@ pub struct Import {
     /// Where every bus is, in the order of the network, if the file says so: x
     /// to the right and y upwards, in units that only this file has.
     pub places: Option<Vec<[f64; 2]>>,
+}
+
+/// How to get a file that opens here from one that does not, by its extension.
+/// Only name a way out that exists: people will try it.
+fn way_out(extension: &str) -> Option<&'static str> {
+    Some(match extension {
+        "xlsx" | "p" | "pkl" => {
+            "a pandapower net opens as JSON. Save it with pandapower.to_json(net, \"net.json\") and open that file."
+        }
+        "mat" => {
+            "a .mat file does not open here, but the text file of the same case does. Make it in MATLAB or Octave with savecase(\"case.m\", mpc) and open that file."
+        }
+        "sav" => {
+            "a .sav file of PSS/E is binary and opens only in PSS/E. Save the case there as a RAW file (.raw) and open that."
+        }
+        "pwb" | "aux" => {
+            "a PowerWorld case does not open here. In PowerWorld, choose File > Save Case As, pick the PTI (PSS/E) raw format, and open that .raw file."
+        }
+        "xml" | "zip" | "rdf" => {
+            "a CIM or CGMES model does not open here, but pandapower reads it (with lxml installed). In Python: from pandapower.converter.cim import from_cim; net = from_cim(file_list=[\"model.zip\"]), then pandapower.to_json(net, \"net.json\"), and open that file."
+        }
+        "uct" => {
+            "a UCTE file does not open here, but pandapower reads it. In Python: from pandapower.converter.ucte import from_ucte; net = from_ucte(\"net.uct\"), then pandapower.to_json(net, \"net.json\"), and open that file."
+        }
+        "nc" | "h5" => {
+            "a PyPSA network does not open as a file, but it does in Python: openflux.pypsa.from_pypsa(n, snapshot).network, with n the network in PyPSA."
+        }
+        "dss" => {
+            "an OpenDSS circuit describes every phase, and OpenFlux solves balanced networks with one phase. There is no conversion."
+        }
+        "csv" | "tsv" | "xls" | "ods" => {
+            "a table does not say which network it is. Networks open as MATPOWER (.m), PSS/E (.raw), pandapower or OpenFlux JSON (.json), or in the IEEE Common Data Format."
+        }
+        _ => return None,
+    })
+}
+
+/// Reads the native format. JSON of another program gets a plain answer instead
+/// of the first field that is not in the schema.
+fn parse_json(text: &str) -> Result<openflux_core::Network, IoError> {
+    json::from_json_str(text).map_err(|error| {
+        let native = |v: &serde_json::Value| v.get("format").is_some() || v.get("buses").is_some();
+        match serde_json::from_str::<serde_json::Value>(text) {
+            Ok(value) if !native(&value) => IoError::OtherProgram(
+                "this JSON file is not a network of OpenFlux or of pandapower (pandapower.to_json). \
+                 A network of another program opens as MATPOWER (.m) or PSS/E (.raw), if that program can write it."
+                    .into(),
+            ),
+            _ => error,
+        }
+    })
 }
 
 /// Reads a network from the text of a file. The extension of `file_name` picks
@@ -113,15 +167,20 @@ pub fn import_text(text: &str, file_name: &str) -> Result<Import, IoError> {
         Some("raw") => psse::parse(text)?.to_import(&stem),
         Some("json") if pandapower::is_net(text) => pandapower::parse(text, &stem),
         Some("json") => Ok(Import {
-            network: json::from_json_str(text)?,
+            network: parse_json(text)?,
             notes: Vec::new(),
             places: None,
         }),
         _ if cdf::is_cdf(text) => cdf::parse(text, &stem),
-        other => Err(IoError::Unsupported(format!(
-            "cannot infer the format of {file_name} from extension {:?} (expected .m, .raw, .json, or a file in the IEEE Common Data Format)",
-            other.unwrap_or("")
-        ))),
+        other => {
+            let extension = other.unwrap_or("");
+            Err(match way_out(extension) {
+                Some(advice) => IoError::OtherProgram(advice.into()),
+                None => IoError::Unsupported(format!(
+                    "cannot infer the format of {file_name} from extension {extension:?} (expected .m, .raw, .json, or a file in the IEEE Common Data Format)"
+                )),
+            })
+        }
     }
 }
 

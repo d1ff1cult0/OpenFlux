@@ -17,6 +17,7 @@ Numerical-behaviour changes must state before/after validation numbers
 - Calculator for an induction motor: current, torque, power and efficiency from the equivalent circuit, the torque-speed curve, and the start in star and delta, checked against published examples of two universities. With a table of speeds and practice problems.
 - The Grid workbench and the home page start with the IEEE 14-bus system as in textbooks (losses 13.39 MW), instead of the set points of the Power Grid Library.
 - Python: a wrong name says what to write instead, such as `load("ieee14")`, `buses["vm"]`, `net.lines` or `result.losses_mw`.
+- A file of another program (PSS/E .sav, PowerWorld, CIM, UCTE, PyPSA, Excel) says how to get one that opens, in the browser, the command line and Python.
 - Pages of large test networks open without the wait of over a second for their layout.
 - Guide: load frequency control in Python, with droop, inertia, the limits of stability and secondary control of two areas.
 - Calculator for frequency control: the first drop, the lowest point and where the frequency settles after a change of the load, for two generators with droop, limits and inertia. Checked against published examples. With tables and practice problems.
