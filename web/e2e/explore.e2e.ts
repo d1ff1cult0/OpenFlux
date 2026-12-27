@@ -56,6 +56,25 @@ test("old data is shown with its age when the source does not answer", async ({ 
   await expect(page.locator("table.data").first()).toContainText("DE-LU");
 });
 
+test("the price chart of the overview follows the period, with tomorrow after today", async ({ page }) => {
+  const asked: string[] = [];
+  await page.route("**/api/data/prices?*", (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({ status: 503, json: { error: "not in this test" } });
+  });
+  const days = () => {
+    const q = new URL(asked.at(-1) ?? "http://x/").searchParams;
+    return (Date.parse(q.get("end")!) - Date.parse(q.get("start")!)) / 86_400_000 + 1;
+  };
+  await page.goto("/explore/overview");
+  await expect.poll(days).toBe(8);
+  await page.getByRole("button", { name: "30 d" }).click();
+  await expect.poll(days).toBe(31);
+  // A period in the past stays as it is.
+  await page.goto("/explore/overview?start=2026-11-01&end=2026-11-10");
+  await expect.poll(days).toBe(10);
+});
+
 test("the overview says that generation is old, also when the prices are current", async ({ page }) => {
   const now = Date.now();
   const entry = (source: string, dataset: string, age: number) => ({

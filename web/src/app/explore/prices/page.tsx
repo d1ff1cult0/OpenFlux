@@ -67,7 +67,7 @@ export default async function PricesPage() {
           </div>
         </section>
         <p>
-          “Now” is the price at {clock(now)}{quarters ? ", for a quarter of an hour" : ""}. {published ? "The prices of tomorrow are known." : "The prices of tomorrow follow at about 13:00."} Divide by 10 for cents per kWh.
+          “Now” is the price at {clock(now)}{quarters ? ", for a quarter of an hour; the cheapest and dearest hours are averages of four quarters" : ""}. {published ? "The prices of tomorrow are known." : "The prices of tomorrow follow at about 13:00."} Divide by 10 for cents per kWh.
         </p>
         <p>
           To compare zones over a longer time, use the <Link href="/explore/markets">Market explorer</Link>. For your own programs there is an <Link href="/engineer/api">API without an account</Link>.

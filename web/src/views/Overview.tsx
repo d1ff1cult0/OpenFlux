@@ -243,29 +243,27 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
   );
 }
 
-/** The last `days` delivery days of a frame that have values. */
-function lastPart(f: Frame, days: number): Frame | null {
-  const values = f.series[0]?.values ?? [];
-  const last = values.findLastIndex((v) => v !== null);
+/** A frame without the days at its end that have no values, such as tomorrow before the auction. */
+function untilLast(f: Frame): Frame | null {
+  const last = f.series[0]?.values.findLastIndex((v) => v !== null) ?? -1;
   if (last < 0) return null;
-  const day = deliveryDay(f.timestamps[last]);
-  const [start, end] = [deliveryDayStart(day - (days - 1) * DAY), deliveryDayStart(day + DAY)];
-  const keep = f.timestamps.map((t) => t >= start && t < end);
-  const cut = <T,>(xs: T[]) => xs.filter((_, i) => keep[i]);
+  const end = deliveryDayStart(deliveryDay(f.timestamps[last]) + DAY);
+  const cut = <T,>(xs: T[]) => xs.filter((_, i) => f.timestamps[i] < end);
   return { ...f, timestamps: cut(f.timestamps), series: f.series.map((s) => ({ ...s, values: cut(s.values) })) };
 }
 
-function ZonePrice({ zone }: { zone: string }) {
+function ZonePrice({ zone, range }: { zone: string; range: DayRange }) {
   const [now] = useState(() => Date.now());
-  const [range] = useState(() => lastDays(9, true));
+  // A period up to today goes on with the prices of tomorrow, once the auction has cleared.
+  const end = range.end === lastDays(1).end ? lastDays(1, true).end : range.end;
   const res = useApi<{ frames: Record<string, FrameOrWithheld>; errors: Record<string, string> }>(
-    `/api/data/prices?zones=${zone}&start=${range.start}&end=${range.end}`,
+    `/api/data/prices?zones=${zone}&start=${range.start}&end=${end}`,
   );
   const f = res.data?.frames[zone];
-  // The last three days with prices: yesterday to tomorrow once the auction has cleared.
-  const frame = useMemo(() => (f && !isWithheld(f) ? lastPart(f, 3) : null), [f]);
+  const frame = useMemo(() => (f && !isWithheld(f) ? untilLast(f) : null), [f]);
   const stats = frame ? summarize(frame.series[0].values) : null;
   const current = frame && frame.series[0].values[frame.timestamps.findIndex((t) => t <= now && now < t + frame.resolutionMinutes * 60_000)];
+  const showsNow = current !== null && current !== undefined;
   const option = useMemo(
     () =>
       frame && {
@@ -278,6 +276,8 @@ function ZonePrice({ zone }: { zone: string }) {
             name: `Day-ahead ${zone}`,
             type: "line",
             step: "start",
+            symbol: "none",
+            sampling: "minmax",
             data: pairs(frame, zone),
             lineStyle: { width: 1.3, color: "#0d5ea6" },
             markLine: {
@@ -285,18 +285,18 @@ function ZonePrice({ zone }: { zone: string }) {
               silent: true,
               label: { formatter: "now", color: "#63676d", fontSize: 10 },
               lineStyle: { color: "#63676d", type: "dashed" },
-              data: [{ xAxis: now }, { yAxis: 0, label: { show: false }, lineStyle: { color: "#c9c9c1", type: "solid" } }],
+              data: [...(showsNow ? [{ xAxis: now }] : []), { yAxis: 0, label: { show: false }, lineStyle: { color: "#c9c9c1", type: "solid" } }],
             },
           },
         ],
       },
-    [frame, zone, now],
+    [frame, zone, now, showsNow],
   );
   const name = OPEN_PRICE_ZONES.find((z) => z.code === zone)?.name ?? zone;
   return (
     <Figure
       title={`${name}: day-ahead price`}
-      sub={frame ? `${dayMonth(frame.timestamps[0])} to ${dayMonth(frame.timestamps[frame.timestamps.length - 1])}` : "the last three days with prices"}
+      sub={frame ? `${dayMonth(frame.timestamps[0])} to ${dayMonth(frame.timestamps[frame.timestamps.length - 1])}` : undefined}
       actions={<Link href={`/explore/prices/${zone.toLowerCase()}`}>When is it cheap?</Link>}
       loading={res.loading}
       foot={frame ? <><SourceLine provenance={frame.provenance} /><QualityLine frame={frame} /><span>{TZ_NOTE}</span></> : undefined}
@@ -306,8 +306,8 @@ function ZonePrice({ zone }: { zone: string }) {
       {res.error && <div className="notice bad">The prices could not be loaded: {res.error}</div>}
       {(stats || res.loading) && (
         <div className="readings">
-          <div className="reading"><span className="k">Now</span><span className="v">{fmt(current, 1)}<small>EUR/MWh</small></span></div>
-          <div className="reading"><span className="k">Mean</span><span className="v">{fmt(stats?.mean, 1)}</span></div>
+          {(showsNow || res.loading) && <div className="reading"><span className="k">Now</span><span className="v">{fmt(current, 1)}<small>EUR/MWh</small></span></div>}
+          <div className="reading"><span className="k">Mean</span><span className="v">{fmt(stats?.mean, 1)}{!showsNow && !res.loading && <small>EUR/MWh</small>}</span></div>
           <div className="reading"><span className="k">Min</span><span className="v">{fmt(stats?.min, 1)}</span></div>
           <div className="reading"><span className="k">Max</span><span className="v">{fmt(stats?.max, 1)}</span></div>
         </div>
@@ -656,7 +656,7 @@ export function OverviewView({ query }: { query: Query }) {
       <div className="content">
         <div className="grid cols-main-side" style={{ gridTemplateColumns: "minmax(0,1.35fr) minmax(0,1fr)" }}>
           <PriceMap selected={zone} onSelect={selectZone} />
-          <ZonePrice zone={zone} />
+          <ZonePrice zone={zone} range={range} />
         </div>
         <MixFigures country={country} range={range} mix={mix} />
         <UseData
