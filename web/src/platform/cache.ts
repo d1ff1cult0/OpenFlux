@@ -128,6 +128,9 @@ export interface HostOutage {
 // Shared through globalThis: instrumentation and route handlers may be bundled as separate module instances.
 const outages: Map<string, HostOutage> = ((globalThis as unknown as { __openfluxOutages?: Map<string, HostOutage> }).__openfluxOutages ??= new Map());
 
+/** Hosts for which a visitor has waited in vain since their last answer. It takes a minute to be sure that a host is down; meanwhile nobody else has to wait. */
+const slow = new Set<string>();
+
 /** Hosts that have not answered since their last failure. */
 export function hostOutages(): HostOutage[] {
   return [...outages.values()];
@@ -143,6 +146,7 @@ async function fetchFrom(url: string, timeoutMs: number, patient: boolean): Prom
   try {
     const body = await fetchWithRetry(url, timeoutMs, patient);
     outages.delete(host);
+    slow.delete(host);
     return body;
   } catch (e) {
     const err = e as UpstreamError;
@@ -249,9 +253,18 @@ export async function cachedFetch(
   // Something is stored: the caller's provenance shows when it was retrieved.
   const stored: CachedText = { body: row.body, fetchedAt: row.fetched_at, fromCache: true };
   const renewed = renewal.catch(() => stored);
+  const { host } = new URL(url);
   // Nobody waits to find out whether a host that was down is back.
-  if (row.expires_at! > now - STALE_MS || outages.has(new URL(url).host)) return stored;
-  return Promise.race([renewed, sleep(RENEW_WAIT_MS).then(() => stored)]);
+  if (row.expires_at! > now - STALE_MS || outages.has(host) || slow.has(host)) return stored;
+  let done = false;
+  void renewed.then(() => (done = true));
+  return Promise.race([
+    renewed,
+    sleep(RENEW_WAIT_MS).then(() => {
+      if (!done) slow.add(host);
+      return stored;
+    }),
+  ]);
 }
 
 export function cacheStats(): { entries: number; bytes: number; permanent: number } {

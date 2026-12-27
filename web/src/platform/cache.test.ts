@@ -111,6 +111,28 @@ describe("cachedFetch", () => {
     expect((await cache.cachedFetch("t10:key", "https://t10.example.invalid/", 1_000)).body).toBe("new");
   });
 
+  it("lets only the first visitor wait for a host that does not answer", async () => {
+    let answer = (_: Response) => {};
+    stubFetch(() => new Response("old"));
+    const t = Date.now();
+    for (const key of ["t11:a", "t11:b"]) await cache.cachedFetch(key, "https://t11.example.invalid/", 1_000);
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+    vi.spyOn(Date, "now").mockReturnValue(t + 7 * 3_600_000);
+    const ask = async (key: string) => {
+      const from = performance.now();
+      return { ...(await cache.cachedFetch(key, "https://t11.example.invalid/", 1_000)), waited: performance.now() - from };
+    };
+    const first = await ask("t11:a");
+    expect(first.body).toBe("old");
+    expect(first.waited).toBeGreaterThan(2_000);
+    const second = await ask("t11:a");
+    expect(second.body).toBe("old");
+    expect(second.waited).toBeLessThan(500);
+    // The late answer is stored all the same.
+    answer(new Response("new"));
+    await vi.waitFor(() => expect(storedRows().find((x) => x.key === "t11:a")?.body).toBe("new"));
+  });
+
   it("refetches an entry after its TTL has passed, for the scheduled ingestion", async () => {
     const fetch = stubFetch(
       () => new Response("old"),
