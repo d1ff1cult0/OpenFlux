@@ -114,6 +114,9 @@ export default function Page() {
               <PracticeFor href="/engineer/relay-coordination" />
             </li>
             <li>
+              More than two relays, also in a loop: <Link href="/learn/guides/relay-coordination-python">relay coordination in Python</Link>, as a linear program.
+            </li>
+            <li>
               Faults to ground and between two phases: <Link href="/engineer/short-circuit">the short-circuit calculator</Link>.
             </li>
             <li>

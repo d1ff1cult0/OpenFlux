@@ -27,7 +27,7 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 
 **Learn.** A [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
 [practice problems](https://openflux.eu/learn/practice) with checked answers, and
-[55 guides](https://openflux.eu/learn/guides), most with a [notebook](examples/guides/README.md).
+[56 guides](https://openflux.eu/learn/guides), most with a [notebook](examples/guides/README.md).
 
 **Calculate.** For an exercise or a quick check, with every step:
 [load flow by Newton-Raphson, Gauss-Seidel and fast decoupled](https://openflux.eu/engineer/newton-raphson),
