@@ -2,7 +2,7 @@
 
 # Power-system analysis in Python: guides and notebooks
 
-56 short guides with code that runs, 50 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
+57 short guides with code that runs, 51 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
 
 ## Outages and limits
 
@@ -107,6 +107,8 @@
   Symmetrical and unsymmetrical faults in Python with NumPy: sequence networks, the four kinds of faults, voltages behind star-delta transformers, and IEC 60909 by hand with the result of pandapower.
 - **[Transient stability in Python: swing equation and critical clearing time](https://openflux.eu/learn/guides/transient-stability-python)** · [notebook](transient-stability-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/transient-stability-python.ipynb)  
   The swing equation of the WSCC 9-bus system in NumPy: internal voltages from a power flow, Kron reduction to the three machines, and the critical clearing time of a fault on every line.
+- **[Load frequency control in Python: droop, inertia and AGC](https://openflux.eu/learn/guides/frequency-control-python)** · [notebook](frequency-control-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/frequency-control-python.ipynb)  
+  The frequency after a load step with NumPy and SciPy: droop, inertia, the smallest stable droop, secondary control, and why two areas need the flow between them in their control error.
 - **[Overcurrent relay coordination in Python: a linear program](https://openflux.eu/learn/guides/relay-coordination-python)** · [notebook](relay-coordination-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/relay-coordination-python.ipynb)  
   Trip times of inverse-time relays, the time multipliers of a feeder by hand and with SciPy, relays in a loop, and the 3-bus case of the literature: which rules are active in it, and what a standard solver finds.
 - **[Power system state estimation in Python: weighted least squares and bad data](https://openflux.eu/learn/guides/state-estimation-python)** · [notebook](state-estimation-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/state-estimation-python.ipynb)  

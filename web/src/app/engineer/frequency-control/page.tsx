@@ -114,6 +114,9 @@ export default function Page() {
               <PracticeFor href="/engineer/frequency-control" />
             </li>
             <li>
+              Simulate it yourself, with secondary control and two areas: <Link href="/learn/guides/frequency-control-python">load frequency control in Python</Link>.
+            </li>
+            <li>
               The same sharing in a power flow, with losses: <Link href="/learn/guides/distributed-slack-python">a distributed slack</Link>.
             </li>
             <li>
