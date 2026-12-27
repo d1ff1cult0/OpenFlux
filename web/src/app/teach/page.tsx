@@ -74,6 +74,9 @@ export default async function TeachPage() {
               <Link href="/engineer/newton-raphson">Load flow, step by step</Link>: every matrix, mismatch and correction of Newton-Raphson, fast decoupled, Gauss-Seidel and DC.
             </li>
             <li>
+              <Link href="/engineer/induction-motor">Induction motor</Link>: slip, current, torque and efficiency from the equivalent circuit, and the torque-speed curve.
+            </li>
+            <li>
               <Link href="/engineer/synchronous-generator">Synchronous generator</Link>: the load angle, and where the reactive limits of a generator come from.
             </li>
             <li>

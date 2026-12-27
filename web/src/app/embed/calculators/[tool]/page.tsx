@@ -6,6 +6,7 @@ import { DispatchTool } from "@/views/DispatchTool";
 import { FactorsTool } from "@/views/FactorsTool";
 import { FaultTool } from "@/views/FaultTool";
 import { GeneratorTool } from "@/views/GeneratorTool";
+import { InductionMotorTool } from "@/views/InductionMotorTool";
 import { LineGeometryTool } from "@/views/LineGeometryTool";
 import { LmpTool } from "@/views/LmpTool";
 import { BaseCalculator, LineCalculator, TransformerCalculator } from "@/views/PerUnitTools";
@@ -53,6 +54,7 @@ const TOOLS: Record<string, [className: string, tool: ReactNode]> = {
   "transformer-short-circuit": ["per-unit-page transmission-page", <SupplyFaultTool key="t" />],
   "relay-coordination": ["per-unit-page transmission-page", <RelayTool key="t" />],
   "short-circuit": ["per-unit-page", <FaultTool key="t" />],
+  "induction-motor": ["per-unit-page transmission-page", <InductionMotorTool key="t" />],
   "synchronous-generator": ["per-unit-page transmission-page", <GeneratorTool key="t" />],
   "transient-stability": ["per-unit-page", <SwingTool key="t" />],
   "newton-raphson": ["per-unit-page", <StepsTool key="t" />],

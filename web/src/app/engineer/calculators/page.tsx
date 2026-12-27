@@ -10,7 +10,7 @@ const GROUPS: [title: string, pages: string[]][] = [
   ["Load flow", ["newton-raphson", "y-bus", "ptdf-lodf"]],
   ["Lines and transformers", ["per-unit", "transformer-tests", "transmission-line", "line-parameters"]],
   ["Cables and loads", ["three-phase-power", "voltage-drop", "power-factor"]],
-  ["Generators and stability", ["synchronous-generator", "transient-stability"]],
+  ["Machines and stability", ["induction-motor", "synchronous-generator", "transient-stability"]],
   ["Faults and protection", ["transformer-short-circuit", "symmetrical-components", "short-circuit", "relay-coordination"]],
   ["Dispatch and prices", ["economic-dispatch", "locational-prices"]],
 ];

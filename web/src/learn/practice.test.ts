@@ -7,6 +7,7 @@ import { prices } from "../engine/lmp";
 import { TOPICS } from "./practiceTopics";
 import { dispatch, parseUnits } from "../engine/economic";
 import { fault, faultNetwork, parseMachines, parseTransformers } from "../engine/faults";
+import { synchronous } from "../engine/inductionMotor";
 import { lineParameters, type LineGeometry } from "../engine/lineGeometry";
 import { lineData, transformerData } from "../engine/parameters";
 import { dcFlow, newton, parseBuses, problem } from "../engine/steps";
@@ -80,6 +81,20 @@ describe("practice problems, solved again by the calculators", () => {
       [abs(s.zero), abs(s.pos), abs(s.neg), 3 * abs(s.zero)].forEach((want, i) => close(want, text.ask[i].value));
       // Large enough to answer within the tolerance with rounded steps.
       expect(Math.min(abs(s.zero), abs(s.neg))).toBeGreaterThan(4.99);
+    }
+  });
+
+  it("induction motors", () => {
+    for (const set of SETS) {
+      const { n: [poles, hz, speed, input, stator, rest], a } = read(set, "induction-motor");
+      const sync = synchronous({ hz, poles });
+      close((1 - a[0] / 100) * sync, speed);
+      // Everything from the grid is lost somewhere or leaves at the shaft.
+      close(stator + a[1] + rest + 1000 * a[2], 1000 * input);
+      close(a[1] / (1000 * input - stator), a[0] / 100);
+      close((a[3] * 2 * Math.PI * speed) / 60, 1000 * a[2]);
+      expect(a[0]).toBeGreaterThan(1.5);
+      expect(a[0]).toBeLessThan(5.6);
     }
   });
 

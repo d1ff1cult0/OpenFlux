@@ -553,6 +553,43 @@ function cheapest({ from }: Draw): Omit<Problem, "id"> {
   };
 }
 
+function motor({ from, of }: Draw): Omit<Problem, "id"> {
+  const poles = of([2, 4, 6, 8]);
+  const hz = of([50, 60]);
+  const sync = (120 * hz) / poles;
+  const speed = Math.round((sync * (1 - from(0.02, 0.05, 0.005))) / 5) * 5;
+  const input = from(8, 60, 1);
+  const stator = Math.round(input * from(2, 4, 0.5)) * 10;
+  const rest = Math.round(input * from(1.5, 2.5, 0.5)) * 10;
+  const slip = (sync - speed) / sync;
+  const gap = 1000 * input - stator;
+  const rotor = slip * gap;
+  const shaft = gap - rotor - rest;
+  const omega = (speed * Math.PI) / 30;
+  const torque = shaft / omega;
+  return {
+    title: "Induction motors",
+    chapter: "/engineer/induction-motor",
+    text: [
+      tex`A three-phase induction motor with ${poles} poles, on a grid of ${hz} Hz, runs at ${speed} rpm and takes ${input} kW. Its stator winding loses ${stator} W, and friction, iron and stray losses are ${rest} W together.`,
+      "What is the slip, how much is lost in the rotor winding, and what are the power and the torque at the shaft?",
+    ],
+    ask: [
+      { label: "Slip", unit: "%", value: 100 * slip, digits: 2, traps: [{ value: (100 * (sync - speed)) / speed, hint: "Divide by the synchronous speed, not by the speed of the rotor." }] },
+      { label: "Loss in the rotor winding", unit: "W", value: rotor, digits: 0, traps: [{ value: slip * 1000 * input, hint: "The slip is a share of the air-gap power: take off the loss of the stator first." }] },
+      { label: "Power at the shaft", unit: "kW", value: shaft / 1000, digits: 2, traps: [{ value: (gap - rotor) / 1000, hint: "This is all of the mechanical power. Friction, iron and stray losses are still in it." }] },
+      { label: "Torque at the shaft", unit: "Nm", value: torque, digits: 1, traps: [{ value: shaft / speed, hint: "The speed has to be in rad/s: 2π n / 60." }] },
+    ],
+    solution: [
+      tex`$$n_s = \frac{120 \cdot ${hz}}{${poles}} = ${f(sync, 0)}\ \text{rpm}, \qquad s = \frac{${f(sync, 0)} - ${speed}}{${f(sync, 0)}} = ${f(100 * slip, 2)}\ \%$$`,
+      tex`Over the air gap goes $${1000 * input} - ${stator} = ${f(gap, 0)}$ W. The rotor winding loses the share $s$ of it:`,
+      tex`$$P_\text{rotor} = ${f(slip, 4)} \cdot ${f(gap, 0)} = ${f(rotor, 0)}\ \text{W}$$`,
+      tex`$$P_\text{shaft} = ${f(gap, 0)} - ${f(rotor, 0)} - ${rest} = ${f(shaft, 0)}\ \text{W}$$`,
+      tex`$$T = \frac{P_\text{shaft}}{2\pi n / 60} = \frac{${f(shaft, 0)}}{${f(omega, 2)}} = ${f(torque, 1)}\ \text{Nm}$$`,
+    ],
+  };
+}
+
 function clearing({ from, of }: Draw): Omit<Problem, "id"> {
   const h = from(3, 8, 0.5);
   const hz = of([50, 60]);
@@ -652,6 +689,7 @@ const KINDS = {
   "cable-voltage-drop": cable,
   "voltage-drop": voltageDrop,
   "symmetrical-components": components,
+  "induction-motor": motor,
   "synchronous-generator": generator,
   "y-bus": admittance,
   "dc-power-flow": dcPowerFlow,

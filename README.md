@@ -40,6 +40,7 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 [power factor correction](https://openflux.eu/engineer/power-factor),
 [transmission line models](https://openflux.eu/engineer/transmission-line),
 [line parameters from the tower geometry](https://openflux.eu/engineer/line-parameters),
+[induction motors](https://openflux.eu/engineer/induction-motor),
 [synchronous generators and their capability curve](https://openflux.eu/engineer/synchronous-generator),
 [symmetrical components](https://openflux.eu/engineer/symmetrical-components),
 [short circuits behind a transformer](https://openflux.eu/engineer/transformer-short-circuit),

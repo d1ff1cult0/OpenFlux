@@ -130,6 +130,20 @@ export const TOPICS: Topic[] = [
     tool: { href: "/engineer/symmetrical-components", label: "Symmetrical components calculator" },
   },
   {
+    id: "induction-motor",
+    title: "Induction motors",
+    search: "Induction motor practice problems with solutions: slip",
+    summary: "Slip, the losses in the rotor, and the power and torque at the shaft of an induction motor, from its speed and what it takes from the grid.",
+    method: [
+      "Follow the power from the grid to the shaft. The synchronous speed gives the slip:",
+      tex`$$n_s = \frac{120\, f}{\text{poles}}, \qquad s = \frac{n_s - n}{n_s}$$`,
+      "What the stator does not lose, crosses the air gap. Of that, the share $s$ is lost in the rotor, and the rest becomes mechanical:",
+      tex`$$P_\text{rotor} = s\, P_\text{gap}, \qquad P_\text{shaft} = (1 - s)\, P_\text{gap} - P_\text{rotational}$$`,
+      tex`The torque at the shaft is its power over its own angular speed, $\omega = 2\pi n / 60$.`,
+    ],
+    tool: { href: "/engineer/induction-motor", label: "Induction motor calculator" },
+  },
+  {
     id: "synchronous-generator",
     title: "Synchronous generators",
     search: "Synchronous generator: practice problems with solutions",
