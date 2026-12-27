@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Teach: the practice problems as a question bank for Moodle (Moodle XML), with a hint for common mistakes and the worked solution. Tested in Moodle 4.5: 2,575 answers to 500 questions are marked as on the website.
 - Guide with a notebook: battery storage in optimal power flow, in Python. Where in a network a battery saves most, what its owner earns, and when a stronger line is better. Checked against PyPSA.
 - Guide with a notebook: which free load flow program for which job, with ten programs, the same 118-bus network in six of them, and the three settings behind different voltages.
 - Guide with a notebook: unit commitment in Python with SciPy. The 10-unit test case solved in a second with a proof of the optimum (563,938 dollars), what each rule costs, why the price does not pay for the starts, and 100 units.

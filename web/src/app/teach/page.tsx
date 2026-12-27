@@ -7,8 +7,10 @@ import { labQuery } from "@/engine/lab";
 import { PLAY_BUSES } from "@/engine/placing";
 import { caseIndex, caseTitle } from "@/platform/caseLibrary";
 import { LAST_SET } from "@/learn/practice";
+import { TOPICS } from "@/learn/practiceTopics";
 import { pageMetadata, REPO_URL, SITE_URL } from "@/site";
 import { AssignmentMaker, EmbedMaker } from "@/views/Teach";
+import { MoodleMaker } from "@/views/MoodleMaker";
 
 export const metadata: Metadata = pageMetadata("/teach");
 
@@ -155,6 +157,30 @@ export default async function TeachPage() {
             </p>
           </div>
           <AssignmentMaker cases={cases.filter((c) => ASSIGNMENT_CASES.includes(c.id))} />
+        </section>
+
+        <section aria-labelledby="moodle">
+          <div className="prose">
+            <h2 id="moodle">Problems for a Moodle quiz</h2>
+            <p>
+              The <Link href="/learn/practice">practice problems</Link> as a question bank, with other numbers in every variant. Moodle marks the answers, gives a hint for a common mistake, and shows the worked
+              solution afterwards.
+            </p>
+          </div>
+          <MoodleMaker topics={TOPICS.map(({ id, title }) => ({ id, title }))} />
+          <div className="prose">
+            <ol>
+              <li>
+                In your Moodle course, open <i>Question bank</i>, then <i>Import</i>. Choose <i>Moodle XML format</i> and the file. The questions come in a category per kind.
+              </li>
+              <li>
+                In the quiz, add <i>a random question</i> from a category. Every student then gets one of its variants.
+              </li>
+            </ol>
+            <p>
+              Students can find the same problems with their solutions on this website. For a test that counts, take another first set and keep its number to yourself. The import and the marking were tested in Moodle 4.5.
+            </p>
+          </div>
         </section>
 
         <section className="prose" aria-labelledby="course">

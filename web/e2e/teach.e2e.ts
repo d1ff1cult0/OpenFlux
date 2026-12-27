@@ -18,7 +18,7 @@ async function download(page: Page, button: string): Promise<{ name: string; row
 }
 
 async function make(page: Page, network: string, students: number, seed: string) {
-  const form = page.locator("form");
+  const form = page.locator("section[aria-labelledby=assignment] form");
   await form.getByLabel("Network").selectOption({ label: network });
   await form.getByLabel("Students").fill(String(students));
   await form.getByLabel("Seed text").fill(seed);
@@ -89,7 +89,7 @@ test("the same seed text gives the same variants", async ({ page }) => {
   await make(page, "IEEE 14-bus system", 12, "group B");
   expect(await table.innerText()).not.toBe(first);
   // Other settings take the old variants off the page.
-  await page.locator("form").getByLabel("Seed text").fill("group A");
+  await page.locator("section[aria-labelledby=assignment] form").getByLabel("Seed text").fill("group A");
   await expect(table).toHaveCount(0);
   await make(page, "IEEE 14-bus system", 20, "group A");
   expect((await table.innerText()).startsWith(first)).toBe(true);
@@ -120,7 +120,7 @@ test("the page fits a phone", async ({ page }) => {
 });
 
 test("without a seed text every assignment is new, and the text is shown", async ({ page }) => {
-  const form = page.locator("form");
+  const form = page.locator("section[aria-labelledby=assignment] form");
   const seeds = [];
   for (let i = 0; i < 2; i++) {
     await page.goto("/teach");
@@ -188,7 +188,7 @@ test("an assignment on a network of your own, which has no ratings", async ({ pa
   context.on("request", (r) => seen.push(r.url().replace(/#.*/, "") + (r.postData() ?? "")));
   const guide = readFileSync(path.join(ROOT, "content/learn/guides/chapters/three-bus-load-flow.md"), "utf8");
   await page.goto("/teach");
-  const form = page.locator("form");
+  const form = page.locator("section[aria-labelledby=assignment] form");
   await form.getByLabel("or the link of your own").fill(`https://openflux.eu/engineer/grid#${/#(network=[\w-]+)/.exec(guide)![1]}`);
   await form.getByLabel("Students").fill("20");
   await form.getByLabel("Seed text").fill("own");

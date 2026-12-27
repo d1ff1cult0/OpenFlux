@@ -15,7 +15,7 @@ const WORDS: Record<string, string> = {
   "/engineer/convert": "import open file",
   "/engineer/per-unit": "ohm km datasheet",
   "/learn/practice": "homework exercises quiz test exam",
-  "/teach": "teacher lecturer professor homework exercises quiz exam class students moodle canvas",
+  "/teach": "teacher lecturer professor homework exercises quiz exam class students moodle canvas question bank xml",
   "/learn/guides/connection-capacity": "solar park pv wind farm hosting connect grid connection",
   "/learn/guides/hosting-capacity": "solar park pv rooftop feeder low voltage rise",
 };

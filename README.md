@@ -47,7 +47,8 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 [locational marginal prices](https://openflux.eu/engineer/locational-prices).
 
 **Teach.** The [Teach page](https://openflux.eu/teach) turns a network into an assignment with a different case for every student
-and an answer key, or into a live figure for Moodle or Canvas.
+and an answer key, or into a live figure for Moodle or Canvas. It also makes a Moodle question bank
+of the practice problems, with other numbers for every student.
 
 **Data.** [38 test networks](https://openflux.eu/engineer/networks) with solutions,
 [European electricity prices](https://openflux.eu/explore/prices) (also in [Dutch](https://openflux.eu/nl/stroomprijs/be), [German](https://openflux.eu/de/strompreis/de-lu) and [French](https://openflux.eu/fr/prix-electricite/fr)), generation and flows, and an [HTTP API](https://openflux.eu/engineer/api) without a key.

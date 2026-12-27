@@ -250,7 +250,7 @@ function components(draw: Draw): Omit<Problem, "id"> {
   // Too small to find from rounded steps: draw other currents.
   if (Math.min(zero.size, neg.size) < 5) return components(draw);
   const line = (name: string, turnB: number, turnC: number, r: typeof zero) =>
-    tex`$$${name} = \tfrac13\left(${ia} + ${ib}\angle ${b + turnB}^\circ + ${ic}\angle ${c + turnC}^\circ\right) = ${f(r.re, 2)} ${plus(r.im, 2).replace(/ /, " j")}, \qquad |${name}| = ${f(r.size, 2)}\ \text{A}$$`;
+    tex`$$${name} = \tfrac13\left(${ia} + ${ib}\angle{${b + turnB}}^\circ + ${ic}\angle{${c + turnC}}^\circ\right) = ${f(r.re, 2)} ${plus(r.im, 2).replace(/ /, " j")}, \qquad |${name}| = ${f(r.size, 2)}\ \text{A}$$`;
   return {
     title: "Symmetrical components",
     chapter: "/engineer/symmetrical-components",
