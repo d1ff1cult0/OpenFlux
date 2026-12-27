@@ -30,7 +30,7 @@ test("practice problems check answers, name a mistake, and give a class the same
   await expect(page.getByRole("heading", { name: "Set 13" })).toBeVisible();
   await expect(base).toHaveValue("");
   await expect(page).toHaveURL(/set=13/);
-  await page.getByLabel("Go to set").fill("12");
+  await page.getByRole("spinbutton", { name: "Set", exact: true }).fill("12");
   await page.getByRole("button", { name: "Open" }).click();
   await expect(page.getByRole("heading", { name: "Set 12" })).toBeVisible();
 });
@@ -77,4 +77,17 @@ test("a set prints as a worksheet, and with its solutions as an answer key", asy
   await expect(problems.first()).toContainText("35 km");
   await page.getByRole("link", { name: "Without them" }).click();
   await expect(page.locator(".problems h4")).toHaveCount(0);
+});
+
+test("a set of one subject keeps to it", async ({ page }) => {
+  await page.goto("/learn/practice?set=12");
+  await page.getByLabel("Subject").selectOption({ label: "Machines and stability, 3" });
+  await page.getByRole("button", { name: "Open" }).click();
+  await expect(page.getByRole("heading", { name: "Set 12: machines and stability" })).toBeVisible();
+  await expect(page.locator(".problems > li")).toHaveCount(3);
+  await page.getByRole("link", { name: "New numbers" }).click();
+  await expect(page.getByRole("heading", { name: "Set 13: machines and stability" })).toBeVisible();
+  await page.getByRole("link", { name: "the set with its solutions" }).click();
+  await expect(page.getByRole("heading", { name: "Set 13: machines and stability, with solutions" })).toBeVisible();
+  await expect(page.locator(".problems h4")).toHaveCount(3);
 });

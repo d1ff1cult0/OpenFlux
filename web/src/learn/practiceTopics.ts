@@ -291,3 +291,20 @@ export const TOPICS: Topic[] = [
 ];
 
 export const topicPath = (id: string) => `/learn/practice/${id}`;
+
+export interface Subject {
+  /** In the address of a set: ?subject={id}. */
+  id: string;
+  title: string;
+  kinds: Kind[];
+}
+
+/** The kinds by subject, in the order in which a course gets to them. */
+export const SUBJECTS: Subject[] = [
+  { id: "lines", title: "Lines and transformers", kinds: ["per-unit", "transformer", "transformer-tests", "line-geometry"] },
+  { id: "loads", title: "Loads and voltage", kinds: ["current", "compensation", "cable-voltage-drop", "voltage-drop"] },
+  { id: "load-flow", title: "Load flow", kinds: ["y-bus", "dc-power-flow", "newton-raphson", "n-1", "collapse"] },
+  { id: "machines", title: "Machines and stability", kinds: ["induction-motor", "synchronous-generator", "clearing-time"] },
+  { id: "faults", title: "Faults and protection", kinds: ["symmetrical-components", "short-circuit", "ground-fault", "relay-grading"] },
+  { id: "prices", title: "Dispatch and prices", kinds: ["dispatch", "congestion"] },
+];

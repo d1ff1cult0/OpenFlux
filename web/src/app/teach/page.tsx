@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
+import { calculatorGroups } from "@/calculatorGroups";
 import { PageData } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { ASSIGNMENT_CASES } from "@/engine/assignment";
@@ -70,61 +72,21 @@ export default async function TeachPage() {
             students can send you theirs. At the bottom of each is the code to put it on your course page.
           </p>
           <ul>
-            <li>
-              <Link href="/engineer/newton-raphson">Load flow, step by step</Link>: every matrix, mismatch and correction of Newton-Raphson, fast decoupled, Gauss-Seidel and DC.
-            </li>
-            <li>
-              <Link href="/engineer/induction-motor">Induction motor</Link>: slip, current, torque and efficiency from the equivalent circuit, and the torque-speed curve.
-            </li>
-            <li>
-              <Link href="/engineer/synchronous-generator">Synchronous generator</Link>: the load angle, and where the reactive limits of a generator come from.
-            </li>
-            <li>
-              <Link href="/engineer/symmetrical-components">Symmetrical components</Link>: from three phasors to the sequences and back, with a figure of each set.
-            </li>
-            <li>
-              <Link href="/engineer/short-circuit">Short circuits</Link>: the four kinds of faults with symmetrical components, vector groups and every step.
-            </li>
-            <li>
-              <Link href="/engineer/transformer-short-circuit">Short circuit behind a transformer</Link>: the largest and smallest current by IEC 60909, also at the end of a cable.
-            </li>
-            <li>
-              <Link href="/engineer/relay-coordination">Overcurrent relays</Link>: trip times of IEC and IEEE curves, and the multiplier that lets one relay wait for another.
-            </li>
-            <li>
-              <Link href="/engineer/transient-stability">Critical clearing time</Link>: equal areas, the swing curve, and the table by hand.
-            </li>
-            <li>
-              <Link href="/engineer/economic-dispatch">Economic dispatch</Link>: equal incremental cost with limits, losses and merit order.
-            </li>
-            <li>
-              <Link href="/engineer/locational-prices">Locational marginal prices</Link>: the DC optimal power flow, with the units that make the next MWh at every bus.
-            </li>
-            <li>
-              <Link href="/engineer/per-unit">Per unit</Link>: lines, cables, transformers and changes of base.
-            </li>
-            <li>
-              <Link href="/engineer/three-phase-power">Three-phase power</Link>: kW, A, kvar and kVA, and one phase of the load in star and in delta.
-            </li>
-            <li>
-              <Link href="/engineer/voltage-drop">Voltage drop in a cable</Link>: the drop, the smallest cross-section and the greatest length, for three phases, one phase and DC.
-            </li>
-            <li>
-              <Link href="/engineer/power-factor">Power factor correction</Link>: kvar and µF of the capacitors, with the power triangle before and after.
-            </li>
-            <li>
-              <Link href="/engineer/transformer-tests">Transformer tests</Link>: the equivalent circuit from the open-circuit and short-circuit test, regulation and efficiency.
-            </li>
-            <li>
-              <Link href="/engineer/transmission-line">Transmission line</Link>: sending-end voltage, regulation and efficiency with the short, medium and long models side by side.
-            </li>
-            <li>
-              <Link href="/engineer/y-bus">Y-bus</Link>: the admittance matrix, and what every element is made of.
-            </li>
-            <li>
-              <Link href="/engineer/ptdf-lodf">PTDF and LODF</Link>: how a transfer or the outage of a line divides over the network.
-            </li>
+            {calculatorGroups().map((g) => (
+              <li key={g.title}>
+                <b>{g.title}:</b>{" "}
+                {g.items.map((it, i) => (
+                  <Fragment key={it.href}>
+                    {i > 0 && ", "}
+                    <Link href={it.href}>{it.label}</Link>
+                  </Fragment>
+                ))}
+              </li>
+            ))}
           </ul>
+          <p>
+            What each does is on <Link href="/engineer/calculators">the page with all calculators</Link>.
+          </p>
           <p>
             For a programming assignment, students can compare their own code with the guides on <Link href="/learn/guides/gauss-seidel-python">Gauss-Seidel</Link>,{" "}
             <Link href="/learn/guides/newton-raphson-python">Newton-Raphson</Link>, <Link href="/learn/guides/fast-decoupled-python">fast decoupled</Link> and the <Link href="/learn/guides/backward-forward-sweep">backward/forward sweep</Link> in Python, or <Link href="/learn/guides/newton-raphson-matlab">in MATLAB</Link>.

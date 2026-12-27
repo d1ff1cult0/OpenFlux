@@ -4,7 +4,7 @@ import katex from "katex";
 import { describe, expect, it } from "vitest";
 import { factors, transferFlows } from "../engine/factors";
 import { prices } from "../engine/lmp";
-import { TOPICS } from "./practiceTopics";
+import { SUBJECTS, TOPICS } from "./practiceTopics";
 import { dispatch, parseUnits } from "../engine/economic";
 import { fault, faultNetwork, parseMachines, parseTransformers } from "../engine/faults";
 import { synchronous } from "../engine/inductionMotor";
@@ -29,6 +29,10 @@ const read = (set: number, kind: Kind) => {
   return { n: [...text.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0])), a: p.ask.map((x) => x.value) };
 };
 const close = (got: number, want: number) => expect(Math.abs(got - want)).toBeLessThan(1e-7 * Math.max(1, Math.abs(want)));
+
+it("has every kind of problem in one subject", () => {
+  expect(SUBJECTS.flatMap((s) => s.kinds).sort()).toEqual(TOPICS.map((t) => t.id).sort());
+});
 
 describe("practice problems, solved again by the calculators", () => {
   it("lines and transformers", () => {

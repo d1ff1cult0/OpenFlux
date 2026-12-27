@@ -3327,6 +3327,13 @@ table.data td.ok {
 .calculator-group .hub-list {
   margin-top: 16px;
 }
+@media (min-width: 1100px) {
+  /* The largest groups have four. */
+  .calculator-group .hub-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 32px 24px;
+  }
+}
 .calculators-more {
   margin-top: 40px;
 }
