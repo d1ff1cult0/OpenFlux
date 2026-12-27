@@ -134,7 +134,7 @@ export function ConverterView() {
         {EXAMPLES.map((x, i) => (
           <span key={x.file}>
             {i > 0 && " or "}
-            <button type="button" disabled={busy} onClick={() => void tryExample(x.file)}>
+            <button type="button" className="linklike" disabled={busy} onClick={() => void tryExample(x.file)}>
               {x.label}
             </button>
           </span>

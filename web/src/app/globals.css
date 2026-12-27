@@ -1974,16 +1974,6 @@ table.data td.ok {
   margin: 10px 0;
   font-size: var(--fs-sm);
 }
-.converter-examples button {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 .converter-preview {
   margin-top: 16px;
 }
@@ -4442,5 +4432,22 @@ table.price-hours tr:hover td[aria-current] {
   .status::before {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+}
+
+/* Safari on a phone zooms in when a field with text under 16 px gets the focus, and the page jumps. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  main summary {
+    min-height: 36px;
+    align-content: center;
+  }
+  main button.linklike {
+    min-width: 32px;
+    min-height: 32px;
   }
 }
