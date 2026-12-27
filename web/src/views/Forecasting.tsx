@@ -505,7 +505,7 @@ export function ForecastingView({ query }: { query: Query }) {
 
         <Figure
           title={selectedLabel ? `Actual vs forecast: ${selectedLabel}` : "Actual vs forecast"}
-          sub={d ? `last ${d.forecasts[0]?.days.length ?? 0} days · bands: half, and 80 %, of the hours should fall inside · ${TZ_NOTE}` : res.loading ? `bands: half, and 80 %, of the hours should fall inside · ${TZ_NOTE}` : undefined}
+          sub={d ? `last ${d.forecasts[0]?.days.length ?? 0} days · bands: half, and 80 %, of the hours should fall inside · ${TZ_NOTE}` : res.loading ? "bands: half, and 80 %, of the hours should fall inside" : undefined}
           loading={res.loading}
           actions={
             (d || res.loading) && (

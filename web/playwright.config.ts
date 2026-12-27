@@ -27,6 +27,8 @@ export default defineConfig({
     baseURL: external || `http://127.0.0.1:${port}`,
     viewport: { width: 1280, height: 900 },
     contextOptions: { reducedMotion: "reduce" },
+    // As in reality: a reader in another time zone than the server.
+    timezoneId: "Europe/Brussels",
     trace: "retain-on-failure",
   },
   webServer: external
@@ -36,6 +38,7 @@ export default defineConfig({
         url: `http://127.0.0.1:${port}/engineer/lab`,
         reuseExistingServer: false,
         env: {
+          TZ: "UTC",
           NEXT_TELEMETRY_DISABLED: "1",
           OPENFLUX_DATA_MODE: "public",
           OPENFLUX_INGEST: "off",

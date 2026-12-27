@@ -7,6 +7,7 @@ export function pairs(frame: Frame, key: string, scale = 1): [number, number | n
   return frame.timestamps.map((t, i) => [t, s.values[i] === null ? null : (s.values[i] as number) * scale]);
 }
 
+/** Only with data that the browser has fetched: the server is in another time zone. */
 export const TZ_NOTE = (() => {
   try {
     return `times in ${Intl.DateTimeFormat().resolvedOptions().timeZone}`;

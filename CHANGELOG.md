@@ -26,6 +26,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Forecasting lab: the page was built twice in the browser of everyone outside UTC. The browser tests now run in another time zone than the server.
 - Data pages: for a minute after a restart every visitor waited 2.5 seconds for a source that did not answer. Now only the first one does.
 - The 3-bus load flow guide installed NumPy only after its first use, so its notebook stopped in an empty environment. The tour and three other notebooks installed packages only in Google Colab; now they do so anywhere. All notebooks were run as a reader does (`content/learn/run_notebooks.py`).
 
