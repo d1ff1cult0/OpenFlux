@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" width="560" height="300" font-family="Archivo, Helvetica, Arial, sans-serif" font-size="14">
+  <title>What a battery saves per day at each bus</title>
+  <desc>Five lines against the power of the battery, 0 to 200 MW. At 200 MW: bus 1 2,165, bus 2 9,555, bus 3 12,316, bus 4 14,635, bus 5 276.</desc>
+  <text x="8" y="18" fill="#5b6772">saved per day</text>
+  <line x1="62" x2="492" y1="250.0" y2="250.0" stroke="#e1e5e8"/>
+  <text x="54" y="255.0" text-anchor="end" fill="#5b6772">0</text>
+  <line x1="62" x2="492" y1="178.0" y2="178.0" stroke="#e1e5e8"/>
+  <text x="54" y="183.0" text-anchor="end" fill="#5b6772">5,000</text>
+  <line x1="62" x2="492" y1="106.0" y2="106.0" stroke="#e1e5e8"/>
+  <text x="54" y="111.0" text-anchor="end" fill="#5b6772">10,000</text>
+  <line x1="62" x2="492" y1="34.0" y2="34.0" stroke="#e1e5e8"/>
+  <text x="54" y="39.0" text-anchor="end" fill="#5b6772">15,000</text>
+  <text x="62.0" y="270" text-anchor="middle" fill="#5b6772">0</text>
+  <text x="169.5" y="270" text-anchor="middle" fill="#5b6772">50</text>
+  <text x="277.0" y="270" text-anchor="middle" fill="#5b6772">100</text>
+  <text x="384.5" y="270" text-anchor="middle" fill="#5b6772">150</text>
+  <text x="492.0" y="270" text-anchor="middle" fill="#5b6772">200</text>
+  <text x="277" y="292" text-anchor="middle" fill="#5b6772">power of the battery, MW (4 h of storage)</text>
+  <path d="M62.0 250.0 L83.5 246.8 L105.0 243.7 L126.5 240.5 L148.0 237.7 L169.5 235.2 L191.0 232.6 L212.5 230.2 L234.0 228.3 L255.5 226.3 L277.0 224.3 L298.5 223.2 L320.0 222.1 L341.5 221.0 L363.0 220.3 L384.5 220.0 L406.0 219.7 L427.5 219.4 L449.0 219.2 L470.5 219.0 L492.0 218.8" fill="none" stroke="#8a97a3" stroke-width="2" stroke-linejoin="round"/>
+  <text x="500" y="223.8" fill="#16202a">bus 1</text>
+  <path d="M62.0 250.0 L83.5 240.2 L105.0 230.7 L126.5 222.1 L148.0 214.0 L169.5 206.0 L191.0 198.1 L212.5 190.4 L234.0 183.3 L255.5 176.2 L277.0 169.2 L298.5 162.9 L320.0 156.7 L341.5 150.5 L363.0 144.8 L384.5 139.3 L406.0 133.8 L427.5 128.4 L449.0 123.0 L470.5 117.7 L492.0 112.4" fill="none" stroke="#8a97a3" stroke-width="2" stroke-linejoin="round"/>
+  <text x="500" y="117.4" fill="#16202a">bus 2</text>
+  <path d="M62.0 250.0 L83.5 237.7 L105.0 226.4 L126.5 215.8 L148.0 205.6 L169.5 195.6 L191.0 185.7 L212.5 176.3 L234.0 167.2 L255.5 158.2 L277.0 149.2 L298.5 140.9 L320.0 132.8 L341.5 124.6 L363.0 116.8 L384.5 109.4 L406.0 102.0 L427.5 94.6 L449.0 87.2 L470.5 79.9 L492.0 72.7" fill="none" stroke="#8a97a3" stroke-width="2" stroke-linejoin="round"/>
+  <text x="500" y="77.7" fill="#16202a">bus 3</text>
+  <path d="M62.0 250.0 L83.5 231.4 L105.0 214.9 L126.5 198.7 L148.0 182.8 L169.5 167.8 L191.0 152.7 L212.5 137.9 L234.0 123.4 L255.5 108.9 L277.0 94.5 L298.5 80.9 L320.0 67.3 L341.5 60.5 L363.0 55.1 L384.5 50.6 L406.0 47.8 L427.5 45.1 L449.0 42.3 L470.5 39.6 L492.0 39.3" fill="none" stroke="#0b6e69" stroke-width="2" stroke-linejoin="round"/>
+  <text x="500" y="44.3" fill="#16202a">bus 4</text>
+  <path d="M62.0 250.0 L83.5 248.5 L105.0 246.9 L126.5 246.2 L148.0 246.0 L169.5 246.0 L191.0 246.0 L212.5 246.0 L234.0 246.0 L255.5 246.0 L277.0 246.0 L298.5 246.0 L320.0 246.0 L341.5 246.0 L363.0 246.0 L384.5 246.0 L406.0 246.0 L427.5 246.0 L449.0 246.0 L470.5 246.0 L492.0 246.0" fill="none" stroke="#8a97a3" stroke-width="2" stroke-linejoin="round"/>
+  <text x="500" y="251.0" fill="#16202a">bus 5</text>
+</svg>

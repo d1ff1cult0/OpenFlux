@@ -258,6 +258,7 @@ For studies, use [PyPSA](https://pypsa.org), [pandapower](https://www.pandapower
 
 - Smaller examples to move with a slider: [the calculator for locational prices](/engineer/locational-prices).
 - The same with losses, reactive power and voltage limits: [AC optimal power flow in Python](/learn/guides/ac-opf-python).
+- The same for a whole day, with a battery: [storage in optimal power flow](/learn/guides/battery-opf-python).
 - What a grid operator does when the market ignored the lines: [redispatch in Python](/learn/guides/redispatch-python).
 - To practise with new numbers: [the problems](/learn/practice).
 

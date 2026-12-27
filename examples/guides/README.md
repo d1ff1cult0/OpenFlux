@@ -2,7 +2,7 @@
 
 # Power-system analysis in Python: guides and notebooks
 
-54 short guides with code that runs, 48 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
+55 short guides with code that runs, 49 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
 
 ## Outages and limits
 
@@ -122,6 +122,8 @@
   The 10-unit test case of Kazarlis as a mixed-integer program in SciPy, solved in a second with a proof of the optimum, what reserve and minimum times cost, why the price does not pay for the starts, and 100 units.
 - **[DC optimal power flow and locational marginal prices in Python](https://openflux.eu/learn/guides/dc-opf-python)** · [notebook](dc-opf-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/dc-opf-python.ipynb)  
   The cheapest dispatch with line limits as a linear program in SciPy, the price at every bus from its shadow prices, congestion rent, and the 118-bus cost that PGLib publishes, checked with an AC power flow.
+- **[Battery storage in optimal power flow, in Python](https://openflux.eu/learn/guides/battery-opf-python)** · [notebook](battery-opf-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/battery-opf-python.ipynb)  
+  A 24-hour DC optimal power flow with a battery as a linear program in SciPy: at which bus it saves most, what its owner earns, when a stronger line is better, and the same numbers from PyPSA.
 - **[AC optimal power flow in Python with CasADi and IPOPT](https://openflux.eu/learn/guides/ac-opf-python)** · [notebook](ac-opf-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/ac-opf-python.ipynb)  
   The cheapest dispatch with losses, reactive power and voltage limits in one function: the costs that PGLib publishes for five networks, a check with a separate power flow program, prices per bus, and a lower bound from a relaxation.
 - **[Electricity prices in Home Assistant, without an API key](https://openflux.eu/learn/guides/home-assistant-electricity-prices)**  

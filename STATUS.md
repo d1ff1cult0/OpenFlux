@@ -74,6 +74,7 @@ Last updated: 2026-12-27. Version: 0.22.0.
 
 ## Log
 
+- 2026-12-27: Guide 53, a battery in a 24-hour DC optimal power flow; PyPSA gives the same costs and prices (tested in the PyPSA environment of the workflow, skipped elsewhere).
 - 2026-12-27: Three calculators with practice problems: cable voltage drop, symmetrical components and synchronous generator (round rotor only; salient poles and saturation are left out). Each is tested against published examples.
 - 2026-12-27: Guide 17 compares ten free load flow programs; the same 118-bus file gives the same voltages in six of them once reactive limits, slack and transformer model agree. Price pages in Dutch, German and French (`web/src/platform/priceLang.ts`): a new language needs its texts in `priceTexts.tsx` and a page under its own address.
 

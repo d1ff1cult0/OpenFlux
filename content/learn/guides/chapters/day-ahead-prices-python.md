@@ -224,5 +224,7 @@ than one day ahead hardly helps a battery of this size. (3) With hours it is 99,
 
 ::tool[Compare the prices of several zones in the browser and download them]{href="/explore/markets"}
 
+Where in a grid a battery is worth most, and why a large one lowers its own income, is in [storage in optimal power flow](/learn/guides/battery-opf-python).
+
 If you want to connect such a battery or a solar plant, [Flexible connections](/learn/guides/flexible-connection) calculates
 what the limits of the grid leave of it.

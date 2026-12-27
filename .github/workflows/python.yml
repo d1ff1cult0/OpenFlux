@@ -82,7 +82,7 @@ jobs:
           python -m venv pypsa-env
           pypsa-env/bin/pip install --only-binary :all: pypsa==1.4.0 pytest pytest-xdist
           pypsa-env/bin/pip install --no-index --find-links dist openflux-engine
-          pypsa-env/bin/python -m pytest -q -n auto crates/openflux-python/tests/test_pypsa.py "crates/openflux-python/tests/test_guides.py::test_guide[line-rating-ka-mva]"
+          pypsa-env/bin/python -m pytest -q -n auto crates/openflux-python/tests/test_pypsa.py "crates/openflux-python/tests/test_guides.py::test_guide[line-rating-ka-mva]" "crates/openflux-python/tests/test_guides.py::test_guide[battery-opf-python]"
 
   sdist:
     name: Source distribution
