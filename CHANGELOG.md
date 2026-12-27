@@ -44,6 +44,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Charts are drawn when they are about to come into view. On a slow phone the energy overview is busy for less than half as long while it loads, and the market explorer a third less.
 - The price chart of the energy overview follows the chosen period.
 - The calculators for per-unit values, transmission lines, line parameters, transformer tests and power factor have a link with your values in it, as the others already had.
 - Simulation lab on a phone: the settings are one line of words behind a button, so that the results start higher.

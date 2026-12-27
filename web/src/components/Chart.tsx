@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { chartTable, formatCell, tableCsv, tableElsewhere, withTable, type ChartTable } from "./chartTable";
 import { creditText, finishSvg, svgToPng } from "./chartImage";
 import { download } from "@/engine/client";
@@ -114,22 +115,53 @@ export function Chart({ option, height = 300, ariaLabel, onEvent, className, tab
     if (!at) return;
     let stop: (() => void) | null = null;
     let gone = false;
+    let library: Awaited<ReturnType<typeof loadEcharts>> | null = null;
+    const start = () => {
+      if (gone || stop || !library) return null;
+      const c = library.init(at, "openflux", { renderer: "canvas" });
+      const ro = new ResizeObserver(() => c.resize());
+      ro.observe(at);
+      stop = () => {
+        ro.disconnect();
+        c.dispose();
+      };
+      return c;
+    };
+    // Drawing takes a phone a noticeable moment, so a chart waits until it is about to come into view.
+    let near = false;
+    const show = () => {
+      const c = near ? start() : null;
+      if (c) setChart(c);
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        near = true;
+        io.disconnect();
+        show();
+      },
+      { rootMargin: "600px 0px" },
+    );
+    io.observe(at);
+    // Paper has no scrolling: draw what is left at once.
+    const print = () => {
+      const c = start();
+      if (!c) return;
+      flushSync(() => setChart(c));
+      c.getZr().flush();
+    };
+    window.addEventListener("beforeprint", print);
     loadEcharts().then(
       (echarts) => {
-        if (gone) return;
-        const c = echarts.init(at, "openflux", { renderer: "canvas" });
-        const ro = new ResizeObserver(() => c.resize());
-        ro.observe(at);
-        stop = () => {
-          ro.disconnect();
-          c.dispose();
-        };
-        setChart(c);
+        library = echarts;
+        show();
       },
       () => !gone && setFailed(true),
     );
     return () => {
       gone = true;
+      io.disconnect();
+      window.removeEventListener("beforeprint", print);
       stop?.();
       setChart(null);
     };
