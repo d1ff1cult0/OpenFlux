@@ -9,6 +9,10 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Added
+
+- PV curve calculator: how the voltage falls when a load grows, the largest load a line can carry and the margin, with resistance, power factor and capacitors, and every step. It agrees with the continuation power flow.
+
 ### Changed
 
 - Energy overview: when the source of the generation is behind, the page opens with its last week that has data, and says so, and not with an empty chart. The period that was asked for is one click away.

@@ -3168,6 +3168,22 @@ table.data td.ok {
   stroke: var(--surface);
   stroke-width: 2;
 }
+.pv-curve .unstable {
+  stroke-dasharray: 5 4;
+}
+.pv-curve .bare {
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+}
+.power-triangle.pv-curve .least {
+  stroke: var(--warn);
+  stroke-width: 1.5;
+}
+.pv-key {
+  max-width: 62ch;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
 .drop-warning {
   max-width: 62ch;
 }

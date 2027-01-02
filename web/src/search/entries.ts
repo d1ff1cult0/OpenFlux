@@ -11,6 +11,7 @@ const WORDS: Record<string, string> = {
   "/engineer/install": "install pip package pypi download python colab windows mac linux mcp claude chatgpt ai assistant docker rust",
   "/engineer/three-phase-power": "amps wye y motor full load current hp horsepower power triangle active reactive apparent impedance driefasig vermogen stroom ster driehoek drehstrom leistung strom stern dreieck puissance triphase courant etoile",
   "/engineer/voltage-drop": "cable size sizing wire size conductor awg section wiring spanningsval kabel doorsnede spannungsfall spannungsabfall querschnitt chute de tension",
+  "/engineer/pv-curve": "voltage stability collapse nose curve maximum power transfer loadability spanningsstabiliteit spannungsstabilität",
   "/engineer/power-factor": "capacitor bank power triangle cos phi arbeidsfactor condensator blindleistung kompensation facteur de puissance",
   "/engineer/frequency-control": "load frequency control lfc agc droop governor inertia nadir rocof rate of change primary reserve fcr swing blackout frequentieregeling statiek inertie frequenzregelung statik trägheit réglage de fréquence statisme inertie",
   "/engineer/induction-motor": "asynchronous machine slip torque speed curve pull-out breakdown starting current star-delta starter synchronous speed poles rpm equivalent circuit asynchrone motor inductiemotor asynchronmotor drehmoment schlupf moteur asynchrone glissement couple",

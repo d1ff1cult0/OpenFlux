@@ -213,6 +213,7 @@ export const TOPICS: Topic[] = [
       tex`$$P_\text{max} = \frac{\cos\varphi}{2x(1 + \sin\varphi)}, \qquad V = \frac{1}{\sqrt{2(1 + \sin\varphi)}}$$`,
       "The voltage at the nose does not depend on the reactance. Reactive power that is made at the load moves the nose up.",
     ],
+    tool: { href: "/engineer/pv-curve", label: "PV curve calculator" },
   },
   {
     id: "short-circuit",

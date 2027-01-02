@@ -12,6 +12,7 @@ import { LineGeometryTool } from "@/views/LineGeometryTool";
 import { LmpTool } from "@/views/LmpTool";
 import { BaseCalculator, LineCalculator, TransformerCalculator } from "@/views/PerUnitTools";
 import { PowerFactorTool } from "@/views/PowerFactorTool";
+import { PvCurveTool } from "@/views/PvCurveTool";
 import { RelayTool } from "@/views/RelayTool";
 import { StepsTool } from "@/views/StepsTool";
 import { SupplyFaultTool } from "@/views/SupplyFaultTool";
@@ -62,6 +63,7 @@ const TOOLS: Record<string, [className: string, tool: ReactNode]> = {
   "newton-raphson": ["per-unit-page", <StepsTool key="t" />],
   "y-bus": ["per-unit-page", <YbusTool key="t" />],
   "ptdf-lodf": ["per-unit-page", <FactorsTool key="t" />],
+  "pv-curve": ["per-unit-page transmission-page", <PvCurveTool key="t" />],
   "economic-dispatch": ["per-unit-page", <DispatchTool key="t" />],
   "locational-prices": ["per-unit-page", <LmpTool key="t" />],
 };

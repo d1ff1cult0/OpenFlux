@@ -86,7 +86,7 @@ const READING: Record<Experiment, [string, string][]> = {
   "n-2": [SECURITY, ["/learn/guides/n-1-python", "outages in Python"]],
   capacity: [["/learn/guides/hosting-capacity", "hosting capacity"], ["/learn/guides/connection-capacity", "connection capacity"]],
   "load-scaling": [SECURITY, PV_CURVE],
-  "maximum-loading": [SECURITY, PV_CURVE],
+  "maximum-loading": [SECURITY, ["/engineer/pv-curve", "the PV curve of one line, by hand"], PV_CURVE],
   "load-profile": [["/learn/power-flow-fundamentals/year-of-operation", "a year of operation"], ["/learn/guides/pandapower-time-series", "time series in Python"]],
 };
 

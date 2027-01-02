@@ -74,6 +74,7 @@ Last updated: 2027-01-02. Version: 0.23.0.
 
 ## Log
 
+- 2027-01-02: PV curve calculator (`/engineer/pv-curve`), the 21st, live but not released. It shares its reference values with `openflux cpf`.
 - 2027-01-02: After 0.23.0, live but not released: Simulation lab with two rows of controls, validation page in words, API page that opens with a working request (its sample answer had invented prices; now a real one), README with Python first. A visitor waits at most one second per request for a source in trouble, for the whole host and also after a restart: the first visit to `/explore/prices` with a retry due went from 9.2 to 1.3 s.
 - 2027-01-02: Release 0.23.0. Clearer navigation, one row of controls in the workbench, shorter home page.
 - 2027-01-02: Energy-Charts has answered most requests with 504 or 429 since 29 December. The dashboards now show what is stored, try each dataset by itself (`web/src/platform/cache.ts`) and offer the last period with data. All addresses sent to IndexNow. Waits for the owner: Google Search Console, PyPI publisher, MCP registry and conda-forge (`packaging/README.md`), the Elia licence.
