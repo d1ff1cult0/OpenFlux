@@ -20,6 +20,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Price pages: no more warning about a silent source when the prices of today and tomorrow are there, and the overview of all zones names those that already have today.
 - Energy overview: when the source of the generation is behind, the page opens with its last week that has data, and says so, and not with an empty chart. The period that was asked for is one click away.
 - Data pages: a visitor waits at most one second, and no longer 8, for a source that failed at its last try or kept the last visitor waiting, also just after a restart of the server.
 - Simulation lab: the network and the experiment are on one row and the settings on the next, and results start higher. Notes and further reading, now chosen for each experiment, are below the results.

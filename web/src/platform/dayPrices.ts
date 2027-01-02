@@ -46,6 +46,12 @@ export interface HourPrice {
   price: number;
 }
 
+/**
+ * True when nobody can have newer prices than these: those of tomorrow are there, or those of today while the auction
+ * for tomorrow has no results yet (about 13:00 in Brussels). Then it does not matter that a source is silent.
+ */
+export const nothingNewer = (today: unknown, tomorrow: unknown, now: number) => !!today && (!!tomorrow || clock(now) < "13:00");
+
 /** The mean price of every hour that has all of its prices. */
 export function hourly({ step, points }: Prices): HourPrice[] {
   const hours = new Map<number, number[]>();

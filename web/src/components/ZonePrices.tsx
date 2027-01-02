@@ -10,7 +10,7 @@ import { breadcrumbs } from "@/components/PageData";
 import { PageHead } from "@/components/Shell";
 import { StructuredData } from "@/components/StructuredData";
 import { OPEN_PRICE_ZONES, type Zone } from "@/platform/catalog";
-import { addDays, cheapestWindow, clock, dayOf, type DaySummary, type MonthSummary } from "@/platform/dayPrices";
+import { addDays, cheapestWindow, clock, dayOf, nothingNewer, type DaySummary, type MonthSummary } from "@/platform/dayPrices";
 import { langsOf, languageAlternates, LOCAL_PRICES, pricePathIn, zoneName, type PriceLang } from "@/platform/priceLang";
 import { PRICE_TEXTS } from "@/platform/priceTexts";
 import { HOUR } from "@/platform/time";
@@ -218,7 +218,7 @@ export async function ZonePrices({ lang, zone }: { lang: PriceLang; zone: Zone }
             })}
           </nav>
         )}
-        <OutdatedNotice provenance={a.provenance} end={today} words={T.outdated ? { locale: T.locale, text: T.outdated } : undefined} />
+        {!nothingNewer(a.summary, b.summary, now) && <OutdatedNotice provenance={a.provenance} end={today} words={T.outdated ? { locale: T.locale, text: T.outdated } : undefined} />}
         {a.withheld && <WithheldNotice w={a.withheld} />}
         {a.summary ? (
           <>

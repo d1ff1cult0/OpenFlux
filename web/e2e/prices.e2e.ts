@@ -15,6 +15,8 @@ test.beforeAll(() => {
   const db = new DatabaseSync(path.join(dir, "responses.sqlite"));
   db.exec("PRAGMA busy_timeout = 5000; CREATE TABLE IF NOT EXISTS responses (key TEXT PRIMARY KEY, fetched_at INTEGER NOT NULL, expires_at INTEGER, body TEXT NOT NULL)");
   const now = Date.now();
+  // Received yesterday: with the prices of tomorrow there, that is no reason for a warning.
+  const received = now - 24 * HOUR;
   const d = new Date(now);
   const hourIn = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Brussels", hour: "2-digit", hourCycle: "h23" });
   for (const offset of [-1, 0, 1]) {
@@ -25,7 +27,7 @@ test.beforeAll(() => {
       return { timestamp: new Date(start + i * HOUR).toISOString(), values: { day_ahead_price: hour === 3 ? -5 : hour } };
     });
     const body = JSON.stringify({ endpoint: "price", timezone: "UTC", interval_minutes: 60, unit: "EUR/MWh", license: "CC BY 4.0 (made up for a test)", series: [{ id: "day_ahead_price", name: "Day-ahead price" }], data });
-    db.prepare("INSERT OR REPLACE INTO responses VALUES (?, ?, NULL, ?)").run(`energy-charts:price:bzn=PL:month=${new Date(start).toISOString().slice(0, 7)}`, now, body);
+    db.prepare("INSERT OR REPLACE INTO responses VALUES (?, ?, NULL, ?)").run(`energy-charts:price:bzn=PL:month=${new Date(start).toISOString().slice(0, 7)}`, received, body);
   }
   db.close();
 });
@@ -33,6 +35,7 @@ test.beforeAll(() => {
 test("a zone has the prices of today and tomorrow, and its cheapest hours", async ({ page }) => {
   await page.goto("/explore/prices/pl");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Electricity price in Poland");
+  await expect(page.getByText("is not answering")).toHaveCount(0);
   const hours = page.getByRole("region", { name: "Price per hour" });
   // Every day has the same made-up prices.
   const week = page.locator(".reading").filter({ hasText: "Average of the last 7 days" });

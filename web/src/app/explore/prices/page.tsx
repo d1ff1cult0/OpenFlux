@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -7,7 +8,7 @@ import { PageHead } from "@/components/Shell";
 import { OPEN_PRICE_ZONES, pricePath } from "@/platform/catalog";
 import { commonDay } from "@/platform/analytics";
 import { fromStore } from "@/platform/cache";
-import { addDays, clock, dayOf } from "@/platform/dayPrices";
+import { addDays, clock, dayOf, nothingNewer } from "@/platform/dayPrices";
 import { HOUR } from "@/platform/time";
 import { dayPrices, lastDayWithPrices } from "@/platform/zonePrices";
 import { pageMetadata } from "@/site";
@@ -33,6 +34,7 @@ export default async function PricesPage() {
   const provenance = shown.flatMap((z) => z.today.provenance);
   const current = ({ prices }: Awaited<ReturnType<typeof dayPrices>>) => prices.points.find((p) => p.t <= now && now < p.t + prices.step);
   const quarters = zones.some((z) => z.today.prices.step < HOUR);
+  const ahead = day ? zones.filter((z) => z.today.summary) : [];
   const published = !day && zones.some((z) => z.tomorrow.summary);
   return (
     <>
@@ -40,9 +42,11 @@ export default async function PricesPage() {
       <PageHead title="Electricity prices today and tomorrow" lead={`Wholesale prices in ${OPEN_PRICE_ZONES.length} European price zones on ${dayName(day ?? today)}. Choose yours for every hour and the cheapest hours to come.`} />
       <div className="content prices">
         {day ? (
-          <div className="notice" role="status">The prices of today are not here yet, because the source is behind. These are the latest that most zones have, of {dayName(day)}. New prices appear by themselves.</div>
+          <div className="notice" role="status">The prices of today are not here yet, because the source is behind. These are the latest that most zones have, of {dayName(day)}. New prices appear by themselves.
+            {ahead.length > 0 && <> Today is already here for {ahead.map(({ zone }, i) => <Fragment key={zone.code}>{i > 0 && (i === ahead.length - 1 ? " and " : ", ")}<Link href={pricePath(zone)}>{zone.name}</Link></Fragment>)}.</>}
+          </div>
         ) : (
-          <OutdatedNotice provenance={provenance} end={today} />
+          <OutdatedNotice provenance={zones.flatMap((z) => (nothingNewer(z.today.summary, z.tomorrow.summary, now) ? [] : z.today.provenance))} end={today} />
         )}
         <section className="figure" aria-labelledby="zones">
           <div className="figure-head">

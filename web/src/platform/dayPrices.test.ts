@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, cheapestWindow, clock, dayOf, deliveryDay, deliveryMonth, hourly, meanOf, monthsBefore, summarizeDay, summarizeMonth, type Prices } from "./dayPrices";
+import { addDays, cheapestWindow, clock, dayOf, deliveryDay, deliveryMonth, hourly, meanOf, monthsBefore, nothingNewer, summarizeDay, summarizeMonth, type Prices } from "./dayPrices";
 import { HOUR } from "./time";
 import type { Frame } from "./types";
 
@@ -42,6 +42,16 @@ describe("prices of a day", () => {
     const p = quarters(day.start, day.end, () => 1);
     p.points.splice(5, 1);
     expect(hourly(p).map((h) => h.label)).not.toContain("01:00");
+  });
+});
+
+describe("whether newer prices can exist", () => {
+  it("knows when the auction of today has its results", () => {
+    const [noon, two] = [Date.UTC(2027, 0, 2, 11), Date.UTC(2027, 0, 2, 13)];
+    expect(nothingNewer({}, null, noon)).toBe(true);
+    expect(nothingNewer({}, null, two)).toBe(false);
+    expect(nothingNewer({}, {}, two)).toBe(true);
+    expect(nothingNewer(null, {}, noon)).toBe(false);
   });
 });
 
