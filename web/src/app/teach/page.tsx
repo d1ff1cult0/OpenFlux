@@ -41,6 +41,15 @@ const OUTCOMES = [
   ["year-of-operation", "A year of operation", "compute energy, losses and overload hours from profiles, and name what an hourly series leaves out", "11, 12", 3],
 ] as const;
 
+const CONTENTS = [
+  ["embed", "Live network"],
+  ["calculators", "Calculators"],
+  ["links", "A study as a link"],
+  ["assignment", "A case per student"],
+  ["moodle", "Moodle quiz"],
+  ["course", "Open course"],
+];
+
 export default async function TeachPage() {
   const cases = (await caseIndex())
     .filter((c) => c.tier !== "difficult" && c.dispatch && c.buses <= PLAY_BUSES)
@@ -54,6 +63,15 @@ export default async function TeachPage() {
         </a>
       </PageHead>
       <div className="content network-page teach">
+        <nav className="page-contents" aria-label="On this page">
+          <ul>
+            {CONTENTS.map(([id, label]) => (
+              <li key={id}>
+                <a href={`#${id}`}>{label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <section aria-labelledby="embed">
           <div className="prose">
             <h2 id="embed">A live network in your course page</h2>

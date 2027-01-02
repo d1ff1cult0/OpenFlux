@@ -16,6 +16,8 @@ Numerical-behaviour changes must state before/after validation numbers
 - Simulation lab: the network and the experiment are on one row and the settings on the next, and results start higher. Notes and further reading, now chosen for each experiment, are below the results.
 - Validation: quantities and networks have names in words, every network links to its page, and two columns that only mattered to developers are gone.
 - Forecasting lab: the sources are given in full once and not under every figure.
+- API page: it opens with a request that works, and has a list of contents. The sample answer now shows real prices; it used to show made-up ones.
+- Teach: a list of what is on the page.
 
 ## [0.23.0] - 2027-01-02
 

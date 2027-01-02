@@ -1377,11 +1377,11 @@ table.data td.ok {
     align-items: start;
     gap: 56px;
   }
-  .page-contents {
+  .with-contents > .page-contents {
     position: sticky;
     top: 20px;
   }
-  .page-contents ul {
+  .with-contents > .page-contents ul {
     display: grid;
     gap: 9px;
   }
@@ -2110,6 +2110,17 @@ table.data td.ok {
   align-items: center;
   gap: 8px;
   font-size: var(--fs-xs);
+}
+/* In a text the lines wrap, so the button can stand beside them instead of on a line of its own. */
+@media (min-width: 861px) and (pointer: fine) {
+  .prose .copy-code .api-pre {
+    padding-right: 84px;
+    padding-bottom: 12px;
+  }
+  .prose .copy-code:has(> .api-pre) .copy-code-bar {
+    top: 7px;
+    bottom: auto;
+  }
 }
 .api-pre {
   white-space: pre-wrap;
