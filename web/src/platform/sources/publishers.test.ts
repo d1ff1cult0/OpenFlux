@@ -107,6 +107,31 @@ describe("generation while Energy-Charts is down", () => {
     expect(asked.some((u) => u.includes("/1225/AT/"))).toBe(false);
   }, 40_000);
 
+  it("leaves the start of a month empty on a dashboard while nobody has it, and fails for whoever needs all of it", async () => {
+    const newYear = { start: Date.parse("2026-12-30T00:00Z"), end: Date.parse("2027-01-03T00:00Z") };
+    await at("2026-12-31T23:10:00Z");
+    web({ own: own("2026-12-30T00:00Z", 47), until: "2026-12-26T00:00Z" });
+    await charts.publicPower("nl", { start: newYear.start, end: Date.parse("2026-12-31T23:00Z") });
+    vi.setSystemTime(Date.parse("2027-01-02T12:00:00Z"));
+    web({ until: "2026-12-26T00:00Z" });
+    await expect(charts.publicPower("nl", newYear)).rejects.toThrow(/503/);
+    const f = await charts.publicPower("nl", newYear, { partial: true });
+    expect(f.timestamps).toHaveLength(96);
+    expect(values(f, "Nuclear").filter((v) => v !== null)).toHaveLength(47);
+    // Until noon of 2 January; the time to come is not missing.
+    expect(f.quality.missingPoints).toBe(38);
+  }, 30_000);
+
+  it("uses the weeks that SMARD has when a series has no file for the last one yet", async () => {
+    await at("2026-12-29T12:00:00Z");
+    web({ until: "2026-12-29T10:00Z" });
+    const all = globalThis.fetch as unknown as (url: string) => Promise<Response>;
+    const last = Date.parse("2026-12-27T23:00Z");
+    vi.stubGlobal("fetch", async (url: string) => (url.includes(`/4068_DE_quarterhour_${last}`) ? new Response("", { status: 404 }) : all(url)));
+    const f = await charts.publicPower("de", { start: Date.parse("2026-12-26T00:00Z"), end: Date.parse("2026-12-30T00:00Z") });
+    expect(values(f, "Load").findLastIndex((v) => v !== null)).toBe(4 * 47 - 1);
+  }, 40_000);
+
   it("does not ask Elia unless it is switched on", async () => {
     await at("2026-12-26T12:00:00Z");
     vi.stubEnv("OPENFLUX_ELIA", undefined);

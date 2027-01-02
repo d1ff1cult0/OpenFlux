@@ -261,15 +261,31 @@ export function seriesByKey(frame: Frame, key: string) {
   return frame.series.find((s) => s.key === key);
 }
 
-/** Mean, minimum and maximum of the latest delivery day (midnight to midnight in Brussels) of `days` with at least 90 % of its prices. */
-export function latestDeliveryDay(timestamps: number[], values: (number | null)[], stepMs: number, days: number[]): { day: string; mean: number; min: number; max: number } | null {
-  for (const d of [...days].sort((a, b) => b - a)) {
+export interface DeliveryDay {
+  day: string;
+  mean: number;
+  min: number;
+  max: number;
+}
+
+/** Mean, minimum and maximum of every delivery day (midnight to midnight in Brussels) of `days` with at least 90 % of its prices, the latest first. */
+export function deliveryDays(timestamps: number[], values: (number | null)[], stepMs: number, days: number[]): DeliveryDay[] {
+  return [...days].sort((a, b) => b - a).flatMap((d) => {
     const start = deliveryDayStart(d);
     const end = deliveryDayStart(d + DAY); // 23 or 25 hours later when the clock changes
     const vals = finite(values.filter((_, i) => timestamps[i] >= start && timestamps[i] < end));
-    if (vals.length >= ((end - start) / stepMs) * 0.9) return { day: formatDay(d), mean: vals.reduce((a, b) => a + b, 0) / vals.length, min: Math.min(...vals), max: Math.max(...vals) };
-  }
-  return null;
+    if (vals.length < ((end - start) / stepMs) * 0.9) return [];
+    return [{ day: formatDay(d), mean: vals.reduce((a, b) => a + b, 0) / vals.length, min: Math.min(...vals), max: Math.max(...vals) }];
+  });
+}
+
+/** The latest day that most of the lists have (four out of five), or else the one that the most of them have: prices of different days cannot be compared. */
+export function commonDay(lists: { day: string }[][]): string | null {
+  const count = new Map<string, number>();
+  for (const list of lists) for (const { day } of list) count.set(day, (count.get(day) ?? 0) + 1);
+  const days = [...count].sort(([a], [b]) => b.localeCompare(a));
+  const enough = 0.8 * lists.filter((l) => l.length).length;
+  return (days.find(([, n]) => n >= enough) ?? days.sort(([, a], [, b]) => b - a)[0])?.[0] ?? null;
 }
 
 /**

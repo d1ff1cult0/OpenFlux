@@ -32,6 +32,8 @@ export interface PriceTexts {
   ct: string;
   perHour: string;
   perHourSub: string;
+  /** The latest prices there are, when those of today are missing. */
+  lastDay: (day: string) => string;
   from: string;
   keyLow: string;
   keyHigh: string;
@@ -90,6 +92,7 @@ const en: PriceTexts = {
   ct: "c/kWh",
   perHour: "Price per hour",
   perHourSub: "€/MWh, time in Brussels",
+  lastDay: (day) => `The latest prices: ${day}`,
   from: "From",
   keyLow: "cheapest hour",
   keyHigh: "dearest hour",
@@ -169,6 +172,7 @@ const nl: PriceTexts = {
   ct: "ct/kWh",
   perHour: "Prijs per uur",
   perHourSub: "€/MWh",
+  lastDay: (day) => `De laatste prijzen: ${day}`,
   from: "Vanaf",
   keyLow: "goedkoopste uur",
   keyHigh: "duurste uur",
@@ -246,6 +250,7 @@ const de: PriceTexts = {
   ct: "ct/kWh",
   perHour: "Preis pro Stunde",
   perHourSub: "€/MWh",
+  lastDay: (day) => `Die letzten Preise: ${day}`,
   from: "Ab",
   keyLow: "günstigste Stunde",
   keyHigh: "teuerste Stunde",
@@ -324,6 +329,7 @@ const fr: PriceTexts = {
   ct: "ct/kWh",
   perHour: "Prix par heure",
   perHourSub: "€/MWh",
+  lastDay: (day) => `Les derniers prix : ${day}`,
   from: "À partir de",
   keyLow: "heure la moins chère",
   keyHigh: "heure la plus chère",

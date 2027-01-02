@@ -27,6 +27,8 @@ export default defineConfig({
     baseURL: external || `http://127.0.0.1:${port}`,
     viewport: { width: 1280, height: 900 },
     contextOptions: { reducedMotion: "reduce" },
+    // Another Chromium than the one this version of Playwright downloads.
+    launchOptions: process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {},
     // As in reality: a reader in another time zone than the server.
     timezoneId: "Europe/Brussels",
     trace: "retain-on-failure",

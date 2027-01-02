@@ -14,7 +14,7 @@
  * coal gas are "Others" there, and its hydro is not split.
  */
 
-import { cachedFetch } from "../cache";
+import { cachedFetch, UpstreamError } from "../cache";
 import { archiveTtl, DAY, type Range } from "../time";
 import { licence as smardLicence, TERMS_URL, weeks } from "./smard";
 
@@ -207,7 +207,12 @@ export async function publishedPower(country: string, range: Range): Promise<Pub
     for (const week of weeks(range)) {
       if (week.start > Date.now()) break;
       const key = `smard:power:${region}:${number}:week=${new Date(week.start).toISOString().slice(0, 13)}`;
-      const res = await cachedFetch(key, `${SMARD}/${number}/${region}/${number}_${region}_quarterhour_${week.start}.json`, archiveTtl(week));
+      const res = await cachedFetch(key, `${SMARD}/${number}/${region}/${number}_${region}_quarterhour_${week.start}.json`, archiveTtl(week)).catch((e) => {
+        // The file of a week comes with its first value, and some series are more than a week behind the others.
+        if (e instanceof UpstreamError && e.status === 404 && week.end > Date.now() - 14 * DAY) return null;
+        throw e;
+      });
+      if (!res) continue;
       fetched.push(res.fetchedAt);
       // MWh in a quarter of an hour.
       for (const [t, v] of (JSON.parse(res.body) as { series: [number, number | null][] }).series) if (v !== null) put(t, id, 4 * v);

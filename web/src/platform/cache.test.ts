@@ -221,7 +221,77 @@ describe("cachedFetch", () => {
       await vi.advanceTimersByTimeAsync(6 * 60_000);
       stubFetch(() => new Response("back"));
       expect((await cache.cachedFetch("t12:b", url, 1_000)).body).toBe("back");
+      // The other dataset has still to answer.
+      expect(cache.hostOutages().map((o) => o.host)).toContain("t12.example.invalid");
+      const other = cache.cachedFetch("t12:a", url, 1_000);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect((await other).body).toBe("back");
       expect(cache.hostOutages().map((o) => o.host)).not.toContain("t12.example.invalid");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets the ingestion find out which datasets of a failing host still work, and visitors use those", async () => {
+    const fetch = vi.fn(async (url: string) => (url.includes("be") ? new Response("down", { status: 504 }) : new Response("here")));
+    vi.stubGlobal("fetch", fetch);
+    vi.useFakeTimers();
+    try {
+      const get = (what: string, month: string) => cache.cachedFetch(`t14:${what}:month=${month}`, `https://t14.example.invalid/${what}/${month}`, 1_000);
+      const be = expect(get("be", "1")).rejects.toMatchObject({ status: 504 });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await be;
+      fetch.mockClear();
+      // A visitor does not wait for a host in trouble, and neither does anybody for the same dataset.
+      await expect(get("de", "1")).rejects.toMatchObject({ status: 503 });
+      await expect(cache.waitForFresh(() => get("be", "2"))).rejects.toMatchObject({ status: 503 });
+      expect(fetch).not.toHaveBeenCalled();
+      const probe = cache.waitForFresh(() => get("de", "1"));
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect((await probe).body).toBe("here");
+      const visitor = get("de", "2");
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect((await visitor).body).toBe("here");
+      // One try for a dataset that fails as well.
+      fetch.mockClear();
+      const failing = expect(cache.waitForFresh(() => get("be-flows", "1"))).rejects.toMatchObject({ status: 504 });
+      await vi.advanceTimersByTimeAsync(1_000);
+      await failing;
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not let requests in the queue wait one after the other for a host that fails", async () => {
+    const fetch = vi.fn((url: string, { signal }: RequestInit) => new Promise<Response>((_, reject) => signal!.addEventListener("abort", () => reject(new Error(`no answer for ${url}`)))));
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const c = new AbortController();
+      setTimeout(() => c.abort(), ms);
+      return c.signal;
+    });
+    vi.useFakeTimers();
+    try {
+      const all = Promise.allSettled(Array.from({ length: 12 }, (_, i) => cache.cachedFetch(`t16:${i}`, "https://t16.example.invalid/", 1_000)));
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect((await all).every((r) => r.status === "rejected")).toBe(true);
+      expect(fetch).toHaveBeenCalledTimes(2); // as many as go at the same time
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks nothing of a host that refuses requests, also not for another dataset", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = stubFetch(() => new Response("slow down", { status: 429 }));
+      const first = expect(cache.cachedFetch("t15:a", "https://t15.example.invalid/", 1_000)).rejects.toMatchObject({ status: 429 });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await first;
+      fetch.mockClear();
+      await expect(cache.waitForFresh(() => cache.cachedFetch("t15:b", "https://t15.example.invalid/", 1_000))).rejects.toMatchObject({ status: 503 });
+      expect(fetch).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

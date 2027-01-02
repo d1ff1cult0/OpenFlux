@@ -11,7 +11,7 @@ export async function GET(req: Request) {
     const country = params.get("country") ?? "be";
     if (!MIX_COUNTRIES.some((c) => c.code === country)) throw new Error(`unsupported country ${country}`);
     const range = rangeFromQuery(params, 7, 120);
-    const frame = enforce(await publicPower(country, range), `Generation mix ${country}`);
+    const frame = enforce(await publicPower(country, range, { partial: true }), `Generation mix ${country}`);
     return json({ range, country, frame });
   });
 }

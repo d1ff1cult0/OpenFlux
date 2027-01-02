@@ -20,13 +20,26 @@ export async function dayPrices(zone: Zone, day: string): Promise<DayPrices> {
   const range = deliveryDay(day);
   const none = { prices: { step: HOUR, points: [] }, summary: null, provenance: [] };
   try {
-    const frame = enforce(await dayAheadPrice(zone.code, range), `Day-ahead price ${zone.code}`);
+    const frame = enforce(await dayAheadPrice(zone.code, range, { partial: true }), `Day-ahead price ${zone.code}`);
     if (isWithheld(frame)) return { ...none, withheld: frame };
     const prices = pricesOf(frame);
     return { prices, summary: summarizeDay(prices, range), provenance: frame.provenance };
   } catch {
     return none;
   }
+}
+
+/** How far back the pages look for prices when those of today are not there. */
+const LOOK_BACK_DAYS = 7;
+
+/** The last day before `today` with prices, from what is stored; null if there is none in a week. */
+export async function lastDayWithPrices(zone: Zone, today: string): Promise<{ day: string; prices: DayPrices } | null> {
+  for (let n = 1; n <= LOOK_BACK_DAYS; n++) {
+    const day = addDays(today, -n);
+    const prices = await fromStore(() => dayPrices(zone, day));
+    if (prices.summary) return { day, prices };
+  }
+  return null;
 }
 
 async function monthOf(zone: Zone, month: string, range: Range): Promise<MonthSummary | null> {
@@ -45,7 +58,7 @@ export async function recentPrices(zone: Zone, today: string): Promise<{ week: n
   const name = today.slice(0, 7);
   const month = await monthOf(zone, name, { start: deliveryMonth(name).start, end });
   try {
-    const frame = enforce(await fromStore(() => dayAheadPrice(zone.code, { start: weekBefore, end })), `Day-ahead price ${zone.code}`);
+    const frame = enforce(await fromStore(() => dayAheadPrice(zone.code, { start: weekBefore, end }, { partial: true })), `Day-ahead price ${zone.code}`);
     if (isWithheld(frame)) return { week: null, weekBefore: null, month };
     const prices = pricesOf(frame);
     return { week: meanOf(prices, { start: week, end }), weekBefore: meanOf(prices, { start: weekBefore, end: week }), month };

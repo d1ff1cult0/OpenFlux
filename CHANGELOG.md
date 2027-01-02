@@ -44,6 +44,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Fixed
 
+- Dashboards while a source is down: a missing month no longer empties a whole figure, each dataset is tried by itself, and the page offers the last period with data. All zones on the price map are of the same day. The list of prices shows the latest day that most zones have when today is missing.
+- Nobody waits longer than 8 seconds for a source that does not answer.
 - With the keyboard on a slow connection: a button that had the focus before the page was ready keeps your place on the page after it is pressed.
 - Learn: the text no longer moves when its font arrives on a slow connection.
 - Search on the website: finds a page by the words of practice ("kW to amps", "cable size", "fault level") and by common words in Dutch, German and French.

@@ -9,6 +9,10 @@ export function json(data: unknown, init?: { status?: number; maxAge?: number })
   });
 }
 
+/** What a visitor can do about it, and not which request failed: that is in the log. */
+const NOT_ANSWERING = "the source does not answer at the moment, and OpenFlux has not stored this period yet. Choose an earlier period, or try again later.";
+export const messageOf = (e: unknown) => (e instanceof UpstreamError ? NOT_ANSWERING : (e as Error).message);
+
 export async function handle(fn: () => Promise<Response>): Promise<Response> {
   try {
     return await fn();
@@ -17,6 +21,6 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
     const status = err instanceof UpstreamError ? 503 : 400;
     // No request details are logged (privacy by design); only the failure.
     console.error(`[api] ${err.message}`);
-    return Response.json({ error: err.message }, { status, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ error: messageOf(err) }, { status, headers: { "Cache-Control": "no-store" } });
   }
 }

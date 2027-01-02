@@ -15,7 +15,7 @@ import { langsOf, languageAlternates, LOCAL_PRICES, pricePathIn, zoneName, type 
 import { PRICE_TEXTS } from "@/platform/priceTexts";
 import { HOUR } from "@/platform/time";
 import type { Provenance } from "@/platform/types";
-import { dayPrices, priceMonths, recentPrices } from "@/platform/zonePrices";
+import { dayPrices, lastDayWithPrices, priceMonths, recentPrices } from "@/platform/zonePrices";
 import { pageTitle, SITE_URL, TITLE_LENGTH } from "@/site";
 
 export function zonePricesMetadata(lang: PriceLang, zone: Zone): Metadata {
@@ -151,6 +151,7 @@ export async function ZonePrices({ lang, zone }: { lang: PriceLang; zone: Zone }
   const today = dayOf(now);
   const tomorrow = addDays(today, 1);
   const [a, b, closed] = await Promise.all([dayPrices(zone, today), dayPrices(zone, tomorrow), priceMonths(zone, today)]);
+  const last = a.summary || a.withheld ? null : await lastDayWithPrices(zone, today);
   // After the prices of today, so that the store has them.
   const { week, weekBefore, month } = await recentPrices(zone, today);
   const months = month ? [month, ...closed] : closed;
@@ -256,6 +257,18 @@ export async function ZonePrices({ lang, zone }: { lang: PriceLang; zone: Zone }
           )
         )}
         {!a.summary && cheapest}
+        {last && (
+          <section className="figure" aria-labelledby="last">
+            <div className="figure-head">
+              <h2 id="last">{T.lastDay(dayName(last.day))}</h2>
+              <span className="sub">{T.perHourSub}</span>
+            </div>
+            <div className="figure-body">
+              <Hours lang={lang} days={[{ name: sentence(dayName(last.day)), summary: last.prices.summary }]} now={now} />
+            </div>
+            <div className="figure-foot">{lang === "en" ? <SourceLine provenance={last.prices.provenance} /> : <Source label={T.source} provenance={last.prices.provenance} />}</div>
+          </section>
+        )}
         {months.length > 0 && (
           <section className="figure" aria-labelledby="months">
             <div className="figure-head">

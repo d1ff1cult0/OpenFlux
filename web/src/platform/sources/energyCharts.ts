@@ -139,6 +139,20 @@ function toFrame(
   };
 }
 
+export interface Options {
+  /** Go on with the months that are there when another cannot be had: its values are then missing, which the quality of the frame tells. Without it, a missing month is an error. */
+  partial?: boolean;
+}
+
+/** The months that could be had; fails if one is missing, or with `partial` if all are. */
+async function monthsOf<T>(jobs: Promise<T>[], partial = false): Promise<T[]> {
+  const results = await Promise.allSettled(jobs);
+  const there = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed && !(partial && there.length)) throw failed.reason;
+  return there;
+}
+
 const PRICE = "day_ahead_price";
 
 /** Prices from SMARD in the shape of Energy-Charts, which has them from there. */
@@ -185,8 +199,8 @@ async function priceMonth(zone: string, part: Range): Promise<{ direct: boolean;
 }
 
 /** Day-ahead prices (EUR/MWh) for a bidding zone. */
-export async function dayAheadPrice(zone: string, range: Range): Promise<Frame> {
-  const months = await Promise.all(calendarMonths(range).map((m) => priceMonth(zone, { start: Math.max(m.start, range.start), end: Math.min(m.end, range.end) })));
+export async function dayAheadPrice(zone: string, range: Range, { partial }: Options = {}): Promise<Frame> {
+  const months = await monthsOf(calendarMonths(range).map((m) => priceMonth(zone, { start: Math.max(m.start, range.start), end: Math.min(m.end, range.end) })), partial);
   const pick = [{ id: PRICE, key: zone, label: `Day-ahead price ${zone}`, unit: "EUR/MWh" }];
   const describe = (direct: boolean): Provenance[] => {
     const chunks = months.filter((m) => m.direct === direct).map((m) => m.chunk);
@@ -247,8 +261,8 @@ async function monthWithRest(endpoint: "public_power" | "cbpf", country: string,
 }
 
 /** The months of a range, and where they are from. */
-async function countryData(endpoint: "public_power" | "cbpf", country: string, range: Range, dataset: string, note?: string): Promise<{ envelopes: V2Envelope[]; provenance: Provenance[] }> {
-  const months = await Promise.all(calendarMonths(range).map((m) => monthWithRest(endpoint, country, { start: Math.max(m.start, range.start), end: Math.min(m.end, range.end) })));
+async function countryData(endpoint: "public_power" | "cbpf", country: string, range: Range, { partial }: Options, dataset: string, note?: string): Promise<{ envelopes: V2Envelope[]; provenance: Provenance[] }> {
+  const months = await monthsOf(calendarMonths(range).map((m) => monthWithRest(endpoint, country, { start: Math.max(m.start, range.start), end: Math.min(m.end, range.end) })), partial);
   const stored = months.flatMap((m) => m.stored ?? []);
   const rest = months.flatMap((m) => m.rest ?? []);
   const provenance: Provenance[] = [];
@@ -284,14 +298,14 @@ async function countryData(endpoint: "public_power" | "cbpf", country: string, r
 }
 
 /** Public net generation by production type, load and renewable shares (MW / %). */
-export async function publicPower(country: string, range: Range): Promise<Frame> {
-  const { envelopes, provenance } = await countryData("public_power", country, range, `Public net electricity generation and load, ${country.toUpperCase()}`);
+export async function publicPower(country: string, range: Range, options: Options = {}): Promise<Frame> {
+  const { envelopes, provenance } = await countryData("public_power", country, range, options, `Public net electricity generation and load, ${country.toUpperCase()}`);
   return { ...toFrame(envelopes, range, null, provenance[0]), provenance };
 }
 
 /** Cross-border physical flows (MW; positive = import). */
-export async function crossBorderFlows(country: string, range: Range): Promise<Frame> {
-  const { envelopes, provenance } = await countryData("cbpf", country, range, `Cross-border physical flows, ${country.toUpperCase()}`, "Positive values are imports, negative values exports.");
+export async function crossBorderFlows(country: string, range: Range, options: Options = {}): Promise<Frame> {
+  const { envelopes, provenance } = await countryData("cbpf", country, range, options, `Cross-border physical flows, ${country.toUpperCase()}`, "Positive values are imports, negative values exports.");
   const ids = new Map<string, string>();
   for (const e of envelopes) for (const s of e.series) ids.set(s.id, s.name);
   const pick = [...ids.entries()].map(([id, name]) => ({

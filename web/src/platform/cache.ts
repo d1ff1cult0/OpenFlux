@@ -12,8 +12,9 @@
  * and is then answered as it is, with the time at which it was retrieved.
  *
  * The client limits concurrency per host, retries on 429/5xx with exponential
- * backoff (honouring Retry-After), and enforces a timeout. A host that keeps
- * failing is left alone for DOWN_MS: requests to it fail at once meanwhile.
+ * backoff (honouring Retry-After), and enforces a timeout. A dataset that keeps
+ * failing is left alone for DOWN_MS: requests for it fail at once meanwhile, and
+ * so do a visitor's requests for others of that host that have not answered lately.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -114,8 +115,19 @@ export class UpstreamError extends Error {
   }
 }
 
-/** How long a host that failed every attempt is left alone. */
+/** No request was sent, because the source failed a moment ago. */
+class NotAsked extends UpstreamError {}
+
+/** How long a dataset that failed every attempt is left alone. */
 const DOWN_MS = 5 * 60_000;
+/** After this time without another try, a failure says nothing any more. */
+const FORGET_MS = 6 * 60 * 60_000;
+/** For this long after an answer, a dataset counts as working although others of its host fail: two rounds of the ingestion. */
+const ANSWERS_MS = 30 * 60_000;
+/** How long the scheduled ingestion waits for a dataset while others of the same host fail. */
+const PROBE_MS = 12_000;
+/** How long a visitor waits for something that is not stored. Sources answer in a few seconds, or not at all. */
+const VISITOR_MS = 8_000;
 
 export interface HostOutage {
   host: string;
@@ -125,45 +137,87 @@ export interface HostOutage {
   until: number;
   error: string;
 }
+interface Outage extends HostOutage {
+  /** The host asked for fewer requests (HTTP 429), which holds for everything it has. */
+  refused: boolean;
+}
+
+/**
+ * Failures by dataset, as a host can answer for one and not for another: Energy-Charts had Germany in half a second
+ * in January 2027, and ran out of time for Belgium.
+ */
+interface Health {
+  outages: Map<string, Outage>;
+  /** When a dataset last answered. */
+  answered: Map<string, number>;
+}
 // Shared through globalThis: instrumentation and route handlers may be bundled as separate module instances.
-const outages: Map<string, HostOutage> = ((globalThis as unknown as { __openfluxOutages?: Map<string, HostOutage> }).__openfluxOutages ??= new Map());
+const health: Health = ((globalThis as unknown as { __openfluxOutages?: Health }).__openfluxOutages ??= { outages: new Map(), answered: new Map() });
+
+/** What fails or answers together: a key without its month or week. */
+const datasetOf = (key: string) => key.replace(/:(month|week)=.*$/, "");
 
 /** Hosts for which a visitor has waited in vain since their last answer. It takes a minute to be sure that a host is down; meanwhile nobody else has to wait. */
 const slow = new Set<string>();
 
-/** Hosts that have not answered since their last failure. */
+/** Hosts with a dataset that has not answered since its last failure, each with its oldest failure. */
 export function hostOutages(): HostOutage[] {
-  return [...outages.values()];
+  const hosts = new Map<string, HostOutage>();
+  for (const [dataset, o] of health.outages) {
+    if (o.until < Date.now() - FORGET_MS) health.outages.delete(dataset);
+    else if (!hosts.has(o.host) || o.since < hosts.get(o.host)!.since) hosts.set(o.host, { host: o.host, since: o.since, until: o.until, error: o.error });
+  }
+  return [...hosts.values()];
 }
+const troubled = (host: string) => hostOutages().some((o) => o.host === host);
 
-/** Whether a failure says something about the host, and not about this one request. */
+/** Whether a failure says something about the source, and not about this one request. */
 const hostFailure = (status: number) => status === 429 || status >= 500;
 
-async function fetchFrom(url: string, timeoutMs: number, patient: boolean): Promise<string> {
+async function fetchFrom(key: string, url: string, timeoutMs: number, patient: boolean): Promise<string> {
   const host = new URL(url).host;
-  const down = outages.get(host);
-  if (down && Date.now() < down.until) throw new UpstreamError(down.error, 503);
+  const dataset = datasetOf(key);
+  // A visitor does not find out which datasets of a failing host still work; the ingestion does, for everybody.
+  const check = () => {
+    const now = Date.now();
+    const answers = now - (health.answered.get(dataset) ?? -Infinity) < ANSWERS_MS;
+    const stop = [...health.outages].find(([name, o]) => o.host === host && now < o.until && (o.refused || name === dataset || (!patient && !answers)));
+    if (stop) throw new NotAsked(stop[1].error, 503);
+  };
+  check();
+  const probe = patient && troubled(host);
   try {
-    const body = await fetchWithRetry(url, timeoutMs, patient);
-    outages.delete(host);
+    const body = await fetchWithRetry(url, check, Math.min(timeoutMs, probe ? PROBE_MS : patient ? Infinity : VISITOR_MS), patient, probe);
+    health.outages.delete(dataset);
+    health.answered.set(dataset, Date.now());
     slow.delete(host);
     return body;
   } catch (e) {
     const err = e as UpstreamError;
-    if (hostFailure(err.status)) {
-      const now = Date.now();
-      outages.set(host, { host, since: outages.get(host)?.since ?? now, until: now + DOWN_MS, error: err.message });
+    if (hostFailure(err.status) && !(err instanceof NotAsked)) {
+      const at = Date.now();
+      health.answered.delete(dataset);
+      health.outages.set(dataset, { host, since: health.outages.get(dataset)?.since ?? at, until: at + DOWN_MS, error: err.message, refused: err.status === 429 });
     }
     throw e;
   }
 }
 
-/** A `patient` caller is the scheduled ingestion; a visitor gets one retry. */
-async function fetchWithRetry(url: string, timeoutMs: number, patient: boolean): Promise<string> {
+/** A `patient` caller is the scheduled ingestion; a visitor gets one retry when the source says no, and none when it says nothing; a probe gets none. */
+async function fetchWithRetry(url: string, check: () => void, timeoutMs: number, patient: boolean, probe: boolean): Promise<string> {
   const host = new URL(url).host;
+  const retries = (most: number) => (probe ? 0 : patient ? most : 1);
   let delay = 2000;
   for (let attempt = 0; ; attempt++) {
     await acquire(host);
+    if (attempt === 0) {
+      try {
+        check(); // those before it in the queue may have failed meanwhile
+      } catch (e) {
+        release(host);
+        throw e;
+      }
+    }
     let res: Response;
     try {
       res = await fetch(url, {
@@ -172,14 +226,14 @@ async function fetchWithRetry(url: string, timeoutMs: number, patient: boolean):
       });
     } catch (e) {
       release(host);
-      if (attempt >= (patient ? 3 : 1)) throw new UpstreamError(`request to ${host} failed: ${(e as Error).message}`, 504);
+      if (attempt >= (patient ? retries(3) : 0)) throw new UpstreamError(`request to ${host} failed: ${(e as Error).message}`, 504);
       await sleep(delay);
       delay *= 2;
       continue;
     }
     release(host);
     if (res.ok) return await res.text();
-    if (hostFailure(res.status) && attempt < (patient ? 5 : 1)) {
+    if (hostFailure(res.status) && attempt < retries(5)) {
       const retryAfter = Number(res.headers.get("retry-after"));
       await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : delay);
       delay *= 2;
@@ -239,7 +293,7 @@ export async function cachedFetch(
   const patient = waiting.getStore() === true;
   let renewal = inflight.get(key);
   if (!renewal) {
-    renewal = fetchFrom(url, timeoutMs, patient)
+    renewal = fetchFrom(key, url, timeoutMs, patient)
       .then((body) => {
         database()
           .prepare("INSERT OR REPLACE INTO responses (key, fetched_at, expires_at, body) VALUES (?, ?, ?, ?)")
@@ -255,7 +309,7 @@ export async function cachedFetch(
   const renewed = renewal.catch(() => stored);
   const { host } = new URL(url);
   // Nobody waits to find out whether a host that was down is back.
-  if (row.expires_at! > now - STALE_MS || outages.has(host) || slow.has(host)) return stored;
+  if (row.expires_at! > now - STALE_MS || troubled(host) || slow.has(host)) return stored;
   let done = false;
   void renewed.then(() => (done = true));
   return Promise.race([

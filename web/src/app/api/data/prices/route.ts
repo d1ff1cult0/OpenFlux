@@ -1,5 +1,5 @@
 import { zoneByCode } from "@/platform/catalog";
-import { handle, json } from "@/platform/http";
+import { handle, json, messageOf } from "@/platform/http";
 import { enforce, entsoeLicense, refuseBeforeFetch } from "@/platform/licensing";
 import { dayAheadPrice } from "@/platform/sources/energyCharts";
 import { entsoeConfigured, entsoeDayAheadPrices } from "@/platform/sources/entsoe";
@@ -32,10 +32,10 @@ export async function GET(req: Request) {
             if (!entsoeConfigured() || !zone.eic) throw new Error("ENTSO-E connector not configured");
             frames[code] = enforce(await entsoeDayAheadPrices(zone.eic, range), `ENTSO-E day-ahead price ${code}`);
           } else {
-            frames[code] = enforce(await dayAheadPrice(code, range), `Day-ahead price ${code}`);
+            frames[code] = enforce(await dayAheadPrice(code, range, { partial: true }), `Day-ahead price ${code}`);
           }
         } catch (e) {
-          errors[code] = (e as Error).message;
+          errors[code] = messageOf(e);
         }
       }),
     );

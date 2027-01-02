@@ -9,7 +9,7 @@ import { loadEcharts } from "@/components/loadEcharts";
 import { Figure, OutdatedNotice, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
 import { DataTable, fmt } from "@/components/DataTable";
 import { PageHead } from "@/components/Shell";
-import { RangeControl, lastDays, rangeForLink, rangeFromLink, type DayRange, type Query } from "@/components/RangeControl";
+import { RangeControl, isoDay, lastDays, rangeForLink, rangeFromLink, type DayRange, type Query } from "@/components/RangeControl";
 import { useApi } from "@/components/useApi";
 import { UseData } from "@/components/UseData";
 import { READ_CSV } from "@/platform/examples";
@@ -320,7 +320,7 @@ function ZonePrice({ zone, res }: { zone: string; res: Prices }) {
 
 type Mix = ReturnType<typeof useApi<{ frame: FrameOrWithheld }>>;
 
-function MixFigures({ country, range, mix, flows }: { country: string; range: DayRange; mix: Mix; flows: Mix }) {
+function MixFigures({ country, range, onRange, mix, flows }: { country: string; range: DayRange; onRange: (r: DayRange) => void; mix: Mix; flows: Mix }) {
   const mf = mix.data?.frame;
   const ff = flows.data?.frame;
   const frame = mf && !isWithheld(mf) ? mf : null;
@@ -328,7 +328,8 @@ function MixFigures({ country, range, mix, flows }: { country: string; range: Da
   const [now] = useState(() => Date.now());
   const gap = useMemo(() => (frame ? noDataSince(frame, now) : null), [frame, now]);
   // What the numbers cover when the data stop before the period does.
-  const covers = frame && gap ? `${dayMonth(frame.timestamps[0])} to ${dayMonth(gap.start - 1)}` : null;
+  const [from, to] = frame && gap ? [dayMonth(frame.timestamps[0]), dayMonth(gap.start - 1)] : [];
+  const covers = from && (from === to ? from : `${from} to ${to}`);
   // The notice above the generation then holds for the flows too.
   const sameSource = !!frame && !!flowFrame && frame.provenance.map((p) => p.source).join() === flowFrame.provenance.map((p) => p.source).join();
   const countryName = MIX_COUNTRIES.find((c) => c.code === country)?.name ?? country;
@@ -509,6 +510,22 @@ function MixFigures({ country, range, mix, flows }: { country: string; range: Da
     };
   }, [balance, countryName]);
 
+  // The same number of days up to the last whole one with data, when the source is more than a day behind.
+  const lastWhole = gap && now - gap.start > DAY ? deliveryDay(gap.start) - DAY : null;
+  const span = Date.parse(range.end) - Date.parse(range.start);
+  const earlier = lastWhole !== null && lastWhole < Date.parse(range.end) ? { start: isoDay(lastWhole - span), end: isoDay(lastWhole) } : null;
+
+  // One message, and not five empty figures, when there is nothing to draw.
+  if (mix.error && flows.error) {
+    return (
+      <Figure title={`${countryName}: generation, flows and carbon intensity`}>
+        <div className="notice" role="status">
+          There are no figures of {countryName} for {range.start} to {range.end}: {mix.error}
+        </div>
+      </Figure>
+    );
+  }
+
   return (
     <>
       <Announce>{mix.loading || flows.loading ? "" : `Figures of ${countryName}, ${range.start} to ${range.end}.`}</Announce>
@@ -520,6 +537,13 @@ function MixFigures({ country, range, mix, flows }: { country: string; range: Da
       >
         {mf && isWithheld(mf) && <WithheldNotice w={mf} />}
         <OutdatedNotice provenance={frame?.provenance ?? []} end={range.end} frame={frame} />
+        {earlier && (
+          <p className="earlier-data">
+            <button type="button" className="btn" onClick={() => onRange(earlier)}>
+              Show {dayMonth(Date.parse(earlier.start))} to {dayMonth(Date.parse(earlier.end))}, with data for every day
+            </button>
+          </p>
+        )}
         {mix.error && <div className="notice bad">The generation could not be loaded: {mix.error}</div>}
         {(frame || mix.loading) && (
           <div className="readings">
@@ -664,7 +688,7 @@ export function OverviewView({ query }: { query: Query }) {
           <PriceMap selected={zone} onSelect={selectZone} />
           <ZonePrice zone={zone} res={prices} />
         </div>
-        <MixFigures country={country} range={range} mix={mix} flows={flows} />
+        <MixFigures country={country} range={range} onRange={setRange} mix={mix} flows={flows} />
         <UseData
           path="/explore/overview"
           provenance={provenance}
