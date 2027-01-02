@@ -9,6 +9,8 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+## [0.23.0] - 2027-01-02
+
 ### Added
 
 - Line parameters: a table with typical R, X, C, surge impedance and natural load of overhead lines from 0.4 to 380 kV.

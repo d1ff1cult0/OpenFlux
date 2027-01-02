@@ -40,7 +40,7 @@ A line between two buses adds its admittance $y = 1/(r + jx)$ to both diagonal e
 two elements between them.
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.23.0
 ```
 
 ```python

@@ -30,7 +30,7 @@ functions for ordinary grid studies, good documentation and many users who have 
 The network is the IEEE 118-bus system of PGLib, as a MATPOWER file. First OpenFlux, whose voltages are what we compare with:
 
 ```sh
-pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
+pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.23.0
 pip install "pandapower==3.5.6" "pypowsybl==1.18.0" matpowercaseframes scipy
 curl -O https://openflux.eu/cases/pglib_case118_ieee.m
 ```

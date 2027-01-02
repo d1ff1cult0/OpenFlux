@@ -3,7 +3,7 @@
 Current state of OpenFlux. Updated by whoever (human or agent) finishes a
 backlog item; see the protocol in [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-27. Version: 0.22.0.
+Last updated: 2027-01-02. Version: 0.23.0.
 
 ## What works
 
@@ -33,11 +33,11 @@ Last updated: 2026-12-27. Version: 0.22.0.
   of the corpus cases or better on Linux x86_64): PEGASE 1354 AC end to end 9.4 ms, warm
   re-solve after a load change 2.8 ms; Polish 2383wp AC end to end 18.6 ms;
   synthetic 30 000-bus grid 0.83 s end to end, 281 MB peak heap.
-- **Web platform.** Four sections: Learn (courses), Explore (Energy
-  overview, Market explorer), Engineer (Grid workbench with the engine in a
+- **Web platform.** Four sections: Learn (courses), Energy data (`/explore`: Energy
+  overview, Market explorer), Tools (`/engineer`: Grid workbench with the engine in a
   Web Worker and server fallback, Simulation lab with N-1 and N-2, connection capacity, load-scaling sweep,
   maximum loading and experiment export, Forecasting lab with baseline models and rolling
-  backtest) and Trust (Validation & benchmarks, Data sources & licences),
+  backtest) and Validation (`/trust`: Validation & benchmarks, Data sources & licences),
   plus a landing page with a live IEEE 14-bus solve and privacy/legal/about
   pages; SQLite response cache, scheduled ingestion, public/private data mode.
   Learn has one open course (*Power flow fundamentals*, 4 chapters, CC BY 4.0)
@@ -74,6 +74,8 @@ Last updated: 2026-12-27. Version: 0.22.0.
 
 ## Log
 
+- 2027-01-02: Release 0.23.0. Clearer navigation, one row of controls in the workbench, shorter home page.
+- 2027-01-02: Energy-Charts has answered most requests with 504 or 429 since 29 December. The dashboards now show what is stored, try each dataset by itself (`web/src/platform/cache.ts`) and offer the last period with data. All addresses sent to IndexNow. Waits for the owner: Google Search Console, PyPI publisher, MCP registry and conda-forge (`packaging/README.md`), the Elia licence.
 - 2026-12-27: Export of the practice problems to Moodle (`web/src/learn/moodle.ts`). Imported and marked in a temporary Moodle 4.5 (containers, removed again); Moodle shows a backslash before any character but } and # in a hint.
 - 2026-12-27: Guide 53, a battery in a 24-hour DC optimal power flow; PyPSA gives the same costs and prices (tested in the PyPSA environment of the workflow, skipped elsewhere).
 - 2026-12-27: Three calculators with practice problems: cable voltage drop, symmetrical components and synchronous generator (round rotor only; salient poles and saturation are left out). Each is tested against published examples.

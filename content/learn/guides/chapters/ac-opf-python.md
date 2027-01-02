@@ -5,7 +5,7 @@ power flow equations in it. This guide writes it in one function, finds the cost
 sure you can be that nothing cheaper exists.
 
 ```sh
-pip install casadi openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.22.0
+pip install casadi openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.23.0
 ```
 
 [CasADi](https://web.casadi.org) works out the derivatives and brings the solver [IPOPT](https://coin-or.github.io/Ipopt/) with it, so there is nothing else to install.
