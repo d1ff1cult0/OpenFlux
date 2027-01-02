@@ -252,6 +252,24 @@ describe("cachedFetch", () => {
     }
   });
 
+  it("keeps the next visitor waiting less for a host that let the last one wait in vain, before its tries are over", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => setTimeout(() => resolve(new Response("late")), 14_000))));
+      const ask = (key: string) => cache.cachedFetch(`t23:${key}`, "https://t23.example.invalid/", 60_000);
+      const first = expect(ask("a")).rejects.toMatchObject({ status: 504 });
+      await vi.advanceTimersByTimeAsync(9_100);
+      await first;
+      const second = expect(ask("a")).rejects.toMatchObject({ status: 504 });
+      await vi.advanceTimersByTimeAsync(2_600);
+      await second;
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect((await ask("a")).body).toBe("late");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("remembers after a restart what was down, until it answers", async () => {
     const shared = globalThis as { __openfluxOutages?: unknown };
     const before = shared.__openfluxOutages;

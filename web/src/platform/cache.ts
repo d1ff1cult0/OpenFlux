@@ -321,9 +321,15 @@ export async function cachedFetch(
   if (!row) {
     // The ingestion can be waiting for the same host, and a visitor does not wait for both. The answer is stored when it comes.
     let timer: NodeJS.Timeout;
-    // What failed at the last try gets less time: it is probably still down, and somebody waits at every try.
-    const most = health.outages.has(datasetOf(key)) ? RENEW_WAIT_MS : Math.min(timeoutMs, VISITOR_MS) + 1_000;
-    const enough = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new UpstreamError(`${new URL(url).host} did not answer in time`, 504)), most)));
+    const { host } = new URL(url);
+    // What failed at the last try, or kept somebody waiting just now, gets less time: it is probably still down.
+    const most = health.outages.has(datasetOf(key)) || slow.has(host) ? RENEW_WAIT_MS : Math.min(timeoutMs, VISITOR_MS) + 1_000;
+    const enough = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        slow.add(host);
+        reject(new UpstreamError(`${host} did not answer in time`, 504));
+      }, most);
+    });
     return Promise.race([renewal, enough]).finally(() => clearTimeout(timer));
   }
   // Something is stored: the caller's provenance shows when it was retrieved.
