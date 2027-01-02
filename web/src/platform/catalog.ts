@@ -15,7 +15,14 @@ export interface Zone {
   eic?: string;
   /** For countries split into several zones, the zone shown is a proxy. */
   mapNote?: string;
+  /** First delivery day of the zone, where it is younger than the data. */
+  since?: string;
+  /** What there was before, for the message about it. */
+  before?: string;
 }
+
+/** Until 30 September 2018 Germany, Austria and Luxembourg were one zone. */
+const SPLIT_2018 = { since: "2018-10-01", before: "Germany, Austria and Luxembourg were one bidding zone until 30 September 2018, and its prices are not here" };
 
 /**
  * Zones whose day-ahead prices Energy-Charts publishes as CC BY 4.0
@@ -26,8 +33,8 @@ export const OPEN_PRICE_ZONES: Zone[] = [
   { code: "BE", name: "Belgium", isoNumeric: "056", country: "be", eic: "10YBE----------2" },
   { code: "NL", name: "Netherlands", isoNumeric: "528", country: "nl", eic: "10YNL----------L" },
   { code: "FR", name: "France", isoNumeric: "250", country: "fr", eic: "10YFR-RTE------C" },
-  { code: "DE-LU", name: "Germany–Luxembourg", isoNumeric: "276", country: "de", eic: "10Y1001A1001A82H" },
-  { code: "AT", name: "Austria", isoNumeric: "040", country: "at", eic: "10YAT-APG------L" },
+  { code: "DE-LU", name: "Germany–Luxembourg", isoNumeric: "276", country: "de", eic: "10Y1001A1001A82H", ...SPLIT_2018 },
+  { code: "AT", name: "Austria", isoNumeric: "040", country: "at", eic: "10YAT-APG------L", ...SPLIT_2018 },
   { code: "CH", name: "Switzerland", isoNumeric: "756", country: "ch", eic: "10YCH-SWISSGRIDZ" },
   { code: "CZ", name: "Czechia", isoNumeric: "203", country: "cz", eic: "10YCZ-CEPS-----N" },
   { code: "PL", name: "Poland", isoNumeric: "616", country: "pl", eic: "10YPL-AREA-----S" },
@@ -44,6 +51,13 @@ export const LUXEMBOURG_ISO = "442"; // drawn with DE-LU
 
 export function zoneByCode(code: string): Zone | undefined {
   return OPEN_PRICE_ZONES.find((z) => z.code === code);
+}
+
+/** Why there are no prices of a zone on a day before it existed; null when it did. */
+export function beforeZone(code: string, day: string): string | null {
+  const zone = zoneByCode(code);
+  if (!zone?.since || day >= zone.since) return null;
+  return `no prices of ${zone.code} before ${zone.since}: ${zone.before}`;
 }
 
 /** The page with the prices of a zone, today and tomorrow. */

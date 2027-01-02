@@ -1,16 +1,17 @@
-import { zoneByCode } from "@/platform/catalog";
+import { beforeZone, zoneByCode } from "@/platform/catalog";
 import { handle, json, messageOf } from "@/platform/http";
 import { enforce, entsoeLicense, refuseBeforeFetch } from "@/platform/licensing";
 import { dayAheadPrice } from "@/platform/sources/energyCharts";
 import { entsoeConfigured, entsoeDayAheadPrices } from "@/platform/sources/entsoe";
-import { deliveryRange, rangeFromQuery } from "@/platform/time";
+import { DAY, deliveryRange, formatDay, rangeFromQuery } from "@/platform/time";
 import type { FrameOrWithheld } from "@/platform/types";
 
 /** GET /api/data/prices?zones=BE,FR&start=YYYY-MM-DD&end=YYYY-MM-DD&source=energy-charts|entsoe; the days are delivery days, from midnight to midnight in Brussels. */
 export async function GET(req: Request) {
   return handle(async () => {
     const params = new URL(req.url).searchParams;
-    const range = deliveryRange(rangeFromQuery(params, 14, 400));
+    const asked = rangeFromQuery(params, 14, 400);
+    const range = deliveryRange(asked);
     const source = params.get("source") ?? "energy-charts";
     const zones = (params.get("zones") ?? "BE").split(",").filter(Boolean).slice(0, 8);
     const frames: Record<string, FrameOrWithheld> = {};
@@ -20,6 +21,11 @@ export async function GET(req: Request) {
         const zone = zoneByCode(code);
         if (!zone) {
           errors[code] = "unknown or unsupported bidding zone";
+          return;
+        }
+        const tooEarly = beforeZone(code, formatDay(asked.end - DAY));
+        if (tooEarly) {
+          errors[code] = tooEarly;
           return;
         }
         try {

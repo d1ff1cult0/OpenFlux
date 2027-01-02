@@ -78,7 +78,7 @@ export const ENDPOINTS: ApiEndpoint[] = [
     method: "GET",
     path: "/api/v1/prices/day-ahead",
     summary: "Day-ahead electricity prices of one bidding zone (EUR/MWh).",
-    params: [{ name: "zone", description: "Bidding zone.", values: ZONE_CODES, required: true }, ...PRICE_RANGE_PARAMS],
+    params: [{ name: "zone", description: "Bidding zone. DE-LU and AT exist since 2018-10-01.", values: ZONE_CODES, required: true }, ...PRICE_RANGE_PARAMS],
     dataset: DATASETS.price,
     example: "/api/v1/prices/day-ahead?zone=BE&start=2026-11-01&end=2026-11-07",
   },

@@ -1,3 +1,4 @@
+import { beforeZone } from "./catalog";
 import { todayResponse } from "./todayApi";
 import { describe, expect, it } from "vitest";
 import { ENDPOINTS } from "./apiCatalog";
@@ -155,5 +156,12 @@ describe("public API", () => {
     const zone = (doc.paths["/api/v1/prices/day-ahead"].get as { parameters: { name: string; schema: { enum?: string[] } }[] }).parameters.find((p) => p.name === "zone");
     expect(zone?.schema.enum).toContain("BE");
     expect(zone?.schema.enum).not.toContain("ES"); // Energy-Charts marks ES prices private and internal
+  });
+
+  it("says that a zone did not exist yet, and not that its source is down", () => {
+    expect(beforeZone("DE-LU", "2018-09-30")).toMatch(/before 2018-10-01: Germany, Austria and Luxembourg were one bidding zone/);
+    expect(beforeZone("AT", "2016-01-01")).not.toBeNull();
+    expect(beforeZone("DE-LU", "2018-10-01")).toBeNull();
+    expect(beforeZone("DK1", "2016-01-01")).toBeNull();
   });
 });
