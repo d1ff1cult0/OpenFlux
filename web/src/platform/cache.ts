@@ -303,7 +303,13 @@ export async function cachedFetch(
       .finally(() => inflight.delete(key));
     inflight.set(key, renewal);
   }
-  if (!row || patient) return renewal;
+  if (patient) return renewal;
+  if (!row) {
+    // The ingestion can be waiting for the same host, and a visitor does not wait for both. The answer is stored when it comes.
+    let timer: NodeJS.Timeout;
+    const enough = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new UpstreamError(`${new URL(url).host} did not answer in time`, 504)), Math.min(timeoutMs, VISITOR_MS) + 1_000)));
+    return Promise.race([renewal, enough]).finally(() => clearTimeout(timer));
+  }
   // Something is stored: the caller's provenance shows when it was retrieved.
   const stored: CachedText = { body: row.body, fetchedAt: row.fetched_at, fromCache: true };
   const renewed = renewal.catch(() => stored);
