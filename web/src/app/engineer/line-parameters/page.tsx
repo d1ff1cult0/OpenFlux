@@ -142,6 +142,9 @@ export default function Page() {
               In per unit, for a network file: <Link href="/engineer/per-unit">the per-unit calculator</Link>.
             </li>
             <li>
+              How far the conductors hang down and how hard they pull: <Link href="/engineer/sag-tension">sag and tension</Link>.
+            </li>
+            <li>
               Voltage drop and regulation over the length: <Link href="/engineer/transmission-line">the transmission line calculator</Link>.
             </li>
             <li>

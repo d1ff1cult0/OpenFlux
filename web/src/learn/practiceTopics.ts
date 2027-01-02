@@ -94,6 +94,20 @@ export const TOPICS: Topic[] = [
     tool: { href: "/engineer/line-parameters", label: "Line parameters from geometry" },
   },
   {
+    id: "sag",
+    title: "Sag of an overhead line",
+    search: "Sag of an overhead line: practice problems with solutions",
+    summary: "The sag and the length of a conductor between two supports, and how much lower it hangs when it gets warmer.",
+    method: [
+      tex`With the weight $w$ per metre, the span $S$ and the horizontal tension $H$, the conductor hangs nearly as a parabola:`,
+      tex`$$D = \frac{wS^2}{8H}, \qquad L = S + \frac{8D^2}{3S}$$`,
+      tex`Heat changes the length by $L\,\alpha\,\Delta\theta$. Turn the second formula around to get the new sag:`,
+      tex`$$D = \sqrt{\tfrac38\, S\,(L - S)}$$`,
+      "The conductor is only a little longer than the span, so a few centimetres more make a large difference in the sag.",
+    ],
+    tool: { href: "/engineer/sag-tension", label: "Sag and tension" },
+  },
+  {
     id: "cable-voltage-drop",
     title: "Voltage drop in a cable",
     search: "Voltage drop in a cable: practice problems with solutions",
@@ -315,7 +329,7 @@ export interface Subject {
 
 /** The kinds by subject, in the order in which a course gets to them. */
 export const SUBJECTS: Subject[] = [
-  { id: "lines", title: "Lines and transformers", kinds: ["per-unit", "transformer", "transformer-tests", "line-geometry"] },
+  { id: "lines", title: "Lines and transformers", kinds: ["per-unit", "transformer", "transformer-tests", "line-geometry", "sag"] },
   { id: "loads", title: "Loads and voltage", kinds: ["current", "compensation", "cable-voltage-drop", "voltage-drop"] },
   { id: "load-flow", title: "Load flow", kinds: ["y-bus", "dc-power-flow", "newton-raphson", "n-1", "collapse"] },
   { id: "machines", title: "Machines and stability", kinds: ["induction-motor", "synchronous-generator", "clearing-time", "droop"] },

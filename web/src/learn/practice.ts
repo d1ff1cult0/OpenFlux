@@ -710,6 +710,41 @@ function lineGeometry({ from, of }: Draw): Omit<Problem, "id"> {
   };
 }
 
+/** A parabola, and only the heat changes the length: the elastic stretch is for the calculator. */
+function sagging({ from }: Draw): Omit<Problem, "id"> {
+  const span = from(200, 400, 10);
+  const w = from(8, 20, 0.5);
+  const sag1 = (span / 100) ** 2 * 0.6;
+  // A round tension that gives a sag of about that size.
+  const h = Math.round((w * span ** 2) / (8 * sag1) / 500) / 2;
+  const alpha = from(18, 23, 0.5);
+  const warmer = from(30, 60, 5);
+  const sag = (w * span ** 2) / (8000 * h);
+  const extra = (8 * sag ** 2) / (3 * span);
+  const long = span + extra;
+  const growth = long * alpha * 1e-6 * warmer;
+  const hot = Math.sqrt((3 * span * (extra + growth)) / 8);
+  return {
+    title: "Sag of an overhead line",
+    chapter: "/engineer/sag-tension",
+    text: [tex`A conductor weighs ${w} N/m and hangs between two supports at the same height, ${span} m apart. Its horizontal tension is ${h} kN. It then gets ${warmer} °C warmer, with an expansion of $${alpha} \cdot 10^{-6}$ per °C. Use a parabola and neglect the elastic stretch.`],
+    ask: [
+      { label: "Sag before", unit: "m", value: sag, digits: 3, tolerance: 0.005, traps: [{ value: 4 * sag, hint: "In w S²/(8H) the span is the whole distance between the supports. With half of it, the formula is w x²/(2H)." }] },
+      { label: "Conductor length before", unit: "m", value: long, digits: 3, tolerance: 0.00005, traps: [{ value: span, hint: "The conductor is a little longer than the span: add 8D²/(3S)." }] },
+      { label: "Sag when warm", unit: "m", value: hot, digits: 3, tolerance: 0.005, traps: [{ value: sag + growth, hint: "The sag grows much more than the length. Take the new length, and from it the new sag." }, { value: sag * (1 + alpha * 1e-6 * warmer), hint: "The length grows by α Δθ, not the sag. Take the new length, and from it the new sag." }] },
+    ],
+    solution: [
+      tex`$$D_1 = \frac{w S^2}{8H} = \frac{${w} \cdot ${span}^2}{8 \cdot ${f(1000 * h, 0)}} = ${f(sag, 3)}\ \text{m}$$`,
+      tex`$$L_1 = S + \frac{8 D_1^2}{3S} = ${span} + \frac{8 \cdot ${f(sag, 3)}^2}{3 \cdot ${span}} = ${f(long, 3)}\ \text{m}$$`,
+      tex`The heat makes it longer:`,
+      tex`$$\Delta L = L_1\,\alpha\,\Delta\theta = ${f(long, 3)} \cdot ${alpha} \cdot 10^{-6} \cdot ${warmer} = ${f(growth, 3)}\ \text{m}$$`,
+      tex`So it is now ${f(extra + growth, 3)} m longer than the span, and`,
+      tex`$$D_2 = \sqrt{\frac{3S\,(L_2 - S)}{8}} = \sqrt{\frac{3 \cdot ${span} \cdot ${f(extra + growth, 3)}}{8}} = ${f(hot, 3)}\ \text{m}$$`,
+      tex`A growth of ${f(1000 * growth, 0)} mm lowers the conductor by ${f(hot - sag, 2)} m. In reality it is less: the tension falls, so the conductor also shrinks back a part of the way. The calculator counts that too.`,
+    ],
+  };
+}
+
 const KINDS = {
   "per-unit": lineInPerUnit,
   transformer,
@@ -717,6 +752,7 @@ const KINDS = {
   current,
   compensation,
   "line-geometry": lineGeometry,
+  sag: sagging,
   "cable-voltage-drop": cable,
   "voltage-drop": voltageDrop,
   "symmetrical-components": components,

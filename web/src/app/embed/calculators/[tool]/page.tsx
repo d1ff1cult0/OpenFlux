@@ -14,6 +14,7 @@ import { BaseCalculator, LineCalculator, TransformerCalculator } from "@/views/P
 import { PowerFactorTool } from "@/views/PowerFactorTool";
 import { PvCurveTool } from "@/views/PvCurveTool";
 import { RelayTool } from "@/views/RelayTool";
+import { SagTensionTool } from "@/views/SagTensionTool";
 import { StepsTool } from "@/views/StepsTool";
 import { SupplyFaultTool } from "@/views/SupplyFaultTool";
 import { SwingTool } from "@/views/SwingTool";
@@ -41,6 +42,7 @@ const TOOLS: Record<string, [className: string, tool: ReactNode]> = {
   ],
   "transformer-tests": ["per-unit-page transmission-page transformer-page", <TransformerTestTool key="t" />],
   "transmission-line": ["per-unit-page transmission-page", <TransmissionTool key="t" />],
+  "sag-tension": ["per-unit-page transmission-page", <SagTensionTool key="t" />],
   "line-parameters": ["per-unit-page line-page", <LineGeometryTool key="t" />],
   "three-phase-power": [
     "per-unit-page transmission-page",

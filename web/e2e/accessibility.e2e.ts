@@ -25,6 +25,7 @@ const PAGES = [
   "/engineer/short-circuit",
   "/engineer/ptdf-lodf",
   "/engineer/line-parameters",
+  "/engineer/sag-tension",
   "/trust/validation",
   "/trust/sources",
 ];

@@ -3227,6 +3227,12 @@ table.data td.ok {
   stroke: var(--warn);
   stroke-width: 1.5;
 }
+.sag-span .before-change {
+  stroke: var(--ink-3);
+}
+.sag-span .largest {
+  stroke-width: 3;
+}
 .pv-key {
   max-width: 62ch;
   font-size: var(--fs-sm);

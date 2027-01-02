@@ -17,6 +17,7 @@ import { study } from "../engine/swing";
 import { circuitAt, impossible, underLoad } from "../engine/transformerTests";
 import { degrees, loadOf, sendingEnd, size } from "../engine/transmission";
 import { dropOf, longest } from "../engine/voltageDrop";
+import { byHand, hang } from "../engine/sagTension";
 import { parseLines, ybus } from "../engine/ybus";
 import { excitation } from "../engine/generator";
 import { abs, argDeg, iBaseKA, polar, pvVoltages, sequence } from "./physics";
@@ -50,6 +51,18 @@ describe("practice problems, solved again by the calculators", () => {
       const trafo = transformerData({ sbase, sn, vn1: v1, vn2: v2, vb1: v1, vb2: v2, uk, pk: 0, p0: 0, i0: 0, tapPos: 0, tapStep: 0 });
       close(trafo.x, t.a[0]);
       close(trafo.z1Ohm, t.a[1]);
+    }
+  });
+
+  it("sag of a line, as a catenary that hardly stretches", () => {
+    for (const set of SETS) {
+      const { n, a } = read(set, "sag");
+      const [w, span, h, warmer, alpha] = n;
+      const s = hang({ length: span, rise: 0 }, { down: w, side: 0 }, 1000 * h);
+      expect(Math.abs(s.sag / a[0] - 1)).toBeLessThan(0.002);
+      expect(Math.abs(s.long - a[1])).toBeLessThan(0.002);
+      const stiff = byHand(span, { mass: 1, diameter: 1, area: 1000, modulus: 1e7, expansion: alpha }, 1000 * h, w, w, warmer);
+      expect(Math.abs(stiff.sag / a[2] - 1)).toBeLessThan(0.002);
     }
   });
 
