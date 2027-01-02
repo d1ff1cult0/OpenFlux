@@ -40,33 +40,8 @@ export interface Pillar {
 
 export const PILLARS: Pillar[] = [
   {
-    id: "learn",
-    label: "Learn",
-    href: "/learn",
-    search: "Free power systems course",
-    tagline: "Courses on energy systems, with equations you can change and run.",
-    items: [
-      { href: "/learn", label: "Courses", summary: "Subjects, courses and chapters with worked examples and self-tests." },
-      { href: "/learn/guides", label: "Guides", summary: "Short guides that each answer one practical question, with Python code that runs and its output." },
-      { href: "/learn/practice", label: "Practice", search: "Power flow practice problems with solutions", summary: "Practice problems on per unit, three-phase power, line parameters, the Y-bus, DC power flow, Newton-Raphson, N-1, voltage collapse, short circuits, transient stability, economic dispatch and locational prices, with new numbers every time, answers checked and worked solutions." },
-      { href: "/teach", label: "Teach", search: "Power flow assignments and live networks for teaching", summary: "Power-flow assignments with a different case and answer key for every student, live networks for a course page, and studies as links. Free, without accounts." },
-    ],
-  },
-  {
-    id: "explore",
-    label: "Explore",
-    href: "/explore",
-    search: "Open European electricity data",
-    tagline: "Open European electricity data: prices, generation, flows.",
-    items: [
-      { href: "/explore/prices", search: "Electricity prices today and tomorrow in Europe", label: "Prices today", summary: "The electricity price of every hour of today and tomorrow in 15 European price zones, the cheapest hours to come, and two years month by month." },
-      { href: "/explore/overview", search: "European electricity prices and generation mix", label: "Energy overview", summary: "Prices across Europe, generation mix, cross-border flows and carbon intensity for one country." },
-      { href: "/explore/markets", search: "Compare day-ahead electricity prices in Europe", label: "Market explorer", summary: "Day-ahead prices of several bidding zones side by side: time series, duration curves, heatmaps." },
-    ],
-  },
-  {
     id: "engineer",
-    label: "Engineer",
+    label: "Tools",
     href: "/engineer",
     search: "Power system analysis in the browser",
     tagline: "Network models and simulations on a validated Rust engine.",
@@ -98,13 +73,38 @@ export const PILLARS: Pillar[] = [
       { href: "/engineer/voltage-drop", within: "/engineer/calculators", search: "Voltage drop calculator for cables: mm², three-phase, DC", label: "Voltage drop in a cable", summary: "How much voltage a copper or aluminium cable loses, the smallest cross-section within a limit and the greatest length, for three phases, one phase and DC." },
       { href: "/engineer/power-factor", within: "/engineer/calculators", search: "Power factor correction calculator: kvar and µF, with steps", label: "Power factor correction", summary: "The capacitors that raise the power factor of a load, in kvar and in µF for star and delta, and what they save in current and losses." },
       { href: "/engineer/api", search: "Power flow and European energy data API", label: "API", summary: "Open energy data, the case library and the power-flow engine over HTTP, with licences in every response." },
-      { href: "/engineer/install", search: "Power flow in Rust, Python and Docker", label: "Run it yourself", summary: "The engine as a command, a Python package or tools for an AI assistant, with pandapower and PyPSA, or the whole platform with Docker." },
+      { href: "/engineer/install", search: "Power flow in Rust, Python and Docker", label: "Python & command line", summary: "The engine as a command, a Python package or tools for an AI assistant, with pandapower and PyPSA, or the whole platform with Docker." },
       { href: "/engineer/python", within: "/engineer/install", search: "Python reference: power flow, N-1, pandapower and PyPSA", label: "Python reference", summary: "Every function and class of the openflux Python package: power flow, N-1, connection capacity, pandapower, PyPSA and matrices." },
     ],
   },
   {
+    id: "learn",
+    label: "Learn",
+    href: "/learn",
+    search: "Free power systems course",
+    tagline: "Courses on energy systems, with equations you can change and run.",
+    items: [
+      { href: "/learn", label: "Courses", summary: "Subjects, courses and chapters with worked examples and self-tests." },
+      { href: "/learn/guides", label: "Guides", summary: "Short guides that each answer one practical question, with Python code that runs and its output." },
+      { href: "/learn/practice", label: "Practice", search: "Power flow practice problems with solutions", summary: "Practice problems on per unit, three-phase power, line parameters, the Y-bus, DC power flow, Newton-Raphson, N-1, voltage collapse, short circuits, transient stability, economic dispatch and locational prices, with new numbers every time, answers checked and worked solutions." },
+      { href: "/teach", label: "Teach", search: "Power flow assignments and live networks for teaching", summary: "Power-flow assignments with a different case and answer key for every student, live networks for a course page, and studies as links. Free, without accounts." },
+    ],
+  },
+  {
+    id: "explore",
+    label: "Energy data",
+    href: "/explore",
+    search: "Open European electricity data",
+    tagline: "Open European electricity data: prices, generation, flows.",
+    items: [
+      { href: "/explore/prices", search: "Electricity prices today and tomorrow in Europe", label: "Prices today", summary: "The electricity price of every hour of today and tomorrow in 15 European price zones, the cheapest hours to come, and two years month by month." },
+      { href: "/explore/overview", search: "European electricity prices and generation mix", label: "Energy overview", summary: "Prices across Europe, generation mix, cross-border flows and carbon intensity for one country." },
+      { href: "/explore/markets", search: "Compare day-ahead electricity prices in Europe", label: "Market explorer", summary: "Day-ahead prices of several bidding zones side by side: time series, duration curves, heatmaps." },
+    ],
+  },
+  {
     id: "trust",
-    label: "Trust",
+    label: "Validation",
     href: "/trust",
     tagline: "How far the results can be trusted, and where the data comes from.",
     items: [
@@ -113,6 +113,9 @@ export const PILLARS: Pillar[] = [
     ],
   },
 ];
+
+/** A page in the main navigation next to the pillars: what many visitors come for, and would not look for under Tools. */
+export const PYTHON = { href: "/engineer/install", label: "Python" };
 
 /** Search results cut a title after about 60 characters. */
 export const TITLE_LENGTH = 60;

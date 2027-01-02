@@ -4,7 +4,7 @@ import { biggestChanges } from "@/engine/changes";
 import type { PowerFlowResult } from "@/engine/types";
 
 /** What an edit did to the network: the baseline against the result shown. */
-export function Changes({ before, now, onSelect }: { before: PowerFlowResult; now: PowerFlowResult; onSelect: (s: Selection) => void }) {
+export function Changes({ before, now, onSelect, onBaseline }: { before: PowerFlowResult; now: PowerFlowResult; onSelect: (s: Selection) => void; /** Compares with the result of now from here on. */ onBaseline: () => void }) {
   const { branches, buses, overloads, losses } = biggestChanges(before, now);
   return (
     <section>
@@ -52,6 +52,9 @@ export function Changes({ before, now, onSelect }: { before: PowerFlowResult; no
           ))}
         </tbody>
       </table>
+      <p style={{ margin: "8px 0 0" }}>
+        <button onClick={onBaseline} title="Compare with the result as it is now from here on">Set baseline</button>
+      </p>
     </section>
   );
 }

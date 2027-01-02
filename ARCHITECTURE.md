@@ -273,6 +273,10 @@ silent editing.
   to the lessons that explain them.
 - **Consequences:** URLs state where a page belongs; new tools and courses
   slot into an existing pillar without changing the navigation model.
+- **Labels (2027-01-02):** The navigation now names what is inside: Tools
+  (`/engineer`), Learn, Energy data (`/explore`) and Validation (`/trust`),
+  with a direct link to the Python package. Engineer, Explore and Trust did
+  not say that. The addresses stay as they are.
 
 ### ADR-009: Learning content as data, open and private sources kept apart
 

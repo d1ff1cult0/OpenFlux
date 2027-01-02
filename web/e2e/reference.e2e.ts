@@ -5,8 +5,8 @@ test("the Python reference is found from the install page, and its links lead to
   await page.getByRole("link", { name: "reference of all functions" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Python reference" })).toBeVisible();
   // In the navigation it belongs to the page that leads here.
-  const nav = page.getByRole("navigation", { name: "Engineer" });
-  await expect(nav.getByRole("link", { name: "Run it yourself" })).toHaveAttribute("aria-current", "true");
+  const nav = page.getByRole("navigation", { name: "Tools" });
+  await expect(nav.getByRole("link", { name: "Python & command line" })).toHaveAttribute("aria-current", "true");
   await expect(nav.getByRole("link", { name: "Python reference" })).toHaveCount(0);
 
   await expect(page.getByLabel("Signature of openflux.pypsa.screen")).toContainText("distribute_slack: bool = False,");

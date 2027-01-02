@@ -759,8 +759,8 @@ input[type="range"] {
 .load-slider {
   width: 90px;
 }
-.load-percent {
-  width: 62px;
+.toolbar .load-percent {
+  width: 68px;
 }
 @media (max-width: 860px) {
   .tool-group:has(> .load-slider) {
@@ -1343,6 +1343,36 @@ table.data td.ok {
   overflow-wrap: anywhere;
 }
 
+/* Contents beside a long page, in view while it scrolls; above it where there is no room. */
+.page-contents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs);
+}
+@media (min-width: 1000px) {
+  .content.with-contents {
+    display: grid;
+    grid-template-columns: 200px minmax(0, var(--measure));
+    align-items: start;
+    gap: 56px;
+  }
+  .page-contents {
+    position: sticky;
+    top: 20px;
+  }
+  .page-contents ul {
+    display: grid;
+    gap: 9px;
+  }
+  .with-contents > div > :first-child {
+    margin-top: 0;
+  }
+}
+
 /* ───────────── hub pages (Explore, Engineer, Trust) ───────────── */
 
 .hub {
@@ -1659,7 +1689,7 @@ table.data td.ok {
 }
 
 .band {
-  padding: 80px var(--page-pad);
+  padding: 64px var(--page-pad);
   border-bottom: 1px solid var(--rule);
 }
 .two-col {
@@ -1687,25 +1717,6 @@ table.data td.ok {
   color: var(--ink-2);
 }
 
-.learn-sample {
-  font-family: var(--font-serif);
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  padding: 26px 32px;
-}
-.landing .learn-sample p {
-  font-family: var(--font-serif);
-  font-size: 18px;
-  line-height: 1.65;
-  color: var(--ink);
-}
-.landing .learn-sample .sample-kicker {
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-  margin: 0 0 6px;
-}
 .math-display {
   overflow-x: auto;
   overflow-y: hidden;
@@ -1780,8 +1791,7 @@ table.data td.ok {
 .studies li {
   position: relative;
 }
-.studies img,
-.shot {
+.studies img {
   display: block;
   width: 100%;
   height: auto;
@@ -1896,9 +1906,6 @@ table.data td.ok {
   .studies,
   .audiences {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .learn-sample {
-    padding: 18px 18px;
   }
   /* The diagram scales to about 0.6; enlarge its labels to stay readable. */
   .live-net .bus-id {
@@ -3501,6 +3508,71 @@ table.data td.ok {
 .fold-line {
   display: none;
 }
+/* Over the diagram, so that the controls stay where they are. */
+.workbench-toolbar {
+  position: relative;
+  gap: 8px 16px;
+}
+.link-note {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 10px);
+  right: calc(360px + 12px);
+}
+.link-note:not(:empty) {
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+/* What the diagram shows is chosen at its legend, and how it is solved at the results. */
+.canvas-options,
+.solve-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.canvas-overlay:has(.canvas-options) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+.canvas-overlay .canvas-help {
+  flex: 1 1 100%;
+  margin-top: 0;
+}
+.solve-options {
+  margin-top: 10px;
+  font-size: var(--fs-sm);
+}
+:is(.canvas-options, .solve-options) label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+:is(.canvas-options, .solve-options) .segmented button {
+  min-height: 26px;
+  padding: 1px 9px;
+  font-size: var(--fs-xs);
+}
+.solve-time {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+@media (max-width: 860px) {
+  .link-note {
+    right: var(--page-pad);
+  }
+}
+@media (max-width: 600px) {
+  .workbench-toolbar:not([data-all]) ~ .workbench .canvas-options {
+    display: none;
+  }
+}
 @media (max-width: 860px) {
   .toolbar .sep {
     display: none;
@@ -3533,6 +3605,13 @@ table.data td.ok {
   .workbench-toolbar .actions {
     margin-left: 0;
     justify-content: flex-start;
+  }
+  .workbench-toolbar .tool-group:has(> .case-select) {
+    flex: 1 1 100%;
+  }
+  .workbench-toolbar .case-select {
+    flex: 1 1 0;
+    min-width: 0;
   }
   .network-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));

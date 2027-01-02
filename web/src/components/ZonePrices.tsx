@@ -206,7 +206,7 @@ export async function ZonePrices({ lang, zone }: { lang: PriceLang; zone: Zone }
   return (
     <>
       <StructuredData
-        data={{ "@graph": [breadcrumbs({ name: "Explore", path: "/explore" }, { name: "Prices today", path: "/explore/prices" }, { name, path })] }}
+        data={{ "@graph": [breadcrumbs({ name: "Energy data", path: "/explore" }, { name: "Prices today", path: "/explore/prices" }, { name, path })] }}
       />
       <PageHead title={T.heading(name)} lead={T.lead(sentence(dayName(today)), b.summary ? dayName(tomorrow) : null)} />
       <div className="content prices" lang={lang}>

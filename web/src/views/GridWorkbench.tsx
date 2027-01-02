@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
 import { Announce } from "@/components/Announce";
@@ -61,6 +61,7 @@ function NetworkCanvas({
   selection,
   onSelect,
   values,
+  options,
   onSwitch,
   onAddBus,
   onDetails,
@@ -78,6 +79,8 @@ function NetworkCanvas({
   selection: Selection;
   onSelect: (s: Selection) => void;
   values: boolean;
+  /** What the diagram shows, next to its legend. */
+  options: ReactNode;
   /** Takes a branch out of service, or puts it back. */
   onSwitch: (branch: number) => void;
   onAddBus: (next: number) => void;
@@ -133,7 +136,7 @@ function NetworkCanvas({
     if (!xs.length) return;
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const w = el.clientWidth;
-    const h = Math.max(el.clientHeight / 2, el.clientHeight - (overlay.current?.offsetHeight ?? 0) - TOP - 10);
+    const h = Math.max(el.clientHeight / 2, el.clientHeight - (overlay.current?.offsetHeight ?? 0) - TOP - 24);
     const margin = 16;
     // The number and voltage of a bus are to the right of it; in a large network they show only after zooming in.
     const labels = net.buses.length <= SMALL ? 30 : 0;
@@ -336,9 +339,10 @@ function NetworkCanvas({
         {hover && hover !== chosen && <div className="canvas-note mono">{hover}</div>}
       </div>
       <div className="canvas-overlay" ref={overlay}>
+        {options}
         <Legend mode={colorMode} />
         <div className="canvas-help">
-          <span className="with-mouse">Scroll to zoom · drag to pan, or to move a bus · click to select</span>
+          <span className="with-mouse">Scroll to zoom · drag to pan or move a bus</span>
           <span className="with-finger">Pinch to zoom · tap to select</span>
           <span className="with-keys" id="diagram-keys">
             Arrow keys move the view, + and − zoom, 0 shows all, Shift and an arrow moves the chosen bus. Choose one in the Buses or Branches tab, which has every value.
@@ -1313,9 +1317,9 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           Opened from the lesson <Link href={lesson.href}>{lesson.title}</Link>. Changes here stay in the workbench.
         </p>
       )}
-      <div className="toolbar workbench-toolbar" data-all={allControls || undefined} style={{ borderTop: 0, gap: 12 }}>
+      <div className="toolbar workbench-toolbar" data-all={allControls || undefined} style={{ borderTop: 0 }}>
         <div className="tool-group">
-          <label htmlFor="case">Network</label>
+          <label htmlFor="case" className="sr-only">Network</label>
           <select
             id="case"
             value={caseId}
@@ -1335,10 +1339,10 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
               </option>
             ))}
           </select>
-          <button onClick={startNew} title="Start a network of your own, from two buses with a line">
+          <button className="folds" onClick={startNew} title="Start a network of your own, from two buses with a line">
             New
           </button>
-          <button onClick={() => fileInput.current?.click()} title="Import a MATPOWER .m case, a PSS/E .raw file, a pandapower .json net, a file in the IEEE Common Data Format or an OpenFlux .json file. Files stay in your browser.">
+          <button className="folds" onClick={() => fileInput.current?.click()} title="Import a MATPOWER .m case, a PSS/E .raw file, a pandapower .json net, a file in the IEEE Common Data Format or an OpenFlux .json file. Files stay in your browser.">
             Import…
           </button>
           <input ref={fileInput} type="file" accept={NETWORK_FILES} hidden aria-label="Import a network file"
@@ -1352,28 +1356,6 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           <button className="all-controls" aria-expanded={allControls} onClick={() => setAllControls(!allControls)}>
             {allControls ? "Fewer controls" : "More controls"}
           </button>
-        </div>
-        <div className="sep" />
-        <div className="tool-group folds">
-          <label>Method</label>
-          <div className="segmented" role="group" aria-label="Power-flow method">
-            <button aria-pressed={method === "ac"} onClick={() => setMethod("ac")}>AC</button>
-            <button aria-pressed={method === "dc"} onClick={() => setMethod("dc")}>DC</button>
-          </div>
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }} title="Enforce generator reactive limits: a generator that reaches a limit is held there and its bus switches from PV to PQ (MATPOWER ENFORCE_Q_LIMS). AC only.">
-            <input type="checkbox" checked={qLimits} disabled={method !== "ac"} onChange={(e) => setQLimits(e.target.checked)} /> Q limits
-          </label>
-        </div>
-        <div className="tool-group folds">
-          <label>Colour</label>
-          <div className="segmented" role="group" aria-label="Bus colouring">
-            <button aria-pressed={colorMode === "voltage"} onClick={() => setColorMode("voltage")}>Voltage</button>
-            <button aria-pressed={colorMode === "delta"} onClick={() => setColorMode("delta")} title="Voltage change against the baseline">ΔV</button>
-            <button aria-pressed={colorMode === "kind"} onClick={() => setColorMode("kind")}>Type</button>
-          </div>
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }} title="Active power, loading and voltage in the diagram, wherever there is room; zoom in for more">
-            <input type="checkbox" checked={values} onChange={(e) => setValues(e.target.checked)} /> Values
-          </label>
         </div>
         <div className="tool-group">
           <label htmlFor="scale">Load</label>
@@ -1391,13 +1373,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           }} onBlur={() => setLoadText(null)} />
           <span>%</span>
         </div>
-        <div className="tool-group folds actions">
-          <button onClick={screen} disabled={result?.status !== "converged"} title="Take every branch out of service in turn, in the Simulation lab, starting from the network as shown">
-            Screen outages
-          </button>
-          <button onClick={() => result?.status === "converged" && setBaseline(result)} disabled={result?.status !== "converged"} title="Use the current result as the comparison baseline">
-            Set baseline
-          </button>
+        <div className="tool-group folds">
           <button onClick={undo} disabled={!past.length} title="Take back the last change (Ctrl+Z)">
             Undo
           </button>
@@ -1410,10 +1386,14 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
             }} disabled={!ownEdits && loadScale === 1} title="Take back all changes">
             Reset
           </button>
+        </div>
+        <div className="tool-group folds actions">
+          <button onClick={screen} disabled={result?.status !== "converged"} title="Take every branch out of service in turn, in the Simulation lab, starting from the network as shown">
+            Screen outages
+          </button>
           <button onClick={() => void copyLink()} disabled={!net} title={info ? "A link that opens this case with your changes" : "A link with the network itself in it, if it is not too large. The network is not sent to this website; whoever has the link can open it."}>
             Copy link
           </button>
-          <span role="status" style={{ fontSize: "var(--fs-xs)", color: "var(--text-2)" }}>{linkNote}</span>
           <ExportMenu
             items={[
               { label: "Experiment (.json)", detail: "Network, settings and results in one reproducible file", run: exportExperiment, disabled: !result },
@@ -1431,12 +1411,24 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
             ]}
           />
         </div>
+        <span role="status" className="link-note">{linkNote}</span>
       </div>
       <div className="workbench">
         <div className="canvas-area" id="diagram">
           {(busy || (loaded !== null && loaded !== caseId && !error)) && <div className="loading-bar" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 }} />}
           {net && layout.size > 0 ? (
-            <NetworkCanvas figure={drawFigure} net={net} layout={layout} arranged={arranged} onMove={onMove} onArrange={() => { arrange(net); setPlacing("arranged"); }} result={result} baseline={baseline} colorMode={colorMode} values={values} onSwitch={onSwitch} onAddBus={onAddBus} onDetails={tab === "inspect" ? null : () => setTab("inspect")} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
+            <NetworkCanvas figure={drawFigure} net={net} layout={layout} arranged={arranged} onMove={onMove} onArrange={() => { arrange(net); setPlacing("arranged"); }} result={result} baseline={baseline} colorMode={colorMode} values={values} options={
+              <div className="canvas-options">
+                <div className="segmented" role="group" aria-label="Bus colouring">
+                  <button aria-pressed={colorMode === "voltage"} onClick={() => setColorMode("voltage")}>Voltage</button>
+                  <button aria-pressed={colorMode === "delta"} onClick={() => setColorMode("delta")} title="Voltage change against the baseline">ΔV</button>
+                  <button aria-pressed={colorMode === "kind"} onClick={() => setColorMode("kind")}>Type</button>
+                </div>
+                <label title="Active power, loading and voltage in the diagram, wherever there is room; zoom in for more">
+                  <input type="checkbox" checked={values} onChange={(e) => setValues(e.target.checked)} /> Values
+                </label>
+              </div>
+            } onSwitch={onSwitch} onAddBus={onAddBus} onDetails={tab === "inspect" ? null : () => setTab("inspect")} selection={selection} onSelect={(sel) => { setSelection(sel); if (sel) setTab("inspect"); }} />
           ) : (
             <div className="placeholder" style={{ height: "100%" }}>{net ? `Arranging ${net.buses.length.toLocaleString("en-GB")} buses. The results are already there.` : "Loading network…"}</div>
           )}
@@ -1465,11 +1457,22 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
                 ))}
               </div>
             )}
-            {(result ? solveInfo && result.convergence : method === "ac") && (
-              <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }} className="mono">
-                {result?.convergence && solveInfo ? `${result.convergence.iterations} it · ‖F‖ ${result.convergence.max_mismatch_pu.toExponential(1)} · ${solveInfo.ms.toFixed(1)} ms ${solveInfo.where === "browser" ? "in your browser" : "on the server"}` : "\u00a0"}
+            <div className="solve-options">
+              <div className="segmented" role="group" aria-label="Power-flow method">
+                <button aria-pressed={method === "ac"} onClick={() => setMethod("ac")} title="AC power flow: voltages, reactive power and losses">AC</button>
+                <button aria-pressed={method === "dc"} onClick={() => setMethod("dc")} title="DC power flow: a linear approximation, active power only">DC</button>
               </div>
-            )}
+              {method === "ac" && (
+                <label title="Enforce generator reactive limits: a generator that reaches a limit is held there and its bus switches from PV to PQ (MATPOWER ENFORCE_Q_LIMS).">
+                  <input type="checkbox" checked={qLimits} onChange={(e) => setQLimits(e.target.checked)} /> Q limits
+                </label>
+              )}
+              {solveInfo && result && (
+                <span className="solve-time">
+                  {solveInfo.ms.toFixed(1)} ms {solveInfo.where === "browser" ? "in your browser" : "on the server"}
+                </span>
+              )}
+            </div>
             {textbook && <div style={{ fontSize: 12, color: "var(--text-2)", marginTop: 4 }}>With the generator set points of the original IEEE case, as in textbooks</div>}
             {(ownEdits > 0 || loadScale !== 1) && <div style={{ fontSize: 11, color: "var(--warn)", marginTop: 4 }}>Modified: {[ownEdits > 0 && `${ownEdits} edit(s)`, loadScale !== 1 && `loads × ${loadScale.toFixed(2)}`].filter(Boolean).join(", ")}</div>}
             <BeyondLimits net={effective} result={result} onEnforce={method === "ac" && !qLimits ? () => setQLimits(true) : undefined} />
@@ -1561,15 +1564,10 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
               {!selection && (
                 <section>
                   <p style={{ color: "var(--text-2)", margin: 0 }}>
-                    Click a bus or branch in the diagram, or choose one in the Buses or Branches tab, to inspect and edit it. Every change is re-solved immediately by the Rust engine running in your browser.
-                    Try taking a heavily loaded branch out of service, or raising the load slider until a voltage leaves its limits. New starts a network of your own.
+                    Click a bus or a line in the diagram to see and change its values. The network is solved again after every change.
                   </p>
                   <p style={{ color: "var(--text-2)", margin: "8px 0 0" }}>
-                    An exercise in per unit is quicker to type in as a table: <Link href="/engineer/newton-raphson">Load flow, step by step</Link> shows every matrix, and opens it here.
-                  </p>
-                  <p style={{ color: "var(--text-2)", margin: "8px 0 0" }}>
-                    The model and the equations behind the results are explained in the course{" "}
-                    <Link href="/learn/power-flow-fundamentals">Power flow fundamentals</Link>.
+                    <Link href="/engineer/newton-raphson">Type in an exercise as a table</Link> · <Link href="/learn/power-flow-fundamentals">Learn the theory</Link>
                   </p>
                   {overloaded.length > 0 && (
                     <>
@@ -1595,7 +1593,7 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
               )}
               {selection?.type === "bus" && <BusInspector key={selection.id} net={net} id={selection.id} result={result} baseline={baseline} edit={edit} build={build} onAddBus={onAddBus} onSelect={setSelection} />}
               {selection?.type === "branch" && <BranchInspector net={net} index={selection.index} result={result} baseline={baseline} edit={edit} build={build} />}
-              {changed && result?.status === "converged" && <Changes before={baseline} now={result} onSelect={setSelection} />}
+              {changed && result?.status === "converged" && <Changes before={baseline} now={result} onSelect={setSelection} onBaseline={() => setBaseline(result)} />}
             </>
           )}
           {tab === "buses" && result?.buses && (
@@ -1651,6 +1649,11 @@ export function GridWorkbenchView({ lesson }: { lesson?: { href: string; title: 
           {tab === "run" && (
             <section>
               <h3>Convergence</h3>
+              {result?.convergence && (
+                <p style={{ margin: "0 0 4px", fontSize: 13, color: "var(--text-2)" }}>
+                  {result.convergence.iterations} iterations, largest mismatch {result.convergence.max_mismatch_pu.toExponential(1)} pu
+                </p>
+              )}
               {convOption ? <Chart option={convOption} height={180} ariaLabel="Newton–Raphson mismatch per iteration" /> : <p style={{ color: "var(--text-3)" }}>DC power flow is a single linear solve.</p>}
               <p style={{ fontSize: 13, color: "var(--text-2)" }}>
                 {convOption ? (

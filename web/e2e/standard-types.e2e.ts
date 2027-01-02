@@ -12,6 +12,9 @@ const commit = async (page: Page, name: string, value: number) => {
 
 async function start(page: Page) {
   await page.goto("/engineer/grid");
+  // On a phone it is behind a button.
+  const more = page.getByRole("button", { name: "More controls" });
+  if (await more.isVisible()) await more.click();
   await page.getByRole("button", { name: "New", exact: true }).click();
   await expect(panel(page)).toContainText("Bus 2");
 }

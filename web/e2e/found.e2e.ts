@@ -7,7 +7,7 @@ test("an address without a page answers 404 and shows the way", async ({ page, p
   expect(response?.status()).toBe(404);
   // The browser reports the status itself, and nothing else.
   expect(problems.splice(0)).toEqual([expect.stringContaining("404")]);
-  await expect(page.locator("main").getByRole("link", { name: "Engineer", exact: true })).toHaveAttribute("href", "/engineer");
+  await expect(page.locator("main").getByRole("link", { name: "Tools", exact: true })).toHaveAttribute("href", "/engineer");
   // The page that was probably meant, from the words in the address.
   await page.getByRole("status").getByRole("link", { name: "Simulation lab" }).click();
   await expect(page).toHaveURL(/\/engineer\/lab$/);

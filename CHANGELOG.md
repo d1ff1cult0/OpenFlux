@@ -59,6 +59,9 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- The navigation names what is inside: Tools, Learn, Energy data and Validation, with a direct link to the Python package. Before, it said Engineer, Explore and Trust. All addresses are the same.
+- Grid workbench: one row of controls instead of two. AC or DC and the reactive limits are next to the results, and what the diagram shows is chosen at its legend. On a phone the diagram starts higher.
+- The home page is a sixth shorter, and the page on Python and the command line has its contents beside the text.
 - A net of pandapower starts from the mean of its voltage set points, as in `runpp`, and no longer from 1 pu. Solutions are the same; the 6,258-bus RealGrid model now converges (at most 7e-13 pu from pandapower). The validation score is unchanged, for it does not use pandapower files.
 - Practice problems by subject: a set of only machines, faults or load flow, to work on, to print or as a question bank for Moodle, and the kinds listed by subject.
 - Charts are drawn when they are about to come into view. On a slow phone the energy overview is busy for less than half as long while it loads, and the market explorer a third less.

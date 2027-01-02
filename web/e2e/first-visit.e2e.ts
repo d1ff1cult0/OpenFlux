@@ -55,7 +55,7 @@ test("a file that cannot be read says how to get one that can", async ({ page })
 
 test("an exercise in per unit is found from the workbench, and a load typed as such is explained", async ({ page }) => {
   await page.goto("/engineer/grid");
-  await page.getByRole("link", { name: "Load flow, step by step" }).click();
+  await page.getByRole("link", { name: "Type in an exercise as a table" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Load flow, step by step" })).toBeVisible();
   await page.getByRole("link", { name: "Voltages, flows and losses" }).click();
   await expect(page.getByRole("heading", { name: "The answer" })).toBeInViewport();

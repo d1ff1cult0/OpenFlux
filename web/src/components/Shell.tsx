@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { SiteSearch } from "./SiteSearch";
-import { PILLARS, REPO_URL, isAppPage, pillarOf } from "@/site";
+import { PILLARS, PYTHON, REPO_URL, isAppPage, pillarOf } from "@/site";
 
 /** The OpenFlux mark: three buses joined by branches, the smallest meshed network; one bus is the slack. */
 export function Mark({ size = 22 }: { size?: number }) {
@@ -118,6 +118,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const subnav = pillar && pillar.items.length > 1 ? pillar.items.filter((it) => !it.within) : null;
   // A guide is under Guides, and a network under Test networks.
   const within = pillar?.items.find((it) => it.href === path)?.within ?? pillar?.items.find((it) => it.href !== pillar.href && path.startsWith(`${it.href}/`))?.href;
+  const python = path === PYTHON.href || within === PYTHON.href;
   return (
     <div className={`shell${app ? " shell-app" : ""}`} data-pillar={pillar?.id ?? "home"}>
       <a href="#main" className="skip-link">
@@ -131,10 +132,13 @@ export function Shell({ children }: { children: ReactNode }) {
         </Link>
         <nav className="pillars" aria-label="Main">
           {PILLARS.map((p) => (
-            <Link key={p.id} href={p.href} className="pillar-link" aria-current={pillar?.id === p.id ? (path === p.href ? "page" : "true") : undefined}>
+            <Link key={p.id} href={p.href} className="pillar-link" aria-current={pillar?.id === p.id && !python ? (path === p.href ? "page" : "true") : undefined}>
               {p.label}
             </Link>
           ))}
+          <Link href={PYTHON.href} className="pillar-link" aria-current={python ? (path === PYTHON.href ? "page" : "true") : undefined}>
+            {PYTHON.label}
+          </Link>
         </nav>
         <SiteSearch />
         <a className="repo-link" href={REPO_URL}>

@@ -610,11 +610,11 @@ test("on a phone the diagram is on the first screen, and the other controls behi
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/engineer/grid?case=pglib_case14_ieee");
   await expect(inspector(page).getByText("converged", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "DC", exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Type", exact: true })).toBeHidden();
   expect((await page.locator(".canvas-area").boundingBox())!.y).toBeLessThan(300);
   await page.getByRole("button", { name: "More controls" }).click();
-  await page.getByRole("button", { name: "DC", exact: true }).click();
-  await expect(page.getByRole("button", { name: "DC", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Type", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Type", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the 33-bus feeder can be reconfigured from its page, with the losses of the literature", async ({ page }) => {

@@ -176,7 +176,7 @@ test("with the colours of the system, chosen buttons and the page you are on sti
   });
   expect(await look("One phase to ground")).toBe(highlight);
   const edge = (name: string) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name }).evaluate((e) => getComputedStyle(e).borderBottomColor);
-  expect(await edge("Engineer")).not.toBe(await edge("Learn"));
+  expect(await edge("Tools")).not.toBe(await edge("Learn"));
   await page.close();
 });
 

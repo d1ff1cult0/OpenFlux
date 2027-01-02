@@ -93,40 +93,60 @@ const docker = `git clone ${REPO_URL}
 cd OpenFlux
 docker compose up --build`;
 
+const CONTENTS = [
+  ["python", "Python"],
+  ["pandapower", "With pandapower"],
+  ["pypsa", "With PyPSA"],
+  ["command-line", "Command line"],
+  ["assistant", "With an AI assistant"],
+  ["limits", "What it does not replace"],
+  ["cite", "In a paper or thesis"],
+  ["platform", "The whole platform"],
+  ["other", "Other ways in"],
+];
+
 export default function Page() {
   return (
     <>
       <PageHead
-        title="Run it yourself"
+        title="Python and the command line"
         lead="The engine behind this site as a Python package, a command or your own copy of the whole platform. Same code, same results, Apache License 2.0."
       />
-      <div className="content prose">
-        <p>
-          On this page: <a href="#python">Python</a>, <a href="#pandapower">pandapower</a>, <a href="#pypsa">PyPSA</a>, the <a href="#command-line">command line</a>,{" "}
-          <a href="#assistant">AI assistants</a>, <a href="#limits">what it cannot replace</a>, <a href="#cite">how to cite it</a> and <a href="#platform">your own copy of the platform</a>.
-          File formats are at version 0 and can still change.
-        </p>
-
+      <div className="content prose with-contents">
+        <nav className="page-contents" aria-label="On this page">
+          <ul>
+            {CONTENTS.map(([id, label]) => (
+              <li key={id}>
+                <a href={`#${id}`}>{label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div>
         <h2 id="python">Python</h2>
-        <p>
-          Python 3.10 or later on Linux, macOS or Windows; nothing is compiled. The package is called <code>openflux-engine</code>; <code>openflux</code> on PyPI is another project.
-          It needs only NumPy; the example also uses pandas. Results are NumPy arrays, which <code>pandas.DataFrame</code> takes as they are; screening uses all cores.
-        </p>
         <CopyCode label="install the Python package">{pip}</CopyCode>
         <p>
-          Or try it first without installing anything: <a href={COLAB("python-tour")}>open the tour in Google Colab</a>.
+          For Python 3.10 or later on Linux, macOS and Windows; nothing is compiled, and only NumPy is needed. The package is called <code>openflux-engine</code>, because{" "}
+          <code>openflux</code> on PyPI is another project. Or <a href={COLAB("python-tour")}>try it in Google Colab</a> without installing anything.
         </p>
         <CopyCode label="Python example">{python}</CopyCode>
         <p>
-          Thousands of load and generation scenarios, PV curves and outage tables: see the <a href={`${REPO_URL}/blob/main/examples/python-tour.ipynb`}>tour with results</a> and
-          the <Link href="/engineer/python">reference of all functions</Link>.
+          Results are NumPy arrays, and screening uses all cores. Look things up in the <Link href="/engineer/python">reference of all functions</Link>. These notebooks have their results in them:
         </p>
-        <p>
-          For your own method, <code>openflux.matrices</code> gives the PTDF and LODF tables, the admittance matrices and the Jacobian. A second notebook shows{" "}
-          <a href={`${REPO_URL}/blob/main/examples/linear-factors.ipynb`}>what a linear outage screening misses</a> compared with full power flows, and a third solves{" "}
-          <a href={`${REPO_URL}/blob/main/examples/feeder-reconfiguration.ipynb`}>every radial layout of a distribution feeder</a>. A fourth shows{" "}
-          <a href={`${REPO_URL}/blob/main/examples/simbench-year.ipynb`}>when the voltage is too high in a year</a>.
-        </p>
+        <ul>
+          <li>
+            <a href={`${REPO_URL}/blob/main/examples/python-tour.ipynb`}>A tour</a> with thousands of scenarios, PV curves and outage tables
+          </li>
+          <li>
+            <a href={`${REPO_URL}/blob/main/examples/linear-factors.ipynb`}>What a linear outage screening misses</a>, with the PTDF and LODF tables of <code>openflux.matrices</code>
+          </li>
+          <li>
+            <a href={`${REPO_URL}/blob/main/examples/feeder-reconfiguration.ipynb`}>Every radial layout of a distribution feeder</a>
+          </li>
+          <li>
+            <a href={`${REPO_URL}/blob/main/examples/simbench-year.ipynb`}>When the voltage is too high in a year</a>
+          </li>
+        </ul>
 
         <p id="speed">Time per outage in an N-1 analysis, every outage a full AC solution:</p>
         <div className="table-wrap">
@@ -231,7 +251,7 @@ export default function Page() {
         <Cite />
 
         <h2 id="platform">The whole platform</h2>
-        <p>This website with its own engine, on your computer or server, with Docker. It opens at http://localhost:3000.</p>
+        <p>This website with its own engine, on your computer or server, with Docker. It opens at http://localhost:3000. File formats are at version 0 and can still change.</p>
         <CopyCode label="start the platform">{docker}</CopyCode>
         <p>
           For a public address, follow the <a href={`${REPO_URL}/blob/main/deploy/README.md`}>deployment guide</a>.
@@ -252,6 +272,7 @@ export default function Page() {
         <p>
           Tried it on a network of your own? <a href={`${REPO_URL}/issues/1`}>Tell us how it went</a>, also if everything was fine.
         </p>
+        </div>
       </div>
     </>
   );

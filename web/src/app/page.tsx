@@ -9,7 +9,6 @@ import { DEFAULT_CASE } from "@/engine/current";
 import IEEE_14_SOLUTION from "@/engine/ieee14Solution.json";
 import { applyOriginal, originalPath } from "@/engine/originalCases";
 import type { PowerFlowResult } from "@/engine/types";
-import { TeX } from "@/learn/math";
 import { caseIndex, caseNetwork } from "@/platform/caseLibrary";
 import { report } from "@/platform/reports";
 import { REPO_URL, SITE_URL } from "@/site";
@@ -286,59 +285,30 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="band band-paper" aria-labelledby="learn-h">
+      <section className="band band-paper" aria-label="Lessons and data">
         <div className="two-col">
           <div>
-            <h2 id="learn-h">Learn how it works</h2>
-            <p>
-              The course goes from phasors and per-unit values to the Newton-Raphson method, outages and voltage collapse. Worked examples show every step, and the figures
-              compute, so changing a value shows its consequence.
-            </p>
-            <p>
+            <h2>Learn how it works</h2>
+            <p>From phasors and per-unit values to Newton-Raphson, outages and voltage collapse. Worked examples show every step, and you can change the figures.</p>
+            <p className="link-row">
               <Link href="/learn/power-flow-fundamentals">Power flow fundamentals</Link>
-            </p>
-            <p>
-              For a question from practice, there are <Link href="/learn/guides">short guides</Link>: from a PV curve in Python to the IEEE 14-bus solution.
-            </p>
-          </div>
-          <div className="learn-sample" aria-label="Excerpt from the course on power flow">
-            <p className="sample-kicker">From the chapter on the per-unit system</p>
-            <p>The base impedance follows from the chosen base voltage and base power:</p>
-            <TeX display math={String.raw`Z_\text{base} = \frac{V_\text{base}^2}{S_\text{base}}, \qquad Z_\text{pu} = \frac{Z}{Z_\text{base}}`} />
-            <p>
-              For a 150 kV network on a 100 MVA base, <TeX math={String.raw`Z_\text{base} = 150^2/100 = 225\ \Omega`} />, so a line of{" "}
-              <TeX math={String.raw`9 + j45\ \Omega`} /> is <TeX math={String.raw`0.04 + j0.2`} /> per unit.
+              <Link href="/learn/practice">Practice problems</Link>
+              <Link href="/learn/guides">Short guides with Python</Link>
             </p>
           </div>
-        </div>
-      </section>
-
-      <section className="band" aria-labelledby="explore-h">
-        <div className="two-col">
-          <Image
-            className="shot"
-            src="/screens/explore-overview.webp"
-            alt="The energy overview: a map of day-ahead prices across Europe next to the price curve of one country."
-            width={1280}
-            height={800}
-          />
           <div>
-            <h2 id="explore-h">Follow the European grid</h2>
-            <p>
-              Day-ahead prices across bidding zones, generation by source, cross-border flows and an estimate of carbon intensity. Every figure states its source, its licence
-              and how complete it is.
-            </p>
+            <h2>Follow the European grid</h2>
+            <p>Day-ahead prices, generation by source, cross-border flows and carbon intensity. Every figure states its source, its licence and how complete it is.</p>
             <p className="link-row">
               <Link href="/explore/prices">Prices today and tomorrow</Link>
               <Link href="/explore/overview">Energy overview</Link>
               <Link href="/explore/markets">Market explorer</Link>
-              <Link href="/learn/guides/day-ahead-prices-python">A year of prices in Python</Link>
             </p>
           </div>
         </div>
       </section>
 
-      <section className="band band-paper" aria-labelledby="trust-h">
+      <section className="band" aria-labelledby="trust-h">
         <h2 id="trust-h">Results you can check, repeat and cite</h2>
         <div className="two-col">
           <dl className="principles">

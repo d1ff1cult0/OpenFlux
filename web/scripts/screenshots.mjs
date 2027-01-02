@@ -21,7 +21,6 @@ const TOOL = { out: [800, 450], width: 1100 };
 const SHARE = { out: [1200, 630], at: ".topbar", screen: 1200, type: "jpg" };
 const SHOTS = [
   { file: "grid-workbench", path: "/engineer/grid?case=pglib_case118_ieee", out: [1280, 800], width: 1280, window: 894 },
-  { file: "explore-overview", path: "/explore/overview", out: [1280, 800], width: 1280 },
   { ...STUDY, file: "study-outages", path: `${LAB}n-2&case=pglib_case118_ieee&method=ac` },
   { ...STUDY, file: "study-year", path: `${LAB}load-profile&case=pglib_case39_epri&balance=1` },
   { ...STUDY, file: "study-collapse", path: `${LAB}maximum-loading&case=pglib_case118_ieee&direction=load_and_generation` },

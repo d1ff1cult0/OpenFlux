@@ -148,10 +148,8 @@ export function LiveNetwork({ network, solution }: { network: NetworkDoc; soluti
               <dd>{maxLoading?.toFixed(0)}% of rating</dd>
             </div>
             <div>
-              <dt>Newton-Raphson</dt>
-              <dd>
-                {ms === null ? "runs here if you move the load" : `${result.convergence?.iterations} iterations in ${ms.toFixed(1)} ms`}
-              </dd>
+              <dt>{ms === null ? "Losses" : "Newton-Raphson"}</dt>
+              <dd>{ms === null ? `${result.summary?.branch_losses_mw.toFixed(1)} MW` : `${result.convergence?.iterations} iterations in ${ms.toFixed(1)} ms`}</dd>
             </div>
           </>
         ) : (
@@ -162,8 +160,8 @@ export function LiveNetwork({ network, solution }: { network: NetworkDoc; soluti
         )}
       </dl>
       <figcaption id="live-net-caption">
-        IEEE 14-bus test system (PGLib-OPF, CC BY 4.0) with the generator set points of textbooks, solved with AC power flow by the OpenFlux engine, which runs in your browser when you move the load. Bus labels show voltage magnitude in per unit;
-        line width follows active power, colour follows loading. The yellow bus is the slack bus.
+        IEEE 14-bus test system. Move the load and the engine solves it again in your browser. Lines are wider with more power; the yellow bus is the slack bus. Data: PGLib-OPF,
+        CC BY 4.0, with the generator set points of textbooks.
       </figcaption>
     </figure>
   );

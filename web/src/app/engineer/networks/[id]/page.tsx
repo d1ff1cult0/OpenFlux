@@ -124,7 +124,7 @@ export default async function NetworkPage({ params }: Params) {
 
   return (
     <>
-      <StructuredData data={{ "@graph": [breadcrumbs({ name: "Engineer", path: "/engineer" }, { name: "Test networks", path: "/engineer/networks" }, { name: caseTitle(c), path: `/engineer/networks/${id}` }), dataset(c, net, about, cite)] }} />
+      <StructuredData data={{ "@graph": [breadcrumbs({ name: "Tools", path: "/engineer" }, { name: "Test networks", path: "/engineer/networks" }, { name: caseTitle(c), path: `/engineer/networks/${id}` }), dataset(c, net, about, cite)] }} />
       <PageHead title={caseTitle(c)} lead={sentence(net)}>
         <Link className="btn primary" href={link("grid")}>
           Open in the workbench
