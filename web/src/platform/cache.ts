@@ -262,6 +262,8 @@ async function fetchWithRetry(url: string, check: () => void, timeoutMs: number,
 const STALE_MS = 6 * 3_600_000;
 /** How long a visitor waits for the renewal of an older entry. */
 const RENEW_WAIT_MS = 2_500;
+/** How long a visitor waits for something not stored from a host in trouble. One that is back answers well within this, and a later answer is stored for the next visitor. */
+const TROUBLED_WAIT_MS = 1_000;
 /** Set while the scheduled ingestion runs: it is there to renew entries, so it waits for them. */
 const waiting = new AsyncLocalStorage<true>();
 
@@ -324,7 +326,7 @@ export async function cachedFetch(
     const { host } = new URL(url);
     // A host where something failed at the last try, or that kept somebody waiting just now, gets less time. That holds for all it has,
     // because few requests go at the same time: what would answer waits in the queue behind what does not.
-    const most = troubled(host) || slow.has(host) ? RENEW_WAIT_MS : Math.min(timeoutMs, VISITOR_MS) + 1_000;
+    const most = troubled(host) || slow.has(host) ? TROUBLED_WAIT_MS : Math.min(timeoutMs, VISITOR_MS) + 1_000;
     const enough = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         slow.add(host);

@@ -281,7 +281,7 @@ describe("cachedFetch", () => {
       await vi.advanceTimersByTimeAsync(6 * 60_000); // it may be asked again
       vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
       const page = Promise.allSettled(["be", "nl", "at", "ch", "cz"].map(get));
-      await vi.advanceTimersByTimeAsync(2_600);
+      await vi.advanceTimersByTimeAsync(1_100);
       expect((await page).map((r) => r.status)).toEqual(Array(5).fill("rejected"));
     } finally {
       vi.useRealTimers();
