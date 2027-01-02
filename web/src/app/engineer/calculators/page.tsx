@@ -14,9 +14,16 @@ export default function Page() {
       <PageData href="/engineer/calculators" />
       <PageHead title="Calculators" lead="For exercises and quick checks. Each shows how its answer comes about, and calculates in your browser." />
       <div className="content">
+        <nav className="jump" aria-label="Subjects">
+          {groups.map((g) => (
+            <a key={g.id} href={`#${g.id}`}>
+              {g.title}
+            </a>
+          ))}
+        </nav>
         {groups.map((g) => (
-          <section key={g.title} className="calculator-group">
-            <h2>{g.title}</h2>
+          <section key={g.id} className="calculator-group">
+            <h2 id={g.id}>{g.title}</h2>
             <HubList items={g.items} under />
           </section>
         ))}

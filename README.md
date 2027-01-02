@@ -67,11 +67,11 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 <summary>All calculators</summary>
 
 - Load flow: [step by step with Newton-Raphson, Gauss-Seidel and fast decoupled](https://openflux.eu/engineer/newton-raphson), [Y-bus matrix](https://openflux.eu/engineer/y-bus), [PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf), [PV curve](https://openflux.eu/engineer/pv-curve)
-- Lines and transformers: [per-unit values](https://openflux.eu/engineer/per-unit), [open-circuit and short-circuit tests of a transformer](https://openflux.eu/engineer/transformer-tests), [transmission line models](https://openflux.eu/engineer/transmission-line), [line parameters from the tower](https://openflux.eu/engineer/line-parameters), [line rating by weather](https://openflux.eu/engineer/line-rating), [sag and tension](https://openflux.eu/engineer/sag-tension)
-- Cables and loads: [three-phase power](https://openflux.eu/engineer/three-phase-power), [voltage drop in a cable](https://openflux.eu/engineer/voltage-drop), [power factor correction](https://openflux.eu/engineer/power-factor)
-- Machines and stability: [induction motors](https://openflux.eu/engineer/induction-motor), [synchronous generators](https://openflux.eu/engineer/synchronous-generator), [critical clearing time](https://openflux.eu/engineer/transient-stability), [frequency control](https://openflux.eu/engineer/frequency-control)
+- Power, voltage and per unit: [three-phase power](https://openflux.eu/engineer/three-phase-power), [per-unit values](https://openflux.eu/engineer/per-unit), [voltage drop in a cable](https://openflux.eu/engineer/voltage-drop), [power factor correction](https://openflux.eu/engineer/power-factor)
+- Overhead lines: [transmission line models](https://openflux.eu/engineer/transmission-line), [line parameters from the tower](https://openflux.eu/engineer/line-parameters), [line rating by weather](https://openflux.eu/engineer/line-rating), [sag and tension](https://openflux.eu/engineer/sag-tension)
+- Transformers and machines: [open-circuit and short-circuit tests of a transformer](https://openflux.eu/engineer/transformer-tests), [induction motors](https://openflux.eu/engineer/induction-motor), [synchronous generators](https://openflux.eu/engineer/synchronous-generator)
 - Faults and protection: [short circuit behind a transformer](https://openflux.eu/engineer/transformer-short-circuit), [symmetrical components](https://openflux.eu/engineer/symmetrical-components), [faults in a network](https://openflux.eu/engineer/short-circuit), [relay coordination](https://openflux.eu/engineer/relay-coordination)
-- Dispatch and prices: [economic dispatch](https://openflux.eu/engineer/economic-dispatch), [locational marginal prices](https://openflux.eu/engineer/locational-prices)
+- Stability, dispatch and prices: [critical clearing time](https://openflux.eu/engineer/transient-stability), [frequency control](https://openflux.eu/engineer/frequency-control), [economic dispatch](https://openflux.eu/engineer/economic-dispatch), [locational marginal prices](https://openflux.eu/engineer/locational-prices)
 
 </details>
 

@@ -20,6 +20,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Calculators: overhead lines have a group of their own, and links at the top lead to every subject.
 - Price pages: no more warning about a silent source when the prices of today and tomorrow are there, and the overview of all zones names those that already have today.
 - Energy overview: when the source of the generation is behind, the page opens with its last week that has data, and says so, and not with an empty chart. The period that was asked for is one click away.
 - Data pages: a visitor waits at most one second, and no longer 8, for a source that failed at its last try or kept the last visitor waiting, also just after a restart of the server.

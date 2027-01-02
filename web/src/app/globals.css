@@ -3440,6 +3440,16 @@ table.data td.ok {
 }
 .calculator-group > h2 {
   margin: 0;
+  scroll-margin-top: 16px;
+}
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-bottom: 28px;
+}
+.jump a {
+  padding: 4px 0;
 }
 .calculator-group .hub-list {
   margin-top: 16px;
@@ -4239,6 +4249,13 @@ table.data td.ok {
   border-bottom: 1px solid #e8ecf0;
   padding: 5px 8px;
   font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  /* The price per kWh fits beside that per MWh. */
+  .prices table.data th,
+  .prices table.data td {
+    padding-inline: 5px;
+  }
 }
 .price-hours tbody th {
   width: 1%;

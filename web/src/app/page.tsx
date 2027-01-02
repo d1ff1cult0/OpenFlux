@@ -104,7 +104,7 @@ const AUDIENCES = [
       { href: "/engineer/convert", label: "Convert PSS/E and IEEE CDF files" },
       { href: "/engineer/lab?case=cigre_mv&experiment=capacity&connect=generation&run=1", label: "Does a solar park fit on a feeder?" },
       { href: "/learn/guides/flexible-connection", label: "What curtailment costs a wind farm" },
-      { href: "/learn/guides/n-1-every-hour", label: "N-1 for every hour of a year" },
+      { href: "/engineer/line-rating", label: "What a line can carry in this weather" },
       { href: "/engineer/voltage-drop", label: "Voltage drop in a cable" },
     ],
   },
