@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Announce } from "@/components/Announce";
 import { Chart, withTable } from "@/components/Chart";
+import { timeZoom } from "@/components/timeZoom";
 import "@/components/chartsSoon";
 import { DataTable, fmt } from "@/components/DataTable";
 import { Figure, OutdatedNotice, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
@@ -104,7 +105,7 @@ export function MarketsView({ query }: { query: Query }) {
       tooltip: { trigger: "axis", formatter: timeTooltip("EUR/MWh", 2) },
       xAxis: { type: "time" },
       yAxis: { type: "value", name: "EUR/MWh", nameLocation: "end", nameGap: 8, nameTextStyle: { align: "left" } },
-      dataZoom: [{ type: "inside" }, { type: "slider", height: 16, bottom: 6 }],
+      dataZoom: timeZoom(),
       series: shown.map(([z, f]) => ({
         name: z,
         type: "line",

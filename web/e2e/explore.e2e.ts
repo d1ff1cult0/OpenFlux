@@ -209,3 +209,60 @@ test("the forecasting lab says which forecast came closest, and which hours coul
   await expect(page.getByText(/^To cite: /)).toHaveText(/^To cite: Test data \(CC BY 4\.0\)\. Through OpenFlux, /);
   await expect(page.getByRole("button", { name: "Export JSON" })).toBeVisible();
 });
+
+// A chart that takes the wheel or the finger for itself holds a reader on its place.
+test.describe("the page scrolls over its charts", () => {
+  const scrolled = (page: Page) => page.evaluate(() => window.scrollY);
+  /** The middle of the first chart, 300 px below the top of the window. */
+  async function chart(page: Page, path: string) {
+    await prices(page, 60_000);
+    await page.goto(path);
+    const canvas = page.locator(".chart-canvas canvas").first();
+    await expect(canvas).toBeVisible();
+    await canvas.evaluate((e) => window.scrollBy({ top: e.getBoundingClientRect().y - 300, behavior: "instant" }));
+    const box = (await canvas.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + 120 };
+  }
+
+  test("but with Ctrl the wheel zooms the chart", async ({ page }) => {
+    const { x, y } = await chart(page, "/explore/markets");
+    const picture = () => page.locator(".chart-canvas canvas").first().evaluate((e) => (e as HTMLCanvasElement).toDataURL());
+    const before = await scrolled(page);
+    // The picture with the pointer on the chart, when everything has stopped moving.
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(1500);
+    const whole = await picture();
+    await page.waitForTimeout(500);
+    expect(await picture()).toBe(whole);
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -200);
+    await page.keyboard.up("Control");
+    await page.waitForTimeout(500);
+    expect(await picture()).not.toBe(whole);
+    expect(await scrolled(page)).toBe(before);
+  });
+
+  for (const path of ["/explore/overview", "/explore/markets"]) {
+    test(`with the wheel, ${path}`, async ({ page }) => {
+      const { x, y } = await chart(page, path);
+      const before = await scrolled(page);
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, 200);
+      await expect.poll(() => scrolled(page)).toBeGreaterThan(before + 100);
+    });
+
+    test.describe("touch", () => {
+      test.use({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true });
+      test(`with a finger, ${path}`, async ({ page }) => {
+        const { x, y } = await chart(page, path);
+        const before = await scrolled(page);
+        const session = await page.context().newCDPSession(page);
+        const touch = (type: "touchStart" | "touchMove" | "touchEnd", up = 0) => session.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: y - up }] });
+        await touch("touchStart");
+        for (let up = 20; up <= 200; up += 20) await touch("touchMove", up);
+        await touch("touchEnd");
+        await expect.poll(() => scrolled(page)).toBeGreaterThan(before + 100);
+      });
+    });
+  }
+});

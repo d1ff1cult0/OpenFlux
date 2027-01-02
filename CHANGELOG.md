@@ -22,6 +22,9 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Charts and the price map no longer hold the page: the wheel or a finger over them scrolls on. A chart with a long time axis zooms with its slider, with Ctrl and the wheel, or with a pinch on a trackpad.
+- Price pages: an address with a country or a code in capitals, such as `/explore/prices/germany`, leads to the page of its zone.
+- Simulation lab: the notes below no longer jump down when the first result comes.
 - Forecasting lab: forecasts have names that say what they do, the table answers the question in three columns with all measures one click away, and the method is folded. The exported file is unchanged.
 - Data sources: one refused request (HTTP 429) is enough to leave a source alone, for as long as it asks. A page with the prices of ten zones used to send up to twenty.
 - Calculators: overhead lines have a group of their own, and links at the top lead to every subject.

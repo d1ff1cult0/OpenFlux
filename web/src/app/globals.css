@@ -4669,6 +4669,10 @@ table.price-hours tr:hover td[aria-current] {
 .lab-content {
   min-height: 60vh;
 }
+/* Keeps the notes below the first screen until the result is there, for the same reason. */
+.result-place {
+  height: 70vh;
+}
 .before-run {
   max-width: 72ch;
   margin: 0;

@@ -121,7 +121,13 @@ export function Chart({ option, height = 300, ariaLabel, onEvent, className, tab
       const c = library.init(at, "openflux", { renderer: "canvas" });
       const ro = new ResizeObserver(() => c.resize());
       ro.observe(at);
+      // ECharts takes every turn of the wheel over a chart that can zoom. Only with Ctrl, which is
+      // also what a pinch on a trackpad sends, is it meant for the chart; without, for the page.
+      const wheel = (e: Event) => !(e as WheelEvent).ctrlKey && e.stopPropagation();
+      const wheels = ["wheel", "mousewheel"];
+      for (const name of wheels) at.addEventListener(name, wheel, { capture: true, passive: true });
       stop = () => {
+        for (const name of wheels) at.removeEventListener(name, wheel, { capture: true });
         ro.disconnect();
         c.dispose();
       };

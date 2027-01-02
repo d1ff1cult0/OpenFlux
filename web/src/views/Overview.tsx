@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Announce } from "@/components/Announce";
 import { Chart } from "@/components/Chart";
+import { timeZoom } from "@/components/timeZoom";
 import "@/components/chartsSoon";
 import { loadEcharts } from "@/components/loadEcharts";
 import { Figure, OutdatedNotice, Placeholder, QualityLine, SourceLine, WithheldNotice } from "@/components/Figure";
@@ -126,8 +127,6 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
           map: "europe",
           nameProperty: "iso",
           projection: laea,
-          roam: true,
-          scaleLimit: { min: 1, max: 8 },
           center: [12, 53.5],
           zoom: 2.15,
           selectedMode: false,
@@ -180,7 +179,7 @@ function PriceMap({ selected, onSelect }: { selected: string; onSelect: (code: s
       foot={
         <>
           <SourceLine provenance={sources} />
-          <span>Grey: no openly licensed day-ahead price. Drag to pan, scroll to zoom, click a zone to inspect it.</span>
+          <span>Grey: no openly licensed day-ahead price. Click a zone to inspect it.</span>
         </>
       }
     >
@@ -392,7 +391,7 @@ function MixFigures({ country, range, asked, behind, onRange, mix, flows }: { co
         tooltip: { trigger: "axis", formatter: timeTooltip("MW", 0) },
         xAxis: { type: "time" },
         yAxis: { type: "value", name: "MW", nameGap: 6, nameLocation: "end", nameTextStyle: { align: "left" } },
-        dataZoom: [{ type: "inside" }, { type: "slider", height: 16, bottom: 6 }],
+        dataZoom: timeZoom(),
         series: [
           ...gen.map((s, i) => ({
             name: productionType(s.key)?.label ?? s.key,

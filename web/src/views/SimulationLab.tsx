@@ -809,6 +809,7 @@ export function SimulationLabView() {
             )}
           </div>
         )}
+        {toCome && <div className="result-place" />}
         {net && !hasResult && !toCome && !error && !tooMuch && <BeforeRun kind={kind} net={net} elements={elements} step={step} connect={connect} />}
         {(kind === "n-1" || kind === "n-2") && hasResult && (
           <OutageScreening key={`${caseId}|${kind}`} net={net} screened={screening[kind]?.network ?? null} method={screening[kind]?.method ?? method} overload={screening[kind]?.overload ?? overload} rating={screening[kind]?.rating ?? rating} depth={kind === "n-1" ? 1 : 2} elements={kind === "n-1" ? elements : "branches"} base={screening[kind]?.base ?? null} rows={screening[kind]?.rows ?? null} network={ref} balance={balance} qLimits={screening[kind]?.qLimits ?? qLimits} />

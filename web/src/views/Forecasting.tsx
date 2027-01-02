@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Announce } from "@/components/Announce";
 import { Chart, withTable } from "@/components/Chart";
+import { timeZoom } from "@/components/timeZoom";
 import "@/components/chartsSoon";
 import { timeLabel } from "@/components/chartTable";
 import { DataTable, fmt, type Column } from "@/components/DataTable";
@@ -299,7 +300,7 @@ function fanOption(d: BacktestResponse, model: string) {
     },
     xAxis: { type: "time" },
     yAxis: { type: "value", name: d.unit, nameLocation: "end", nameGap: 8, nameTextStyle: { align: "left" }, scale: true },
-    dataZoom: [{ type: "inside" }, { type: "slider", height: 16, bottom: 6 }],
+    dataZoom: timeZoom(),
     series: [
       { ...band, name: "10–90 % base", stack: "outer", data: xy(q10) },
       { ...band, name: "10–90 %", stack: "outer", data: xy(diff(q90, q10)), areaStyle: { color, opacity: 0.12 }, itemStyle: { color, opacity: 0.12 }, color },

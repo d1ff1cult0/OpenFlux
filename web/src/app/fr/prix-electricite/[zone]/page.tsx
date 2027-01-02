@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ZonePrices, zonePricesMetadata } from "@/components/ZonePrices";
-import { zoneIn } from "@/platform/priceLang";
+import { meantPath, zoneIn } from "@/platform/priceLang";
 
 type Props = { params: Promise<{ zone: string }> };
 
@@ -11,7 +11,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ZonePricesPage({ params }: Props) {
-  const zone = zoneIn("fr", (await params).zone);
-  if (!zone) notFound();
+  const name = (await params).zone;
+  const zone = zoneIn("fr", name);
+  if (!zone) {
+    const meant = meantPath("fr", name);
+    if (meant) permanentRedirect(meant);
+    notFound();
+  }
   return <ZonePrices lang="fr" zone={zone} />;
 }

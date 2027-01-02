@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pricesIn } from "../app/explore/prices/format";
 import { OPEN_PRICE_ZONES } from "./catalog";
-import { englishPath, languageAlternates, homeBatteryPaths, localPricePaths, zoneIn } from "./priceLang";
+import { englishPath, languageAlternates, homeBatteryPaths, localPricePaths, meantPath, zoneIn } from "./priceLang";
 import { PRICE_TEXTS } from "./priceTexts";
 
 const be = OPEN_PRICE_ZONES[0];
@@ -27,4 +27,19 @@ describe("prices in other languages", () => {
   it("has titles that fit in search results", () => {
     for (const [lang, name] of [["nl", "Nederland"], ["de", "Deutschland"], ["de", "Österreich"], ["fr", "Belgique"]] as const) expect(PRICE_TEXTS[lang].title(name).length).toBeLessThanOrEqual(60);
   });
+});
+
+describe("an address of a zone that is almost right", () => {
+  it.each([
+    ["en", "BE", "/explore/prices/be"],
+    ["en", "belgium", "/explore/prices/be"],
+    ["en", "germany", "/explore/prices/de-lu"],
+    ["en", "it-NORTH", "/explore/prices/it-north"],
+    ["en", "denmark-west", "/explore/prices/dk1"],
+    ["nl", "belgi%C3%AB", "/nl/stroomprijs/be"],
+    ["de", "österreich", "/de/strompreis/at"],
+    ["fr", "France", "/fr/prix-electricite/fr"],
+  ] as const)("%s %s", (lang, name, path) => expect(meantPath(lang, name)).toBe(path));
+
+  it.each([["en", "denmark"], ["en", "atlantis"], ["en", ""], ["en", "%E0%A4%A"], ["nl", "france"]] as const)("%s %s has none", (lang, name) => expect(meantPath(lang, name)).toBeUndefined());
 });

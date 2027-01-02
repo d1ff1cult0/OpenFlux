@@ -22,6 +22,26 @@ export function zoneIn(lang: PriceLang, name: string): Zone | undefined {
   return zone && (lang === "en" || zone.code in LOCAL_PRICES[lang].zones) ? zone : undefined;
 }
 
+const decoded = (text: string) => {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+};
+const plain = (text: string) => decoded(text).normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase().replaceAll(/[^a-z0-9]+/g, "-");
+
+/** The address that was meant by one without a page, such as /explore/prices/BE, .../belgium or .../germany. */
+export function meantPath(lang: PriceLang, name: string): string | undefined {
+  const wanted = plain(name);
+  const zones = OPEN_PRICE_ZONES.filter((z) => zoneIn(lang, z.code.toLowerCase()));
+  const named = (match: (names: string[]) => boolean) => zones.filter((z) => match([z.code, z.name, zoneName(lang, z)].map(plain)));
+  const exact = named((names) => names.includes(wanted));
+  // "germany" is the start of "Germany–Luxembourg"; "denmark" is that of two zones, so of none.
+  const found = exact.length ? exact : named((names) => names.some((n) => n.startsWith(`${wanted}-`)));
+  return found.length === 1 ? pricePathIn(lang, found[0]!) : undefined;
+}
+
 /** The languages in which the prices of a zone are, English first. */
 export const langsOf = (zone: Zone): PriceLang[] => ["en", ...LOCALS.filter((l) => zone.code in LOCAL_PRICES[l].zones)];
 
