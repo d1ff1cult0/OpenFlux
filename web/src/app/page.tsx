@@ -304,6 +304,7 @@ export default async function Home() {
               <Link href="/explore/prices">Prices today and tomorrow</Link>
               <Link href="/explore/overview">Energy overview</Link>
               <Link href="/explore/markets">Market explorer</Link>
+              <Link href="/explore/battery">What a battery can earn</Link>
             </p>
           </div>
         </div>

@@ -1,6 +1,8 @@
+import { batteryRanking } from "./batteryRanking";
 import { hostOutages, lastAsked, waitForFresh } from "./cache";
 import { envNumber } from "./env";
 import { MIX_COUNTRIES, OPEN_PRICE_ZONES } from "./catalog";
+import { dayOf } from "./dayPrices";
 import { crossBorderFlows, datasetName, dayAheadPrice, publicPower } from "./sources/energyCharts";
 import { DAY, HOUR, MINUTE, calendarMonths, monthLabel, startOfDayUtc, type Range } from "./time";
 import type { Frame } from "./types";
@@ -177,4 +179,6 @@ export function startIngestion(): void {
   setTimeout(refreshLoop, 2_000).unref?.();
   // Start the backfill after the first refresh has had time to warm the default views.
   setTimeout(backfillLoop, 60_000).unref?.();
+  // Seconds of work on stored prices, in small parts.
+  setTimeout(() => void batteryRanking(dayOf(Date.now())), 20_000).unref?.();
 }

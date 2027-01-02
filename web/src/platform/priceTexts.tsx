@@ -125,7 +125,7 @@ const en: PriceTexts = {
         To let devices follow the price, there are <Link href="/learn/guides/home-assistant-electricity-prices">sensors for Home Assistant</Link>.
       </p>
       <p>
-        Read on: <Link href="/learn/guides/day-ahead-prices-python">a year of prices in Python, and what a battery could earn</Link>, or <Link href="/learn/guides/price-forecast-python">how to forecast them</Link>. Compare zones in the <Link href={market}>Market explorer</Link>.
+        Read on: <Link href="/learn/guides/day-ahead-prices-python">a year of prices in Python, and what a battery could earn</Link>, or <Link href="/learn/guides/price-forecast-python">how to forecast them</Link>. Compare zones in the <Link href={market}>Market explorer</Link>. See <Link href={`/explore/battery?zone=${zone.code}`}>what a battery could have earned here</Link> in the last year.
       </p>
     </>
   ),
@@ -193,7 +193,7 @@ const nl: PriceTexts = {
   negative: "Uren onder nul",
   earlier: "Eerdere maanden",
   aboutTitle: "Over deze prijzen",
-  about: (_zone, quarters, market) => (
+  about: (zone, quarters, market) => (
     <>
       <p>
         Elke dag voor 12 uur bieden producenten en kopers van elektriciteit op elk {quarters ? "kwartier" : "uur"} van de volgende dag. De veiling geeft één prijs voor het hele land, en die ziet u hier.{quarters && " De prijs van een uur is het gemiddelde van de vier kwartieren."}
@@ -202,7 +202,7 @@ const nl: PriceTexts = {
         Met een dynamisch contract betaalt u deze prijs plus een marge, netkosten en belastingen. Uw eigen prijs ligt dus hoger, maar de goedkoopste uren zijn meestal dezelfde. Met een vast contract veranderen deze prijzen vandaag niets aan uw factuur. Een prijs onder nul betekent dat producenten betalen om te leveren.
       </p>
       <p>
-        Verder in het Engels: <Link href="/learn/guides/home-assistant-electricity-prices">deze prijzen in Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">een jaar prijzen in Python</Link> en zones vergelijken in de <Link href={market}>Market explorer</Link>.
+        Verder in het Engels: <Link href="/learn/guides/home-assistant-electricity-prices">deze prijzen in Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">een jaar prijzen in Python</Link>, <Link href={`/explore/battery?zone=${zone.code}`}>wat een batterij hier kon verdienen</Link> en zones vergelijken in de <Link href={market}>Market explorer</Link>.
       </p>
     </>
   ),
@@ -280,7 +280,7 @@ const de: PriceTexts = {
         Mit einem dynamischen Tarif zahlen Sie diesen Preis plus Marge, Netzentgelte und Steuern. Ihr eigener Preis ist also höher, aber die günstigsten Stunden sind meist dieselben. Mit einem festen Tarif ändern diese Preise heute nichts an Ihrer Rechnung. Ein Preis unter null bedeutet, dass Erzeuger dafür zahlen, dass sie liefern dürfen.
       </p>
       <p>
-        Weiter auf Englisch: <Link href="/learn/guides/home-assistant-electricity-prices">diese Preise in Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">ein Jahr Preise in Python</Link> und Zonen vergleichen im <Link href={market}>Market explorer</Link>.
+        Weiter auf Englisch: <Link href="/learn/guides/home-assistant-electricity-prices">diese Preise in Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">ein Jahr Preise in Python</Link>, <Link href={`/explore/battery?zone=${zone.code}`}>was eine Batterie hier verdienen konnte</Link> und Zonen vergleichen im <Link href={market}>Market explorer</Link>.
       </p>
     </>
   ),
@@ -359,7 +359,7 @@ const fr: PriceTexts = {
         Avec un contrat dynamique, vous payez ce prix plus une marge, les frais de réseau et les taxes. Votre prix est donc plus élevé, mais les heures les moins chères sont en général les mêmes. Avec un contrat à prix fixe, ces prix ne changent rien à votre facture aujourd’hui. Un prix sous zéro signifie que les producteurs paient pour livrer.
       </p>
       <p>
-        Pour aller plus loin, en anglais : <Link href="/learn/guides/home-assistant-electricity-prices">ces prix dans Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">une année de prix en Python</Link>, et la comparaison des zones dans le <Link href={market}>Market explorer</Link>.
+        Pour aller plus loin, en anglais : <Link href="/learn/guides/home-assistant-electricity-prices">ces prix dans Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">une année de prix en Python</Link>, <Link href={`/explore/battery?zone=${zone.code}`}>ce qu’une batterie pouvait gagner ici</Link>, et la comparaison des zones dans le <Link href={market}>Market explorer</Link>.
       </p>
     </>
   ),

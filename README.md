@@ -80,7 +80,7 @@ and an answer key, or into a live figure for Moodle or Canvas. It also makes a M
 of the practice problems, with other numbers for every student.
 
 **Data.** [38 test networks](https://openflux.eu/engineer/networks) with solutions,
-[European electricity prices](https://openflux.eu/explore/prices) (also in [Dutch](https://openflux.eu/nl/stroomprijs/be), [German](https://openflux.eu/de/strompreis/de-lu) and [French](https://openflux.eu/fr/prix-electricite/fr)), generation and flows, and an [HTTP API](https://openflux.eu/engineer/api) without a key.
+[European electricity prices](https://openflux.eu/explore/prices) (also in [Dutch](https://openflux.eu/nl/stroomprijs/be), [German](https://openflux.eu/de/strompreis/de-lu) and [French](https://openflux.eu/fr/prix-electricite/fr)), generation and flows, [what a battery could have earned](https://openflux.eu/explore/battery) in 15 price zones, and an [HTTP API](https://openflux.eu/engineer/api) without a key.
 
 ## Install
 

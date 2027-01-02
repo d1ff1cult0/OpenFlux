@@ -1416,6 +1416,10 @@ table.data td.ok {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 40px 32px;
 }
+/* Four in a row, and not three and one. */
+.hub-list:has(> li:nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
 .hub-list li {
   position: relative;
 }
@@ -4782,5 +4786,39 @@ table.price-hours tr:hover td[aria-current] {
     display: block;
     width: 19ch;
     white-space: normal;
+  }
+}
+
+/* ───────────── what a battery can earn ───────────── */
+
+.battery-toolbar .field-with-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.battery-toolbar input {
+  width: 74px;
+}
+.battery .readings {
+  gap: 14px 40px;
+}
+.battery .reading .v {
+  font-size: 1.5rem;
+}
+.battery .figure-note {
+  margin: 8px 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.battery .figure-foot.inset {
+  padding-inline: 0;
+}
+@media (max-width: 640px) {
+  .battery-toolbar .field-with-unit {
+    justify-content: space-between;
+    flex: 1 1 100%;
+  }
+  .battery-toolbar .field-with-unit label {
+    flex: 1;
   }
 }

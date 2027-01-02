@@ -61,11 +61,13 @@ const SHOTS = [
   { ...TOOL, file: "tool-prices", path: "/explore/prices/be", at: ".content", down: 425, width: 1010 },
   { ...TOOL, file: "tool-overview", path: "/explore/overview", at: ".content" },
   { ...TOOL, file: "tool-markets", path: "/explore/markets", at: ".content" },
+  { ...TOOL, file: "tool-battery", path: "/explore/battery?zone=DE-LU&day=2026-07-01", at: ".content", down: 650 },
   { ...TOOL, file: "tool-validation", path: "/trust/validation" },
   { ...TOOL, file: "tool-sources", path: "/trust/sources" },
   // Link previews: the top of the page as somebody sees it who opens the link.
   { ...SHARE, file: "share-grid", path: "/engineer/grid?case=pglib_case118_ieee", window: 630 },
   { ...SHARE, file: "share-lab", path: `${LAB}load-profile&case=pglib_case39_epri&balance=1`, at: ".content" },
+  { ...SHARE, file: "share-battery", path: "/explore/battery?zone=DE-LU&day=2026-07-01", at: ".content" },
   ...["networks", "forecasting", "convert", "calculators", "newton-raphson", "per-unit", "y-bus", "short-circuit", "economic-dispatch", "locational-prices", "transient-stability", "ptdf-lodf", "line-parameters", "line-rating", "sag-tension", "transformer-tests", "symmetrical-components", "synchronous-generator", "three-phase-power", "transformer-short-circuit", "relay-coordination", "induction-motor", "frequency-control", "voltage-drop", "power-factor", "pv-curve", "transmission-line", "api", "install", "python"].map((page) => ({ ...SHARE, file: `share-${page}`, path: `/engineer/${page}` })),
 ].filter((s) => s.file.includes(process.argv[3] ?? ""));
 

@@ -26,6 +26,7 @@ const WORDS: Record<string, string> = {
   "/engineer/locational-prices": "optimal power flow opf nodal pricing congestion shadow price",
   "/explore/prices": "stroomprijs stroomprijzen elektriciteitsprijs elektriciteitsprijzen dynamisch tarief strompreis strompreise borsenstrompreis prix de l'electricite epex negative cheap hours widget embed iframe",
   "/explore/overview": "co2 emissions generation mix solar wind nuclear gas import export flows",
+  "/explore/battery": "storage bess energy arbitrage revenue income profit home battery thuisbatterij batterij opbrengst verdienen batteriespeicher speicher erlöse stockage batterie revenus cycles spread",
   "/explore/markets": "csv download history negative prices",
   "/engineer/api": "csv json download rest endpoint data",
   "/engineer/newton-raphson": "homework check answer by hand 3-bus three-bus problem",

@@ -102,6 +102,7 @@ export const PILLARS: Pillar[] = [
     items: [
       { href: "/explore/prices", search: "Electricity prices today and tomorrow in Europe", label: "Prices today", summary: "The electricity price of every hour of today and tomorrow in 15 European price zones, the cheapest hours to come, and two years month by month." },
       { href: "/explore/overview", search: "European electricity prices and generation mix", label: "Energy overview", summary: "Prices across Europe, generation mix, cross-border flows and carbon intensity for one country." },
+      { href: "/explore/battery", search: "Battery arbitrage calculator with day-ahead prices", label: "Battery value", summary: "What a battery of your size could at most have earned with the day-ahead prices of the last year in 15 European price zones, month by month, and its best schedule for any day." },
       { href: "/explore/markets", search: "Compare day-ahead electricity prices in Europe", label: "Market explorer", summary: "Day-ahead prices of several bidding zones side by side: time series, duration curves, heatmaps." },
     ],
   },
@@ -142,7 +143,7 @@ export function pageMetadata(href: string): PageMetadata {
   for (const p of PILLARS) {
     const page = p.href === href ? { ...p, summary: p.tagline } : p.items.find((i) => i.href === href);
     if (!page) continue;
-    const tool = p.id === "engineer" && href !== p.href;
+    const tool = (p.id === "engineer" && href !== p.href) || href === "/explore/battery";
     return {
       title: pageTitle(page.search ?? page.label),
       description: page.summary,
