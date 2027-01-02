@@ -74,10 +74,10 @@ import pandas as pd
 import openflux
 from openflux.pandapower import from_pandapower, run_timeseries, runpp
 
-net = pn.case118()                     # or your own: pandapower.from_json("net.json")
+net = pn.case118()                     # or pandapower.from_json(...)
 result = runpp(net)
 print(result.res_bus.vm_pu)            # the same index as net.bus
-result.write_to(net)                   # fills net.res_bus and all other tables, as pp.runpp(net) does
+result.write_to(net)                   # fills net.res_bus and the rest
 
 # A power flow for every time step: a row per step, a column per load
 factors = np.linspace(0.6, 1.1, 96)
@@ -86,7 +86,7 @@ year = run_timeseries(net, {("load", "p_mw"): load_p_mw})
 print(year["res_bus.vm_pu"].max())
 
 case = from_pandapower(net)            # for the other studies
-print(case.screen())                   # N-1 as a DataFrame that names lines and transformers
+print(case.screen())                   # N-1, with the names of lines
 print(openflux.maximum_loading(case.network).critical_bus)`;
 
 const docker = `git clone ${REPO_URL}

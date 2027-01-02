@@ -7,7 +7,10 @@ test("the data sources say what is used, what is withheld and what is not used",
   await expect(used.getByText("Sharing")).toHaveCount(0);
   const withheld = page.getByRole("region", { name: "Only on a private server" });
   await expect(withheld.getByText("Not allowed", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Not used" }).getByRole("listitem")).toHaveCount(3);
+  const unused = page.getByRole("region", { name: "Not used" });
+  await expect(unused.getByRole("listitem")).toHaveCount(4);
+  // Open to everybody, and yet not free to publish.
+  await expect(unused).toContainText("the terms exclude Day-Ahead Prices");
   await page.getByText("Status of this server").click();
   await expect(page.getByText(/^Public data mode/)).toBeVisible();
 });
