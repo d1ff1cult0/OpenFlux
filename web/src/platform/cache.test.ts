@@ -414,6 +414,36 @@ describe("cachedFetch", () => {
     }
   });
 
+  it("sends one request, not twenty, when a page needs ten datasets of a host that refuses", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = stubFetch(() => new Response("slow down", { status: 429 }));
+      const all = Promise.allSettled(Array.from({ length: 10 }, (_, i) => cache.cachedFetch(`t30:${i}`, "https://api.energy-charts.info/", 1_000)));
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect((await all).every((r) => r.status === "rejected")).toBe(true);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a host alone for as long as it asks with Retry-After", async () => {
+    vi.useFakeTimers();
+    try {
+      const url = "https://t41.example.invalid/";
+      const fetch = stubFetch(() => new Response("slow down", { status: 429, headers: { "Retry-After": "1200" } }));
+      await expect(cache.waitForFresh(() => cache.cachedFetch("t41:a", url, 1_000))).rejects.toMatchObject({ status: 429 });
+      await vi.advanceTimersByTimeAsync(19 * 60_000);
+      await expect(cache.waitForFresh(() => cache.cachedFetch("t41:a", url, 1_000))).rejects.toMatchObject({ status: 503 });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      stubFetch(() => new Response("back"));
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect((await cache.waitForFresh(() => cache.cachedFetch("t41:a", url, 1_000))).body).toBe("back");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("tells the scheduled ingestion that a renewal failed, also when an old copy is stored", async () => {
     stubFetch(
       () => new Response("old"),

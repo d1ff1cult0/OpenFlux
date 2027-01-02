@@ -115,6 +115,8 @@ export class UpstreamError extends Error {
   constructor(
     message: string,
     public status: number,
+    /** How long the source asked to be left alone (Retry-After), 0 when it did not say. */
+    public retryAfterMs = 0,
   ) {
     super(message);
   }
@@ -125,6 +127,8 @@ class NotAsked extends UpstreamError {}
 
 /** How long a dataset that failed every attempt is left alone. */
 const DOWN_MS = 5 * 60_000;
+/** The longest time a source can ask for with Retry-After. */
+const MOST_DOWN_MS = 60 * 60_000;
 /** After this many failures in a row, of any of its datasets, a host is left alone as a whole: it has other things to do. */
 const ENOUGH_FAILURES = 4;
 /** After this time without another try, a failure says nothing any more. */
@@ -212,7 +216,7 @@ async function fetchFrom(key: string, url: string, timeoutMs: number, patient: b
   };
   check();
   const send = () => {
-    check(); // those before it in the queue may have failed meanwhile
+    check(); // others may have failed while this one was in the queue, or between two attempts
     health.asked.set(dataset, Date.now());
   };
   const probe = patient && troubled(host);
@@ -231,26 +235,27 @@ async function fetchFrom(key: string, url: string, timeoutMs: number, patient: b
       const failed = (health.failed.get(host) ?? 0) + 1;
       const refused = err.status === 429 || failed >= ENOUGH_FAILURES;
       health.failed.set(host, refused ? 0 : failed);
-      setOutage(dataset, { host, since: health.outages.get(dataset)?.since ?? at, until: at + DOWN_MS, error: err.message, refused });
+      setOutage(dataset, { host, since: health.outages.get(dataset)?.since ?? at, until: at + Math.min(MOST_DOWN_MS, Math.max(DOWN_MS, err.retryAfterMs)), error: err.message, refused });
     }
     throw e;
   }
 }
 
-/** A `patient` caller is the scheduled ingestion; a visitor gets one retry when the source says no, and none when it says nothing; a probe gets none. */
-async function fetchWithRetry(url: string, beforeFirst: () => void, timeoutMs: number, patient: boolean, probe: boolean): Promise<string> {
+/**
+ * A `patient` caller is the scheduled ingestion. A visitor gets one retry when the source fails, and none when it says nothing
+ * or asks for fewer requests: a page that needs ten datasets would send it twenty. A probe gets none.
+ */
+async function fetchWithRetry(url: string, beforeEach: () => void, timeoutMs: number, patient: boolean, probe: boolean): Promise<string> {
   const host = new URL(url).host;
   const retries = (most: number) => (probe ? 0 : patient ? most : 1);
   let delay = 2000;
   for (let attempt = 0; ; attempt++) {
     await acquire(host);
-    if (attempt === 0) {
-      try {
-        beforeFirst();
-      } catch (e) {
-        release(host);
-        throw e;
-      }
+    try {
+      beforeEach();
+    } catch (e) {
+      release(host);
+      throw e;
     }
     let res: Response;
     try {
@@ -267,14 +272,16 @@ async function fetchWithRetry(url: string, beforeFirst: () => void, timeoutMs: n
     }
     release(host);
     if (res.ok) return await res.text();
-    if (hostFailure(res.status) && attempt < retries(5)) {
-      const retryAfter = Number(res.headers.get("retry-after"));
-      await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : delay);
+    const seconds = Number(res.headers.get("retry-after"));
+    const retryAfterMs = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
+    // Whoever asks for a longer pause than DOWN_MS gets it from everybody, see fetchFrom.
+    if (hostFailure(res.status) && attempt < retries(5) && (patient || res.status !== 429) && retryAfterMs <= DOWN_MS) {
+      await sleep(retryAfterMs || delay);
       delay *= 2;
       continue;
     }
     const text = (await res.text()).slice(0, 300);
-    throw new UpstreamError(`${host} responded ${res.status}: ${text}`, res.status);
+    throw new UpstreamError(`${host} responded ${res.status}: ${text}`, res.status, retryAfterMs);
   }
 }
 

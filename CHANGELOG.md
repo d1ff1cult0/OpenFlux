@@ -20,6 +20,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Changed
 
+- Data sources: one refused request (HTTP 429) is enough to leave a source alone, for as long as it asks. A page with the prices of ten zones used to send up to twenty.
 - Calculators: overhead lines have a group of their own, and links at the top lead to every subject.
 - Price pages: no more warning about a silent source when the prices of today and tomorrow are there, and the overview of all zones names those that already have today.
 - Energy overview: when the source of the generation is behind, the page opens with its last week that has data, and says so, and not with an empty chart. The period that was asked for is one click away.
