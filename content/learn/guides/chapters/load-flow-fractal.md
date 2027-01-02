@@ -4,7 +4,7 @@ A power flow usually has more than one solution, and Newton-Raphson finds the on
 to. For a network of two buses you can draw a map of that: try every starting voltage and
 colour it by where the iteration ends. The border between the colours is a fractal.
 
-::interactive[A load P + jQ behind a line of 0.02 + j0.2 pu from a source of 1 pu. Every point is a starting voltage at the load. Select one to see the steps from there.]{component="newton-map" p=1 q=0.3}
+::interactive[A load P + jQ behind a line of 0.02 + j0.2 pu from a source of 1 pu. Every point is a starting voltage at the load. Select one to see the steps from there, and double-click to zoom in.]{component="newton-map" p=1 q=0.3}
 
 ## What the map shows
 
@@ -18,7 +18,7 @@ the [PV curve](/learn/guides/pv-curve).
 - **Close to a solution** a few iterations are enough. Elsewhere the Jacobian can be almost singular; the
   correction is then huge, and the next point lies far away.
 - **At the border** the smallest change of the start can change where it ends. Zoom in: the
-  pattern keeps returning at every scale.
+  pattern keeps returning at every scale. Copy link keeps the spot that you found.
 - **With more load** the two solutions approach each other. Raise P: at the nose of the PV curve they meet, and
   beyond it no starting point leads anywhere.
 

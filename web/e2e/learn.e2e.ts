@@ -34,7 +34,7 @@ test("the tool links of the security chapter show the numbers it quotes", async 
   await expect(page.locator("main")).toContainText(/943(\.\d+)? ?MW/);
 });
 
-test("the load-flow fractal shows where a start ends, and zooms", async ({ page }) => {
+test("the load-flow fractal shows where a start ends, zooms, and has a link to a spot", async ({ page, context }) => {
   await page.goto("/learn/guides/load-flow-fractal");
   const map = page.locator("figure.interactive");
   await expect(map.getByText("0.885 pu at -12.7° in 4 iterations, the high solution")).toBeVisible();
@@ -62,6 +62,24 @@ test("the load-flow fractal shows where a start ends, and zooms", async ({ page 
   await map.getByRole("button", { name: "Whole map" }).click();
   await map.getByRole("slider", { name: "Load P" }).fill("3");
   await expect(map.getByText("no convergence")).toBeVisible();
+
+  // A double click zooms in on that point, and a link keeps the spot.
+  await map.getByRole("slider", { name: "Load P" }).fill("1");
+  await area.dblclick({ position: { x: width * 0.75, y: height * 0.5 } });
+  const spot = map.getByRole("img", { name: /angle from 4[45] to 13[45] degrees/ });
+  await expect(spot).toBeVisible();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await map.getByRole("button", { name: "Copy link" }).click();
+  await expect(map.getByText("Link copied")).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const picture = page.waitForEvent("download");
+  await map.getByRole("button", { name: "Save picture" }).click();
+  expect((await picture).suggestedFilename()).toBe("load-flow-fractal.png");
+  await map.getByRole("button", { name: "Zoom out" }).click();
+  await expect(spot).toBeHidden();
+  await page.goto("/learn/guides");
+  await page.goto(link);
+  await expect(spot).toBeVisible();
 });
 
 test("mixes wind and solar on one connection", async ({ page }) => {

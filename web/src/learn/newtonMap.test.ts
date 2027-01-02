@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newton, paint, phasor, solutions } from "./newtonMap";
+import { newton, paint, phasor, readSpot, solutions, spotLink, WHOLE, zoomOut } from "./newtonMap";
 import { pvVoltages } from "./physics";
 
 const net = { r: 0.02, x: 0.2, p: 1, q: 0.3 };
@@ -38,5 +38,17 @@ describe("Newton-Raphson of the two-bus map", () => {
     expect(phasor(-0.5, 0)).toEqual({ v: 0.5, deg: 180 });
     expect(phasor(1, -3 * Math.PI).deg).toBeCloseTo(180, 9);
     expect(phasor(1, 2.5 * Math.PI).deg).toBeCloseTo(90, 9);
+  });
+
+  it("keeps a spot in a link, and refuses what the map cannot show", () => {
+    const spot = { p: 1.25, q: 0.3, start: { a: 91.23456789, v: 0.8 }, view: { a0: 91.2345, a1: 91.2347, v0: 0.79999, v1: 0.80001 } };
+    expect(readSpot(spotLink(spot))).toEqual(spot);
+    for (const bad of ["", "#top", "#map=", "#map=1,2,3", "#map=1,0.3,0,1,10,-10,0,1", "#map=99,0.3,0,1,-10,10,0,1", "#map=1,0.3,0,x,-10,10,0,1", "#map=1,0.3,0,1,-9999,9999,0,1"]) expect(readSpot(bad), bad).toBeNull();
+  });
+  it("zooms out around the middle, up to the whole map", () => {
+    const once = zoomOut({ a0: 10, a1: 20, v0: 0.5, v1: 0.6 });
+    expect(once).toMatchObject({ a0: -5, a1: 35 });
+    expect(once.v1 - once.v0).toBeCloseTo(0.4, 12);
+    expect(zoomOut(zoomOut(zoomOut(once)))).toBe(WHOLE);
   });
 });

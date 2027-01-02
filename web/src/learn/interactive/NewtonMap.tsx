@@ -1,17 +1,18 @@
 "use client";
 
-import { type PointerEvent, useDeferredValue, useEffect, useId, useRef, useState } from "react";
-import { MAX_ITERATIONS, newton, paint, phasor, solutions, type View } from "../newtonMap";
+import { type PointerEvent, useDeferredValue, useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { MAX_ITERATIONS, newton, paint, phasor, readSpot, solutions, spotLink, type View, WHOLE, zoomOut } from "../newtonMap";
 import type { InteractiveProps } from "./index";
 import { Slider } from "./Slider";
 
 /** Where Newton-Raphson ends for every starting voltage of a two-bus network, and the steps from one of them. */
 
 const LINE = { r: 0.02, x: 0.2 };
-const ALL: View = { a0: -180, a1: 180, v0: 0, v1: 1.6 };
 const FLAT = { a: 0, v: 1 };
 const COLOURS = { high: [92, 205, 196], low: [246, 168, 48], none: [22, 32, 42] };
 const PIXELS = { width: 720, height: 400 };
+/** The saved picture, with a line below it that says what it is. */
+const PICTURE = { width: 1600, height: 940, line: 52 };
 
 const W = 720;
 const H = 450;
@@ -31,9 +32,30 @@ export function NewtonMap(props: InteractiveProps) {
   const [p, setP] = useState(typeof props.p === "number" ? props.p : 1);
   const [q, setQ] = useState(typeof props.q === "number" ? props.q : 0.3);
   const [start, setStart] = useState(FLAT);
-  const [view, setView] = useState(ALL);
+  const [view, setView] = useState(WHOLE);
+  const [note, setNote] = useState("");
   const area = useId();
   const canvas = useRef<HTMLCanvasElement>(null);
+
+  // A link to a spot on the map, after the first paint, which the server made without the address.
+  const open = useEffectEvent(() => {
+    const spot = readSpot(window.location.hash);
+    if (!spot) return;
+    setP(spot.p);
+    setQ(spot.q);
+    setStart(spot.start);
+    setView(spot.view);
+    canvas.current?.scrollIntoView({ block: "center" });
+  });
+  useEffect(() => {
+    const changed = () => open();
+    const first = setTimeout(changed);
+    window.addEventListener("hashchange", changed);
+    return () => {
+      clearTimeout(first);
+      window.removeEventListener("hashchange", changed);
+    };
+  }, []);
 
   // The picture may lag behind a slider that is being dragged.
   const shown = useDeferredValue(JSON.stringify({ p, q, view }));
@@ -64,6 +86,33 @@ export function NewtonMap(props: InteractiveProps) {
   const zoomIn = () => {
     const [da, dv] = [(view.a1 - view.a0) / 8, (view.v1 - view.v0) / 8];
     setView({ a0: start.a - da, a1: start.a + da, v0: start.v - dv, v1: start.v + dv });
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}${spotLink({ p, q, start, view })}`);
+      setNote("Link copied");
+    } catch {
+      setNote("Your browser blocks copying");
+    }
+  };
+  const save = () => {
+    const { width, height, line } = PICTURE;
+    const sheet = document.createElement("canvas");
+    sheet.width = width;
+    sheet.height = height + line;
+    const ink = sheet.getContext("2d")!;
+    ink.fillStyle = css(COLOURS.none);
+    ink.fillRect(0, 0, sheet.width, sheet.height);
+    ink.putImageData(new ImageData(paint(net, view, width, height, COLOURS), width, height), 0, 0);
+    ink.fillStyle = "#fff";
+    ink.font = "22px sans-serif";
+    ink.fillText(`Load-flow fractal: where Newton-Raphson ends for every starting voltage, load ${p} + j${q} pu`, 20, height + 34);
+    ink.textAlign = "right";
+    ink.fillText(`${window.location.host}${window.location.pathname}`, width - 20, height + 34);
+    const a = document.createElement("a");
+    a.href = sheet.toDataURL("image/png");
+    a.download = "load-flow-fractal.png";
+    a.click();
   };
 
   return (
@@ -103,7 +152,7 @@ export function NewtonMap(props: InteractiveProps) {
               <circle key={i} cx={d.x} cy={d.y} r={i === 0 ? 7 : 3.5} fill={i === 0 ? "#fff" : "#16202a"} stroke={i === 0 ? "#16202a" : "#fff"} strokeWidth={i === 0 ? 2.5 : 1.2} />
             ))}
           </g>
-          <rect x={BOX.left} y={BOX.top} width={W - BOX.left - BOX.right} height={H - BOX.top - BOX.bottom} fill="transparent" className="newton-map-hit" onPointerDown={pick} />
+          <rect x={BOX.left} y={BOX.top} width={W - BOX.left - BOX.right} height={H - BOX.top - BOX.bottom} fill="transparent" className="newton-map-hit" onPointerDown={pick} onDoubleClick={zoom < 1e-7 ? undefined : zoomIn} />
         </svg>
       </div>
       <ul className="newton-map-key">
@@ -125,9 +174,19 @@ export function NewtonMap(props: InteractiveProps) {
         <button type="button" className="ghost" onClick={zoomIn} disabled={zoom < 1e-7}>
           Zoom in on the start
         </button>
-        <button type="button" className="ghost" onClick={() => setView(ALL)} disabled={zoom === 1}>
+        <button type="button" className="ghost" onClick={() => setView(zoomOut(view))} disabled={zoom === 1}>
+          Zoom out
+        </button>
+        <button type="button" className="ghost" onClick={() => setView(WHOLE)} disabled={zoom === 1}>
           Whole map
         </button>
+        <button type="button" className="ghost" onClick={() => void copy()} onBlur={() => setNote("")} title="A link that opens the map at this spot, with this load">
+          Copy link
+        </button>
+        <button type="button" className="ghost" onClick={save}>
+          Save picture
+        </button>
+        <span role="status">{note}</span>
       </div>
       <div className="pv-controls">
         <Slider label="Load P" unit=" pu" value={p} min={0} max={3} step={0.05} onChange={setP} />

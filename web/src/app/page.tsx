@@ -294,6 +294,7 @@ export default async function Home() {
               <Link href="/learn/power-flow-fundamentals">Power flow fundamentals</Link>
               <Link href="/learn/practice">Practice problems</Link>
               <Link href="/learn/guides">Short guides with Python</Link>
+              <Link href="/learn/guides/load-flow-fractal">The load-flow fractal</Link>
             </p>
           </div>
           <div>

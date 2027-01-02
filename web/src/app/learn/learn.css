@@ -1157,12 +1157,15 @@
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
 }
 .newton-map .tp-axis {
   font-size: 12px;
 }
 .newton-map-hit {
   cursor: crosshair;
+  /* Two taps zoom the map, and not the page. */
+  touch-action: manipulation;
 }
 .newton-map-key {
   display: flex;

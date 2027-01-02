@@ -63,6 +63,38 @@ export interface View {
   v1: number;
 }
 
+export const WHOLE: View = { a0: -180, a1: 180, v0: 0, v1: 1.6 };
+
+/** `view` four times as large, around the same middle; the whole map once that is no larger. */
+export function zoomOut({ a0, a1, v0, v1 }: View): View {
+  const [a, v, da, dv] = [(a0 + a1) / 2, (v0 + v1) / 2, 2 * (a1 - a0), 2 * (v1 - v0)];
+  return 2 * da >= WHOLE.a1 - WHOLE.a0 ? WHOLE : { a0: a - da, a1: a + da, v0: v - dv, v1: v + dv };
+}
+
+/** What a link to the map holds: the load, the starting point and the part that is shown. */
+export interface Spot {
+  p: number;
+  q: number;
+  start: { a: number; v: number };
+  view: View;
+}
+const SPOT = "#map=";
+
+/** The part of an address after the page. Twelve digits are enough for the deepest zoom. */
+export function spotLink({ p, q, start, view }: Spot): string {
+  return SPOT + [p, q, start.a, start.v, view.a0, view.a1, view.v0, view.v1].map((x) => Number(x.toPrecision(12))).join(",");
+}
+
+/** What `spotLink` wrote, or null if it is something else or has values the map cannot show. */
+export function readSpot(hash: string): Spot | null {
+  if (!hash.startsWith(SPOT)) return null;
+  const n = hash.slice(SPOT.length).split(",").map(Number);
+  if (n.length !== 8 || !n.every(Number.isFinite)) return null;
+  const [p, q, a, v, a0, a1, v0, v1] = n;
+  const shown = a0 < a1 && v0 < v1 && a1 - a0 <= 360 && v1 - v0 <= 1.6;
+  return shown && p >= 0 && p <= 3 && q >= -0.5 && q <= 1.5 && Math.abs(a) <= 360 && v > 0 && v <= 3 ? { p, q, start: { a, v }, view: { a0, a1, v0, v1 } } : null;
+}
+
 /**
  * RGBA picture of where Newton's method ends for every starting point of
  * `view`: a hue per solution, darker with every iteration; `none` without

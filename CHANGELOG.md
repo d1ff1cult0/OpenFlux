@@ -11,6 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
+- Load-flow fractal: double-click to zoom in, zoom out, a link to the spot that you found, and the map as a picture.
 - PV curve calculator: how the voltage falls when a load grows, the largest load a line can carry and the margin, with resistance, power factor and capacitors, and every step. It agrees with the continuation power flow.
 
 ### Changed
