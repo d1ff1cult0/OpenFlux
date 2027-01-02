@@ -14,7 +14,7 @@ import { useQueryInAddress } from "@/components/useQuery";
 import { download } from "@/engine/client";
 import type { Battery } from "@/engine/battery";
 import type { BatteryRanking } from "@/platform/batteryRanking";
-import { batteryDay, batteryValue, lastMonths, STANDARD_EFFICIENCY, STANDARD_HOURS, totals, wholeDay, type DayValue } from "@/platform/batteryValue";
+import { batteryDay, batteryValue, behindMeter, lastMonths, STANDARD_EFFICIENCY, STANDARD_HOURS, totals, wholeDay, type DayValue } from "@/platform/batteryValue";
 import { OPEN_PRICE_ZONES } from "@/platform/catalog";
 import { addDays, clock, dayOf, pricesOf, type Prices } from "@/platform/dayPrices";
 import { READ_CSV } from "@/platform/examples";
@@ -99,18 +99,19 @@ export function BatteryView({ query, today, ranking, children }: { query: Query;
   const [zone, setZone] = useState(() => OPEN_PRICE_ZONES.find((z) => z.code === asked("zone").toUpperCase() || z.code.toLowerCase() === asked("zone").toLowerCase())?.code ?? "BE");
   const [unit, setUnit] = useState<"MW" | "kW">(asked("unit") === "kW" ? "kW" : "MW");
   const [form, setForm] = useState<Record<Field, string>>(() => Object.fromEntries((Object.keys(DEFAULTS) as Field[]).map((f) => [f, valueOf(f, asked(f)) === null ? DEFAULTS[f] : asked(f)])) as Record<Field, string>);
+  const [ownUse, setOwnUse] = useState(asked("to") === "use");
   const [chosenDay, setDay] = useState<string | null>(/^\d{4}-\d{2}-\d{2}$/.test(asked("day")) ? asked("day") : null);
   const values = Object.fromEntries((Object.keys(DEFAULTS) as Field[]).map((f) => [f, valueOf(f, form[f])])) as Record<Field, number | null>;
   const wrong = (Object.keys(DEFAULTS) as Field[]).filter((f) => values[f] === null);
-  const { hours, efficiency, cost, fee, power } = { hours: values.hours ?? 2, efficiency: values.efficiency ?? STANDARD_EFFICIENCY, cost: values.cost ?? 0, fee: values.fee ?? 0, power: values.power ?? 1 };
-  const battery = useMemo(() => ({ hours, efficiency, cost, fee }), [hours, efficiency, cost, fee]);
+  const { hours, efficiency, cost: wear, fee, power } = { hours: values.hours ?? 2, efficiency: values.efficiency ?? STANDARD_EFFICIENCY, cost: values.cost ?? 0, fee: values.fee ?? 0, power: values.power ?? 1 };
+  const battery = useMemo(() => behindMeter({ hours, efficiency }, { wear, fee, ownUse }), [hours, efficiency, wear, fee, ownUse]);
   /** From € per MW to € for this battery. */
   const size = unit === "MW" ? power : power / 1000;
   const amount = (v: number) => v.toLocaleString("en-GB", { maximumFractionDigits: 2 });
   const energy = `${amount(power * hours)} ${unit}h`;
   const name = OPEN_PRICE_ZONES.find((z) => z.code === zone)!.name;
   const period = useMemo(() => lastMonths(today, MONTHS), [today]);
-  useQueryInAddress({ zone: zone === "BE" ? null : zone, ...Object.fromEntries((Object.keys(DEFAULTS) as Field[]).map((f) => [f, form[f] === DEFAULTS[f] || values[f] === null ? null : form[f]])), unit: unit === "MW" ? null : unit, day: chosenDay });
+  useQueryInAddress({ zone: zone === "BE" ? null : zone, ...Object.fromEntries((Object.keys(DEFAULTS) as Field[]).map((f) => [f, form[f] === DEFAULTS[f] || values[f] === null ? null : form[f]])), unit: unit === "MW" ? null : unit, to: ownUse ? "use" : null, day: chosenDay });
 
   // One day more at the start, whose schedule the first day repeats, and everything after the last whole month for the chart of one day.
   const data = useApi<{ frames: Record<string, FrameOrWithheld>; errors: Record<string, string> }>(`/api/data/prices?zones=${zone}&start=${addDays(period.start, -1)}&end=${addDays(today, 1)}`);
@@ -200,7 +201,7 @@ export function BatteryView({ query, today, ranking, children }: { query: Query;
   const save = () => {
     const attribution = shown!.provenance[0]?.license.attribution;
     const rows = days!.map((d) => [d.day, d.earned * size, d.repeated * size, d.delivered * size, d.bought * size].map((v) => (typeof v === "number" ? v.toFixed(3) : v)).join(","));
-    download(`openflux-battery-${zone}-${period.start}-${period.end}.csv`, `# Battery of ${power} ${unit} and ${energy}, efficiency ${efficiency} %, wear ${cost} EUR per MWh sold, taxes and fees ${fee} EUR per MWh bought, zone ${zone}. Calculated by OpenFlux (openflux.eu) with known prices: an upper limit.\n# Prices: ${attribution}.\nday,earned_eur,earned_with_schedule_of_day_before_eur,delivered_mwh,bought_mwh\n${rows.join("\n")}\n`, "text/csv");
+    download(`openflux-battery-${zone}-${period.start}-${period.end}.csv`, `# Battery of ${power} ${unit} and ${energy}, efficiency ${efficiency} %, wear ${wear} EUR per MWh delivered, taxes and fees ${fee} EUR per MWh bought${ownUse ? " and saved on own use" : ""}, zone ${zone}. Calculated by OpenFlux (openflux.eu) with known prices: an upper limit.\n# Prices: ${attribution}.\nday,earned_eur,earned_with_schedule_of_day_before_eur,delivered_mwh,bought_mwh\n${rows.join("\n")}\n`, "text/csv");
   };
   return (
     <>
@@ -220,8 +221,15 @@ export function BatteryView({ query, today, ranking, children }: { query: Query;
         ), "any")}
         {field("hours", "Full for", <span>h</span>, "0.25")}
         {field("efficiency", "Efficiency", <span>%</span>, "1")}
-        {field("cost", "Wear", <span>€ per MWh sold</span>, "any")}
+        {field("cost", "Wear", <span>€ per MWh delivered</span>, "any")}
         {field("fee", "Taxes and fees", <span>€ per MWh bought</span>, "any")}
+        <span className="field-with-unit">
+          <label htmlFor="battery-to">Delivers</label>
+          <select id="battery-to" value={ownUse ? "use" : "grid"} onChange={(e) => setOwnUse(e.target.value === "use")}>
+            <option value="grid">to the grid</option>
+            <option value="use">to your own use</option>
+          </select>
+        </span>
       </div>
       <div className="content battery">
         <Announce>{sum && !busy ? `At most ${money(sum.perYear * size)} a year in ${name}.` : ""}</Announce>

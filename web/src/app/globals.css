@@ -4843,3 +4843,25 @@ table.price-hours tr:hover td[aria-current] {
   font-size: var(--fs);
   padding-top: 8px;
 }
+.home-battery thead th[colspan] {
+  text-align: center;
+}
+.home-battery :is(th, td):nth-child(even) {
+  border-left: 1px solid var(--rule);
+}
+.home-battery thead tr:last-child :is(th:first-child, th:nth-child(3)) {
+  border-left: 1px solid var(--rule);
+}
+.home-battery thead tr:last-child th:nth-child(even) {
+  border-left: 0;
+}
+@media (max-width: 640px) {
+  .prices .home-battery :is(th, td) {
+    padding-inline: 5px;
+    font-size: var(--fs-xs);
+  }
+  .prices .home-battery thead th {
+    white-space: normal;
+    hyphens: auto;
+  }
+}

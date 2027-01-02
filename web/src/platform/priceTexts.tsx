@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Zone } from "./catalog";
 import type { PriceLang } from "./priceLang";
+import { HOME_BATTERY } from "./priceLang";
 
 /** The words of the pages with the prices of a zone. `eur` is a price in €/MWh and `ct` in cents per kWh, already written out. */
 export interface PriceTexts {
@@ -199,10 +200,10 @@ const nl: PriceTexts = {
         Elke dag voor 12 uur bieden producenten en kopers van elektriciteit op elk {quarters ? "kwartier" : "uur"} van de volgende dag. De veiling geeft één prijs voor het hele land, en die ziet u hier.{quarters && " De prijs van een uur is het gemiddelde van de vier kwartieren."}
       </p>
       <p>
-        Met een dynamisch contract betaalt u deze prijs plus een marge, netkosten en belastingen. Uw eigen prijs ligt dus hoger, maar de goedkoopste uren zijn meestal dezelfde. Met een vast contract veranderen deze prijzen vandaag niets aan uw factuur. Een prijs onder nul betekent dat producenten betalen om te leveren.
+        Met een dynamisch contract betaalt u deze prijs plus een marge, netkosten en belastingen. Uw eigen prijs ligt dus hoger, maar de goedkoopste uren zijn meestal dezelfde. Met een vast contract veranderen deze prijzen vandaag niets aan uw factuur. Een prijs onder nul betekent dat producenten betalen om te leveren. Of een batterij de moeite loont met deze prijzen, leest u bij <Link href={HOME_BATTERY.nl}>wat een thuisbatterij opbrengt</Link>.
       </p>
       <p>
-        Verder in het Engels: <Link href="/learn/guides/home-assistant-electricity-prices">deze prijzen in Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">een jaar prijzen in Python</Link>, <Link href={`/explore/battery?zone=${zone.code}`}>wat een batterij hier kon verdienen</Link> en zones vergelijken in de <Link href={market}>Market explorer</Link>.
+        Verder in het Engels: <Link href="/learn/guides/home-assistant-electricity-prices">deze prijzen in Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">een jaar prijzen in Python</Link> en zones vergelijken in de <Link href={market}>Market explorer</Link>.
       </p>
     </>
   ),
@@ -277,10 +278,10 @@ const de: PriceTexts = {
         Jeden Tag{zone.code === "CH" ? "" : " vor 12 Uhr"} bieten Erzeuger und Käufer von Strom für jede {quarters ? "Viertelstunde" : "Stunde"} des nächsten Tages. Die Auktion ergibt einen Preis für die ganze Zone{zone.code === "DE-LU" && ", zu der auch Luxemburg gehört"}, und den sehen Sie hier.{quarters && " Der Preis einer Stunde ist der Durchschnitt ihrer vier Viertelstunden."}
       </p>
       <p>
-        Mit einem dynamischen Tarif zahlen Sie diesen Preis plus Marge, Netzentgelte und Steuern. Ihr eigener Preis ist also höher, aber die günstigsten Stunden sind meist dieselben. Mit einem festen Tarif ändern diese Preise heute nichts an Ihrer Rechnung. Ein Preis unter null bedeutet, dass Erzeuger dafür zahlen, dass sie liefern dürfen.
+        Mit einem dynamischen Tarif zahlen Sie diesen Preis plus Marge, Netzentgelte und Steuern. Ihr eigener Preis ist also höher, aber die günstigsten Stunden sind meist dieselben. Mit einem festen Tarif ändern diese Preise heute nichts an Ihrer Rechnung. Ein Preis unter null bedeutet, dass Erzeuger dafür zahlen, dass sie liefern dürfen. Ob sich ein Speicher mit diesen Preisen lohnt, lesen Sie bei <Link href={HOME_BATTERY.de}>was ein Heimspeicher bringt</Link>.
       </p>
       <p>
-        Weiter auf Englisch: <Link href="/learn/guides/home-assistant-electricity-prices">diese Preise in Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">ein Jahr Preise in Python</Link>, <Link href={`/explore/battery?zone=${zone.code}`}>was eine Batterie hier verdienen konnte</Link> und Zonen vergleichen im <Link href={market}>Market explorer</Link>.
+        Weiter auf Englisch: <Link href="/learn/guides/home-assistant-electricity-prices">diese Preise in Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">ein Jahr Preise in Python</Link> und Zonen vergleichen im <Link href={market}>Market explorer</Link>.
       </p>
     </>
   ),
@@ -356,10 +357,10 @@ const fr: PriceTexts = {
         Chaque jour{zone.code === "CH" ? "" : " avant midi"}, producteurs et acheteurs d’électricité font des offres pour chaque {quarters ? "quart d’heure" : "heure"} du lendemain. L’enchère donne un seul prix pour tout le pays, celui que vous voyez ici.{quarters && " Le prix d’une heure est la moyenne de ses quatre quarts d’heure."}
       </p>
       <p>
-        Avec un contrat dynamique, vous payez ce prix plus une marge, les frais de réseau et les taxes. Votre prix est donc plus élevé, mais les heures les moins chères sont en général les mêmes. Avec un contrat à prix fixe, ces prix ne changent rien à votre facture aujourd’hui. Un prix sous zéro signifie que les producteurs paient pour livrer.
+        Avec un contrat dynamique, vous payez ce prix plus une marge, les frais de réseau et les taxes. Votre prix est donc plus élevé, mais les heures les moins chères sont en général les mêmes. Avec un contrat à prix fixe, ces prix ne changent rien à votre facture aujourd’hui. Un prix sous zéro signifie que les producteurs paient pour livrer. Pour savoir si une batterie vaut la peine avec ces prix, voyez <Link href={HOME_BATTERY.fr}>ce que rapporte une batterie domestique</Link>.
       </p>
       <p>
-        Pour aller plus loin, en anglais : <Link href="/learn/guides/home-assistant-electricity-prices">ces prix dans Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">une année de prix en Python</Link>, <Link href={`/explore/battery?zone=${zone.code}`}>ce qu’une batterie pouvait gagner ici</Link>, et la comparaison des zones dans le <Link href={market}>Market explorer</Link>.
+        Pour aller plus loin, en anglais : <Link href="/learn/guides/home-assistant-electricity-prices">ces prix dans Home Assistant</Link>, <Link href="/learn/guides/day-ahead-prices-python">une année de prix en Python</Link>, et la comparaison des zones dans le <Link href={market}>Market explorer</Link>.
       </p>
     </>
   ),

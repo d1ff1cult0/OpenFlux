@@ -15,7 +15,7 @@ export interface Battery {
   hours: number;
   /** Energy out over energy in, a whole per cent between 1 and 100. */
   efficiency: number;
-  /** Cost of every MWh delivered (wear, fees), in EUR. */
+  /** Cost of every MWh delivered (wear), in EUR; below zero when it brings more than the price. */
   cost: number;
   /** Taxes and grid fees on every MWh bought, in EUR; 0 if absent. */
   fee?: number;

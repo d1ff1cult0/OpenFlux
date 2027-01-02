@@ -2,7 +2,7 @@
 import { OPEN_PRICE_ZONES, pricePath, zoneOfPath, type Zone } from "./catalog";
 
 export type PriceLang = "en" | "nl" | "de" | "fr";
-type Local = Exclude<PriceLang, "en">;
+export type Local = Exclude<PriceLang, "en">;
 
 export const LOCAL_PRICES: Record<Local, { label: string; base: string; zones: Record<string, string> }> = {
   nl: { label: "Nederlands", base: "/nl/stroomprijs", zones: { BE: "België", NL: "Nederland" } },
@@ -33,8 +33,13 @@ export const languageAlternates = (zone: Zone): Record<string, string> => ({
 
 export const localPricePaths = LOCALS.flatMap((l) => OPEN_PRICE_ZONES.filter((z) => z.code in LOCAL_PRICES[l].zones).map((z) => pricePathIn(l, z)));
 
+/** The pages on a battery at home with a dynamic tariff, one per language, for the zones of LOCAL_PRICES. */
+export const HOME_BATTERY: Record<Local, string> = { nl: "/nl/thuisbatterij", de: "/de/heimspeicher", fr: "/fr/batterie-domestique" };
+export const homeBatteryPaths = Object.values(HOME_BATTERY);
+
 /** The English address of a page in another language, to find its place in the menus. */
 export function englishPath(path: string): string {
+  if (homeBatteryPaths.includes(path)) return "/explore/battery";
   const lang = LOCALS.find((l) => path.startsWith(`${LOCAL_PRICES[l].base}/`));
   return lang ? `/explore/prices/${path.slice(LOCAL_PRICES[lang].base.length + 1)}` : path;
 }

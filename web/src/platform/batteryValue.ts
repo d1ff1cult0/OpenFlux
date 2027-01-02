@@ -8,6 +8,12 @@ export const STANDARD_HOURS = [1, 2, 4];
 /** Round trip at the grid connection, in per cent: between the 82 % and 90 % that are common for lithium-ion systems. */
 export const STANDARD_EFFICIENCY = 85;
 
+/**
+ * A battery behind a meter. What it buys costs the price with the taxes and fees on top. What it delivers brings the price
+ * when it goes to the grid, and saves the price with the taxes and fees when somebody uses it behind the same meter.
+ */
+export const behindMeter = (battery: { hours: number; efficiency: number }, { wear = 0, fee = 0, ownUse = false }): Battery => ({ ...battery, fee, cost: wear - (ownUse ? fee : 0) });
+
 export interface DayValue {
   day: string;
   /** EUR per MW, after costs. */
@@ -76,6 +82,17 @@ export interface ZoneBattery {
   values: Totals[];
   /** Length of a price, in minutes. */
   minutes: number;
+  /** A battery of 2 h at home, for the zones with a page in their own language. */
+  home?: HomeValue[];
+}
+
+/** Taxes and grid fees for which the value of a home battery is worked out, in EUR/MWh: 0 to 20 cents per kWh. */
+export const HOME_FEES = [0, 50, 100, 150, 200];
+export interface HomeValue {
+  fee: number;
+  /** When all that it delivers goes to the grid, and when all of it is used at home. */
+  grid: Totals;
+  use: Totals;
 }
 
 export interface Totals {

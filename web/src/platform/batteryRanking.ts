@@ -1,9 +1,11 @@
 /** The value of the same batteries in every price zone, from what is stored. It takes seconds of work, so it is kept for hours and done in parts. */
-import { batteryValue, lastMonths, STANDARD_EFFICIENCY, STANDARD_HOURS, totals, type DayValue, type ZoneBattery } from "./batteryValue";
+import type { Battery } from "../engine/battery";
+import { batteryValue, behindMeter, HOME_FEES, lastMonths, STANDARD_EFFICIENCY, STANDARD_HOURS, totals, type DayValue, type HomeValue, type ZoneBattery } from "./batteryValue";
 import { fromStore } from "./cache";
 import { OPEN_PRICE_ZONES, type Zone } from "./catalog";
 import { addDays, deliveryDay, pricesOf } from "./dayPrices";
 import { enforce } from "./licensing";
+import { langsOf } from "./priceLang";
 import { dayAheadPrice } from "./sources/energyCharts";
 import { HOUR, MINUTE } from "./time";
 import { isWithheld, type Provenance } from "./types";
@@ -24,21 +26,28 @@ async function valueOf(zone: Zone, period: { start: string; end: string }): Prom
     const frame = enforce(await fromStore(() => dayAheadPrice(zone.code, range)), `Day-ahead price ${zone.code}`);
     if (isWithheld(frame)) return null;
     const prices = pricesOf(frame);
-    const values = [];
-    for (const hours of STANDARD_HOURS) {
+    const value = async (battery: Battery) => {
       const days: DayValue[] = [];
       for (let start = period.start; start <= period.end; start = addDays(start, 30)) {
         await breathe();
         const end = addDays(start, 29);
         const part = { start, end: end < period.end ? end : period.end };
-        days.push(...batteryValue(prices, part, { hours, efficiency: STANDARD_EFFICIENCY, cost: 0 }).days);
+        days.push(...batteryValue(prices, part, battery).days);
       }
-      const t = totals({ days, incomplete: 0 }, hours);
+      const t = totals({ days, incomplete: 0 }, battery.hours);
       // A year with more than a month of gaps says nothing about a year.
-      if (!t || t.days < 335) return null;
-      values.push(t);
+      if (!t || t.days < 335) throw new Error(`no year of prices for ${zone.code}`);
+      return t;
+    };
+    const values = [];
+    for (const hours of STANDARD_HOURS) values.push(await value({ hours, efficiency: STANDARD_EFFICIENCY, cost: 0 }));
+    const home: HomeValue[] = [];
+    for (const fee of langsOf(zone).length > 1 ? HOME_FEES : []) {
+      const at = (ownUse: boolean) => value(behindMeter({ hours: 2, efficiency: STANDARD_EFFICIENCY }, { fee, ownUse }));
+      const grid = await at(false);
+      home.push({ fee, grid, use: fee ? await at(true) : grid });
     }
-    return { row: { zone: zone.code, name: zone.name, values, minutes: prices.step / MINUTE }, provenance: frame.provenance };
+    return { row: { zone: zone.code, name: zone.name, values, minutes: prices.step / MINUTE, ...(home.length && { home }) }, provenance: frame.provenance };
   } catch {
     return null;
   }

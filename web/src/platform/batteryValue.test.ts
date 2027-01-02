@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batteryDay, batteryValue, lastMonths, totals, wholeDay } from "./batteryValue";
+import { batteryDay, batteryValue, behindMeter, lastMonths, totals, wholeDay } from "./batteryValue";
 import { deliveryDay, type Prices } from "./dayPrices";
 import { HOUR } from "./time";
 
@@ -41,5 +41,15 @@ describe("the value of a battery over a period", () => {
     expect(wholeDay(prices("2026-03-28", "2026-03-30", () => 100), "2026-03-29")).toHaveLength(23);
     expect(wholeDay(prices("2026-10-24", "2026-10-26", () => 100), "2026-10-25")).toHaveLength(25);
     expect(batteryValue(prices("2026-03-28", "2026-03-30", () => 100), { start: "2026-03-28", end: "2026-03-30" }, one).incomplete).toBe(0);
+  });
+});
+
+describe("a battery behind a meter", () => {
+  it("earns less when it sells to the grid than when somebody uses what it delivers", () => {
+    const p = prices("2026-01-01", "2026-01-01", () => 200);
+    const day = (ownUse: boolean) => batteryValue(p, { start: "2026-01-01", end: "2026-01-01" }, behindMeter({ hours: 1, efficiency: 80 }, { wear: 5, fee: 100, ownUse })).days[0].earned;
+    // Buys 1.25 MWh at 110 and delivers 1 MWh at 200, or saves 300 with it; 5 for wear.
+    expect(day(false)).toBeCloseTo(200 - 1.25 * 110 - 5, 9);
+    expect(day(true)).toBeCloseTo(300 - 1.25 * 110 - 5, 9);
   });
 });

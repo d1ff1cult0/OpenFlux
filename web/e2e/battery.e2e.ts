@@ -62,3 +62,25 @@ test("the battery page says which number cannot be used", async ({ page }) => {
   await expect(page.locator(".notice[role=alert]")).toContainText("The value for efficiency must be between 50 and 100.");
   await expect(page.getByRole("heading", { name: "What these amounts mean" })).toBeVisible();
 });
+
+test("the pages on a battery at home are in three languages that point to each other", async ({ page }) => {
+  for (const [lang, path, title] of [["nl", "/nl/thuisbatterij", "Thuisbatterij met dynamisch contract"], ["de", "/de/heimspeicher", "Heimspeicher mit dynamischem Stromtarif"], ["fr", "/fr/batterie-domestique", "Batterie domestique et tarif dynamique"]]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(title);
+    await expect(page.locator(".content")).toHaveAttribute("lang", lang);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`${path}$`));
+    await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(3);
+    await expect(page.getByRole("navigation", { name: "Energy data" }).getByRole("link", { name: "Battery value" })).toHaveAttribute("aria-current", "page");
+  }
+});
+
+test("a battery that feeds the house also saves the taxes and fees", async ({ page }) => {
+  await prices(page);
+  await page.goto("/explore/battery?hours=1&efficiency=100&fee=50");
+  const readings = page.locator(".readings");
+  // Buys at 10 + 50 and sells at 110; with own use it saves 110 + 50.
+  await expect(readings).toContainText("€18,250");
+  await page.getByLabel("Delivers").selectOption("to your own use");
+  await expect(readings).toContainText("€36,500");
+  await expect(page).toHaveURL(/fee=50&to=use$/);
+});

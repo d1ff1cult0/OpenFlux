@@ -15,6 +15,7 @@ const PAGES = [
   "/explore/overview",
   "/explore/markets",
   "/explore/battery",
+  "/nl/thuisbatterij",
   "/engineer/grid",
   "/engineer/lab?case=pglib_case14_ieee&experiment=n-1&run=1",
   "/engineer/networks/pglib_case118_ieee",

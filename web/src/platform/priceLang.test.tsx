@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pricesIn } from "../app/explore/prices/format";
 import { OPEN_PRICE_ZONES } from "./catalog";
-import { englishPath, languageAlternates, localPricePaths, zoneIn } from "./priceLang";
+import { englishPath, languageAlternates, homeBatteryPaths, localPricePaths, zoneIn } from "./priceLang";
 import { PRICE_TEXTS } from "./priceTexts";
 
 const be = OPEN_PRICE_ZONES[0];
@@ -11,6 +11,7 @@ describe("prices in other languages", () => {
     expect(localPricePaths).toHaveLength(8);
     expect(languageAlternates(be)).toEqual({ en: "/explore/prices/be", nl: "/nl/stroomprijs/be", fr: "/fr/prix-electricite/be", "x-default": "/explore/prices/be" });
     expect(englishPath("/fr/prix-electricite/ch")).toBe("/explore/prices/ch");
+    for (const path of homeBatteryPaths) expect(englishPath(path)).toBe("/explore/battery");
     expect(englishPath("/learn/guides")).toBe("/learn/guides");
     expect(zoneIn("nl", "pl")).toBeUndefined();
   });
