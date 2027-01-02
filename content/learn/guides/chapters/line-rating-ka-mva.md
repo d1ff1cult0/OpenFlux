@@ -149,6 +149,6 @@ If yours are 1.7 or 3 times off, look at the root first.
 
 [Is 70 % line loading N-1 secure?](/learn/guides/pypsa-n-1) does the same study for a day. [Per unit](/learn/power-flow-fundamentals/per-unit) and
 [three-phase power](/learn/power-flow-fundamentals/three-phase) explain where the root comes from. The [line calculator](/engineer/line-parameters) gives R, X and C of
-a line from its geometry.
+a line from its geometry, and the [line rating calculator](/engineer/line-rating) its kA from the weather.
 
 ::tool[Run an N-1 study in the browser]{href="/engineer/lab?case=pglib_case118_ieee&experiment=n-1&method=ac&run=1"}

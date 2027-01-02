@@ -2,7 +2,7 @@ import { PILLARS } from "./site";
 
 const GROUPS: [title: string, pages: string[]][] = [
   ["Load flow", ["newton-raphson", "y-bus", "ptdf-lodf", "pv-curve"]],
-  ["Lines and transformers", ["per-unit", "transformer-tests", "transmission-line", "line-parameters", "sag-tension"]],
+  ["Lines and transformers", ["per-unit", "transformer-tests", "transmission-line", "line-parameters", "line-rating", "sag-tension"]],
   ["Cables and loads", ["three-phase-power", "voltage-drop", "power-factor"]],
   ["Machines and stability", ["induction-motor", "synchronous-generator", "transient-stability", "frequency-control"]],
   ["Faults and protection", ["transformer-short-circuit", "symmetrical-components", "short-circuit", "relay-coordination"]],

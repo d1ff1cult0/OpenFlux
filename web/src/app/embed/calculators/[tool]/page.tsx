@@ -9,6 +9,7 @@ import { FrequencyTool } from "@/views/FrequencyTool";
 import { GeneratorTool } from "@/views/GeneratorTool";
 import { InductionMotorTool } from "@/views/InductionMotorTool";
 import { LineGeometryTool } from "@/views/LineGeometryTool";
+import { LineRatingTool } from "@/views/LineRatingTool";
 import { LmpTool } from "@/views/LmpTool";
 import { BaseCalculator, LineCalculator, TransformerCalculator } from "@/views/PerUnitTools";
 import { PowerFactorTool } from "@/views/PowerFactorTool";
@@ -42,6 +43,7 @@ const TOOLS: Record<string, [className: string, tool: ReactNode]> = {
   ],
   "transformer-tests": ["per-unit-page transmission-page transformer-page", <TransformerTestTool key="t" />],
   "transmission-line": ["per-unit-page transmission-page", <TransmissionTool key="t" />],
+  "line-rating": ["per-unit-page transmission-page", <LineRatingTool key="t" />],
   "sag-tension": ["per-unit-page transmission-page", <SagTensionTool key="t" />],
   "line-parameters": ["per-unit-page line-page", <LineGeometryTool key="t" />],
   "three-phase-power": [

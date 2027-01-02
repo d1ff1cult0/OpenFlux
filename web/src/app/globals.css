@@ -3227,6 +3227,10 @@ table.data td.ok {
   stroke: var(--warn);
   stroke-width: 1.5;
 }
+.rating-curve .limit {
+  stroke: var(--warn);
+  stroke-dasharray: 5 4;
+}
 .sag-span .before-change {
   stroke: var(--ink-3);
 }

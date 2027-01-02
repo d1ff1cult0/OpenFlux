@@ -74,6 +74,7 @@ Last updated: 2027-01-02. Version: 0.23.0.
 
 ## Log
 
+- 2027-01-02: Line rating calculator (`/engineer/line-rating`), the 23rd: steady state of IEEE 738, checked against the example in the standard and a value of its annex B. Left out: changes in time, the difference between core and surface, and magnetic losses in the steel. The radiation is entered as one value and not from date and place.
 - 2027-01-02: Sag and tension calculator (`/engineer/sag-tension`), the 22nd, with practice problems, live but not released. Checked against figure 9 and example 3 of the Transmission Line Design Manual of the Bureau of Reclamation. One constant modulus: no stress-strain curves and no slack aluminium at high temperature.
 - 2027-01-02: PV curve calculator (`/engineer/pv-curve`), the 21st, live but not released. It shares its reference values with `openflux cpf`.
 - 2027-01-02: After 0.23.0, live but not released: Simulation lab with two rows of controls, validation page in words, API page that opens with a working request (its sample answer had invented prices; now a real one), README with Python first. A visitor waits at most one second per request for a source in trouble, for the whole host and also after a restart: the first visit to `/explore/prices` with a retry due went from 9.2 to 1.3 s.

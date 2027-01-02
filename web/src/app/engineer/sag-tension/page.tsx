@@ -110,6 +110,9 @@ export default function Page() {
               <PracticeFor href="/engineer/sag-tension" />
             </li>
             <li>
+              How many amperes make the line that hot: <Link href="/engineer/line-rating">line rating by the weather</Link>.
+            </li>
+            <li>
               In Python: <Link href="/learn/guides/sag-tension-python">how low does a hot line hang</Link>, with the highest temperature for a clearance.
             </li>
             <li>

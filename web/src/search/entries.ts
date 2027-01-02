@@ -19,6 +19,7 @@ const WORDS: Record<string, string> = {
   "/engineer/transformer-short-circuit": "fault level breaker breaking capacity icu isc ik peak current prospective low voltage protection x/r xr ratio kortsluiting kortsluitstroom kurzschluss kurzschlussstrom court-circuit",
   "/engineer/short-circuit": "fault level breaker protection earth ground kortsluiting kurzschluss court-circuit",
   "/engineer/transient-stability": "inertia h constant rotor angle",
+  "/engineer/line-rating": "ampacity thermal limit dynamic line rating dlr static rating conductor temperature current carrying capacity acsr drake ieee 738 cigre 601 weather wind cooling belastbaarheid stroombelastbaarheid geleider strombelastbarkeit freileitungsmonitoring leiterseil capacité de transport intensité admissible",
   "/engineer/sag-tension": "overhead conductor catenary parabola clearance stringing table ruling span change of state ice wind creep drake acsr doorhang spankracht hoogspanningslijn durchhang seilzug freileitung flèche tension mécanique portée",
   "/engineer/line-parameters": "gmr gmd inductance capacitance bundle typical values ohm per km 110 kv 220 kv 380 kv 400 kv",
   "/engineer/transmission-line": "surge impedance sil characteristic natural load ferranti",

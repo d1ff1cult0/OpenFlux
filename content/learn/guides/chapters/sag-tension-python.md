@@ -129,7 +129,7 @@ for more in (0.25, 0.5, 1.0):
 ```
 
 Every half metre of clearance is worth about 17 °C here. A heat balance of the conductor, with sun and wind, turns that
-temperature into a current: the *thermal rating* of the line, with which a power flow
+temperature into a current: the [thermal rating](/engineer/line-rating) of the line, with which a power flow
 [compares the loading](/learn/guides/line-rating-ka-mva).
 
 ## Ice and wind
