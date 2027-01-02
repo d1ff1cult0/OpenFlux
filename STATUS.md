@@ -320,6 +320,16 @@ Jacobian with voltage-dependent loads, and a race when a network is chosen early
 
 - **2026-12-22**: Titles and descriptions in the words people search with, one canonical address per page, schema.org data for the site, course, lessons and networks, and a preview picture for each network (`networks/[id]/opengraph-image.tsx`). Course chapter 4 has the Jacobian elements and a worked Newton-Raphson iteration, recomputed independently. Stored energy data up to six hours past its time is shown at once and renewed behind the answer.
 
+### 2027-01-02: collecting while Energy-Charts hardly answers
+
+Energy-Charts answered a few requests an hour, some after 16 s, and refused the next after about three. The
+collector always began with BE, NL and FR, so most zones had no prices of 2 January; SMARD.de did not have
+them yet either. Now a round starts with what was asked longest ago, waits 25 s, asks for no days beyond
+tomorrow, comes every 6 minutes while there is trouble, and the archive waits meanwhile. Energinet
+(Energi Data Service) has the prices of five of our zones, but its terms exclude them from CC BY 4.0: see
+`energinet-prices` in `registry.ts`. Practice opens with one subject, the Python reference has its contents
+beside the text, and prices of DE-LU and AT from before October 2018 say why they are not there.
+
 ### 2026-12-25: prices of today and tomorrow
 
 - `/explore/prices` and `/explore/prices/{zone}` (`src/platform/dayPrices.ts`, `zonePrices.ts`), rendered by the server on every request because the day changes. The two years by month are read with `fromStore`, so a crawler on these pages costs the source nothing.

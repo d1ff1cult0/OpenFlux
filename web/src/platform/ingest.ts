@@ -31,6 +31,10 @@ const BACKFILL_MONTHS = archiveMonths();
 const BACKFILL_EVERY_MS = DAY;
 /** When some months could not be had; those that are there cost no request. */
 const BACKFILL_AGAIN_MS = 2 * HOUR;
+/** How soon to look again whether the archive can have its turn. */
+const BACKFILL_LATER_MS = 10 * MINUTE;
+/** Whether the archive waits: a source in trouble gives few answers, and those are for the prices of today. After a day it goes on all the same. */
+export const archiveWaits = (waitingSince: number, now = Date.now()) => hostOutages().length > 0 && now - waitingSince < DAY;
 /** Between rounds while a source fails. Longer than it is left alone after a failure (5 minutes). */
 const TROUBLED_INTERVAL_MS = 6 * MINUTE;
 /** Extra pause after each month actually downloaded during backfill (politeness). */
@@ -156,11 +160,18 @@ export function startIngestion(): void {
       setTimeout(refreshLoop, hostOutages().length ? Math.min(INTERVAL_MS, TROUBLED_INTERVAL_MS) : INTERVAL_MS).unref?.();
     }
   };
+  let waitingSince = Date.now();
   const backfillLoop = async () => {
+    if (archiveWaits(waitingSince)) {
+      setTimeout(backfillLoop, BACKFILL_LATER_MS).unref?.();
+      return;
+    }
     try {
       await backfill();
     } finally {
-      setTimeout(backfillLoop, ingestStatus.backfill.failed.length ? BACKFILL_AGAIN_MS : BACKFILL_EVERY_MS).unref?.();
+      const pause = ingestStatus.backfill.failed.length ? BACKFILL_AGAIN_MS : BACKFILL_EVERY_MS;
+      waitingSince = Date.now() + pause;
+      setTimeout(backfillLoop, pause).unref?.();
     }
   };
   setTimeout(refreshLoop, 2_000).unref?.();
