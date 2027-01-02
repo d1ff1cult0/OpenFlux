@@ -26,6 +26,7 @@ BY_HAND = {
     # They download data that is not in the repository:
     "day-ahead-prices-python",  # a year of prices from openflux.eu
     "price-forecast-python",  # the same prices
+    "dynamic-line-rating-python",  # a year of weather from Open-Meteo
     "ieee-common-data-format",  # files of the University of Washington
     "ieee-test-case-versions",  # the same files, and those of MATPOWER
     "pypsa-ac-power-flow",  # the German network of PyPSA, from its first block on

@@ -2,7 +2,7 @@
 
 # Power-system analysis in Python: guides and notebooks
 
-59 short guides with code that runs, 53 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
+60 short guides with code that runs, 54 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
 
 ## Outages and limits
 
@@ -22,6 +22,8 @@
   Test a PyPSA dispatch against the outage of every line with AC power flows, see what s_max_pu = 0.7 leaves insecure in the German grid, and give the optimisation the outages that matter.
 - **[Line rating from kA to MVA, and s_nom in PyPSA](https://openflux.eu/learn/guides/line-rating-ka-mva)** · [notebook](line-rating-ka-mva.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/line-rating-ka-mva.ipynb)  
   Turn a line rating in kA into MVA for s_nom in PyPSA, with the square root of 3 and parallel circuits, compare loading in MVA and in current, and see what a wrong factor hides in an N-1 study.
+- **[Dynamic line rating in Python: a year of real weather](https://openflux.eu/learn/guides/dynamic-line-rating-python)** · [notebook](dynamic-line-rating-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/dynamic-line-rating-python.ipynb)  
+  The heat balance of IEEE 738 in 20 lines of NumPy, over a year of hourly weather: how much more an overhead line could carry than its static rating, in which hours it is less, and which simple rules promise too much.
 
 ## How much fits on the grid
 

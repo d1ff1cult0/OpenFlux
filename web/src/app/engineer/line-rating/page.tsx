@@ -123,6 +123,9 @@ export default function Page() {
               How low the line hangs at that temperature: <Link href="/engineer/sag-tension">sag and tension</Link>.
             </li>
             <li>
+              Every hour of a real year, in Python: <Link href="/learn/guides/dynamic-line-rating-python">dynamic line rating</Link>.
+            </li>
+            <li>
               The rating in a power flow: <Link href="/learn/guides/line-rating-ka-mva">from kA to MVA, and s_nom in PyPSA</Link>.
             </li>
             <li>
