@@ -125,6 +125,40 @@ test("the overview says where the data of a silent source end, once for the figu
   await expect(page.getByText("33.3% of the values are there")).toHaveCount(2);
 });
 
+test("the overview shows the last week with data while the source is behind, also when this week has none", async ({ page }) => {
+  const DAY = 86_400_000;
+  const today = Math.floor(Date.now() / DAY) * DAY;
+  // Nine whole days ago, so that the last seven days are empty.
+  const end = today - 9 * DAY;
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const provenance = [{ source: "Silent source", dataset: "x", endpoint: "", retrievedAt: new Date(end).toISOString(), status: "delayed", license: { text: "CC BY 4.0", class: "open", attribution: "Silent source" } }];
+  const asked: string[] = [];
+  const answer = (url: string) => {
+    const q = new URL(url).searchParams;
+    asked.push(`${q.get("start")} ${q.get("end")}`);
+    const [from, to] = [Date.parse(q.get("start")!), Date.parse(q.get("end")!) + DAY];
+    const timestamps = Array.from({ length: (to - from) / 3_600_000 }, (_, i) => from + i * 3_600_000);
+    const values = timestamps.map((t) => (t < end ? 9000 : null));
+    const presentPoints = values.filter((v) => v !== null).length;
+    return { frame: { timestamps, resolutionMinutes: 60, series: [{ key: "Load", label: "Load", unit: "MW", values }], provenance, quality: { expectedPoints: values.length, presentPoints, missingPoints: values.length - presentPoints, gaps: [], duplicateTimestamps: 0, implausibleValues: 0, notes: [] } } };
+  };
+  await page.route("**/api/data/latest-prices*", (route) => route.fulfill({ json: { generatedAt: "", zones: [] } }));
+  await page.route("**/api/data/prices?*", (route) => route.fulfill({ json: { frames: {}, errors: {} } }));
+  await page.route("**/api/data/mix?*", (route) => route.fulfill({ json: answer(route.request().url()) }));
+  await page.route("**/api/data/flows?*", (route) => route.fulfill({ json: { frame: { ...answer(route.request().url()).frame, series: [] } } }));
+  await page.goto("/explore/overview");
+  const anyway = page.getByRole("button", { name: /^Show .* anyway$/ });
+  await expect(anyway).toBeVisible();
+  await expect(page.getByText("Silent source is not answering at the moment")).toContainText("So you see");
+  // The day that ends at the last value may be one earlier in Brussels.
+  expect(asked.some((r) => [day(end - DAY), day(end - 2 * DAY)].includes(r.split(" ")[1]))).toBe(true);
+  await expect(page.locator(".reading").filter({ hasText: "Peak load" })).toContainText("9,000");
+  // The address keeps the default period, and the one that was asked for can still be seen.
+  await expect(page).toHaveURL(/\/explore\/overview$/);
+  await anyway.click();
+  await expect(anyway).toHaveCount(0);
+});
+
 test("a link to the forecasting lab opens its settings", async ({ page }) => {
   await page.route("**/api/forecast/backtest?*", (route) => route.fulfill({ status: 503, json: { error: "not in this test" } }));
   const asked = page.waitForRequest(/\/api\/forecast\/backtest\?target=load&zone=NL&.*train_days=56/);

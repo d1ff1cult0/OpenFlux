@@ -68,7 +68,7 @@ const moment = (ms: number, locale = "en-GB") => new Date(ms).toLocaleString(loc
 const OUTDATED_MS = 3 * 3_600_000;
 
 /** Says so when the figures of a current period rest on data that could not be renewed. */
-export function OutdatedNotice({ provenance: all, end, frame, words }: { provenance: Provenance[]; end: string; frame?: Frame | null; /** In another language, with {source} and {time}. */ words?: { locale: string; text: string } }) {
+export function OutdatedNotice({ provenance: all, end, frame, instead, words }: { provenance: Provenance[]; end: string; frame?: Frame | null; /** The period shown in place of the one that the data do not reach. */ instead?: string; /** In another language, with {source} and {time}. */ words?: { locale: string; text: string } }) {
   const [now] = useState(() => Date.now());
   const age = (p: Provenance) => Date.parse(p.latestRetrievedAt ?? p.retrievedAt);
   // Of a dataset from two sources, the one that answered last has the current period.
@@ -77,13 +77,13 @@ export function OutdatedNotice({ provenance: all, end, frame, words }: { provena
   const until = frame && noDataSince(frame, now);
   if (!oldest || Date.parse(`${end}T23:59:59Z`) < now || now - age(oldest) < OUTDATED_MS) {
     // The source answers, but it has nothing newer.
-    return until ? <div className="notice" role="status">There are no data after {moment(until.start)} (Brussels) yet. That time stays empty: nothing is estimated.</div> : null;
+    return until ? <div className="notice" role="status">There are no data after {moment(until.start)} (Brussels) yet. {instead ? `So you see ${instead}.` : "That time stays empty: nothing is estimated."}</div> : null;
   }
   if (words) return <div className="notice" role="status">{words.text.replace("{source}", oldest.source).replace("{time}", moment(age(oldest), words.locale))}</div>;
   return (
     <div className="notice" role="status">
       {oldest.source} is not answering at the moment. OpenFlux last received data from it on {moment(age(oldest))}
-      {until ? `, and they end on ${moment(until.start)}. The time after that stays empty: nothing is estimated.` : "."} New data appear here by themselves once the source is back. Times are in Brussels.
+      {until ? `, and they end on ${moment(until.start)}. ${instead ? `So you see ${instead}.` : "The time after that stays empty: nothing is estimated."}` : "."} New data appear here by themselves once the source is back. Times are in Brussels.
     </div>
   );
 }

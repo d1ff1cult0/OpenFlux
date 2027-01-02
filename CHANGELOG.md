@@ -9,6 +9,11 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ## [Unreleased]
 
+### Changed
+
+- Energy overview: when the source of the generation is behind, the page opens with its last week that has data, and says so, and not with an empty chart. The period that was asked for is one click away.
+- Data pages: a visitor waits at most 2.5 seconds, and no longer 8, for a source that failed at its last try.
+
 ## [0.23.0] - 2027-01-02
 
 ### Added

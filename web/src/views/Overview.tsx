@@ -320,7 +320,41 @@ function ZonePrice({ zone, res }: { zone: string; res: Prices }) {
 
 type Mix = ReturnType<typeof useApi<{ frame: FrameOrWithheld }>>;
 
-function MixFigures({ country, range, onRange, mix, flows }: { country: string; range: DayRange; onRange: (r: DayRange) => void; mix: Mix; flows: Mix }) {
+const frameOf = (res: Mix) => (res.data && !isWithheld(res.data.frame) ? res.data.frame : null);
+const hasData = (f: Frame) => f.series.some((s) => s.values.some((v) => v !== null));
+const between = (r: DayRange) => `${dayMonth(Date.parse(r.start))} to ${dayMonth(Date.parse(r.end))}`;
+
+/** The same number of days up to the last whole one with data, when the source is more than a day behind. */
+function earlierRange(frame: Frame | null, range: DayRange, now: number): DayRange | null {
+  const gap = frame && noDataSince(frame, now);
+  if (!gap || now - gap.start <= DAY) return null;
+  const last = deliveryDay(gap.start) - DAY;
+  const end = Date.parse(range.end);
+  return last < end ? { start: isoDay(last - (end - Date.parse(range.start))), end: isoDay(last) } : null;
+}
+
+/**
+ * Generation and flows. Who did not choose a period sees the last one with data when the source is
+ * behind, and not an empty chart; `behind` then has the frame that ends too early.
+ */
+function useMix(country: string, range: DayRange, chosen: boolean) {
+  const [now] = useState(() => Date.now());
+  const url = (kind: "mix" | "flows", r: DayRange) => `/api/data/${kind}?country=${country}&start=${r.start}&end=${r.end}`;
+  const asked = useApi<{ frame: FrameOrWithheld }>(url("mix", range));
+  const askedFrame = frameOf(asked);
+  const empty = !asked.loading && (askedFrame ? !hasData(askedFrame) : !!asked.error);
+  // Nothing at all in this period: look further back for where the data end.
+  const back = useApi<{ frame: FrameOrWithheld }>(!chosen && empty ? url("mix", lastDays(90)) : null);
+  const known = empty ? frameOf(back) : askedFrame;
+  const earlier = chosen || asked.loading || back.loading ? null : earlierRange(known, range, now);
+  const shown = earlier ?? range;
+  const instead = useApi<{ frame: FrameOrWithheld }>(earlier ? url("mix", earlier) : null);
+  const flows = useApi<{ frame: FrameOrWithheld }>(url("flows", shown));
+  const mix: Mix = earlier ? instead : { ...asked, loading: asked.loading || back.loading };
+  return { mix, flows, shown, behind: earlier ? known : null };
+}
+
+function MixFigures({ country, range, asked, behind, onRange, mix, flows }: { country: string; range: DayRange; /** The period of the page. */ asked: DayRange; behind: Frame | null; onRange: (r: DayRange) => void; mix: Mix; flows: Mix }) {
   const mf = mix.data?.frame;
   const ff = flows.data?.frame;
   const frame = mf && !isWithheld(mf) ? mf : null;
@@ -329,7 +363,7 @@ function MixFigures({ country, range, onRange, mix, flows }: { country: string; 
   const gap = useMemo(() => (frame ? noDataSince(frame, now) : null), [frame, now]);
   // What the numbers cover when the data stop before the period does.
   const [from, to] = frame && gap ? [dayMonth(frame.timestamps[0]), dayMonth(gap.start - 1)] : [];
-  const covers = from && (from === to ? from : `${from} to ${to}`);
+  const covers = behind ? between(range) : from && (from === to ? from : `${from} to ${to}`);
   // The notice above the generation then holds for the flows too.
   const sameSource = !!frame && !!flowFrame && frame.provenance.map((p) => p.source).join() === flowFrame.provenance.map((p) => p.source).join();
   const countryName = MIX_COUNTRIES.find((c) => c.code === country)?.name ?? country;
@@ -510,10 +544,7 @@ function MixFigures({ country, range, onRange, mix, flows }: { country: string; 
     };
   }, [balance, countryName]);
 
-  // The same number of days up to the last whole one with data, when the source is more than a day behind.
-  const lastWhole = gap && now - gap.start > DAY ? deliveryDay(gap.start) - DAY : null;
-  const span = Date.parse(range.end) - Date.parse(range.start);
-  const earlier = lastWhole !== null && lastWhole < Date.parse(range.end) ? { start: isoDay(lastWhole - span), end: isoDay(lastWhole) } : null;
+  const earlier = behind ? null : earlierRange(frame, range, now);
 
   // One message, and not five empty figures, when there is nothing to draw.
   if (mix.error && flows.error) {
@@ -536,11 +567,18 @@ function MixFigures({ country, range, onRange, mix, flows }: { country: string; 
         foot={frame ? <><SourceLine provenance={frame.provenance} /><QualityLine frame={frame} /><span>{TZ_NOTE}</span></> : undefined}
       >
         {mf && isWithheld(mf) && <WithheldNotice w={mf} />}
-        <OutdatedNotice provenance={frame?.provenance ?? []} end={range.end} frame={frame} />
+        <OutdatedNotice provenance={(behind ?? frame)?.provenance ?? []} end={asked.end} frame={behind ?? frame} instead={behind ? covers : undefined} />
+        {behind && (
+          <p className="earlier-data">
+            <button type="button" className="btn" onClick={() => onRange(asked)}>
+              Show {between(asked)} anyway
+            </button>
+          </p>
+        )}
         {earlier && (
           <p className="earlier-data">
             <button type="button" className="btn" onClick={() => onRange(earlier)}>
-              Show {dayMonth(Date.parse(earlier.start))} to {dayMonth(Date.parse(earlier.end))}, with data for every day
+              Show {between(earlier)}, with data for every day
             </button>
           </p>
         )}
@@ -579,7 +617,7 @@ function MixFigures({ country, range, onRange, mix, flows }: { country: string; 
           foot={flowFrame ? <><SourceLine provenance={flowFrame.provenance} /><QualityLine frame={flowFrame} /></> : undefined}
         >
           {ff && isWithheld(ff) && <WithheldNotice w={ff} />}
-          {!sameSource && <OutdatedNotice provenance={flowFrame?.provenance ?? []} end={range.end} frame={flowFrame} />}
+          {!sameSource && <OutdatedNotice provenance={flowFrame?.provenance ?? []} end={asked.end} frame={flowFrame} />}
           {flows.error && <div className="notice bad">The flows could not be loaded: {flows.error}</div>}
           {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" credit={flowFrame?.provenance} /> : <Placeholder height={flows.loading ? 340 : undefined}>{flows.loading ? "Loading…" : "No data"}</Placeholder>}
         </Figure>
@@ -644,14 +682,18 @@ export function OverviewView({ query }: { query: Query }) {
   const [country, setCountryOnly] = useState(() => MIX_COUNTRIES.find((c) => c.code === String(query.country).toLowerCase())?.code ?? "be");
   const zoneOf = (c: string) => OPEN_PRICE_ZONES.find((z) => z.country === c)?.code;
   const [zone, setZone] = useState(() => OPEN_PRICE_ZONES.find((z) => z.code === String(query.zone).toUpperCase())?.code ?? zoneOf(country) ?? "BE");
-  const [range, setRange] = useState<DayRange>(() => rangeFromLink(query, 7, 90));
+  const [range, setPeriod] = useState<DayRange>(() => rangeFromLink(query, 7, 90));
+  const [chosen, setChosen] = useState(() => Boolean(query.days || query.start));
+  const setRange = (r: DayRange) => {
+    setPeriod(r);
+    setChosen(true);
+  };
   // The price next to the map follows the country, and the other way round.
   const setCountry = (c: string) => {
     setCountryOnly(c);
     setZone(zoneOf(c) ?? zone);
   };
-  const mix = useApi<{ frame: FrameOrWithheld }>(`/api/data/mix?country=${country}&start=${range.start}&end=${range.end}`);
-  const flows = useApi<{ frame: FrameOrWithheld }>(`/api/data/flows?country=${country}&start=${range.start}&end=${range.end}`);
+  const { mix, flows, shown, behind } = useMix(country, range, chosen);
   // A period up to today goes on with the prices of tomorrow, once the auction has cleared.
   const pricesEnd = range.end === lastDays(1).end ? lastDays(1, true).end : range.end;
   const prices = useApi<{ frames: Record<string, FrameOrWithheld>; errors: Record<string, string> }>(`/api/data/prices?zones=${zone}&start=${range.start}&end=${pricesEnd}`);
@@ -688,20 +730,20 @@ export function OverviewView({ query }: { query: Query }) {
           <PriceMap selected={zone} onSelect={selectZone} />
           <ZonePrice zone={zone} res={prices} />
         </div>
-        <MixFigures country={country} range={range} onRange={setRange} mix={mix} flows={flows} />
+        <MixFigures country={country} range={shown} asked={range} behind={behind} onRange={setRange} mix={mix} flows={flows} />
         <UseData
           path="/explore/overview"
           provenance={provenance}
           links={[
-            { label: "Generation and load", path: `/api/v1/generation?country=${country}&start=${range.start}&end=${range.end}` },
-            { label: "Cross-border flows", path: `/api/v1/flows?country=${country}&start=${range.start}&end=${range.end}` },
+            { label: "Generation and load", path: `/api/v1/generation?country=${country}&start=${shown.start}&end=${shown.end}` },
+            { label: "Cross-border flows", path: `/api/v1/flows?country=${country}&start=${shown.start}&end=${shown.end}` },
             { label: `Day-ahead price ${zone}`, path: `/api/v1/prices/day-ahead?zone=${zone}&start=${range.start}&end=${range.end}` },
           ]}
           python={(url) => `import pandas as pd
 
 ${READ_CSV}
 
-mix = read("${url(`/api/v1/generation?country=${country}&start=${range.start}&end=${range.end}`)}")  # MW
+mix = read("${url(`/api/v1/generation?country=${country}&start=${shown.start}&end=${shown.end}`)}")  # MW
 mix["Load"].plot()`}
         />
       </div>

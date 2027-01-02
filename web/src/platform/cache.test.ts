@@ -232,6 +232,26 @@ describe("cachedFetch", () => {
     }
   });
 
+  it("waits less for something not stored whose last try failed, and stores a late answer", async () => {
+    vi.useFakeTimers();
+    try {
+      stubFetch(() => new Response("down", { status: 503 }));
+      const ask = () => cache.cachedFetch("t21:key", "https://t21.example.invalid/", 60_000);
+      const first = expect(ask()).rejects.toMatchObject({ status: 503 });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await first;
+      await vi.advanceTimersByTimeAsync(6 * 60_000); // it may be asked again
+      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => setTimeout(() => resolve(new Response("late")), 4_000))));
+      const second = expect(ask()).rejects.toMatchObject({ status: 504 });
+      await vi.advanceTimersByTimeAsync(2_600);
+      await second;
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect((await ask()).body).toBe("late");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("lets the ingestion find out which datasets of a failing host still work, and visitors use those", async () => {
     const fetch = vi.fn(async (url: string) => (url.includes("be") ? new Response("down", { status: 504 }) : new Response("here")));
     vi.stubGlobal("fetch", fetch);
