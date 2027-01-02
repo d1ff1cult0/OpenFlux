@@ -144,7 +144,12 @@ test("the overview shows the last week with data while the source is behind, als
   };
   await page.route("**/api/data/latest-prices*", (route) => route.fulfill({ json: { generatedAt: "", zones: [] } }));
   await page.route("**/api/data/prices?*", (route) => route.fulfill({ json: { frames: {}, errors: {} } }));
-  await page.route("**/api/data/mix?*", (route) => route.fulfill({ json: answer(route.request().url()) }));
+  // The earlier week answers slowly: until then the notice is there once too.
+  await page.route("**/api/data/mix?*", async (route) => {
+    const json = answer(route.request().url());
+    if (asked.length > 3) await new Promise((r) => setTimeout(r, 1500));
+    await route.fulfill({ json });
+  });
   await page.route("**/api/data/flows?*", (route) => route.fulfill({ json: { frame: { ...answer(route.request().url()).frame, series: [] } } }));
   await page.goto("/explore/overview");
   const anyway = page.getByRole("button", { name: /^Show .* anyway$/ });

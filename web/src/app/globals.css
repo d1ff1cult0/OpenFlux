@@ -1343,6 +1343,23 @@ table.data td.ok {
   overflow-wrap: anywhere;
 }
 
+/* Long notes below a tool: two columns where there is room, so that they take half the height. */
+@media (min-width: 1000px) {
+  .prose.in-columns {
+    max-width: none;
+    columns: 2;
+    column-gap: 56px;
+  }
+  .in-columns h2 {
+    column-span: all;
+  }
+  .in-columns :is(p, details) {
+    break-inside: avoid;
+    margin-top: 0;
+    margin-bottom: 14px;
+  }
+}
+
 /* Contents beside a long page, in view while it scrolls; above it where there is no room. */
 .page-contents ul {
   display: flex;
@@ -3606,7 +3623,7 @@ table.data td.ok {
     margin-left: 0;
     justify-content: flex-start;
   }
-  .workbench-toolbar .tool-group:has(> .case-select) {
+  :is(.workbench-toolbar, .lab-toolbar) .tool-group:has(> .case-select) {
     flex: 1 1 100%;
   }
   .workbench-toolbar .case-select {
@@ -4516,9 +4533,18 @@ table.price-hours tr:hover td[aria-current] {
   margin-top: 8px;
 }
 
-/* Lab: the network on its own row, so that the others do not jump when the font comes. */
-.toolbar .own-row {
-  flex: 1 1 100%;
+/* Lab: what is calculated on the first row, how on the second. A fixed width, so that nothing jumps when the font or the list of networks comes. */
+@media (min-width: 601px) {
+  .lab-toolbar .case-select {
+    width: 250px;
+  }
+  .tool-break {
+    flex: 0 0 100%;
+    margin-top: -10px;
+  }
+}
+.lab-more {
+  margin-top: 18px;
 }
 .lab-actions {
   margin-left: auto;
@@ -4639,5 +4665,19 @@ table.price-hours tr:hover td[aria-current] {
   main button.linklike {
     min-width: 32px;
     min-height: 32px;
+  }
+}
+
+/* Long names and sentences in a table wrap, on a phone so that the next column is in view. */
+.table-text {
+  display: block;
+  min-width: 24ch;
+  white-space: normal;
+}
+@media (max-width: 600px) {
+  .table-name {
+    display: block;
+    width: 19ch;
+    white-space: normal;
   }
 }

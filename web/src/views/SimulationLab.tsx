@@ -78,6 +78,18 @@ interface SweepRow {
 }
 
 /** The address can hold a complete experiment. `run=1` starts it (engine/lab.ts), and `run=quick` only if it takes a moment. */
+const SECURITY: [string, string] = ["/learn/power-flow-fundamentals/security", "security and voltage collapse"];
+const PV_CURVE: [string, string] = ["/learn/guides/pv-curve", "PV curves in Python"];
+/** The theory of each experiment, and the same in Python. */
+const READING: Record<Experiment, [string, string][]> = {
+  "n-1": [SECURITY, ["/learn/guides/n-1-python", "N-1 analysis in Python"]],
+  "n-2": [SECURITY, ["/learn/guides/n-1-python", "outages in Python"]],
+  capacity: [["/learn/guides/hosting-capacity", "hosting capacity"], ["/learn/guides/connection-capacity", "connection capacity"]],
+  "load-scaling": [SECURITY, PV_CURVE],
+  "maximum-loading": [SECURITY, PV_CURVE],
+  "load-profile": [["/learn/power-flow-fundamentals/year-of-operation", "a year of operation"], ["/learn/guides/pandapower-time-series", "time series in Python"]],
+};
+
 export function SimulationLabView() {
   // Not from the server: for the Back button it has the address before `run` changed it.
   const address = useSearchParams();
@@ -506,17 +518,10 @@ export function SimulationLabView() {
     <div className="view" {...focus}>
       <PageHead
         title="Simulation lab"
-        lead={
-          <>
-            Take out every line, find what each bus can still connect, or load a network until it collapses. It runs in your browser, and every result is a link and a
-            reproducible file. Theory: <Link href="/learn/power-flow-fundamentals/security">security and voltage collapse</Link>,{" "}
-            <Link href="/learn/power-flow-fundamentals/year-of-operation">a year of operation</Link>. In Python: <Link href="/learn/guides/n-1-python">N-1 analysis</Link>,{" "}
-            <Link href="/learn/guides/pv-curve">PV curves</Link>.
-          </>
-        }
+        lead="Take out every line, find what each bus can still connect, or load a network until it collapses. Every result is a link you can share and a file others can reproduce."
       />
       <div className="toolbar lab-toolbar" data-all={allControls || undefined}>
-        <div className="tool-group own-row">
+        <div className="tool-group">
           <label htmlFor="lab-case">Network</label>
           <select id="lab-case" value={caseId} onChange={(e) => chooseCase(e.target.value)} disabled={running} className="case-select">
             {uploaded && <option value={caseId}>{fileName}</option>}
@@ -541,7 +546,6 @@ export function SimulationLabView() {
           />
         </div>
         <div className="tool-group">
-          <label>Experiment</label>
           <div className="segmented experiments" role="group" aria-label="Experiment">
             {(Object.keys(EXPERIMENTS) as Experiment[]).map((k) => (
               <button
@@ -556,6 +560,7 @@ export function SimulationLabView() {
             ))}
           </div>
         </div>
+        <div className="tool-break" />
         {/* On a phone only: the settings that are usually left alone, in words, so that the results start on the first screens. */}
         <div className="tool-group fold-line">
           <button aria-expanded={allControls} onClick={() => setAllControls(!allControls)}>{allControls ? "Fewer settings" : "Settings"}</button>
@@ -643,7 +648,6 @@ export function SimulationLabView() {
           </div>
         ) : (
           <div className="tool-group folds">
-            <label>Method</label>
             <div className="segmented" role="group" aria-label="Method">
               <button aria-pressed={method === "ac"} onClick={() => setMethod("ac")} disabled={running}>AC</button>
               <button aria-pressed={method === "dc"} onClick={() => setMethod("dc")} disabled={running}>DC</button>
@@ -757,14 +761,7 @@ export function SimulationLabView() {
             <Link href={`/engineer/grid?${refQuery({ ...changes, caseId }, "load")}`}>Open in the workbench</Link>{" "}
             <button disabled={running} onClick={() => change({})}>Use the case of the library</button>
           </p>
-        ) : (
-          ORIGINAL_CASES[caseId] && (
-            <p className="violations-note">
-              This is the case of the Power Grid Library. Its generator voltages and outputs are not those of the original IEEE case, so results differ from textbooks.{" "}
-              <button disabled={running} onClick={() => change({ set: ORIGINAL_CASES[caseId].set })}>Use the original set points</button>
-            </p>
-          )
-        )}
+        ) : null}
         {(kind === "n-1" || kind === "n-2" || kind === "capacity") && noRating.without > 0 && (
           <p className="notice">
             {noRating.without === noRating.of ? "This network has no line ratings, so only voltages are checked and overloads are not found." : `${noRating.without} of ${noRating.of} branches have no rating, so their loading is not checked.`}{" "}
@@ -860,6 +857,23 @@ export function SimulationLabView() {
             </Figure>
           </div>
         )}
+        <div className="lab-more">
+          {!uploaded && !isChanged(changes) && ORIGINAL_CASES[caseId] && (
+            <p className="violations-note">
+              This is the case of the Power Grid Library. Its generator voltages and outputs are not those of the original IEEE case, so results differ from textbooks.{" "}
+              <button disabled={running} onClick={() => change({ set: ORIGINAL_CASES[caseId].set })}>Use the original set points</button>
+            </p>
+          )}
+          <p className="violations-note">
+            {READING[kind].map(([href, text], i) => (
+              <span key={href}>
+                {i === 0 ? "Read more: " : ", "}
+                <Link href={href}>{text}</Link>
+              </span>
+            ))}
+            .
+          </p>
+        </div>
       </div>
     </div>
   );

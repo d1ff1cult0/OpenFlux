@@ -43,7 +43,12 @@ function database(): DatabaseSync {
       fetched_at INTEGER NOT NULL,
       expires_at INTEGER,          -- NULL = never (historical data)
       body TEXT NOT NULL
-    );`);
+    );
+    CREATE TABLE IF NOT EXISTS outages (dataset TEXT PRIMARY KEY, outage TEXT NOT NULL);`);
+  // What was down before a restart is probably down after it: no visitor has to find that out again.
+  for (const r of db.prepare("SELECT dataset, outage FROM outages").all() as { dataset: string; outage: string }[]) {
+    if (!health.outages.has(r.dataset)) health.outages.set(r.dataset, JSON.parse(r.outage) as Outage);
+  }
   // Weather used to be cached under a key per hour (or day), which left a row behind every
   // hour; it now has one key per location. Remove the old rows, which nothing reads.
   db.exec(`DELETE FROM responses WHERE key GLOB 'open-meteo:*:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'`);
@@ -164,10 +169,19 @@ const slow = new Set<string>();
 export function hostOutages(): HostOutage[] {
   const hosts = new Map<string, HostOutage>();
   for (const [dataset, o] of health.outages) {
-    if (o.until < Date.now() - FORGET_MS) health.outages.delete(dataset);
+    if (o.until < Date.now() - FORGET_MS) setOutage(dataset, null);
     else if (!hosts.has(o.host) || o.since < hosts.get(o.host)!.since) hosts.set(o.host, { host: o.host, since: o.since, until: o.until, error: o.error });
   }
   return [...hosts.values()];
+}
+/** Remembers that a dataset failed, or with null that it answers again. */
+function setOutage(dataset: string, outage: Outage | null): void {
+  if (outage) {
+    health.outages.set(dataset, outage);
+    database().prepare("INSERT OR REPLACE INTO outages (dataset, outage) VALUES (?, ?)").run(dataset, JSON.stringify(outage));
+  } else if (health.outages.delete(dataset)) {
+    database().prepare("DELETE FROM outages WHERE dataset = ?").run(dataset);
+  }
 }
 const troubled = (host: string) => hostOutages().some((o) => o.host === host);
 
@@ -188,7 +202,7 @@ async function fetchFrom(key: string, url: string, timeoutMs: number, patient: b
   const probe = patient && troubled(host);
   try {
     const body = await fetchWithRetry(url, check, Math.min(timeoutMs, probe ? PROBE_MS : patient ? Infinity : VISITOR_MS), patient, probe);
-    health.outages.delete(dataset);
+    setOutage(dataset, null);
     health.answered.set(dataset, Date.now());
     slow.delete(host);
     return body;
@@ -197,7 +211,7 @@ async function fetchFrom(key: string, url: string, timeoutMs: number, patient: b
     if (hostFailure(err.status) && !(err instanceof NotAsked)) {
       const at = Date.now();
       health.answered.delete(dataset);
-      health.outages.set(dataset, { host, since: health.outages.get(dataset)?.since ?? at, until: at + DOWN_MS, error: err.message, refused: err.status === 429 });
+      setOutage(dataset, { host, since: health.outages.get(dataset)?.since ?? at, until: at + DOWN_MS, error: err.message, refused: err.status === 429 });
     }
     throw e;
   }

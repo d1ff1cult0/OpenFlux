@@ -61,11 +61,25 @@ function FormSwitch({ forms, form, setForm }: { forms: string[]; form: string; s
   );
 }
 
+/** The quantities of the report, in words. */
+const QUANTITY: Record<string, string> = {
+  vm_pu: "voltage magnitude",
+  va_deg: "voltage angle",
+  pg_mw: "generator P",
+  qg_mvar: "generator Q",
+  pf_mw: "branch P, from end",
+  qf_mvar: "branch Q, from end",
+  pt_mw: "branch P, to end",
+  qt_mvar: "branch Q, to end",
+};
+const inWords = (quantity: string) => QUANTITY[quantity] ?? quantity.replaceAll("_", " ");
+
 function worst(c: Check): CheckError | null {
   return c.errors.reduce<CheckError | null>((w, e) => (!w || e.max_abs_error / e.tolerance > w.max_abs_error / w.tolerance ? e : w), null);
 }
 
-export function ValidationView({ report: r, bench }: { report: Report | null; bench: Bench | null }) {
+export function ValidationView({ report: r, bench, names }: { report: Report | null; bench: Bench | null; /** Names of the networks that have a page, by case. */ names: Record<string, string> }) {
+  const caseName = (id: string) => (names[id] ? <Link className="table-name" href={`/engineer/networks/${id}`} title={id}>{names[id]}</Link> : id);
   const [form, setForm] = useState<string>("ac");
   const forms = useMemo(() => FORMULATIONS.filter((f) => r?.formulations[f]), [r]);
   const caseInfo = useMemo(() => new Map((r?.cases ?? []).map((c) => [c.id, c])), [r]);
@@ -80,24 +94,24 @@ export function ValidationView({ report: r, bench }: { report: Report | null; be
     const pts = rows
       .filter((c) => c.status === "pass" || c.status === "mismatch")
       .flatMap((c) =>
-        c.errors.map((e) => ({ value: [caseInfo.get(c.case)?.buses ?? 0, Math.max(e.max_abs_error / e.tolerance, 1e-12)], name: `${c.case}: ${e.quantity} = ${e.max_abs_error.toExponential(2)} (tol ${e.tolerance})`, q: e.quantity })),
+        c.errors.map((e) => ({ value: [caseInfo.get(c.case)?.buses ?? 0, Math.max(e.max_abs_error / e.tolerance, 1e-12)], name: `${names[c.case] ?? c.case}: ${inWords(e.quantity)} = ${e.max_abs_error.toExponential(2)} (tol ${e.tolerance})`, q: e.quantity })),
       );
     const qs = [...new Set(pts.map((p) => p.q))];
     return {
-      grid: { left: 66, right: 16, top: 40, bottom: 40 },
+      grid: { left: 66, right: 16, top: 72, bottom: 40 },
       legend: { top: 0, left: 0 },
       tooltip: { trigger: "item", formatter: (p: { name: string }) => p.name },
       xAxis: { type: "log", name: "buses", nameLocation: "middle", nameGap: 26, min: 1, max: 10000 },
       yAxis: { type: "log", name: "max error / tolerance", nameLocation: "middle", nameGap: 48, min: 1e-12, max: 10, axisLabel: { formatter: (v: number) => v.toExponential(0) } },
       series: qs.map((q) => ({
-        name: q,
+        name: inWords(q),
         type: "scatter",
         symbolSize: 6,
         data: pts.filter((p) => p.q === q),
         markLine: q === qs[0] ? { symbol: "none", silent: true, lineStyle: { color: "#b3261e", type: "dashed" }, label: { formatter: "tolerance", position: "insideEndTop", color: "#b3261e", fontSize: 10 }, data: [{ yAxis: 1 }] } : undefined,
       })),
     };
-  }, [r, rows, caseInfo]);
+  }, [r, rows, caseInfo, names]);
 
   const b = bench?.reports[0];
   const scaling = useMemo(() => {
@@ -133,14 +147,14 @@ export function ValidationView({ report: r, bench }: { report: Report | null; be
     <>
       <PageHead
         title="Validation & benchmarks"
-        lead="How far you can trust the OpenFlux power-flow engine. Every case in the corpus is compared quantity by quantity against an independent reference implementation; failures and unscored cases are listed, not hidden."
+        lead="Every network is solved by OpenFlux and by PYPOWER, an independent program, and each voltage and flow is compared. What does not pass or cannot be compared is listed too."
       />
       <div className="content">
         {!r && <div className="notice bad">There is no validation report on this server.</div>}
         {r && (
           <div className="grid cols-2">
             <Figure
-              title="Correctness against the reference"
+              title="Agreement with PYPOWER"
               sub={`report published ${r.published_at.slice(0, 10)}`}
               foot={
                 <span>
@@ -199,13 +213,13 @@ export function ValidationView({ report: r, bench }: { report: Report | null; be
                 </table>
               </div>
             </Figure>
-            <Figure title="Error relative to tolerance" sub="every checked quantity of every case; below the line passes" actions={<FormSwitch forms={forms} form={form} setForm={setForm} />}>
+            <Figure title="Error relative to tolerance" sub="one dot per quantity and network; below the line passes" actions={<FormSwitch forms={forms} form={form} setForm={setForm} />}>
               {errOption ? <Chart option={errOption} height={300} ariaLabel="Scatter of validation errors relative to tolerance by network size" /> : <Placeholder>Loading…</Placeholder>}
             </Figure>
           </div>
         )}
         {r && (
-          <Figure title={`Per-case results (${FORM_LABEL[form] ?? form})`} sub="click a column to sort" actions={<FormSwitch forms={forms} form={form} setForm={setForm} />} foot={
+          <Figure title={`Every network (${FORM_LABEL[form] ?? form})`} sub="click a column to sort" actions={<FormSwitch forms={forms} form={form} setForm={setForm} />} foot={
             <span>
               &ldquo;Both diverge&rdquo; means the reference implementation fails as well; these PGLib cases are OPF benchmarks whose stored dispatch has no power-flow solution from the given starting point. They are reported but not scored, and solve once their generation is balanced. Cross-check columns compare pandapower with the reference.
               &ldquo;AC, Q limits&rdquo; enforces generator reactive limits by switching buses from PV to PQ, as MATPOWER does with <code className="mono">ENFORCE_Q_LIMS</code>; its reference runs MATPOWER&apos;s loop around PYPOWER&apos;s solver, with the same AC tolerances.
@@ -215,20 +229,18 @@ export function ValidationView({ report: r, bench }: { report: Report | null; be
             <DataTable<Check>
               rows={rows}
               rowKey={(c) => c.case}
-              filterPlaceholder="Filter cases"
+              filterPlaceholder="Filter networks"
               initialSort={{ key: "buses", dir: "asc" }}
               maxHeight={560}
               columns={[
-                { key: "case", label: "Case", value: (c) => c.case },
+                { key: "case", label: "Network", value: (c) => (names[c.case] ? `${names[c.case]} (${c.case})` : c.case), format: (_, c) => caseName(c.case) },
+                { key: "status", label: "Status", value: (c) => c.status, format: (v, c) => <span className="status" style={{ color: STATUS[v as string]?.color }} title={c.detail || STATUS[v as string]?.note}>{STATUS[v as string]?.label ?? v}</span> },
                 { key: "buses", label: "Buses", align: "r", value: (c) => caseInfo.get(c.case)?.buses ?? null },
-                { key: "status", label: "Status", value: (c) => c.status, format: (v) => <span className="status" style={{ color: STATUS[v as string]?.color }} title={STATUS[v as string]?.note}>{STATUS[v as string]?.label ?? v}</span> },
-                { key: "worst", label: "Worst quantity", value: (c) => worst(c)?.quantity ?? null },
-                { key: "err", label: "Error / tol", align: "r", value: (c) => { const w = worst(c); return w ? w.max_abs_error / w.tolerance : null; }, format: (v) => (v === null ? "–" : (v as number).toExponential(1)) },
-                { key: "it", label: "Iter.", align: "r", value: (c) => c.iterations ?? null },
+                { key: "worst", label: "Largest error in", value: (c) => { const w = worst(c); return w && inWords(w.quantity); } },
+                { key: "err", label: "Error / tolerance", align: "r", value: (c) => { const w = worst(c); return w ? w.max_abs_error / w.tolerance : null; }, format: (v) => (v === null ? "–" : (v as number).toExponential(1)) },
+                { key: "it", label: "Iterations", align: "r", value: (c) => c.iterations ?? null },
                 { key: "t", label: "Solve ms", align: "r", value: (c) => (c.solve_seconds ?? 0) * 1000, format: (v) => fmt(v as number, 2) },
-                { key: "mem", label: "Peak heap kB", align: "r", value: (c) => (c.peak_heap_bytes ?? 0) / 1024, format: (v) => fmt(v as number, 0) },
-                { key: "pp", label: "pandapower ΔV pu", align: "r", value: (c) => (c.formulation !== "ac" && c.formulation !== "dc" ? null : (caseInfo.get(c.case)?.cross_check?.max_abs_vm_diff_pu ?? null)), format: (v) => (v === null ? "–" : (v as number).toExponential(1)) },
-                { key: "detail", label: "Detail", value: (c) => c.detail ?? "", format: (v) => <span style={{ whiteSpace: "normal", color: "var(--text-3)" }}>{String(v).slice(0, 140)}</span> },
+                { key: "pp", label: "ΔV of pandapower, pu", align: "r", value: (c) => (c.formulation !== "ac" && c.formulation !== "dc" ? null : (caseInfo.get(c.case)?.cross_check?.max_abs_vm_diff_pu ?? null)), format: (v) => (v === null ? "–" : (v as number).toExponential(1)) },
               ]}
             />
           </Figure>
@@ -248,9 +260,9 @@ export function ValidationView({ report: r, bench }: { report: Report | null; be
               rowKey={(c) => c.id}
               initialSort={{ key: "buses", dir: "asc" }}
               columns={[
-                { key: "case", label: "Case", value: (c) => c.id },
+                { key: "case", label: "Network", value: (c) => (names[c.id] ? `${names[c.id]} (${c.id})` : c.id), format: (_, c) => caseName(c.id) },
                 { key: "buses", label: "Buses", align: "r", value: (c) => c.buses },
-                { key: "reason", label: "Why it is hard", value: (c) => c.reason ?? "", format: (v) => <span style={{ whiteSpace: "normal" }}>{v}</span> },
+                { key: "reason", label: "Why it is hard", value: (c) => c.reason ?? "", format: (v) => <span className="table-text">{v}</span> },
                 ...forms.map((f) => ({
                   key: f,
                   label: FORM_LABEL[f],

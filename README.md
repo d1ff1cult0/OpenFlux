@@ -10,67 +10,11 @@ command, and a website that runs the same engine in your browser.
 
 [![The Grid workbench: raise the load of the IEEE 14-bus network, take a line out, and see the overload, solved in the browser](web/public/screens/workbench-demo.gif)](https://openflux.eu/engineer/grid)
 
-## What you can do with it
-
-| | In the browser | In Python |
-|---|---|---|
-| Solve an AC or DC power flow, and see why one does not converge | [Grid workbench](https://openflux.eu/engineer/grid) | `net.solve()`, `net.diagnose()` |
-| Screen every single or double outage | [N-2 on IEEE 118](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=n-2&method=ac&run=1) | `net.screen()` |
-| Find how much every bus can still connect | [A solar park on a feeder](https://openflux.eu/engineer/lab?case=cigre_mv&experiment=capacity&connect=generation&run=1) | `net.connection_capacity()` |
-| Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `net.maximum_loading()` |
-| Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` |
-| Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators) | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) |
-| Open and convert PSS/E RAW, MATPOWER, pandapower and IEEE CDF files | [Converter](https://openflux.eu/engineer/convert) | `openflux.load`, `openflux.convert` |
-
-pandapower and PyPSA networks go in and come back with their own names and tables: [Python guide](crates/openflux-python/README.md).
-Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for AI assistants](crates/openflux-cli/README.md#with-an-ai-assistant).
-
-**Learn.** A [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
-[practice problems](https://openflux.eu/learn/practice) with checked answers, and
-[58 guides](https://openflux.eu/learn/guides), most with a [notebook](examples/guides/README.md).
-
-**Calculate.** Twenty [calculators](https://openflux.eu/engineer/calculators) for an exercise or a quick check, with every step:
-
-- Load flow: [step by step with Newton-Raphson, Gauss-Seidel and fast decoupled](https://openflux.eu/engineer/newton-raphson), [Y-bus matrix](https://openflux.eu/engineer/y-bus), [PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf)
-- Lines and transformers: [per-unit values](https://openflux.eu/engineer/per-unit), [open-circuit and short-circuit tests of a transformer](https://openflux.eu/engineer/transformer-tests), [transmission line models](https://openflux.eu/engineer/transmission-line), [line parameters from the tower](https://openflux.eu/engineer/line-parameters)
-- Cables and loads: [three-phase power](https://openflux.eu/engineer/three-phase-power), [voltage drop in a cable](https://openflux.eu/engineer/voltage-drop), [power factor correction](https://openflux.eu/engineer/power-factor)
-- Machines and stability: [induction motors](https://openflux.eu/engineer/induction-motor), [synchronous generators](https://openflux.eu/engineer/synchronous-generator), [critical clearing time](https://openflux.eu/engineer/transient-stability), [frequency control](https://openflux.eu/engineer/frequency-control)
-- Faults and protection: [short circuit behind a transformer](https://openflux.eu/engineer/transformer-short-circuit), [symmetrical components](https://openflux.eu/engineer/symmetrical-components), [faults in a network](https://openflux.eu/engineer/short-circuit), [relay coordination](https://openflux.eu/engineer/relay-coordination)
-- Dispatch and prices: [economic dispatch](https://openflux.eu/engineer/economic-dispatch), [locational marginal prices](https://openflux.eu/engineer/locational-prices)
-
-**Teach.** The [Teach page](https://openflux.eu/teach) turns a network into an assignment with a different case for every student
-and an answer key, or into a live figure for Moodle or Canvas. It also makes a Moodle question bank
-of the practice problems, with other numbers for every student.
-
-**Data.** [38 test networks](https://openflux.eu/engineer/networks) with solutions,
-[European electricity prices](https://openflux.eu/explore/prices) (also in [Dutch](https://openflux.eu/nl/stroomprijs/be), [German](https://openflux.eu/de/strompreis/de-lu) and [French](https://openflux.eu/fr/prix-electricite/fr)), generation and flows, and an [HTTP API](https://openflux.eu/engineer/api) without a key.
-
-## Install
-
-**Python** 3.10 or later, on Linux, macOS and Windows, with nothing to compile:
+## Start in Python
 
 ```sh
 pip install openflux-engine --find-links https://github.com/d1ff1cult0/OpenFlux/releases/expanded_assets/v0.23.0
 ```
-
-`pip install openflux` is an unrelated project. To try it without installing anything, open
-[the tour in Google Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/python-tour.ipynb).
-
-**The command**: programs for Linux, macOS and Windows are in the
-[latest release](https://github.com/d1ff1cult0/OpenFlux/releases/latest). Or build it with
-[Rust](https://rustup.rs) 1.85 or later:
-
-```sh
-cargo install --locked --git https://github.com/d1ff1cult0/OpenFlux openflux-cli
-```
-
-**For an AI assistant**: the command is also an MCP server, which gives Claude, Copilot in VS Code, Codex and other
-programs on your computer the studies as tools. [How to add it to each of them](crates/openflux-cli/README.md#with-an-ai-assistant).
-
-## A first look
-
-The IEEE 118-bus system is part of the package. For your own network, give the name of a
-MATPOWER `.m`, PSS/E `.raw`, pandapower `.json` or OpenFlux `.json` file.
 
 ```python
 import openflux
@@ -94,6 +38,63 @@ openflux.solve_outages(net)               # every N-1 outage, on all cores
 # <openflux.BatchResult: 185 of 186 outages converged>
 ```
 
+`example:ieee118` is part of the package. Your own file can be a MATPOWER `.m`, PSS/E `.raw`, pandapower `.json`,
+IEEE CDF or OpenFlux `.json` file. Or try it without installing anything:
+[the tour in Google Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/python-tour.ipynb).
+
+## What you can do with it
+
+| | In the browser | In Python |
+|---|---|---|
+| Solve an AC or DC power flow, and see why one does not converge | [Grid workbench](https://openflux.eu/engineer/grid) | `net.solve()`, `net.diagnose()` |
+| Screen every single or double outage | [N-2 on IEEE 118](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=n-2&method=ac&run=1) | `net.screen()` |
+| Find how much every bus can still connect | [A solar park on a feeder](https://openflux.eu/engineer/lab?case=cigre_mv&experiment=capacity&connect=generation&run=1) | `net.connection_capacity()` |
+| Find the maximum loading and the PV curve | [Until it collapses](https://openflux.eu/engineer/lab?case=pglib_case118_ieee&experiment=maximum-loading&direction=load_and_generation&run=1) | `net.maximum_loading()` |
+| Solve every hour of a year | [Load profile](https://openflux.eu/engineer/lab?case=pglib_case39_epri&experiment=load-profile&balance=1&run=1) | `openflux.solve_profile` |
+| Get PTDF, LODF, Ybus and the Jacobian | [Calculators](https://openflux.eu/engineer/calculators) | [`openflux.matrices`](crates/openflux-python/README.md#matrices-and-sensitivity-factors) |
+| Open and convert PSS/E RAW, MATPOWER, pandapower and IEEE CDF files | [Converter](https://openflux.eu/engineer/convert) | `openflux.load`, `openflux.convert` |
+
+pandapower and PyPSA networks go in and come back with their own names and tables: [Python guide](crates/openflux-python/README.md).
+Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for AI assistants](crates/openflux-cli/README.md#with-an-ai-assistant).
+
+**Learn.** A [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
+[practice problems](https://openflux.eu/learn/practice) with checked answers, and
+[58 guides](https://openflux.eu/learn/guides), most with a [notebook](examples/guides/README.md).
+
+**Calculate.** Twenty [calculators](https://openflux.eu/engineer/calculators) for an exercise or a quick check, with every step.
+
+<details>
+<summary>All calculators</summary>
+
+- Load flow: [step by step with Newton-Raphson, Gauss-Seidel and fast decoupled](https://openflux.eu/engineer/newton-raphson), [Y-bus matrix](https://openflux.eu/engineer/y-bus), [PTDF and LODF](https://openflux.eu/engineer/ptdf-lodf)
+- Lines and transformers: [per-unit values](https://openflux.eu/engineer/per-unit), [open-circuit and short-circuit tests of a transformer](https://openflux.eu/engineer/transformer-tests), [transmission line models](https://openflux.eu/engineer/transmission-line), [line parameters from the tower](https://openflux.eu/engineer/line-parameters)
+- Cables and loads: [three-phase power](https://openflux.eu/engineer/three-phase-power), [voltage drop in a cable](https://openflux.eu/engineer/voltage-drop), [power factor correction](https://openflux.eu/engineer/power-factor)
+- Machines and stability: [induction motors](https://openflux.eu/engineer/induction-motor), [synchronous generators](https://openflux.eu/engineer/synchronous-generator), [critical clearing time](https://openflux.eu/engineer/transient-stability), [frequency control](https://openflux.eu/engineer/frequency-control)
+- Faults and protection: [short circuit behind a transformer](https://openflux.eu/engineer/transformer-short-circuit), [symmetrical components](https://openflux.eu/engineer/symmetrical-components), [faults in a network](https://openflux.eu/engineer/short-circuit), [relay coordination](https://openflux.eu/engineer/relay-coordination)
+- Dispatch and prices: [economic dispatch](https://openflux.eu/engineer/economic-dispatch), [locational marginal prices](https://openflux.eu/engineer/locational-prices)
+
+</details>
+
+**Teach.** The [Teach page](https://openflux.eu/teach) turns a network into an assignment with a different case for every student
+and an answer key, or into a live figure for Moodle or Canvas. It also makes a Moodle question bank
+of the practice problems, with other numbers for every student.
+
+**Data.** [38 test networks](https://openflux.eu/engineer/networks) with solutions,
+[European electricity prices](https://openflux.eu/explore/prices) (also in [Dutch](https://openflux.eu/nl/stroomprijs/be), [German](https://openflux.eu/de/strompreis/de-lu) and [French](https://openflux.eu/fr/prix-electricite/fr)), generation and flows, and an [HTTP API](https://openflux.eu/engineer/api) without a key.
+
+## Install
+
+**Python** 3.10 or later, on Linux, macOS and Windows, with the command above. Nothing is compiled, and only NumPy is
+needed. The name is `openflux-engine`, because `openflux` on PyPI is an unrelated project.
+
+**The command**: programs for Linux, macOS and Windows are in the
+[latest release](https://github.com/d1ff1cult0/OpenFlux/releases/latest). Or build it with
+[Rust](https://rustup.rs) 1.85 or later:
+
+```sh
+cargo install --locked --git https://github.com/d1ff1cult0/OpenFlux openflux-cli
+```
+
 ```console
 $ openflux screen example:ieee118
 base case       10 overload(s), highest loading 196.7 %
@@ -105,6 +106,9 @@ outage  status         max loading  on branch  new or worse overloads  lowest vo
 68-69   converged      513.6 %      69-77      14                      0.914 at 47
 ...
 ```
+
+**For an AI assistant**: the command is also an MCP server, which gives Claude, Copilot in VS Code, Codex and other
+programs on your computer the studies as tools. [How to add it to each of them](crates/openflux-cli/README.md#with-an-ai-assistant).
 
 More: [Python guide](crates/openflux-python/README.md) with pandapower and PyPSA, the
 [reference](https://openflux.eu/engineer/python) of every function,

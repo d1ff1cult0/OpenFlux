@@ -252,6 +252,35 @@ describe("cachedFetch", () => {
     }
   });
 
+  it("remembers after a restart what was down, until it answers", async () => {
+    const shared = globalThis as { __openfluxOutages?: unknown };
+    const before = shared.__openfluxOutages;
+    const restart = async () => {
+      shared.__openfluxOutages = undefined;
+      vi.resetModules();
+      return (await import("./cache")) as CacheModule;
+    };
+    vi.useFakeTimers();
+    try {
+      stubFetch(() => new Response("down", { status: 503 }));
+      const first = expect(cache.cachedFetch("t22:key", "https://t22.example.invalid/", 1_000)).rejects.toMatchObject({ status: 503 });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await first;
+      const fetch = stubFetch(() => new Response("back"));
+      let again = await restart();
+      await expect(again.cachedFetch("t22:key", "https://t22.example.invalid/", 1_000)).rejects.toMatchObject({ status: 503 });
+      expect(fetch).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(6 * 60_000);
+      expect((await again.cachedFetch("t22:key", "https://t22.example.invalid/", 1_000)).body).toBe("back");
+      again = await restart();
+      await again.cachedFetch("t22:key", "https://t22.example.invalid/", 1_000);
+      expect(again.hostOutages().map((o) => o.host)).not.toContain("t22.example.invalid");
+    } finally {
+      vi.useRealTimers();
+      shared.__openfluxOutages = before;
+    }
+  });
+
   it("lets the ingestion find out which datasets of a failing host still work, and visitors use those", async () => {
     const fetch = vi.fn(async (url: string) => (url.includes("be") ? new Response("down", { status: 504 }) : new Response("here")));
     vi.stubGlobal("fetch", fetch);

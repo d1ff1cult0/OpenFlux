@@ -365,7 +365,8 @@ function MixFigures({ country, range, asked, behind, onRange, mix, flows }: { co
   const [from, to] = frame && gap ? [dayMonth(frame.timestamps[0]), dayMonth(gap.start - 1)] : [];
   const covers = behind ? between(range) : from && (from === to ? from : `${from} to ${to}`);
   // The notice above the generation then holds for the flows too.
-  const sameSource = !!frame && !!flowFrame && frame.provenance.map((p) => p.source).join() === flowFrame.provenance.map((p) => p.source).join();
+  const noticed = behind ?? frame;
+  const sameSource = !!noticed && !!flowFrame && noticed.provenance.map((p) => p.source).join() === flowFrame.provenance.map((p) => p.source).join();
   const countryName = MIX_COUNTRIES.find((c) => c.code === country)?.name ?? country;
 
   const gen = useMemo(() => {
@@ -617,7 +618,7 @@ function MixFigures({ country, range, asked, behind, onRange, mix, flows }: { co
           foot={flowFrame ? <><SourceLine provenance={flowFrame.provenance} /><QualityLine frame={flowFrame} /></> : undefined}
         >
           {ff && isWithheld(ff) && <WithheldNotice w={ff} />}
-          {!sameSource && <OutdatedNotice provenance={flowFrame?.provenance ?? []} end={asked.end} frame={flowFrame} />}
+          {!sameSource && !(mix.loading && !noticed) && <OutdatedNotice provenance={flowFrame?.provenance ?? []} end={asked.end} frame={flowFrame} />}
           {flows.error && <div className="notice bad">The flows could not be loaded: {flows.error}</div>}
           {flowOption ? <Chart option={flowOption} height={340} ariaLabel="Cross-border flows by neighbour" credit={flowFrame?.provenance} /> : <Placeholder height={flows.loading ? 340 : undefined}>{flows.loading ? "Loading…" : "No data"}</Placeholder>}
         </Figure>
