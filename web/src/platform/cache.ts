@@ -160,8 +160,12 @@ interface Health {
 }
 // Shared through globalThis: instrumentation and route handlers may be bundled as separate module instances.
 const health: Health = ((globalThis as unknown as { __openfluxOutages?: Health }).__openfluxOutages ??= { outages: new Map(), answered: new Map(), asked: new Map() });
-/** When a request for a dataset (a key without its month or week) was last sent; 0 if that was before the start of the server. */
-export const lastAsked = (dataset: string) => health.asked.get(dataset) ?? 0;
+/** When a request for a dataset (a key without its month or week) was last sent; before the start of the server only its last failure is known, and 0 stands for never. */
+export function lastAsked(dataset: string): number {
+  database(); // has the failures from before a restart
+  const failed = health.outages.get(dataset);
+  return health.asked.get(dataset) ?? (failed ? failed.until - DOWN_MS : 0);
+}
 
 /** What fails or answers together: a key without its month or week. */
 const datasetOf = (key: string) => key.replace(/:(month|week)=.*$/, "");

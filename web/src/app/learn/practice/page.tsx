@@ -15,8 +15,10 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
   const query = await searchParams;
   const set = setOf(query.set);
   const solved = query.solutions === "1";
-  const subject = SUBJECTS.find((x) => x.id === query.subject);
+  // All problems at once are a long page: who chose nothing yet starts with one subject. An address with only a set has always had all of them.
+  const subject = query.set === undefined && query.subject === undefined ? SUBJECTS[0] : SUBJECTS.find((x) => x.id === query.subject);
   const problems = (subject ? [subject] : SUBJECTS).flatMap((x) => x.kinds).map((kind) => problemOf(kind, set));
+  const next = subject && SUBJECTS[(SUBJECTS.indexOf(subject) + 1) % SUBJECTS.length];
   const address = (to: number, more = "") => `/learn/practice?${subject ? `subject=${subject.id}&` : ""}set=${to}${more}`;
   return (
     <>
@@ -100,6 +102,12 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
         </ol>
         <p className="print-only">openflux.eu{address(set)}: check your answers there, or take other numbers.</p>
 
+        {next && (
+          <p>
+            Next subject: <Link href={`/learn/practice?subject=${next.id}&set=${set}`} rel="nofollow">{next.title}</Link>, or{" "}
+            <Link href={`/learn/practice?set=${set}`} rel="nofollow">all {TOPICS.length} problems</Link> on one page.
+          </p>
+        )}
         <p>
           More to work on: <Link href={`${COURSE}/exercises`}>fourteen longer exercises with solutions</Link>, the <Link href={`${COURSE}/formulas`}>formula sheet</Link>, and{" "}
           <Link href="/engineer/newton-raphson">a load flow of your own with every step</Link>.

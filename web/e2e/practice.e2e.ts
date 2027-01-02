@@ -65,6 +65,16 @@ test("the formulas of every kind of problem can be read", async ({ request }) =>
   for (const { id } of TOPICS) expect(await (await request.get(`/learn/practice/${id}`)).text(), id).not.toContain("katex-error");
 });
 
+test("practice starts with one subject, leads to the next, and a shared set has everything", async ({ page }) => {
+  await page.goto("/learn/practice");
+  await expect(page.getByRole("heading", { name: "Set 1: lines and transformers" })).toBeVisible();
+  expect(await page.locator(".problems > li").count()).toBeLessThan(6);
+  await page.getByRole("link", { name: "Loads and voltage" }).click();
+  await expect(page.getByRole("heading", { name: "Set 1: loads and voltage" })).toBeVisible();
+  await page.getByRole("link", { name: `all ${TOPICS.length} problems` }).click();
+  await expect(page.locator(".problems > li")).toHaveCount(TOPICS.length);
+});
+
 test("a set prints as a worksheet, and with its solutions as an answer key", async ({ page }) => {
   await page.goto("/learn/practice?set=12");
   const problems = page.locator(".problems > li");

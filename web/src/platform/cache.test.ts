@@ -304,6 +304,7 @@ describe("cachedFetch", () => {
       await first;
       const fetch = stubFetch(() => new Response("back"));
       let again = await restart();
+      expect(again.lastAsked("t22:key")).toBeGreaterThan(again.lastAsked("t22:never"));
       await expect(again.cachedFetch("t22:key", "https://t22.example.invalid/", 1_000)).rejects.toMatchObject({ status: 503 });
       expect(fetch).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(6 * 60_000);
