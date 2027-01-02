@@ -172,6 +172,10 @@ taxes and the price of the battery itself are not in it. The bound is for this m
 intraday and balancing markets.
 :::
 
+For another zone, size or efficiency without code, and the same battery in 15 zones side by side, see
+[what a battery can earn](/explore/battery). It empties the battery at the end of every day and counts energy at the grid, so its
+amounts differ a little from these.
+
 Twice the storage does not bring twice the money. The first MWh takes the best quarter-hours of a day, and
 every next one has to do with a smaller difference in price.
 
