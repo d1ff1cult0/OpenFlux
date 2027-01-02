@@ -11,7 +11,7 @@ Numerical-behaviour changes must state before/after validation numbers
 
 ### Added
 
-- [What a battery can earn](https://openflux.eu/explore/battery): the most that a battery of any size could have earned with a year of day-ahead prices in 15 European zones, per month and per day, next to what it earns with the schedule of the day before. The optimum is exact and agrees with a mixed-integer program.
+- [What a battery can earn](https://openflux.eu/explore/battery): the most that a battery of any size could have earned with a year of day-ahead prices in 15 European zones, per month and per day, next to what it earns with the schedule of the day before, with wear and with the taxes and fees on what it buys. The optimum is exact and agrees with a mixed-integer program.
 - Line rating calculator: the current that an overhead line may carry by air temperature, wind and sun with the heat balance of IEEE 738, the temperature at a current, and every step. It gives the 1025 A of the example in the standard.
 - Sag and tension calculator for overhead lines: sag, tension and length by temperature, with ice, wind, creep and supports at different heights, and every step; with practice problems. It reproduces a published example of the United States Bureau of Reclamation: sag within 1 cm, tension within 0.1 %.
 - Guide: [dynamic line rating in Python](https://openflux.eu/learn/guides/dynamic-line-rating-python), a line in every hour of a year of weather.

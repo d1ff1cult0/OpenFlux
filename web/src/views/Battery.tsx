@@ -24,9 +24,9 @@ import { isWithheld, type FrameOrWithheld } from "@/platform/types";
 const BUYS = "#0d5ea6";
 const SELLS = "#d9853b";
 const RESTS = "#c3c9cf";
-const LIMITS = { power: [0.1, 100_000], hours: [0.25, 12], efficiency: [50, 100], cost: [0, 500] } as const;
+const LIMITS = { power: [0.1, 100_000], hours: [0.25, 12], efficiency: [50, 100], cost: [0, 500], fee: [0, 1000] } as const;
 type Field = keyof typeof LIMITS;
-const DEFAULTS: Record<Field, string> = { power: "1", hours: "2", efficiency: String(STANDARD_EFFICIENCY), cost: "0" };
+const DEFAULTS: Record<Field, string> = { power: "1", hours: "2", efficiency: String(STANDARD_EFFICIENCY), cost: "0", fee: "0" };
 const MONTHS = 12;
 
 /** The number in a field, or null when it is outside its limits. Efficiencies are whole per cents and hours are quarters. */
@@ -43,10 +43,10 @@ const dayName = (day: string) => new Date(parseDay(day)).toLocaleDateString("en-
 
 /** The days of the period, worked out month by month so that the page keeps answering; null while it is busy. */
 function useDays(prices: Prices | null, period: { start: string; end: string }, battery: Battery): DayValue[] | null {
-  const { hours, efficiency, cost } = battery;
+  const { hours, efficiency, cost, fee } = battery;
   const { start, end } = period;
   const [found, setFound] = useState<{ key: string; prices: Prices; days: DayValue[] } | null>(null);
-  const key = [start, end, hours, efficiency, cost].join();
+  const key = [start, end, hours, efficiency, cost, fee].join();
   useEffect(() => {
     if (!prices) return;
     const days: DayValue[] = [];
@@ -54,14 +54,14 @@ function useDays(prices: Prices | null, period: { start: string; end: string }, 
     let timer: ReturnType<typeof setTimeout>;
     const part = () => {
       const to = addDays(from, 29);
-      days.push(...batteryValue(prices, { start: from, end: to < end ? to : end }, { hours, efficiency, cost }).days);
+      days.push(...batteryValue(prices, { start: from, end: to < end ? to : end }, { hours, efficiency, cost, fee }).days);
       from = addDays(from, 30);
       if (from <= end) timer = setTimeout(part);
       else setFound({ key, prices, days });
     };
     timer = setTimeout(part, 120); // while someone types
     return () => clearTimeout(timer);
-  }, [prices, start, end, hours, efficiency, cost, key]);
+  }, [prices, start, end, hours, efficiency, cost, fee, key]);
   return found?.key === key && found.prices === prices ? found.days : null;
 }
 
@@ -102,8 +102,8 @@ export function BatteryView({ query, today, ranking, children }: { query: Query;
   const [chosenDay, setDay] = useState<string | null>(/^\d{4}-\d{2}-\d{2}$/.test(asked("day")) ? asked("day") : null);
   const values = Object.fromEntries((Object.keys(DEFAULTS) as Field[]).map((f) => [f, valueOf(f, form[f])])) as Record<Field, number | null>;
   const wrong = (Object.keys(DEFAULTS) as Field[]).filter((f) => values[f] === null);
-  const { hours, efficiency, cost, power } = { hours: values.hours ?? 2, efficiency: values.efficiency ?? STANDARD_EFFICIENCY, cost: values.cost ?? 0, power: values.power ?? 1 };
-  const battery = useMemo(() => ({ hours, efficiency, cost }), [hours, efficiency, cost]);
+  const { hours, efficiency, cost, fee, power } = { hours: values.hours ?? 2, efficiency: values.efficiency ?? STANDARD_EFFICIENCY, cost: values.cost ?? 0, fee: values.fee ?? 0, power: values.power ?? 1 };
+  const battery = useMemo(() => ({ hours, efficiency, cost, fee }), [hours, efficiency, cost, fee]);
   /** From € per MW to € for this battery. */
   const size = unit === "MW" ? power : power / 1000;
   const amount = (v: number) => v.toLocaleString("en-GB", { maximumFractionDigits: 2 });
@@ -194,13 +194,13 @@ export function BatteryView({ query, today, ranking, children }: { query: Query;
       {after}
     </span>
   );
-  const names: Record<Field, string> = { power: "power", hours: "hours", efficiency: "efficiency", cost: "costs" };
+  const names: Record<Field, string> = { power: "power", hours: "hours", efficiency: "efficiency", cost: "wear", fee: "taxes and fees" };
   const error = data.error ?? data.data?.errors[zone];
   const busy = data.loading || (!!prices && !days);
   const save = () => {
     const attribution = shown!.provenance[0]?.license.attribution;
     const rows = days!.map((d) => [d.day, d.earned * size, d.repeated * size, d.delivered * size, d.bought * size].map((v) => (typeof v === "number" ? v.toFixed(3) : v)).join(","));
-    download(`openflux-battery-${zone}-${period.start}-${period.end}.csv`, `# Battery of ${power} ${unit} and ${energy}, efficiency ${efficiency} %, costs ${cost} EUR/MWh, zone ${zone}. Calculated by OpenFlux (openflux.eu) with known prices: an upper limit.\n# Prices: ${attribution}.\nday,earned_eur,earned_with_schedule_of_day_before_eur,delivered_mwh,bought_mwh\n${rows.join("\n")}\n`, "text/csv");
+    download(`openflux-battery-${zone}-${period.start}-${period.end}.csv`, `# Battery of ${power} ${unit} and ${energy}, efficiency ${efficiency} %, wear ${cost} EUR per MWh sold, taxes and fees ${fee} EUR per MWh bought, zone ${zone}. Calculated by OpenFlux (openflux.eu) with known prices: an upper limit.\n# Prices: ${attribution}.\nday,earned_eur,earned_with_schedule_of_day_before_eur,delivered_mwh,bought_mwh\n${rows.join("\n")}\n`, "text/csv");
   };
   return (
     <>
@@ -220,11 +220,12 @@ export function BatteryView({ query, today, ranking, children }: { query: Query;
         ), "any")}
         {field("hours", "Full for", <span>h</span>, "0.25")}
         {field("efficiency", "Efficiency", <span>%</span>, "1")}
-        {field("cost", "Costs per MWh", <span>€</span>, "any")}
+        {field("cost", "Wear", <span>€ per MWh sold</span>, "any")}
+        {field("fee", "Taxes and fees", <span>€ per MWh bought</span>, "any")}
       </div>
       <div className="content battery">
         <Announce>{sum && !busy ? `At most ${money(sum.perYear * size)} a year in ${name}.` : ""}</Announce>
-        {wrong.map((f) => <div key={f} className="notice bad" role="alert">The {names[f]} must be between {fmt(LIMITS[f][0], LIMITS[f][0] % 1 ? 2 : 0)} and {fmt(LIMITS[f][1], 0)}. The results are still those of {f === "power" ? `1 ${unit}` : `${DEFAULTS[f]}`}.</div>)}
+        {wrong.map((f) => <div key={f} className="notice bad" role="alert">The value for {names[f]} must be between {fmt(LIMITS[f][0], LIMITS[f][0] % 1 ? 2 : 0)} and {fmt(LIMITS[f][1], 0)}. The results are still those of {f === "power" ? `1 ${unit}` : `${DEFAULTS[f]}`}.</div>)}
         {frame && isWithheld(frame) && <WithheldNotice w={frame} />}
         {error && <div className="notice bad" role="alert">The prices of {name} could not be loaded: {error}</div>}
         {!error && (
@@ -242,7 +243,7 @@ export function BatteryView({ query, today, ranking, children }: { query: Query;
             <div className="reading">
               <span className="k">With the schedule of the day before</span>
               <span className="v">{sum ? money(sum.repeated * size) : "…"}</span>
-              <span className="k">{sum && sum.perYear > 0 ? `${fmt((100 * sum.repeated) / sum.perYear, 0)} % of it, without knowing any price` : " "}</span>
+              <span className="k">{sum && sum.perYear > 0 ? (sum.repeated < 0 ? "a loss, without knowing any price" : `${fmt((100 * sum.repeated) / sum.perYear, 0)} % of it, without knowing any price`) : " "}</span>
             </div>
             <div className="reading">
               <span className="k">Full cycles</span>

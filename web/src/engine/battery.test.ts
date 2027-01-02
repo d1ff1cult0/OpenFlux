@@ -44,6 +44,15 @@ describe("the best schedule of a battery", () => {
     expect(bestSchedule([20, 100], 1, { hours: 1, efficiency: 100, cost: 79 }).earned).toBeCloseTo(1, 9);
   });
 
+  it("adds taxes and fees to what it buys, and then leaves out what no longer pays", () => {
+    // Two MWh bought at 20 and 50, each with 30 on top, and sold at 100 and 70.
+    const prices = [20, 100, 50, 70];
+    expect(bestSchedule(prices, 1, { hours: 1, efficiency: 100, cost: 0 }).earned).toBeCloseTo(100, 9);
+    const s = bestSchedule(prices, 1, { hours: 1, efficiency: 100, cost: 0, fee: 30 });
+    expect(s.power).toEqual([-1, 1, 0, 0]);
+    expect(s.earned).toBeCloseTo(50, 9);
+  });
+
   it("earns with prices below zero without charging and discharging at the same time", () => {
     // Paid to buy twice, with an emptying in between at a price below zero.
     const s = bestSchedule([-100, -10, -100, 0], 1, { hours: 1, efficiency: 100, cost: 0 });

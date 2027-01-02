@@ -38,13 +38,14 @@ test("the battery page shows a year, follows the battery and keeps it in the add
   // The days on which the clock changes have no schedule to repeat.
   await expect(readings).toContainText("99 % of it");
   await expect(readings).toContainText("365");
-  await page.getByLabel("Costs per MWh").fill("20");
+  await page.getByLabel("Wear").fill("15");
+  await page.getByLabel("Taxes and fees").fill("5");
   await expect(readings).toContainText("€29,200");
   await page.getByLabel("Unit of power").selectOption("kW");
   await page.getByLabel("Power", { exact: true }).fill("5");
   await expect(readings).toContainText("€146");
   await page.getByLabel("Price zone").selectOption("FR");
-  await expect(page).toHaveURL(/zone=FR&power=5&hours=1&efficiency=100&cost=20&unit=kW$/);
+  await expect(page).toHaveURL(/zone=FR&power=5&hours=1&efficiency=100&cost=15&fee=5&unit=kW$/);
   await expect.poll(() => asked.at(-1)).toBe("FR");
   await expect(readings).toContainText("in France");
   const schedule = page.locator("section.figure").filter({ hasText: "The best schedule of one day" });
@@ -58,6 +59,6 @@ test("the battery page says which number cannot be used", async ({ page }) => {
   await prices(page);
   await page.goto("/explore/battery");
   await page.getByLabel("Efficiency").fill("120");
-  await expect(page.locator(".notice[role=alert]")).toContainText("The efficiency must be between 50 and 100.");
+  await expect(page.locator(".notice[role=alert]")).toContainText("The value for efficiency must be between 50 and 100.");
   await expect(page.getByRole("heading", { name: "What these amounts mean" })).toBeVisible();
 });

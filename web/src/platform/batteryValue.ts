@@ -62,7 +62,7 @@ export function batteryValue(prices: Prices, period: { start: string; end: strin
     const schedule = bestSchedule(points.map((p) => p.v), prices.step / HOUR, battery);
     const { earned, delivered, bought } = schedule;
     const same = before?.power.length === points.length ? before.power : [];
-    const repeated = same.reduce((sum, mw, i) => sum + (mw * (points[i].v - (mw > 0 ? battery.cost : 0)) * prices.step) / HOUR, 0);
+    const repeated = same.reduce((sum, mw, i) => sum + (mw * (points[i].v + (mw > 0 ? -battery.cost : (battery.fee ?? 0))) * prices.step) / HOUR, 0);
     days.push({ day, earned, repeated, delivered, bought });
     before = schedule;
   }

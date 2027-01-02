@@ -17,6 +17,8 @@ export interface Battery {
   efficiency: number;
   /** Cost of every MWh delivered (wear, fees), in EUR. */
   cost: number;
+  /** Taxes and grid fees on every MWh bought, in EUR; 0 if absent. */
+  fee?: number;
 }
 
 export interface Schedule {
@@ -33,7 +35,7 @@ export interface Schedule {
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
 /** The best schedule for prices (EUR/MWh) that each hold for `step` hours. */
-export function bestSchedule(prices: number[], step: number, { hours, efficiency, cost }: Battery): Schedule {
+export function bestSchedule(prices: number[], step: number, { hours, efficiency, cost, fee = 0 }: Battery): Schedule {
   const percent = Math.round(efficiency);
   const common = gcd(100, percent);
   // Energies are whole numbers of 1/out of what one step at full power delivers.
@@ -51,7 +53,7 @@ export function bestSchedule(prices: number[], step: number, { hours, efficiency
   let now = new Float64Array(full + 1);
   const queue = new Int32Array(full + 1);
   for (let i = n - 1; i >= 0; i--) {
-    const buy = (prices[i] * unit * 100) / percent;
+    const buy = ((prices[i] + fee) * unit * 100) / percent;
     const sell = (prices[i] - cost) * unit;
     const choice = to.subarray(i * (full + 1), (i + 1) * (full + 1));
     for (let s = 0; s <= full; s++) {
@@ -93,7 +95,7 @@ export function bestSchedule(prices: number[], step: number, { hours, efficiency
       earned += energy * (prices[i] - cost);
     } else {
       bought -= energy;
-      earned += energy * prices[i];
+      earned += energy * (prices[i] + fee);
     }
     power.push(energy / step);
     s = t;
