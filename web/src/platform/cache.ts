@@ -322,8 +322,9 @@ export async function cachedFetch(
     // The ingestion can be waiting for the same host, and a visitor does not wait for both. The answer is stored when it comes.
     let timer: NodeJS.Timeout;
     const { host } = new URL(url);
-    // What failed at the last try, or kept somebody waiting just now, gets less time: it is probably still down.
-    const most = health.outages.has(datasetOf(key)) || slow.has(host) ? RENEW_WAIT_MS : Math.min(timeoutMs, VISITOR_MS) + 1_000;
+    // A host where something failed at the last try, or that kept somebody waiting just now, gets less time. That holds for all it has,
+    // because few requests go at the same time: what would answer waits in the queue behind what does not.
+    const most = troubled(host) || slow.has(host) ? RENEW_WAIT_MS : Math.min(timeoutMs, VISITOR_MS) + 1_000;
     const enough = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         slow.add(host);

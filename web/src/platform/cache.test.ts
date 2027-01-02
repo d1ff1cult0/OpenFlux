@@ -270,6 +270,24 @@ describe("cachedFetch", () => {
     }
   });
 
+  it("does not let a visitor wait long in the queue behind a dataset of the same host that failed", async () => {
+    vi.useFakeTimers();
+    try {
+      const get = (what: string) => cache.cachedFetch(`t24:${what}`, `https://t24.example.invalid/${what}`, 60_000);
+      stubFetch(() => new Response("down", { status: 503 }));
+      const first = expect(get("be")).rejects.toMatchObject({ status: 503 });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await first;
+      await vi.advanceTimersByTimeAsync(6 * 60_000); // it may be asked again
+      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+      const page = Promise.allSettled(["be", "nl", "at", "ch", "cz"].map(get));
+      await vi.advanceTimersByTimeAsync(2_600);
+      expect((await page).map((r) => r.status)).toEqual(Array(5).fill("rejected"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("remembers after a restart what was down, until it answers", async () => {
     const shared = globalThis as { __openfluxOutages?: unknown };
     const before = shared.__openfluxOutages;
