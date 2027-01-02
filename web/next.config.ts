@@ -54,6 +54,9 @@ const nextConfig: NextConfig = {
   // route handlers do their own caching in the platform cache (SQLite).
   cacheComponents: false,
   poweredByHeader: false,
+  // Every page comes with its title and description in the head. By default they may follow at the end of the
+  // body when the server is busy, where a program that reads only the head misses them. Ours take milliseconds.
+  htmlLimitedBots: /.*/,
   // The screenshots have their final size and format (scripts/screenshots.mjs); a server with a
   // read-only file system could not keep the results of converting them.
   images: { unoptimized: true },

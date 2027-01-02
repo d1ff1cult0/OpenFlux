@@ -35,6 +35,7 @@ test("every page of the sitemap exists and describes itself", async ({ request, 
     // The name of the site may be cut off in search results, the title of a tool may not.
     const title = html.match(/<title>(.*?)<\/title>/)![1].replaceAll("&amp;", "&");
     titles.add(title);
+    expect(html.indexOf("<title>"), `${url}: title in the head`).toBeLessThan(html.indexOf("</head>"));
     if (/\/(engineer|explore|trust|teach)(\/(?!networks\/)|$)/.test(url)) expect(title.length, `${url}: ${title}`).toBeLessThanOrEqual(60);
     // Links with a case or an experiment in them count for the page itself.
     expect(html.match(/<link rel="canonical" href="([^"]+)"/)?.[1].replace(/^https:\/\/[^/]+/, ""), url).toBe(url.slice(baseURL!.length).replace(/^\/$/, ""));

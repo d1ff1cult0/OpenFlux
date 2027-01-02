@@ -374,6 +374,31 @@ describe("cachedFetch", () => {
     }
   });
 
+  it("leaves a host alone after four failures in a row, and goes on with the next four after a while", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = stubFetch(() => new Response("down", { status: 504 }));
+      const round = async (from: number) => {
+        for (let i = from; i < from + 6; i++) {
+          const one = cache.waitForFresh(() => cache.cachedFetch(`t25:${i}`, "https://t25.example.invalid/", 1_000)).catch(() => null);
+          await vi.advanceTimersByTimeAsync(i === 0 ? 70_000 : 1_000); // the first is tried several times
+          await one;
+        }
+      };
+      await round(0);
+      const asked = [0, 1, 2, 3, 4, 5].filter((i) => cache.lastAsked(`t25:${i}`) > 0);
+      expect(asked).toEqual([0, 1, 2, 3]);
+      fetch.mockClear();
+      await vi.advanceTimersByTimeAsync(6 * 60_000);
+      await round(4);
+      expect(fetch).toHaveBeenCalledTimes(4);
+      expect(cache.lastAsked("t25:7")).toBeGreaterThan(0);
+      expect(cache.lastAsked("t25:8")).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("asks nothing of a host that refuses requests, also not for another dataset", async () => {
     vi.useFakeTimers();
     try {

@@ -125,6 +125,8 @@ class NotAsked extends UpstreamError {}
 
 /** How long a dataset that failed every attempt is left alone. */
 const DOWN_MS = 5 * 60_000;
+/** After this many failures in a row, of any of its datasets, a host is left alone as a whole: it has other things to do. */
+const ENOUGH_FAILURES = 4;
 /** After this time without another try, a failure says nothing any more. */
 const FORGET_MS = 6 * 60 * 60_000;
 /** For this long after an answer, a dataset counts as working although others of its host fail: two rounds of the ingestion. */
@@ -143,7 +145,7 @@ export interface HostOutage {
   error: string;
 }
 interface Outage extends HostOutage {
-  /** The host asked for fewer requests (HTTP 429), which holds for everything it has. */
+  /** The host asked for fewer requests (HTTP 429) or failed several times in a row, which holds for everything it has. */
   refused: boolean;
 }
 
@@ -157,9 +159,11 @@ interface Health {
   answered: Map<string, number>;
   /** When a request for a dataset was last sent, whatever came of it. */
   asked: Map<string, number>;
+  /** Failures of a host since its last answer, or since it was last left alone. */
+  failed: Map<string, number>;
 }
 // Shared through globalThis: instrumentation and route handlers may be bundled as separate module instances.
-const health: Health = ((globalThis as unknown as { __openfluxOutages?: Health }).__openfluxOutages ??= { outages: new Map(), answered: new Map(), asked: new Map() });
+const health: Health = ((globalThis as unknown as { __openfluxOutages?: Health }).__openfluxOutages ??= { outages: new Map(), answered: new Map(), asked: new Map(), failed: new Map() });
 /** When a request for a dataset (a key without its month or week) was last sent; before the start of the server only its last failure is known, and 0 stands for never. */
 export function lastAsked(dataset: string): number {
   database(); // has the failures from before a restart
@@ -216,6 +220,7 @@ async function fetchFrom(key: string, url: string, timeoutMs: number, patient: b
     const body = await fetchWithRetry(url, send, Math.min(timeoutMs, probe ? PROBE_MS : patient ? Infinity : VISITOR_MS), patient, probe);
     setOutage(dataset, null);
     health.answered.set(dataset, Date.now());
+    health.failed.delete(host);
     slow.delete(host);
     return body;
   } catch (e) {
@@ -223,7 +228,10 @@ async function fetchFrom(key: string, url: string, timeoutMs: number, patient: b
     if (hostFailure(err.status) && !(err instanceof NotAsked)) {
       const at = Date.now();
       health.answered.delete(dataset);
-      setOutage(dataset, { host, since: health.outages.get(dataset)?.since ?? at, until: at + DOWN_MS, error: err.message, refused: err.status === 429 });
+      const failed = (health.failed.get(host) ?? 0) + 1;
+      const refused = err.status === 429 || failed >= ENOUGH_FAILURES;
+      health.failed.set(host, refused ? 0 : failed);
+      setOutage(dataset, { host, since: health.outages.get(dataset)?.since ?? at, until: at + DOWN_MS, error: err.message, refused });
     }
     throw e;
   }
