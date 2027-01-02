@@ -198,7 +198,13 @@ test("the forecasting lab says which forecast came closest, and which hours coul
     }),
   );
   await page.goto("/engineer/forecasting?zone=NL&days=30");
-  await expect(page.getByText("Ridge came closest: 15.0 EUR/MWh off on average, 25.0 % less than repeating the day before")).toBeVisible();
+  await expect(page.getByText("Regression came closest: 15.0 EUR/MWh off on average, 25 % less than repeating the day before")).toBeVisible();
+  const table = page.getByRole("table", { name: "Backtest metrics per model" });
+  await expect(table.getByRole("row", { name: /^Regression/ })).toContainText("25 % smaller");
+  await expect(table.getByRole("columnheader")).toHaveCount(4);
+  await page.getByRole("button", { name: "All measures" }).click();
+  await expect(table.getByRole("columnheader", { name: "Pinball", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/measures=all$/);
   await expect(page.getByText("710 of the 720 hours are scored. For the others the day-ahead price, or what the forecasts need, is missing: the source has given no day-ahead price after")).toBeVisible();
   await expect(page.getByText(/^To cite: /)).toHaveText(/^To cite: Test data \(CC BY 4\.0\)\. Through OpenFlux, /);
   await expect(page.getByRole("button", { name: "Export JSON" })).toBeVisible();

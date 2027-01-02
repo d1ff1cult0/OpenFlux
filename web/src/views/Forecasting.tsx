@@ -85,6 +85,14 @@ const MODEL_COLORS: Record<string, string> = {
   ridge: "#0d5ea6",
   "ridge-weather": "#2d7a4a",
 };
+/** What a model does, in words; the exported file and the method below the charts have its technical name. */
+const MODEL_NAMES: Record<string, string> = {
+  "naive-24h": "Same as the day before",
+  "naive-168h": "Same as a week before",
+  "profile-mean": "Mean of that hour of the week",
+  ridge: "Regression",
+  "ridge-weather": "Regression with weather",
+};
 const ACTUAL_COLOR = "#1b1d1f";
 const modelColor = (name: string) => MODEL_COLORS[name] ?? "#3b8ea5";
 
@@ -131,11 +139,14 @@ function bestOf(rows: ModelResult[], get: (m: Metrics) => number | null, better:
 function MetricsTable({
   models,
   unit,
+  all,
   selected,
   onSelect,
 }: {
   models: ModelResult[];
   unit: string;
+  /** Every measure, and not only those that answer the question. */
+  all: boolean;
   selected: string;
   onSelect: (name: string) => void;
 }) {
@@ -159,11 +170,12 @@ function MetricsTable({
         className: (r) => (best !== null && get(r.metrics) === best ? "ok" : undefined),
       };
     };
+    const against = (v: number | null) => (v === null ? "–" : Math.abs(v) < 0.005 ? "the same" : `${pct(Math.abs(v), 0)} ${v > 0 ? "smaller" : "larger"}`);
     const num = (d: number) => (v: number | null) => fmt(v, d);
     return [
       {
         key: "model",
-        label: "Model",
+        label: "Forecast",
         value: (r) => r.label,
         format: (v, r) => (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }} title={r.description}>
@@ -172,22 +184,30 @@ function MetricsTable({
           </span>
         ),
       },
-      metric("mae", `MAE`, (m) => m.mae, "low", num(1), `Mean absolute error, ${unit}`),
-      metric("rmse", "RMSE", (m) => m.rmse, "low", num(1), `Root mean squared error, ${unit}`),
-      metric("bias", "Bias", (m) => m.bias, "absLow", num(1), `Mean error (forecast − actual), ${unit}; best = closest to 0`),
-      metric("pinball", "Pinball", (m) => m.pinball, "low", num(2), `Pinball loss averaged over the 7 quantile levels, ${unit}`),
-      metric("cov80", "Cov. 80 %", (m) => m.coverage80, { target: 0.8 }, (v) => pct(v), "Share of actuals inside the 10–90 % interval; best = closest to 80 %"),
-      metric("cov90", "Cov. 90 %", (m) => m.coverage90, { target: 0.9 }, (v) => pct(v), "Share of actuals inside the 5–95 % interval; best = closest to 90 %"),
+      metric("mae", all ? "MAE" : "Average error", (m) => m.mae, "low", num(1), `Mean absolute error, ${unit}`),
+      ...(all
+        ? [
+            metric("rmse", "RMSE", (m) => m.rmse, "low", num(1), `Root mean squared error, ${unit}`),
+            metric("bias", "Bias", (m) => m.bias, "absLow", num(1), `Mean error (forecast − actual), ${unit}; best = closest to 0`),
+            metric("pinball", "Pinball", (m) => m.pinball, "low", num(2), `Pinball loss averaged over the 7 quantile levels, ${unit}`),
+          ]
+        : []),
       {
-        ...metric("skill", "Skill MAE", (m) => m.skillMae, "high", (v) => pct(v), "1 − MAE / MAE(naive-24h), on hours both models forecast"),
-        format: (v, r) => (r.name === "naive-24h" ? "reference" : pct(v as number | null)),
+        ...metric("skill", all ? "Skill MAE" : "Against the day before", (m) => m.skillMae, "high", (v) => pct(v), "1 − MAE / MAE(naive-24h), on hours both models forecast"),
+        format: (v: number | string | null, r: ModelResult) => (r.name === "naive-24h" ? "reference" : all ? pct(v as number | null) : against(v as number | null)),
       },
-      {
-        ...metric("skillp", "Skill pinball", (m) => m.skillPinball, "high", (v) => pct(v), "1 − pinball / pinball(naive-24h), on hours both models forecast"),
-        format: (v, r) => (r.name === "naive-24h" ? "reference" : pct(v as number | null)),
-      },
+      ...(all
+        ? [
+            {
+              ...metric("skillp", "Skill pinball", (m) => m.skillPinball, "high", (v) => pct(v), "1 − pinball / pinball(naive-24h), on hours both models forecast"),
+              format: (v: number | string | null, r: ModelResult) => (r.name === "naive-24h" ? "reference" : pct(v as number | null)),
+            },
+          ]
+        : []),
+      metric("cov80", all ? "Cov. 80 %" : "In its 80 % band", (m) => m.coverage80, { target: 0.8 }, (v) => pct(v, all ? 1 : 0), "Share of actuals inside the 10–90 % interval; best = closest to 80 %"),
+      ...(all ? [metric("cov90", "Cov. 90 %", (m) => m.coverage90, { target: 0.9 }, (v) => pct(v), "Share of actuals inside the 5–95 % interval; best = closest to 90 %")] : []),
     ];
-  }, [models, unit]);
+  }, [models, unit, all]);
 
   return (
     <DataTable
@@ -209,7 +229,7 @@ function Result({ best, unit }: { best: ModelResult; unit: string }) {
   return (
     <p className="fc-result">
       <strong>{best.label}</strong> came closest: {fmt(mae, 1)} {unit} off on average
-      {best.name === "naive-24h" ? ". No model did better than repeating the day before." : skillMae !== null && skillMae > 0 ? `, ${pct(skillMae)} less than repeating the day before (Naive 24 h).` : "."}
+      {best.name === "naive-24h" ? ". No model did better than repeating the day before." : skillMae !== null && skillMae > 0 ? `, ${skillMae < 0.02 ? "hardly" : pct(skillMae, 0)} less than repeating the day before.` : "."}
       {best.name === "ridge-weather" && " It uses the weather as if it were known in advance, so its score is optimistic."}
     </p>
   );
@@ -221,7 +241,8 @@ function Result({ best, unit }: { best: ModelResult; unit: string }) {
 function actualGap(d: BacktestResponse) {
   const { start, values } = d.actual;
   const last = values.findLastIndex((v) => v !== null);
-  return last < 0 || last === values.length - 1 ? null : { start: start + (last + 1) * HOUR, end: start + values.length * HOUR };
+  // A few hours are too narrow for the reason that is written in it.
+  return last < 0 || last >= values.length - 6 ? null : { start: start + (last + 1) * HOUR, end: start + values.length * HOUR };
 }
 
 function fanOption(d: BacktestResponse, model: string) {
@@ -254,12 +275,12 @@ function fanOption(d: BacktestResponse, model: string) {
   const band = { type: "line", symbol: "none", lineStyle: { opacity: 0 }, stackStrategy: "all", silent: true, tooltip: { show: false } };
   const n = (v: number | null) => (v === null ? "–" : `${fmt(v, 1)} ${d.unit}`);
   const table = {
-    columns: ["Time (Europe/Brussels)", `Actual (${d.unit})`, `${label} point`, "10 %", "25 %", "75 %", "90 %"],
+    columns: ["Time (Europe/Brussels)", `Actual (${d.unit})`, label, "10 %", "25 %", "75 %", "90 %"],
     rows: t.map((x, i) => [timeLabel(x), actual[i], point[i], q10[i], q25[i], q75[i], q90[i]]),
   };
   return withTable({
     grid: { left: 60, right: 16, top: 64, bottom: 58 },
-    legend: { top: 0, left: 0, data: ["Actual", `${label} point`, "25–75 %", "10–90 %"] },
+    legend: { top: 0, left: 0, data: ["Actual", label, "25–75 %", "10–90 %"] },
     tooltip: {
       trigger: "axis",
       formatter: (params: unknown) => {
@@ -270,7 +291,7 @@ function fanOption(d: BacktestResponse, model: string) {
         return (
           `<div style="color:#63676d;margin-bottom:3px">${fmtTime(t[i])} · ${((t[i] - fc.days[0].issueTime) / HOUR) % 24 + 1} h ahead</div>` +
           row("Actual", n(actual[i])) +
-          row(`${label} point`, n(point[i])) +
+          row(label, n(point[i])) +
           row("25–75 %", `${fmt(q25[i], 1)} … ${fmt(q75[i], 1)}`) +
           row("10–90 %", `${fmt(q10[i], 1)} … ${fmt(q90[i], 1)}`)
         );
@@ -284,7 +305,7 @@ function fanOption(d: BacktestResponse, model: string) {
       { ...band, name: "10–90 %", stack: "outer", data: xy(diff(q90, q10)), areaStyle: { color, opacity: 0.12 }, itemStyle: { color, opacity: 0.12 }, color },
       { ...band, name: "25–75 % base", stack: "inner", data: xy(q25) },
       { ...band, name: "25–75 %", stack: "inner", data: xy(diff(q75, q25)), areaStyle: { color, opacity: 0.22 }, itemStyle: { color, opacity: 0.22 }, color },
-      { name: `${label} point`, type: "line", symbol: "none", color, lineStyle: { width: 1.3 }, data: xy(point) },
+      { name: label, type: "line", symbol: "none", color, lineStyle: { width: 1.3 }, data: xy(point) },
       {
         name: "Actual",
         type: "line",
@@ -375,13 +396,14 @@ export function ForecastingView({ query }: { query: Query }) {
   const [weather, setWeather] = useState(query.weather !== "0");
   // Until one is chosen: the model with the smallest error.
   const [model, setModel] = useState<string | null>(typeof query.model === "string" ? query.model : null);
+  const [all, setAll] = useState(query.measures === "all");
   const [covMode, setCovMode] = useState<"intervals" | "quantiles">("intervals");
 
   const range = useMemo(() => period(days), [days]);
   const weatherOn = weather && zone === "BE";
   const url = `/api/forecast/backtest?target=${target}&zone=${encodeURIComponent(zone)}&start=${range.start}&end=${range.end}&train_days=${trainDays}&weather=${weatherOn ? 1 : 0}`;
   const res = useApi<BacktestResponse>(url);
-  const d = res.data && !res.data.withheld ? res.data : null;
+  const d = res.data && !res.data.withheld ? { ...res.data, models: res.data.models.map((m) => ({ ...m, label: MODEL_NAMES[m.name] ?? m.label })) } : null;
   const withheld = res.data?.withheld;
   const zones = target === "price" ? OPEN_PRICE_ZONES.map((z) => ({ code: z.code, name: z.name })) : LOAD_ZONES;
   const best = d?.models.reduce((a, b) => ((b.metrics.mae ?? Infinity) < (a.metrics.mae ?? Infinity) ? b : a));
@@ -394,12 +416,13 @@ export function ForecastingView({ query }: { query: Query }) {
     days: days === 60 ? null : String(days),
     train: trainDays === 28 ? null : String(trainDays),
     weather: weather ? null : "0",
+    measures: all ? "all" : null,
     model,
   });
 
-  const fan = useMemo(() => (d ? fanOption(d, selectedModel) : null), [d, selectedModel]);
-  const cov = useMemo(() => (d ? coverageOption(d, covMode) : null), [d, covMode]);
-  const hor = useMemo(() => (d ? horizonOption(d) : null), [d]);
+  const fan = d ? fanOption(d, selectedModel) : null;
+  const cov = d ? coverageOption(d, covMode) : null;
+  const hor = d ? horizonOption(d) : null;
   const scored = d ? Math.max(...d.models.map((m) => m.metrics.n)) : 0;
   const gap = d && actualGap(d);
 
@@ -481,23 +504,26 @@ export function ForecastingView({ query }: { query: Query }) {
 
         <Figure
           title={`Which forecast came closest: ${what} ${d?.zone ?? zone}`}
-          sub={d ? `${d.period.start} to ${d.period.end} · one forecast a day for 24 hours, from the ${d.trainDays} days before · ${d.unit}` : res.loading ? `the last ${days} days · one forecast a day for 24 hours, from the ${trainDays} days before` : undefined}
+          sub={d ? `${d.period.start} to ${d.period.end}, a forecast of 24 hours every day, made from the ${d.trainDays} days before` : res.loading ? `the last ${days} days, a forecast of 24 hours every day, made from the ${trainDays} days before` : undefined}
           loading={res.loading}
-          actions={<button disabled={!d} onClick={() => d && download(`openflux-backtest-${d.target}-${d.zone}-${d.period.start}-${d.period.end}.json`, d)}>Export JSON</button>}
+          actions={<><div className="segmented" role="group" aria-label="Measures"><button aria-pressed={!all} onClick={() => setAll(false)}>In short</button><button aria-pressed={all} onClick={() => setAll(true)}>All measures</button></div><button disabled={!d} onClick={() => d && download(`openflux-backtest-${d.target}-${d.zone}-${d.period.start}-${d.period.end}.json`, res.data!)}>Export JSON</button></>}
           foot={foot}
         >
           {d ? (
             <>
-              {scored < d.period.days * d.horizon && (
+              {scored < 0.99 * d.period.days * d.horizon && (
                 <div className="notice">
                   {scored.toLocaleString("en-GB")} of the {(d.period.days * d.horizon).toLocaleString("en-GB")} hours are scored. For the others the {what}, or what the forecasts need, is missing
                   {gap ? `: the source has given no ${what} after ${fmtTime(gap.start)}` : ""}. Nothing is estimated in its place.
                 </div>
               )}
               {best && <Result best={best} unit={d.unit} />}
-              <MetricsTable models={d.models} unit={d.unit} selected={selectedModel} onSelect={setModel} />
+              <MetricsTable models={d.models} unit={d.unit} all={all} selected={selectedModel} onSelect={setModel} />
               <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 6 }}>
-                MAE: mean absolute error. Best value per column in green (coverage: closest to nominal; bias: closest to zero). Skill: how much smaller the error is than that of Naive 24 h. Choose a row to see that model below.
+                {all
+                  ? "MAE: mean absolute error. Skill: how much smaller the error is than that of “same as the day before”. Cov.: share of the hours inside a band. Best value per column in green (coverage: closest to nominal; bias: closest to zero). "
+                  : `Errors in ${d.unit}, also compared with the error of “same as the day before”. Every forecast comes with a band that should contain 80 % of the hours. Best value per column in green. `}
+                Choose a row to see that forecast below.
               </div>
             </>
           ) : (
@@ -506,7 +532,7 @@ export function ForecastingView({ query }: { query: Query }) {
         </Figure>
 
         <Figure
-          title={selectedLabel ? `Actual vs forecast: ${selectedLabel}` : "Actual vs forecast"}
+          title={selectedLabel ? `Forecast and what happened: ${selectedLabel.toLowerCase()}` : "Forecast and what happened"}
           sub={d ? `last ${d.forecasts[0]?.days.length ?? 0} days · bands: half, and 80 %, of the hours should fall inside · ${TZ_NOTE}` : res.loading ? "bands: half, and 80 %, of the hours should fall inside" : undefined}
           loading={res.loading}
           actions={
@@ -530,7 +556,7 @@ export function ForecastingView({ query }: { query: Query }) {
 
         <div className="grid cols-2">
           <Figure
-            title="Calibration"
+            title="How reliable the bands are"
             sub={covMode === "intervals" ? "how often the actual value was inside each band; on the dashed line is ideal" : "how often the actual value was below each quantile; on the dashed line is ideal"}
             loading={res.loading}
             actions={
@@ -565,8 +591,12 @@ naive = price.shift(24).reindex(issued.index)      # the forecast to beat
 print("MAE of naive 24 h:", (issued - naive).abs().mean().round(1), "EUR/MWh")`}
           />
         )}
-        <section className="prose in-columns">
-          <h2>Method and assumptions</h2>
+        <details className="method">
+          <summary>
+            <h2>Method and assumptions</h2>
+            <span>how the forecasts are made and scored, and why the ones with weather look too good</span>
+          </summary>
+          <div className="prose in-columns">
           <p>
             <strong>These are baselines for benchmarking, not trading advice.</strong> They are deliberately simple, transparent models that any serious
             forecasting method should beat. Results describe past performance over the selected period only.
@@ -578,10 +608,10 @@ print("MAE of naive 24 h:", (issued - naive).abs().mean().round(1), "EUR/MWh")`}
             where bids are due at 12:00 CET on the day before delivery.
           </p>
           <p>
-            <strong>Models.</strong> <em>Naive 24 h</em>: the value at the same hour yesterday (the reference for skill scores). <em>Naive 168 h</em>: same hour
-            last week. <em>Profile mean</em>: mean by local hour of week over the training window. <em>Ridge</em>: ridge regression on standardised features
+            <strong>Models.</strong> <em>Same as the day before</em> (naive 24 h): the value at the same hour yesterday (the reference for skill scores). <em>Same as a week before</em> (naive 168 h): same hour
+            last week. <em>Mean of that hour of the week</em> (profile mean): mean by local hour of week over the training window. <em>Regression</em>: ridge regression on standardised features
             (values at t−24, t−48 and t−168 h, hour-of-day and day-of-week dummies), solved by the normal equations with a Cholesky factorisation.
-            <em> Ridge + weather</em> (Belgium only) adds same-hour temperature, wind speed at 100 m and shortwave radiation for Brussels.
+            <em> Regression with weather</em> (Belgium only) adds same-hour temperature, wind speed at 100 m and shortwave radiation for Brussels.
           </p>
           <p>
             <strong>Weather inputs are optimistic.</strong> They are Open-Meteo model analyses and short-range forecasts, used as perfect-foresight
@@ -607,14 +637,14 @@ print("MAE of naive 24 h:", (issued - naive).abs().mean().round(1), "EUR/MWh")`}
                   ))}
                 </ul>
               </details>
-              <h2>Licence</h2>
               <p>
-                Forecasts are derived data and inherit the most restrictive licence of their inputs: {d.provenance.model.license.text}. Attribution:{" "}
+                <strong>Licence.</strong> Forecasts are derived data and inherit the most restrictive licence of their inputs: {d.provenance.model.license.text}. Attribution:{" "}
                 {d.provenance.model.license.attribution}.
               </p>
             </>
           )}
-        </section>
+          </div>
+        </details>
       </div>
     </>
   );

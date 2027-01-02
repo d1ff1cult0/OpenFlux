@@ -4822,3 +4822,24 @@ table.price-hours tr:hover td[aria-current] {
     flex: 1;
   }
 }
+
+/* ───────────── how it was done, for who wants to know ───────────── */
+
+.method > summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+.method > summary h2 {
+  display: inline;
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+.method > summary span {
+  margin-left: 10px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.method > .prose {
+  font-size: var(--fs);
+  padding-top: 8px;
+}
