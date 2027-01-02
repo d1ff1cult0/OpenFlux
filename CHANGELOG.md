@@ -22,6 +22,7 @@ Numerical-behaviour changes must state before/after validation numbers
 - Forecasting lab: the sources are given in full once and not under every figure.
 - API page: it opens with a request that works, and has a list of contents. The sample answer now shows real prices; it used to show made-up ones.
 - Teach: a list of what is on the page.
+- Data collection: while a source answers only now and then, it is asked first for what it was asked for longest ago, for no more days than exist, and with more patience. Before, the zones at the end of the list could stay without the prices of today.
 - Prices of DE-LU and AT from before October 2018: the answer says that the zones did not exist yet, and no longer that the source is down.
 
 ## [0.23.0] - 2027-01-02

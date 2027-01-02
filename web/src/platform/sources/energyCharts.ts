@@ -56,8 +56,11 @@ function isoDay(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+/** What the cache calls one endpoint with its parameters, for all months. */
+export const datasetName = (endpoint: "price" | "public_power" | "cbpf", params: Record<string, string>) => `energy-charts:${endpoint}:${new URLSearchParams(params)}`;
+
 /** Fetches one endpoint over a range as whole stored months and merges them. */
-async function fetchChunks(endpoint: string, params: Record<string, string>, range: Range): Promise<{
+async function fetchChunks(endpoint: Parameters<typeof datasetName>[0], params: Record<string, string>, range: Range): Promise<{
   envelopes: V2Envelope[];
   oldestFetch: number;
   latestFetch: number;
@@ -67,10 +70,11 @@ async function fetchChunks(endpoint: string, params: Record<string, string>, ran
     chunks.map(async (c) => {
       // Energy-Charts interprets day dates in the zone's local time; request
       // one day of margin on both sides and cut to the exact UTC range later.
-      const q = new URLSearchParams({ ...params, start: isoDay(c.start - DAY), end: isoDay(c.end) });
+      // Nothing is known beyond tomorrow, and a long period takes the source longer.
+      const q = new URLSearchParams({ ...params, start: isoDay(c.start - DAY), end: isoDay(Math.min(c.end, Math.max(c.start, Date.now()) + 2 * DAY)) });
       const url = `${BASE}/${endpoint}?${q}`;
       // Key by month, not by the exact request, so the archive has one entry per month.
-      const key = `energy-charts:${endpoint}:${new URLSearchParams(params)}:month=${monthLabel(c.start)}`;
+      const key = `${datasetName(endpoint, params)}:month=${monthLabel(c.start)}`;
       const res = await cachedFetch(key, url, archiveTtl(c));
       return { env: JSON.parse(res.body) as V2Envelope, fetchedAt: res.fetchedAt };
     }),

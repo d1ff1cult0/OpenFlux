@@ -1,8 +1,8 @@
-import { waitForFresh } from "./cache";
+import { hostOutages, lastAsked, waitForFresh } from "./cache";
 import { envNumber } from "./env";
 import { MIX_COUNTRIES, OPEN_PRICE_ZONES } from "./catalog";
-import { crossBorderFlows, dayAheadPrice, publicPower } from "./sources/energyCharts";
-import { DAY, calendarMonths, monthLabel, startOfDayUtc, type Range } from "./time";
+import { crossBorderFlows, datasetName, dayAheadPrice, publicPower } from "./sources/energyCharts";
+import { DAY, HOUR, MINUTE, calendarMonths, monthLabel, startOfDayUtc, type Range } from "./time";
 import type { Frame } from "./types";
 
 /**
@@ -11,7 +11,9 @@ import type { Frame } from "./types";
  *
  * 1. Refresh (every 15 minutes): the datasets shown by default (latest prices
  *    for every open zone, last week of mix and flows per country), so visitors
- *    never wait for rate-limited upstream APIs.
+ *    never wait for rate-limited upstream APIs. While a source fails, a round
+ *    comes sooner, and starts with what was asked longest ago: a source that
+ *    refuses requests after the first few then gets round to everything.
  * 2. Archive backfill (at start-up, then daily): every whole month of the last
  *    OPENFLUX_BACKFILL_MONTHS months (default 24, 0 disables) for prices, mix
  *    and flows. Closed months are stored permanently (see time.ts archiveTtl);
@@ -27,6 +29,10 @@ export const archiveMonths = () => envNumber("OPENFLUX_BACKFILL_MONTHS", 24, 0, 
 const INTERVAL_MS = refreshIntervalMs();
 const BACKFILL_MONTHS = archiveMonths();
 const BACKFILL_EVERY_MS = DAY;
+/** When some months could not be had; those that are there cost no request. */
+const BACKFILL_AGAIN_MS = 2 * HOUR;
+/** Between rounds while a source fails. Longer than it is left alone after a failure (5 minutes). */
+const TROUBLED_INTERVAL_MS = 6 * MINUTE;
 /** Extra pause after each month actually downloaded during backfill (politeness). */
 const BACKFILL_PAUSE_MS = 1_500;
 
@@ -71,15 +77,26 @@ function datasetJobs(range: Range, label: string): Job[] {
   ];
 }
 
-async function refresh(): Promise<void> {
+/** What a round renews, that which was asked longest ago first. */
+export function refreshJobs(asked: (dataset: string) => number = lastAsked): Job[] {
   const today = startOfDayUtc(Date.now());
-  const jobs: Job[] = [
-    ...OPEN_PRICE_ZONES.map((z) => [`price ${z.code}`, () => dayAheadPrice(z.code, { start: today - 2 * DAY, end: today + 2 * DAY })] as Job),
+  const jobs: [dataset: string, Job][] = [
+    ...OPEN_PRICE_ZONES.map(
+      (z) => [datasetName("price", { bzn: z.code }), [`price ${z.code}`, () => dayAheadPrice(z.code, { start: today - 2 * DAY, end: today + 2 * DAY })]] as [string, Job],
+    ),
     ...MIX_COUNTRIES.flatMap((c) => {
       const week = { start: today - 6 * DAY, end: today + DAY };
-      return [[`mix ${c.code}`, () => publicPower(c.code, week)] as Job, [`flows ${c.code}`, () => crossBorderFlows(c.code, week)] as Job];
+      return [
+        [datasetName("public_power", { country: c.code }), [`mix ${c.code}`, () => publicPower(c.code, week)]],
+        [datasetName("cbpf", { country: c.code }), [`flows ${c.code}`, () => crossBorderFlows(c.code, week)]],
+      ] as [string, Job][];
     }),
   ];
+  return jobs.map(([dataset, job]) => ({ job, at: asked(dataset) })).sort((a, b) => a.at - b.at).map(({ job }) => job);
+}
+
+async function refresh(): Promise<void> {
+  const jobs = refreshJobs();
   ingestStatus.lastRunStartedAt = new Date().toISOString();
   ingestStatus.ok = 0;
   ingestStatus.failed = [];
@@ -136,14 +153,14 @@ export function startIngestion(): void {
     try {
       await refresh();
     } finally {
-      setTimeout(refreshLoop, INTERVAL_MS).unref?.();
+      setTimeout(refreshLoop, hostOutages().length ? Math.min(INTERVAL_MS, TROUBLED_INTERVAL_MS) : INTERVAL_MS).unref?.();
     }
   };
   const backfillLoop = async () => {
     try {
       await backfill();
     } finally {
-      setTimeout(backfillLoop, BACKFILL_EVERY_MS).unref?.();
+      setTimeout(backfillLoop, ingestStatus.backfill.failed.length ? BACKFILL_AGAIN_MS : BACKFILL_EVERY_MS).unref?.();
     }
   };
   setTimeout(refreshLoop, 2_000).unref?.();

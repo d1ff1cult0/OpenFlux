@@ -129,8 +129,8 @@ const DOWN_MS = 5 * 60_000;
 const FORGET_MS = 6 * 60 * 60_000;
 /** For this long after an answer, a dataset counts as working although others of its host fail: two rounds of the ingestion. */
 const ANSWERS_MS = 30 * 60_000;
-/** How long the scheduled ingestion waits for a dataset while others of the same host fail. */
-const PROBE_MS = 12_000;
+/** How long the scheduled ingestion waits for a dataset while others of the same host fail. Energy-Charts took 16 s for an answer in January 2027. */
+const PROBE_MS = 25_000;
 /** How long a visitor waits for something that is not stored. Sources answer in a few seconds, or not at all. */
 const VISITOR_MS = 8_000;
 
@@ -155,9 +155,13 @@ interface Health {
   outages: Map<string, Outage>;
   /** When a dataset last answered. */
   answered: Map<string, number>;
+  /** When a request for a dataset was last sent, whatever came of it. */
+  asked: Map<string, number>;
 }
 // Shared through globalThis: instrumentation and route handlers may be bundled as separate module instances.
-const health: Health = ((globalThis as unknown as { __openfluxOutages?: Health }).__openfluxOutages ??= { outages: new Map(), answered: new Map() });
+const health: Health = ((globalThis as unknown as { __openfluxOutages?: Health }).__openfluxOutages ??= { outages: new Map(), answered: new Map(), asked: new Map() });
+/** When a request for a dataset (a key without its month or week) was last sent; 0 if that was before the start of the server. */
+export const lastAsked = (dataset: string) => health.asked.get(dataset) ?? 0;
 
 /** What fails or answers together: a key without its month or week. */
 const datasetOf = (key: string) => key.replace(/:(month|week)=.*$/, "");
@@ -199,9 +203,13 @@ async function fetchFrom(key: string, url: string, timeoutMs: number, patient: b
     if (stop) throw new NotAsked(stop[1].error, 503);
   };
   check();
+  const send = () => {
+    check(); // those before it in the queue may have failed meanwhile
+    health.asked.set(dataset, Date.now());
+  };
   const probe = patient && troubled(host);
   try {
-    const body = await fetchWithRetry(url, check, Math.min(timeoutMs, probe ? PROBE_MS : patient ? Infinity : VISITOR_MS), patient, probe);
+    const body = await fetchWithRetry(url, send, Math.min(timeoutMs, probe ? PROBE_MS : patient ? Infinity : VISITOR_MS), patient, probe);
     setOutage(dataset, null);
     health.answered.set(dataset, Date.now());
     slow.delete(host);
@@ -218,7 +226,7 @@ async function fetchFrom(key: string, url: string, timeoutMs: number, patient: b
 }
 
 /** A `patient` caller is the scheduled ingestion; a visitor gets one retry when the source says no, and none when it says nothing; a probe gets none. */
-async function fetchWithRetry(url: string, check: () => void, timeoutMs: number, patient: boolean, probe: boolean): Promise<string> {
+async function fetchWithRetry(url: string, beforeFirst: () => void, timeoutMs: number, patient: boolean, probe: boolean): Promise<string> {
   const host = new URL(url).host;
   const retries = (most: number) => (probe ? 0 : patient ? most : 1);
   let delay = 2000;
@@ -226,7 +234,7 @@ async function fetchWithRetry(url: string, check: () => void, timeoutMs: number,
     await acquire(host);
     if (attempt === 0) {
       try {
-        check(); // those before it in the queue may have failed meanwhile
+        beforeFirst();
       } catch (e) {
         release(host);
         throw e;

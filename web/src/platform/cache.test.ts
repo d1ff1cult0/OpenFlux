@@ -343,6 +343,12 @@ describe("cachedFetch", () => {
       await vi.advanceTimersByTimeAsync(1_000);
       await failing;
       expect(fetch).toHaveBeenCalledTimes(1);
+      // It is known when each was asked, and that the one left alone was not asked again.
+      expect(cache.lastAsked("t14:be-flows")).toBeGreaterThan(cache.lastAsked("t14:de"));
+      const before = cache.lastAsked("t14:be-flows");
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(cache.waitForFresh(() => get("be-flows", "2"))).rejects.toMatchObject({ status: 503 });
+      expect(cache.lastAsked("t14:be-flows")).toBe(before);
     } finally {
       vi.useRealTimers();
     }
