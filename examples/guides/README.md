@@ -2,7 +2,7 @@
 
 # Power-system analysis in Python: guides and notebooks
 
-58 short guides with code that runs, 52 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
+59 short guides with code that runs, 53 of them as a notebook in this folder. Read them [on the website](https://openflux.eu/learn/guides), or open one in Google Colab without installing anything. The code of most guides runs in the tests of this repository, and must give the output that is printed there.
 
 ## Outages and limits
 
@@ -77,6 +77,8 @@
 
 - **[Line impedance in Python: Carson's equations and Kron reduction](https://openflux.eu/learn/guides/line-parameters-python)** · [notebook](line-parameters-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/line-parameters-python.ipynb)  
   R, X and C of an overhead line from its geometry in 30 lines of NumPy: Carson's equations, Kron reduction, sequence impedances and bundles, checked on the IEEE 13-node feeder.
+- **[Sag and tension in Python: how low does a hot line hang?](https://openflux.eu/learn/guides/sag-tension-python)** · [notebook](sag-tension-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/sag-tension-python.ipynb)  
+  Sag and tension of an overhead line by temperature in Python: the catenary, the change of state with SciPy, ice and wind, the ruling span, and the highest temperature for a clearance, checked on a published example.
 - **[Y-bus matrix in Python: build, change and reduce it](https://openflux.eu/learn/guides/y-bus-python)** · [notebook](y-bus-python.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/y-bus-python.ipynb)  
   Build the bus admittance matrix (Ybus) in Python from line data, with taps and shunts as a sparse SciPy matrix, take a line out, and reduce it with Kron reduction.
 - **[Transformer tap ratio and phase shift in the Y-bus: the pi model and seven mistakes](https://openflux.eu/learn/guides/transformer-tap-y-bus)** · [notebook](transformer-tap-y-bus.ipynb), [Colab](https://colab.research.google.com/github/d1ff1cult0/OpenFlux/blob/main/examples/guides/transformer-tap-y-bus.ipynb)  

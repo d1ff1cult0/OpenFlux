@@ -110,6 +110,9 @@ export default function Page() {
               <PracticeFor href="/engineer/sag-tension" />
             </li>
             <li>
+              In Python: <Link href="/learn/guides/sag-tension-python">how low does a hot line hang</Link>, with the highest temperature for a clearance.
+            </li>
+            <li>
               The electrical side of the same line: <Link href="/engineer/line-parameters">resistance, reactance and capacitance from the tower</Link>. Take the height of the conductors less two thirds of the sag.
             </li>
             <li>

@@ -59,7 +59,7 @@ Most studies are also a [command](crates/openflux-cli/README.md) and a [tool for
 
 **Learn.** A [course](https://openflux.eu/learn/power-flow-fundamentals) with figures that compute,
 [practice problems](https://openflux.eu/learn/practice) with checked answers, and
-[58 guides](https://openflux.eu/learn/guides), most with a [notebook](examples/guides/README.md).
+[59 guides](https://openflux.eu/learn/guides), most with a [notebook](examples/guides/README.md).
 
 **Calculate.** Twenty-two [calculators](https://openflux.eu/engineer/calculators) for an exercise or a quick check, with every step.
 

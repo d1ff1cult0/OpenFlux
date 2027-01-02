@@ -272,6 +272,6 @@ For studies that count, use a program with full machine models, such as ANDES or
 
 - One machine, equal areas, and the table by hand: [the critical clearing time calculator](/engineer/transient-stability).
 - The current of the same fault: [short circuits in Python](/learn/guides/short-circuit-python).
-- To practise with new numbers: [the problems](/learn/practice).
+- To practise with new numbers: [problems on the critical clearing time](/learn/practice/clearing-time).
 
 ::tool[Find the critical clearing time of your own machine]{href="/engineer/transient-stability"}

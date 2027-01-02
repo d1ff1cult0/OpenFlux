@@ -227,6 +227,6 @@ The classical method of the first part is 9 to 10 % lower here, which is mostly 
 - Other networks, other vector groups and every step: [the short-circuit calculator](/engineer/short-circuit).
 - What the three sequences are: [three-phase power](/learn/power-flow-fundamentals/three-phase), with a figure that takes any unbalance apart.
 - The zero-sequence impedance of a line from its tower: [line impedance in Python](/learn/guides/line-parameters-python).
-- To practise with new numbers: [the problems](/learn/practice), the last two of which are about faults.
+- To practise with new numbers: [short circuits](/learn/practice/short-circuit) and [earth faults](/learn/practice/ground-fault).
 
 ::tool[Solve the four faults of your own network]{href="/engineer/short-circuit"}

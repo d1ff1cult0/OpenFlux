@@ -4,6 +4,7 @@ import katex from "katex";
 import { describe, expect, it } from "vitest";
 import { INTERACTIVE_NAMES } from "./interactive/names";
 import { type Block, type Inline, partsOf } from "./model";
+import { TOPICS } from "./practiceTopics";
 import { assetPath, listCourses, loadChapter, openDir, subjects } from "./store";
 
 /**
@@ -129,7 +130,9 @@ describe("shipped learning content", () => {
             const [p, query] = href.split("?");
             const pathOnly = p.split("#")[0];
             const m = pathOnly.match(/^\/learn\/([^/]+)\/([^/]+)$/);
-            if (m) {
+            if (m?.[1] === "practice") {
+              if (!TOPICS.some((t) => t.id === m[2])) problems.push(`link to missing problems ${href}`);
+            } else if (m) {
               const target = listCourses().find((c) => c.meta.id === m[1]);
               if (!target?.meta.chapters.some((c) => c.id === m[2])) problems.push(`link to missing lesson ${href}`);
             } else if (!ROUTES.includes(pathOnly)) problems.push(`link to unknown route ${href}`);

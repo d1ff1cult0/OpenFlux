@@ -12,6 +12,7 @@ Numerical-behaviour changes must state before/after validation numbers
 ### Added
 
 - Sag and tension calculator for overhead lines: sag, tension and length by temperature, with ice, wind, creep and supports at different heights, and every step; with practice problems. It reproduces a published example of the United States Bureau of Reclamation: sag within 1 cm, tension within 0.1 %.
+- Guide: [sag and tension in Python](https://openflux.eu/learn/guides/sag-tension-python), with the temperature that a clearance allows.
 - Load-flow fractal: double-click to zoom in, zoom out, a link to the spot that you found, and the map as a picture.
 - PV curve calculator: how the voltage falls when a load grows, the largest load a line can carry and the margin, with resistance, power factor and capacitors, and every step. It agrees with the continuation power flow.
 
